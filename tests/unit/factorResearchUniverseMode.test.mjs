@@ -7,7 +7,7 @@ const source = fs.readFileSync(new URL('../../src/views/backtest-center/index.vu
 test('factor research selects a universe and frequency instead of a strategy source', () => {
   assert.match(source, /v-model="factorForm\.universeId"/)
   assert.match(source, /v-model="factorForm\.frequency"/)
-  assert.match(source, /import \{ getUniverses \} from '@\/api\/universe'/)
+  assert.match(source, /import \{[^}]*\bgetUniverses\b[^}]*\} from '@\/api\/universe'/)
 
   const method = source.match(/async runFactorResearch \(\) \{([\s\S]*?)\n    \},\n    runActive/)
   assert.ok(method)

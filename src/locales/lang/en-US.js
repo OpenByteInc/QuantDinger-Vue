@@ -7109,6 +7109,7 @@ export default {
   "strategyIde.versionHistory": "Version history",
   "strategyIde.versionEmpty": "No versions yet",
   "strategyIde.versionNo": "Version",
+  "strategyIde.versionNumber": "Version {version}",
   "strategyIde.versionPreview": "Preview",
   "strategyIde.versionRestore": "Restore",
   "strategyIde.versionRestoreTitle": "Restore this version?",

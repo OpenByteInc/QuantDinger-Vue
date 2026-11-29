@@ -158,7 +158,20 @@
                   <div><span>{{ $t('strategyV2.strategyType') }}</span><strong>{{ summaryStrategyTypeLabel }}</strong></div>
                   <div><span>{{ $t('strategyV2.frequency') }}</span><strong>{{ summaryManifestFrequency }}</strong></div>
                   <div><span>{{ $t('strategyV2.markets') }}</span><strong>{{ summaryMarketLabel }}</strong></div>
-                  <div><span>{{ $t('strategyV2.universe') }}</span><strong>{{ summaryUniverseLabel }}</strong></div>
+                  <div>
+                    <span>{{ $t('strategyV2.universe') }}</span>
+                    <universe-preview
+                      v-if="summaryManifest.universe && summaryManifest.universe.reference"
+                      :reference="summaryManifest.universe.reference"
+                      :as-of="summaryUniverseDate"
+                      :universes="universes"
+                      :catalog-loading="universesLoading"
+                      :load-members="loadUniversePreviewMembers"
+                      :is-dark="isDarkTheme"
+                      @reload="loadUniverses"
+                    />
+                    <strong v-else>{{ summaryUniverseLabel }}</strong>
+                  </div>
                 </div>
               </div>
             </section>
@@ -512,7 +525,17 @@
               <div class="empty-preview-card">
                 <a-icon type="global" />
                 <span>{{ mode === 'factor' ? $t('strategyV2.markets') : $t('strategyV2.universe') }}</span>
-                <strong>{{ mode === 'factor' ? (selectedUniverse && selectedUniverse.market) : universeLabel }}</strong>
+                <universe-preview
+                  v-if="mode === 'portfolio' && manifest && manifest.universe && manifest.universe.reference"
+                  :reference="manifest.universe.reference"
+                  :as-of="form.startDate ? form.startDate.format('YYYY-MM-DD') : ''"
+                  :universes="universes"
+                  :catalog-loading="universesLoading"
+                  :load-members="loadUniversePreviewMembers"
+                  :is-dark="isDarkTheme"
+                  @reload="loadUniverses"
+                />
+                <strong v-else>{{ mode === 'factor' ? (selectedUniverse && selectedUniverse.market) : universeLabel }}</strong>
               </div>
               <div class="empty-preview-card">
                 <a-icon type="clock-circle" />
@@ -660,6 +683,8 @@ import PortfolioResult from './PortfolioResult.vue'
 import FactorResearchResult from './FactorResearchResult.vue'
 import FactorBenchmarkResult from './FactorBenchmarkResult.vue'
 import StrategyEvolution from './StrategyEvolution.vue'
+import UniversePreview from './UniversePreview.vue'
+import { createUniverseMemberLoader } from '@/utils/backtestUniverse'
 import {
   strategyParameterDescription,
   strategyParameterLabel,
@@ -668,7 +693,7 @@ import {
 } from '@/utils/strategyParameterPresentation'
 import { ratioPercentInputFormatter, ratioPercentInputParser } from '@/utils/numberFormat'
 import { getFactorCatalog } from '@/api/factor'
-import { getUniverses } from '@/api/universe'
+import { getUniverses, getUniverseMembers } from '@/api/universe'
 import { buildScriptCodeWithParamValues } from '@/views/strategy-ide/components/scriptTemplateCatalog'
 
 const WORKSPACE_MODE_STORAGE_KEY = 'quantdinger:backtest-center:mode'
@@ -691,7 +716,7 @@ function storedFactorResearchMode () {
 
 export default {
   name: 'BacktestCenter',
-  components: { PortfolioResult, FactorResearchResult, FactorBenchmarkResult, StrategyEvolution },
+  components: { PortfolioResult, FactorResearchResult, FactorBenchmarkResult, StrategyEvolution, UniversePreview },
   data () {
     const latestCompleteDate = moment().subtract(1, 'day').startOf('day')
     return {
@@ -700,6 +725,7 @@ export default {
       sourcesLoading: false,
       universes: [],
       universesLoading: false,
+      loadUniversePreviewMembers: createUniverseMemberLoader(getUniverseMembers),
       portfolioHistory: [],
       factorHistory: [],
       factorBenchmarkHistory: [],
@@ -925,6 +951,14 @@ export default {
     },
     summaryManifest () {
       return this.resultManifest || this.manifest
+    },
+    summaryUniverseDate () {
+      if (this.resultManifest) {
+        const assumptions = (this.result && this.result.executionAssumptions) || {}
+        const date = this.selectedRun.start_date || assumptions.startDate
+        return date ? String(date).slice(0, 10) : ''
+      }
+      return this.form.startDate ? this.form.startDate.format('YYYY-MM-DD') : ''
     },
     summaryStrategyTypeLabel () {
       const type = String((this.summaryManifest && this.summaryManifest.strategyType) || 'cta')
@@ -1323,11 +1357,15 @@ export default {
       }
     },
     async loadUniverses () {
+      if (this.universesLoading) return
       this.universesLoading = true
       try {
         const response = await getUniverses()
         this.universes = Array.isArray(response.data) ? response.data : []
         this.ensureUniverseSelection()
+      } catch (error) {
+        this.universes = []
+        this.$message.error(this.$t('universeManager.loadFailed'))
       } finally {
         this.universesLoading = false
       }

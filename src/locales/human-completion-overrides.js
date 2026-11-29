@@ -1934,11 +1934,13 @@ export const verifiedSameHumanMessages = {
     'settings.venues.name.webull'
   ],
   'fr-FR': [
+    'strategyIde.versionNumber',
     'quickTrade.liquidityArena.webSocketFeed',
     'settings.venues.name.tiger',
     'settings.venues.name.webull'
   ],
   'de-DE': [
+    'strategyIde.versionNumber',
     'quickTrade.liquidityArena.webSocketFeed',
     'quickTrade.liquidityArena.liveFeedCompact',
     'quickTrade.liquidityArena.levels25',

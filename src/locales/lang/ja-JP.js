@@ -5609,6 +5609,7 @@ const locale = {
   "strategyIde.versionHistory": "バージョン履歴",
   "strategyIde.versionLoadFailed": "バージョンのロードに失敗しました",
   "strategyIde.versionNo": "バージョン",
+  "strategyIde.versionNumber": "バージョン {version}",
   "strategyIde.versionPreview": "プレビュー",
   "strategyIde.versionPreviewTitle": "バージョンのプレビュー",
   "strategyIde.versionRestore": "復元",

@@ -1,4 +1,7 @@
 const en = {
+  'backtestWorkbench.universeAsOf': "Constituents as of {date} (backtest start). Membership may change during the backtest.",
+  'backtestWorkbench.universeCurrent': "Current constituents only; this universe does not provide historical membership.",
+  'backtestWorkbench.universeUnavailable': "Unable to load constituents. The universe may be unavailable or inaccessible. Please retry.",
   'backtestWorkbench.strategy': 'Strategy',
   'backtestWorkbench.period': 'Research period',
   'backtestWorkbench.capital': 'Initial capital',
@@ -23,6 +26,9 @@ const en = {
 }
 
 const zhCN = {
+  'backtestWorkbench.universeAsOf': "截至 {date}（回测起始日）的成分股，回测期间成分可能变化。",
+  'backtestWorkbench.universeCurrent': "仅展示当前成分；该标的池不提供历史成分。",
+  'backtestWorkbench.universeUnavailable': "无法加载成分股，标的池可能已不可用或无访问权限，请重试。",
   'backtestWorkbench.strategy': '策略',
   'backtestWorkbench.period': '研究区间',
   'backtestWorkbench.capital': '初始资金',
@@ -47,6 +53,9 @@ const zhCN = {
 }
 
 const zhTW = {
+  'backtestWorkbench.universeAsOf': "截至 {date}（回測起始日）的成分股，回測期間成分可能變化。",
+  'backtestWorkbench.universeCurrent': "僅顯示目前成分；此標的池不提供歷史成分。",
+  'backtestWorkbench.universeUnavailable': "無法載入成分股，標的池可能已不可用或無存取權限，請重試。",
   'backtestWorkbench.strategy': '策略',
   'backtestWorkbench.period': '研究區間',
   'backtestWorkbench.capital': '初始資金',
@@ -71,6 +80,9 @@ const zhTW = {
 }
 
 const ar = {
+  'backtestWorkbench.universeAsOf': "المكونات بتاريخ {date} (بداية الاختبار). قد تتغير خلال الاختبار.",
+  'backtestWorkbench.universeCurrent': "المكونات الحالية فقط؛ لا توفر هذه المجموعة مكونات تاريخية.",
+  'backtestWorkbench.universeUnavailable': "تعذر تحميل المكونات. قد تكون المجموعة غير متاحة أو لا تملك صلاحية الوصول. أعد المحاولة.",
   'strategyV2.backtest.tabs.protectionEventsWithCount': 'أحداث الحماية ({count})',
   'strategyV2.backtest.noProtectionEvents': 'لم يتم تفعيل أي حدث حماية أصلي في هذه الجولة.',
   'strategyV2.backtest.executionType': 'نوع التنفيذ',
@@ -80,6 +92,9 @@ const ar = {
 }
 
 const de = {
+  'backtestWorkbench.universeAsOf': "Bestandteile am {date} (Backtest-Beginn). Die Zusammensetzung kann sich während des Backtests ändern.",
+  'backtestWorkbench.universeCurrent': "Nur aktuelle Bestandteile; dieses Universum bietet keine historischen Zusammensetzungen.",
+  'backtestWorkbench.universeUnavailable': "Bestandteile konnten nicht geladen werden. Das Universum ist möglicherweise nicht verfügbar oder zugänglich. Bitte erneut versuchen.",
   'strategyV2.backtest.tabs.protectionEventsWithCount': 'Schutzereignisse ({count})',
   'strategyV2.backtest.noProtectionEvents': 'In diesem Lauf wurde kein natives Schutzereignis ausgelöst.',
   'strategyV2.backtest.executionType': 'Ausführungstyp',
@@ -89,6 +104,9 @@ const de = {
 }
 
 const fr = {
+  'backtestWorkbench.universeAsOf': "Composition au {date} (début du backtest). Elle peut évoluer pendant le backtest.",
+  'backtestWorkbench.universeCurrent': "Composition actuelle uniquement ; cet univers ne fournit pas de composition historique.",
+  'backtestWorkbench.universeUnavailable': "Impossible de charger la composition. Cet univers peut être indisponible ou inaccessible. Réessayez.",
   'strategyV2.backtest.tabs.protectionEventsWithCount': 'Événements de protection ({count})',
   'strategyV2.backtest.noProtectionEvents': "Aucun événement de protection natif n'a été déclenché pendant ce test.",
   'strategyV2.backtest.executionType': "Type d'exécution",
@@ -98,6 +116,9 @@ const fr = {
 }
 
 const ja = {
+  'backtestWorkbench.universeAsOf': "{date}（バックテスト開始日）時点の構成銘柄です。期間中に構成が変わる場合があります。",
+  'backtestWorkbench.universeCurrent': "現在の構成銘柄のみです。このユニバースは過去の構成を提供していません。",
+  'backtestWorkbench.universeUnavailable': "構成銘柄を読み込めません。ユニバースが利用できないか、アクセス権限がありません。再試行してください。",
   'strategyV2.backtest.tabs.protectionEventsWithCount': '保護イベント（{count}）',
   'strategyV2.backtest.noProtectionEvents': 'この実行ではネイティブ保護イベントは発動しませんでした。',
   'strategyV2.backtest.executionType': '約定タイプ',
@@ -107,6 +128,9 @@ const ja = {
 }
 
 const ko = {
+  'backtestWorkbench.universeAsOf': "{date}(백테스트 시작일) 기준 구성 종목입니다. 백테스트 중 구성이 변경될 수 있습니다.",
+  'backtestWorkbench.universeCurrent': "현재 구성 종목만 표시합니다. 이 유니버스는 과거 구성 정보를 제공하지 않습니다.",
+  'backtestWorkbench.universeUnavailable': "구성 종목을 불러올 수 없습니다. 유니버스를 사용할 수 없거나 접근 권한이 없을 수 있습니다. 다시 시도하세요.",
   'strategyV2.backtest.tabs.protectionEventsWithCount': '보호 이벤트 ({count})',
   'strategyV2.backtest.noProtectionEvents': '이번 실행에서는 네이티브 보호 이벤트가 발동되지 않았습니다.',
   'strategyV2.backtest.executionType': '체결 유형',
@@ -116,6 +140,9 @@ const ko = {
 }
 
 const ru = {
+  'backtestWorkbench.universeAsOf': "Состав на {date} (начало бэктеста). В ходе бэктеста состав может меняться.",
+  'backtestWorkbench.universeCurrent': "Только текущий состав; исторический состав для этой вселенной недоступен.",
+  'backtestWorkbench.universeUnavailable': "Не удалось загрузить состав. Вселенная может быть недоступна или у вас нет прав доступа. Повторите попытку.",
   'strategyV2.backtest.tabs.protectionEventsWithCount': 'События защиты ({count})',
   'strategyV2.backtest.noProtectionEvents': 'В этом прогоне встроенные события защиты не срабатывали.',
   'strategyV2.backtest.executionType': 'Тип исполнения',
@@ -125,6 +152,9 @@ const ru = {
 }
 
 const th = {
+  'backtestWorkbench.universeAsOf': "องค์ประกอบ ณ {date} (วันเริ่มทดสอบย้อนหลัง) อาจเปลี่ยนแปลงระหว่างการทดสอบ",
+  'backtestWorkbench.universeCurrent': "แสดงเฉพาะองค์ประกอบปัจจุบัน กลุ่มนี้ไม่มีข้อมูลองค์ประกอบย้อนหลัง",
+  'backtestWorkbench.universeUnavailable': "โหลดองค์ประกอบไม่ได้ กลุ่มอาจไม่พร้อมใช้งานหรือไม่มีสิทธิ์เข้าถึง โปรดลองอีกครั้ง",
   'strategyV2.backtest.tabs.protectionEventsWithCount': 'เหตุการณ์ป้องกัน ({count})',
   'strategyV2.backtest.noProtectionEvents': 'ไม่มีเหตุการณ์ป้องกันแบบเนทีฟถูกเรียกใช้ในการทดสอบครั้งนี้',
   'strategyV2.backtest.executionType': 'ประเภทการดำเนินการ',
@@ -134,6 +164,9 @@ const th = {
 }
 
 const vi = {
+  'backtestWorkbench.universeAsOf': "Thành phần tại {date} (ngày bắt đầu kiểm thử). Thành phần có thể thay đổi trong quá trình kiểm thử.",
+  'backtestWorkbench.universeCurrent': "Chỉ hiển thị thành phần hiện tại; tập hợp này không cung cấp thành phần lịch sử.",
+  'backtestWorkbench.universeUnavailable': "Không thể tải thành phần. Tập hợp có thể không khả dụng hoặc bạn không có quyền truy cập. Vui lòng thử lại.",
   'strategyV2.backtest.tabs.protectionEventsWithCount': 'Sự kiện bảo vệ ({count})',
   'strategyV2.backtest.noProtectionEvents': 'Không có sự kiện bảo vệ gốc nào được kích hoạt trong lần chạy này.',
   'strategyV2.backtest.executionType': 'Loại thực thi',

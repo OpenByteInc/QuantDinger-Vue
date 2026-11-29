@@ -5609,6 +5609,7 @@ const locale = {
   "strategyIde.versionHistory": "ประวัติเวอร์ชัน",
   "strategyIde.versionLoadFailed": "โหลดเวอร์ชันไม่สำเร็จ",
   "strategyIde.versionNo": "เวอร์ชัน",
+  "strategyIde.versionNumber": "เวอร์ชัน {version}",
   "strategyIde.versionPreview": "ดูตัวอย่าง",
   "strategyIde.versionPreviewTitle": "ดูตัวอย่างเวอร์ชัน",
   "strategyIde.versionRestore": "คืนค่า",

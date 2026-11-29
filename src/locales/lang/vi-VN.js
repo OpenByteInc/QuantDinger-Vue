@@ -5609,6 +5609,7 @@ const locale = {
   "strategyIde.versionHistory": "Lịch sử phiên bản",
   "strategyIde.versionLoadFailed": "Không tải được phiên bản",
   "strategyIde.versionNo": "Phiên bản",
+  "strategyIde.versionNumber": "Phiên bản {version}",
   "strategyIde.versionPreview": "Xem trước",
   "strategyIde.versionPreviewTitle": "Xem trước phiên bản",
   "strategyIde.versionRestore": "Khôi phục",

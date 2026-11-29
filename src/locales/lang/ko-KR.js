@@ -5609,6 +5609,7 @@ const locale = {
   "strategyIde.versionHistory": "버전 기록",
   "strategyIde.versionLoadFailed": "버전을 로드하지 못했습니다.",
   "strategyIde.versionNo": "버전",
+  "strategyIde.versionNumber": "버전 {version}",
   "strategyIde.versionPreview": "미리보기",
   "strategyIde.versionPreviewTitle": "버전 미리보기",
   "strategyIde.versionRestore": "복원",

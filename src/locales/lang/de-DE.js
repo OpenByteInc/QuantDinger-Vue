@@ -5609,6 +5609,7 @@ const locale = {
   "strategyIde.versionHistory": "Versionsgeschichte",
   "strategyIde.versionLoadFailed": "Versionen konnten nicht geladen werden",
   "strategyIde.versionNo": "Version",
+  "strategyIde.versionNumber": "Version {version}",
   "strategyIde.versionPreview": "Vorschau",
   "strategyIde.versionPreviewTitle": "Versionsvorschau",
   "strategyIde.versionRestore": "Wiederherstellen",

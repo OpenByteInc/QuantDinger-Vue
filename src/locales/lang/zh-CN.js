@@ -5918,6 +5918,7 @@ const locale = {
   "strategyIde.versionHistory": "版本历史",
   "strategyIde.versionLoadFailed": "版本加载失败",
   "strategyIde.versionNo": "版本",
+  "strategyIde.versionNumber": "版本 {version}",
   "strategyIde.versionPreview": "预览",
   "strategyIde.versionPreviewTitle": "版本预览",
   "strategyIde.versionRestore": "恢复",

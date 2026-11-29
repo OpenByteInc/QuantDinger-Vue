@@ -5609,6 +5609,7 @@ const locale = {
   "strategyIde.versionHistory": "История версий",
   "strategyIde.versionLoadFailed": "Не удалось загрузить версии",
   "strategyIde.versionNo": "Версия",
+  "strategyIde.versionNumber": "Версия {version}",
   "strategyIde.versionPreview": "Предварительный просмотр",
   "strategyIde.versionPreviewTitle": "Предварительный просмотр версии",
   "strategyIde.versionRestore": "Восстановить",

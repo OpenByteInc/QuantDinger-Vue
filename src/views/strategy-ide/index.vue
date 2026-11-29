@@ -631,7 +631,7 @@
         <div v-else class="code-version-list">
           <div v-for="item in scriptVersions" :key="item.id" class="code-version-item">
             <div class="code-version-item__main">
-              <strong>{{ text.versionNo.replace('{version}', item.version_no) }}</strong>
+              <strong>{{ $t('strategyIde.versionNumber', { version: item.version_no }) }}</strong>
               <span>{{ item.name || currentSourceName }}</span>
               <small>{{ formatTime(item.created_at) }}</small>
             </div>
@@ -676,7 +676,7 @@
       <div v-if="scriptVersionPreview" class="code-version-preview">
         <div class="code-version-preview__meta">
           <div>
-            <span class="code-version-preview__badge">{{ text.versionNo }}</span>
+            <span class="code-version-preview__badge">{{ $t('strategyIde.versionNumber', { version: scriptVersionPreview.version_no }) }}</span>
             <strong>{{ scriptVersionPreview.name || currentSourceName }}</strong>
           </div>
           <span class="code-version-preview__time">{{ formatTime(scriptVersionPreview.created_at) }}</span>

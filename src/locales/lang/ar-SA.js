@@ -5609,6 +5609,7 @@ const locale = {
   "strategyIde.versionHistory": "تاريخ الإصدار",
   "strategyIde.versionLoadFailed": "فشل تحميل الإصدارات",
   "strategyIde.versionNo": "الإصدار",
+  "strategyIde.versionNumber": "الإصدار {version}",
   "strategyIde.versionPreview": "معاينة",
   "strategyIde.versionPreviewTitle": "معاينة الإصدار",
   "strategyIde.versionRestore": "استعادة",
