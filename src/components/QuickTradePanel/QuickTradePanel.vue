@@ -162,7 +162,7 @@
             </div>
           </template>
           <details v-if="supportsNativeProtection" class="qtc-entry-protection">
-            <summary>{{ $t('quickTrade.workflow.entryProtection') }}<a-tooltip :title="$t('quickTrade.workflow.entryProtectionHint')"><a-icon type="info-circle" /></a-tooltip><span v-if="consoleTpEnabled || consoleSlEnabled" class="qtc-positive">{{ $t('quickTrade.workflow.enabled') }}</span></summary>
+            <summary>{{ $t('quickTrade.workflow.entryProtection') }}<a-tooltip :title="$t('quickTrade.workflow.entryProtectionHint')"><a-icon type="info-circle" /></a-tooltip><span v-if="consoleTpEnabled || consoleSlEnabled || Number(trailingPercent) > 0" class="qtc-positive">{{ $t('quickTrade.workflow.enabled') }}</span></summary>
             <div class="qtc-protection">
             <div><a-checkbox v-model="consoleTpEnabled">{{ $t('quickTrade.floating.tp') }}</a-checkbox><a-input-number
               v-model="tpPrice"
@@ -180,6 +180,11 @@
               :precision="pricePrecision"
               :placeholder="$t('quickTrade.slPlaceholder')"
             /></div>
+            </div>
+            <div v-if="protectionCapabilities.trailing" class="qt-tpsl-row">
+              <label class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.trailingPercent') }}</span><a-input-number v-model="trailingPercent" :min="0" :max="protectionCapabilities.maxTrailing" :step="0.1" class="qt-input-full" /></label>
+              <label v-if="protectionCapabilities.activation" class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.activationPercent') }}</span><a-input-number v-model="trailingActivationPercent" :min="0" :max="99" :step="0.1" class="qt-input-full" /></label>
+              <span v-else class="qt-hint-text">{{ $t('quickTrade.protection.stockTrailingHint') }}</span>
             </div>
           </details>
           <div class="qtc-submit">
@@ -733,6 +738,11 @@
                     :placeholder="$t('quickTrade.slPlaceholder')" />
                 </div>
               </div>
+              <div v-if="protectionCapabilities.trailing" class="qt-tpsl-row">
+                <label class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.trailingPercent') }}</span><a-input-number v-model="trailingPercent" :min="0" :max="protectionCapabilities.maxTrailing" :step="0.1" class="qt-input-full" /></label>
+                <label v-if="protectionCapabilities.activation" class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.activationPercent') }}</span><a-input-number v-model="trailingActivationPercent" :min="0" :max="99" :step="0.1" class="qt-input-full" /></label>
+                <span v-else class="qt-hint-text">{{ $t('quickTrade.protection.stockTrailingHint') }}</span>
+              </div>
               <div class="qt-hint-text qt-tpsl-record-hint">{{ $t('quickTrade.tpslNativeHint') }}</div>
             </div>
 
@@ -1141,6 +1151,7 @@
 import ForthrightFuturesPanel from './ForthrightFuturesPanel.vue'
 import { mapState } from 'vuex'
 import { listExchangeCredentials } from '@/api/credentials'
+import { protectionCapabilities, trailingPayload } from '@/utils/protectionCapabilities'
 import { formatExchangeCredentialLabel, isQuickTradeExchangeCredential, US_STOCK_EXCHANGE_IDS, HK_STOCK_EXCHANGE_IDS } from '@/utils/exchangeCredential'
 import ExchangeAccountModal from '@/components/ExchangeAccountModal/ExchangeAccountModal.vue'
 import PositionActivity from './PositionActivity.vue'
@@ -1238,6 +1249,8 @@ export default {
       marginMode: 'cross',
       tpPrice: null,
       slPrice: null,
+      trailingPercent: null,
+      trailingActivationPercent: null,
       // state
       submitting: false,
       submittingSide: '',
@@ -1346,8 +1359,12 @@ export default {
       const amount = Math.max(0, Number(this.amount) || 0)
       return this.isSwapMode ? amount * Math.max(1, Number(this.leverage) || 1) : amount
     },
+    protectionCapabilities () {
+      const venue = this.isStockMarket ? this.selectedStockBrokerId : (this.selectedCredential && this.selectedCredential.exchange_id) || this.exchangeId
+      return protectionCapabilities(venue, this.isStockMarket ? this.priceMarketParam : this.effectiveMarketType, this.orderType)
+    },
     supportsNativeProtection () {
-      return this.isSwapMode || (this.isStockMarket && ['alpaca', 'ibkr'].includes(this.selectedStockBrokerId))
+      return this.protectionCapabilities.fixed
     },
     accountLabel () {
       return this.isStockMarket ? this.$t('quickTrade.brokerAccount') : this.$t('quickTrade.exchange')
@@ -1600,6 +1617,10 @@ export default {
     }
   },
   watch: {
+    protectionCapabilities (value) {
+      if (!value.trailing) this.trailingPercent = null
+      if (!value.activation) this.trailingActivationPercent = null
+    },
     visible (val) {
       if (this.embedded) {
         if (val) {
@@ -1626,6 +1647,8 @@ export default {
       this.positionEditor = null
       this.historyRecordSource = ''
       this.limitPrice = 0
+      this.trailingPercent = null
+      this.trailingActivationPercent = null
       this.tpPrice = null
       this.slPrice = null
       this.consoleTpEnabled = false
@@ -1674,6 +1697,8 @@ export default {
     selectedCredentialId (val) {
       this.tradeFeedback = null
       this.limitPrice = 0
+      this.trailingPercent = null
+      this.trailingActivationPercent = null
       this.tpPrice = null
       this.slPrice = null
       this.consoleTpEnabled = false
@@ -1727,6 +1752,8 @@ export default {
       this.tradeFeedback = null
       if (val === 'spot' && this.activeDockTab === 'positionHistory') this.activeDockTab = 'positions'
       this.limitPrice = 0
+      this.trailingPercent = null
+      this.trailingActivationPercent = null
       this.tpPrice = null
       this.slPrice = null
       this.consoleTpEnabled = false
@@ -2719,6 +2746,7 @@ export default {
         const useProtectionPrices = this.supportsNativeProtection && (this.floatingConsole || !this.embeddedDock || this.dockTpslEnabled)
         const useTp = useProtectionPrices && (!this.floatingConsole || this.consoleTpEnabled)
         const useSl = useProtectionPrices && (!this.floatingConsole || this.consoleSlEnabled)
+        if (useSl && Number(this.slPrice) > 0 && this.protectionCapabilities.singleStop && Number(this.trailingPercent) > 0) throw new Error('quickTrade.protection.invalidParameters')
         const isSpotOrder = this.isCryptoMarket && !this.isSwapMode
         const isSpotBuy = isSpotOrder && side === 'buy'
         const isSpotSell = isSpotOrder && side === 'sell'
@@ -2738,6 +2766,7 @@ export default {
           leverage: this.isSwapMode ? this.leverage : 1,
           market_type: this.effectiveMarketType,
           margin_mode: this.isSwapMode ? this.marginMode : undefined,
+          ...trailingPayload(this.trailingPercent, this.trailingActivationPercent, this.protectionCapabilities, useProtectionPrices),
           tp_price: useTp ? (this.tpPrice || 0) : 0,
           sl_price: useSl ? (this.slPrice || 0) : 0,
           source: this.source
@@ -2817,9 +2846,10 @@ export default {
         this.tradeFeedback = { type: 'error', text: this.$t('quickTrade.errorHints.invalidSize') }
         return
       }
-      const useProtectionPrices = this.supportsNativeProtection && (this.floatingConsole || !this.embeddedDock || this.dockTpslEnabled)
+      const useProtectionPrices = side === 'buy' && this.supportsNativeProtection && (this.floatingConsole || !this.embeddedDock || this.dockTpslEnabled)
       const useTp = useProtectionPrices && (!this.floatingConsole || this.consoleTpEnabled)
       const useSl = useProtectionPrices && (!this.floatingConsole || this.consoleSlEnabled)
+      if (useSl && Number(this.slPrice) > 0 && this.protectionCapabilities.singleStop && Number(this.trailingPercent) > 0) throw new Error('quickTrade.protection.invalidParameters')
       const supportsNotional = this.selectedStockBrokerId === 'alpaca'
       let brokerQuantity = quantity > 0 ? quantity : 0
       const precision = 10 ** stockQuantityPrecision(this.priceMarketParam, this.selectedStockBrokerId)
@@ -2844,6 +2874,7 @@ export default {
         orderType: this.orderType,
         price: this.orderType === 'limit' ? price : undefined,
         reference_price: price,
+        ...trailingPayload(this.trailingPercent, this.trailingActivationPercent, this.protectionCapabilities, useProtectionPrices),
         take_profit_price: useTp ? Number(this.tpPrice || 0) : 0,
         stop_loss_price: useSl ? Number(this.slPrice || 0) : 0,
         source: this.source

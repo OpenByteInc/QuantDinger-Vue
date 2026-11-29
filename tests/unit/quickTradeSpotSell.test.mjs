@@ -1,3 +1,4 @@
+import {protectionCapabilities,trailingPayload} from '../../src/utils/protectionCapabilities.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -230,7 +231,7 @@ test('stock entry acknowledgement retains an explicit unconfirmed protection war
     const state = {
       orderType: 'limit', limitPrice: 100, pricePrecision: 2, spotBuyInputMode: 'quantity', buyQuantity: 1,
       selectedStockBrokerId: 'ibkr', priceMarketParam: 'USStock', selectedCredentialId: 18, currentSymbol: 'AAPL',
-      normalizeBrokerSymbol: value => value, supportsNativeProtection: true, slPrice: 90,
+      normalizeBrokerSymbol: value => value, supportsNativeProtection: true, protectionCapabilities: protectionCapabilities('binance','swap'), slPrice: 90,
       selectedStockBrokerClient: { placeOrder: async () => { submissions++; return { protection_status } } },
       apiSuccess: () => true, apiPayload: value => value, $emit: () => {}, $t: key => key,
       loadBalance: async () => {}, loadHistory: async () => {}, loadPositionWithRetry: async () => {}
@@ -321,7 +322,7 @@ test('base-currency funds are not treated as quote-currency budget', () => {
 
 function options (file, mocks = {}) {
   let script = fs.readFileSync(new URL('../../src/' + file, import.meta.url), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1]
-  const scope = { stockQuantityPrecision, quantityFromAmount, stockSymbolsMatch, ...mocks, console, setTimeout, clearTimeout }
+  const scope = { protectionCapabilities, trailingPayload, stockQuantityPrecision, quantityFromAmount, stockSymbolsMatch, ...mocks, console, setTimeout, clearTimeout }
   script = script.replace(/^import\s+([\s\S]*?)\s+from\s+['"][^'"]+['"]\s*$/gm, (_, names) => {
     for (const item of names.replace(/[{}]/g, '').split(',')) {
       const name = item.trim().split(/\s+as\s+/).pop()
@@ -397,7 +398,7 @@ test('floating ticket sends only enabled protection legs and keeps limit, margin
   for (const [tp, sl] of [[false, false], [true, false], [false, true], [true, true]]) {
     const state = {
       canSubmitBuy: true, canSubmitSell: true, floatingConsole: true,
-      supportsNativeProtection: true, embeddedDock: true, dockTpslEnabled: false,
+      supportsNativeProtection: true, protectionCapabilities: protectionCapabilities('binance','swap'), embeddedDock: true, dockTpslEnabled: false,
       consoleTpEnabled: tp, consoleSlEnabled: sl, tpPrice: 85000, slPrice: 79000,
       isCryptoMarket: true, isStockMarket: false, isSwapMode: true,
       selectedCredentialId: 7, currentSymbol: 'BTC/USDT', orderType: 'limit',
@@ -495,7 +496,7 @@ test('floating price inputs preserve fractional prices for high and low value as
 test('enabled protection must have a price and empty limit prices cannot submit', () => {
   const component = options('components/QuickTradePanel/QuickTradePanel.vue')
   const state = {
-    floatingConsole: true, supportsNativeProtection: true, consoleTpEnabled: true,
+    floatingConsole: true, supportsNativeProtection: true, protectionCapabilities: protectionCapabilities('binance','swap'), consoleTpEnabled: true,
     consoleSlEnabled: false, tpPrice: null, tradableMarketSupported: true,
     selectedCredentialId: 7, selectedCredential: { id: 7 }, currentSymbol: 'BTC/USDT',
     submitting: false
@@ -1376,8 +1377,35 @@ test('reloaded Forthright authorization restores saved verification without requ
 test('attached stock protection is offered only for connected implementations', () => {
   const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
   for (const broker of ['alpaca', 'ibkr', 'tiger', 'webull', 'forthright']) {
-    assert.equal(panel.computed.supportsNativeProtection.call({ isSwapMode: false, isStockMarket: true, selectedStockBrokerId: broker }), ['alpaca', 'ibkr'].includes(broker))
+    for (const orderType of ['market','limit']) {
+      const state={isStockMarket:true,selectedStockBrokerId:broker,priceMarketParam:'USStock',orderType}
+      state.protectionCapabilities=panel.computed.protectionCapabilities.call(state)
+      assert.equal(panel.computed.supportsNativeProtection.call(state), ['alpaca','ibkr','webull'].includes(broker) || broker==='tiger' && orderType==='limit')
+    }
   }
-  assert.equal(panel.computed.supportsNativeProtection.call({ isSwapMode: false, isStockMarket: false }), false)
-  assert.equal(panel.computed.supportsNativeProtection.call({ isSwapMode: true, isStockMarket: false }), true)
+  assert.equal(panel.computed.supportsNativeProtection.call({ protectionCapabilities: protectionCapabilities('binance','spot') }), false)
+  assert.equal(panel.computed.supportsNativeProtection.call({ protectionCapabilities: protectionCapabilities('binance','swap') }), true)
+})
+
+
+test('stock close tickets never create new opening protection', async () => {
+  const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
+  for (const brokerId of ['alpaca', 'ibkr', 'tiger', 'webull']) {
+    let payload
+    const state = {
+      orderType: 'limit', limitPrice: 100, pricePrecision: 2, spotSellInputMode: 'quantity', sellQuantity: 2,
+      selectedStockBrokerId: brokerId, priceMarketParam: 'USStock', selectedCredentialId: 18, currentSymbol: 'AAPL',
+      normalizeBrokerSymbol: value => value, supportsNativeProtection: true,
+      protectionCapabilities: protectionCapabilities(brokerId, 'USStock', 'limit'),
+      slPrice: 90, tpPrice: 110, trailingPercent: 2,
+      selectedStockBrokerClient: { placeOrder: async order => { payload = order; return {} } },
+      apiSuccess: () => true, apiPayload: value => value, $emit: () => {}, $t: key => key,
+      loadBalance: async () => {}, loadHistory: async () => {}, loadPositionWithRetry: async () => {}
+    }
+    await panel.methods.submitStockOrder.call(state, 'sell')
+    assert.equal(payload.stop_loss_price, 0)
+    assert.equal(payload.take_profit_price, 0)
+    assert.equal(payload.trailing_stop_pct, 0)
+    assert.equal(payload.quantity, 2)
+  }
 })
