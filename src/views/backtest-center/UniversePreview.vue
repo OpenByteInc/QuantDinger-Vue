@@ -74,14 +74,14 @@ export default {
     }
   },
   watch: {
-    requestKey: { immediate: true, handler () { this.refresh() } }
+    requestKey: { immediate: true, handler () { return this.refresh() } }
   },
   beforeDestroy () { this.requestId++ },
   methods: {
     memberKey (item) { return JSON.stringify([item.market, item.symbol, item.exchange_id, item.market_type, item.instrument_id]) },
     retry () {
       if (!this.universe) this.$emit('reload')
-      else this.refresh()
+      else return this.refresh()
     },
     async refresh () {
       const id = ++this.requestId

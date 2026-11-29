@@ -112,3 +112,25 @@ test('late responses after component destruction are ignored', async () => {
   await flush()
   assert.equal(vm.members, null)
 })
+
+test('watch refresh and retry expose completion and recover from a failed member request', async () => {
+  const response = deferred()
+  let fail = true
+  const vm = makePreview(() => fail ? Promise.reject(new Error('offline')) : response.promise)
+  const refresh = options.watch.requestKey.handler.call(vm)
+  assert.equal(typeof refresh?.then, 'function')
+  await refresh
+  assert.equal(vm.error, true)
+  assert.equal(vm.loading, false)
+
+  fail = false
+  const retry = vm.retry()
+  assert.equal(typeof retry?.then, 'function')
+  assert.equal(vm.loading, true)
+  response.resolve([{ symbol: 'AAPL' }])
+  await retry
+  assert.equal(vm.loading, false)
+  assert.equal(vm.error, false)
+  assert.equal(vm.members[0].symbol, 'AAPL')
+  vm.$destroy()
+})
