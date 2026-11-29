@@ -41,6 +41,7 @@ import strategyReviewMessages from './lang/strategy-review'
 import quickTradeFloatingMessages from './lang/quick-trade-floating'
 import quickTradeLiquidityArenaMessages from './lang/quick-trade-liquidity-arena'
 import quickTradeWorkflowMessages from './lang/quick-trade-workflow'
+import quickTradeProtectionMessages from './lang/quick-trade-protection'
 import settingsFeatureMessages from './settings-feature-overrides'
 import settingsAiMessages from './settings-ai-overrides'
 import settingsTradingMessages from './settings-trading-overrides'
@@ -109,6 +110,7 @@ const messages = {
     ...(quickTradeFloatingMessages[defaultLang] || {}),
     ...(quickTradeLiquidityArenaMessages[defaultLang] || {}),
     ...(quickTradeWorkflowMessages[defaultLang] || {}),
+    ...(quickTradeProtectionMessages[defaultLang] || {}),
     ...(settingsFeatureMessages[defaultLang] || {}),
     ...(zhTwProductMessages[defaultLang] || {}),
     ...(navigationMessages[defaultLang] || {}),
@@ -240,6 +242,7 @@ function mergeLocaleOverrides (lang) {
     ...(quickTradeFloatingMessages[lang] || {}),
     ...(quickTradeLiquidityArenaMessages[lang] || {}),
     ...(quickTradeWorkflowMessages[lang] || {}),
+    ...(quickTradeProtectionMessages[lang] || {}),
     ...(settingsFeatureMessages[lang] || {}),
     ...(zhTwProductMessages[lang] || {}),
     ...(navigationMessages[lang] || {}),
@@ -324,6 +327,7 @@ export async function loadLanguageAsync (lang = defaultLang) {
       ...(quickTradeFloatingMessages[lang] || {}),
       ...(quickTradeLiquidityArenaMessages[lang] || {}),
       ...(quickTradeWorkflowMessages[lang] || {}),
+      ...(quickTradeProtectionMessages[lang] || {}),
       ...(settingsFeatureMessages[lang] || {}),
       ...(zhTwProductMessages[lang] || {}),
       ...(navigationMessages[lang] || {}),

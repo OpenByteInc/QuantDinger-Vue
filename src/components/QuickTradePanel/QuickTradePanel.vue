@@ -1347,7 +1347,7 @@ export default {
       return this.isSwapMode ? amount * Math.max(1, Number(this.leverage) || 1) : amount
     },
     supportsNativeProtection () {
-      return this.isSwapMode || (this.isStockMarket && this.selectedStockBrokerId !== 'forthright')
+      return this.isSwapMode || (this.isStockMarket && ['alpaca', 'ibkr'].includes(this.selectedStockBrokerId))
     },
     accountLabel () {
       return this.isStockMarket ? this.$t('quickTrade.brokerAccount') : this.$t('quickTrade.exchange')
@@ -2603,6 +2603,9 @@ export default {
         if (res.code === 1 && res.data) {
           this.recentTrades = res.data.trades || []
           this.historyRecordSource = res.data.source || ''
+          if (res.data.protection_alerts && res.data.protection_alerts.length) {
+            this.tradeFeedback = { type: 'error', text: this.$t('quickTrade.protection.reviewRequired') }
+          }
           this.pruneMarketOrderConfirmations()
         }
       } catch (e) {
@@ -2713,7 +2716,7 @@ export default {
           await this.submitStockOrder(side)
           return
         }
-        const useProtectionPrices = this.floatingConsole ? this.supportsNativeProtection : (!this.embeddedDock || this.dockTpslEnabled)
+        const useProtectionPrices = this.supportsNativeProtection && (this.floatingConsole || !this.embeddedDock || this.dockTpslEnabled)
         const useTp = useProtectionPrices && (!this.floatingConsole || this.consoleTpEnabled)
         const useSl = useProtectionPrices && (!this.floatingConsole || this.consoleSlEnabled)
         const isSpotOrder = this.isCryptoMarket && !this.isSwapMode
@@ -2747,6 +2750,11 @@ export default {
         if (res.code === 1) {
           // Emit event for parent component (parent will show success message)
           this.$emit('order-success', res.data)
+          if (res.data && ['failed', 'dispatching'].includes(res.data.protection_status)) {
+            this.tradeFeedback = { type: 'error', text: this.$t('quickTrade.protection.reviewRequired') }
+          } else if (res.data && res.data.protection_status === 'pending_fill') {
+            this.tradeFeedback = { type: 'info', text: this.$t('quickTrade.protection.pendingFill') }
+          }
 
           if (this.orderType === 'market' && res.data && res.data.trade_id) {
             const positionSide = side === 'buy' ? 'long' : 'short'

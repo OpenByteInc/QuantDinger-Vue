@@ -1352,3 +1352,13 @@ test('reloaded Forthright authorization restores saved verification without requ
   assert.equal(state.phase, 'unlocked')
   assert.equal(state.busy, false)
 })
+
+
+test('attached stock protection is offered only for connected implementations', () => {
+  const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
+  for (const broker of ['alpaca', 'ibkr', 'tiger', 'webull', 'forthright']) {
+    assert.equal(panel.computed.supportsNativeProtection.call({ isSwapMode: false, isStockMarket: true, selectedStockBrokerId: broker }), ['alpaca', 'ibkr'].includes(broker))
+  }
+  assert.equal(panel.computed.supportsNativeProtection.call({ isSwapMode: false, isStockMarket: false }), false)
+  assert.equal(panel.computed.supportsNativeProtection.call({ isSwapMode: true, isStockMarket: false }), true)
+})
