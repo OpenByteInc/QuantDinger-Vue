@@ -2850,7 +2850,11 @@ export default {
       }
       const res = await (this.selectedStockBrokerClient || broker.alpaca).placeOrder(payload)
       if (this.apiSuccess(res)) {
-        this.$emit('order-success', this.apiPayload(res))
+        const data = this.apiPayload(res)
+        this.$emit('order-success', data)
+        if (data && ['failed', 'dispatching'].includes(data.protection_status)) {
+          this.tradeFeedback = { type: 'error', text: this.$t('quickTrade.protection.reviewRequired') }
+        }
         await this.loadBalance()
         await this.loadHistory()
         await this.loadPositionWithRetry()

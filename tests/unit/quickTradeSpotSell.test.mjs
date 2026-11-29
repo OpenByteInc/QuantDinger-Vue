@@ -223,6 +223,25 @@ test('stock amount tickets floor quantity, preserve Alpaca notional and reject z
   }
 })
 
+test('stock entry acknowledgement retains an explicit unconfirmed protection warning', async () => {
+  const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
+  for (const protection_status of ['failed', 'dispatching']) {
+    let submissions = 0
+    const state = {
+      orderType: 'limit', limitPrice: 100, pricePrecision: 2, spotBuyInputMode: 'quantity', buyQuantity: 1,
+      selectedStockBrokerId: 'ibkr', priceMarketParam: 'USStock', selectedCredentialId: 18, currentSymbol: 'AAPL',
+      normalizeBrokerSymbol: value => value, supportsNativeProtection: true, slPrice: 90,
+      selectedStockBrokerClient: { placeOrder: async () => { submissions++; return { protection_status } } },
+      apiSuccess: () => true, apiPayload: value => value, $emit: () => {}, $t: key => key,
+      loadBalance: async () => {}, loadHistory: async () => {}, loadPositionWithRetry: async () => {}
+    }
+    await panel.methods.submitStockOrder.call(state, 'buy')
+    assert.equal(submissions, 1)
+    assert.equal(state.tradeFeedback.type, 'error')
+    assert.equal(state.tradeFeedback.text, 'quickTrade.protection.reviewRequired')
+  }
+})
+
 test('Forthright HK rejects missing rules, odd lots and budgets below one lot before submission', async () => {
   const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
   const state = { stockLotSize: 100, orderType: 'limit', limitPrice: 90, pricePrecision: 2, spotBuyInputMode: 'quantity', buyQuantity: 101, selectedStockBrokerId: 'forthright', priceMarketParam: 'HKStock', $t: key => key,
