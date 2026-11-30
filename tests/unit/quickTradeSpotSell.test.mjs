@@ -334,6 +334,57 @@ function options (file, mocks = {}) {
   return scope.result
 }
 
+test('stock closes use fresh directional holdings and never report acceptance as a completed fill', async () => {
+  const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
+  for (const brokerId of ['alpaca', 'tiger', 'forthright', 'webull', 'ibkr']) {
+    for (const side of ['long', 'short']) {
+      const calls = [], messages = []
+      const state = { isStockMarket: true, selectedCredentialId: 7, currentSymbol: 'AAPL', selectedStockBrokerId: brokerId,
+        priceMarketParam: 'USStock', normalizeBrokerSymbol: value => value, apiSuccess: () => true,
+        selectedStockBrokerClient: { placeOrder: async payload => { calls.push(payload); return { success: true } } },
+        loadPosition: async () => { state.currentPositions = [{ side, size: 0.3, salable_qty: 0.2 }] },
+        loadBalance: async () => {}, loadHistory: async () => {}, loadPositionWithRetry: async () => {},
+        $t: key => key, $message: { success: text => messages.push(text) } }
+      await panel.methods.handleClosePosition.call(state, { side, size: 1 })
+      assert.equal(calls[0].side, side === 'short' ? 'buy' : 'sell')
+      assert.equal(calls[0].quantity, side === 'short' ? 0.3 : 0.2)
+      assert.equal(messages[0], 'brokerAccounts.orderPlaced')
+    }
+  }
+})
+
+test('stock close fails closed when the position refresh fails or the account changes', async () => {
+  const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
+  for (const failure of ['refresh', 'context', 'flat']) {
+    let calls = 0
+    const state = { isStockMarket: true, selectedCredentialId: 7, currentSymbol: 'AAPL', currentPositions: [{ side: 'long', size: 1 }],
+      selectedStockBrokerClient: { placeOrder: async () => { calls++ } }, $t: key => key,
+      loadPosition: async () => {
+        if (failure === 'refresh') state.positionRefreshFailed = true
+        if (failure === 'context') state.selectedCredentialId = 8
+        if (failure === 'flat') state.currentPositions = []
+      } }
+    await panel.methods.handleClosePosition.call(state, state.currentPositions[0])
+    assert.equal(calls, 0)
+  }
+})
+
+test('switching accounts during a close does not retry or display its result in the new account', async () => {
+  let resolveClose, calls = 0
+  const panel = options('components/QuickTradePanel/QuickTradePanel.vue', {
+    closeQuickTradePosition: () => { calls++; return new Promise(resolve => { resolveClose = resolve }) }
+  })
+  const state = { selectedCredentialId: 7, currentSymbol: 'BTC/USDT', effectiveMarketType: 'swap',
+    isSwapMode: true, floatingConsole: true, currentPositions: [{ side: 'short', size: 1 }] }
+  const pending = panel.methods.handleClosePosition.call(state, state.currentPositions[0])
+  state.selectedCredentialId = 8
+  resolveClose({ code: 1, data: { close_complete: false, retry_close_size: 0.2 } })
+  await pending
+  assert.equal(calls, 1)
+  assert.equal(state.currentPositions[0].size, 1)
+  assert.equal(state.tradeFeedback, null)
+})
+
 test('position history ignores a late response after switching instruments', async () => {
   const pending = []
   const component = options('components/QuickTradePanel/PositionActivity.vue', {
@@ -579,7 +630,7 @@ test('full Binance close retries only the verified residual once', async () => {
   await component.methods.handleClosePosition.call(state, state.currentPositions[0])
 
   assert.equal(calls.length, 2)
-  assert.equal(calls[0].size, 4.76)
+  assert.equal(calls[0].size, 0)
   assert.equal(calls[0].close_scope, 'full')
   assert.equal(calls[1].size, 1.9)
   assert.equal(calls[1].position_side, 'short')
@@ -1075,7 +1126,7 @@ test('periodic balance refresh stays interactive only after a successful matchin
   assert.equal(ready(), false)
   release(result(380)); await pending
   assert.equal(ready(), true)
-  for (const [key, value] of [['selectedCredentialId', 8], ['currentSymbol', 'ETH/USDT'], ['effectiveMarketType', 'spot'], ['leverage', 10]]) {
+  for (const [key, value] of [['selectedCredentialId', 8], ['currentSymbol', 'ETH/USDT'], ['effectiveMarketType', 'spot']]) {
     state[key] = value
     pending = component.methods.loadBalance.call(state, false, true)
     assert.equal(ready(), false, key)
@@ -1115,7 +1166,7 @@ test('full close is market by default and refreshes fresh snapshots without hidi
   await component.methods.handleClosePosition.call(state, pos)
   assert.equal(calls[0].order_type, 'market')
   assert.equal(calls[0].close_scope, 'full')
-  assert.equal(calls[0].size, 0.0061)
+  assert.equal(calls[0].size, 0)
   assert.equal(state.currentPositions[0], pos)
   assert.equal(state.closingPositionSide, null)
   release()
@@ -1140,6 +1191,39 @@ test('positions ignore stale market responses and keep last snapshot on failure'
   const second = component.methods.loadPosition.call(state)
   pending[1]({ code: 0 }); await second
   assert.equal(state.currentPositions[0], position)
+  assert.equal(state.positionRefreshFailed, true)
+  const third = component.methods.loadPosition.call(state)
+  pending[2]({ code: 1, data: { positions: [] } }); await third
+  assert.equal(state.positionRefreshFailed, false)
+  assert.equal(state.currentPositions.length, 0)
+})
+
+test('draft leverage and margin changes never warm or alter the exchange account', async () => {
+  const calls = []
+  const component = options('components/QuickTradePanel/QuickTradePanel.vue', {
+    getQuickTradeBalance: async params => { calls.push(params); return { code: 1, data: { available: 100 } } }
+  })
+  assert.equal(component.watch.leverage, undefined)
+  assert.equal(component.watch.marginMode, undefined)
+  const position = { side: 'short', size: .0121, leverage: 50 }
+  const state = { selectedCredentialId: 7, currentSymbol: 'BTC/USDT', effectiveMarketType: 'swap',
+    normalizedMarket: 'Crypto', isCryptoMarket: true, balance: {}, leverage: 100, marginMode: 'isolated',
+    currentPositions: [position] }
+  await component.methods.loadBalance.call(state)
+  assert.equal(Object.hasOwn(calls[0], 'leverage'), false)
+  assert.equal(Object.hasOwn(calls[0], 'margin_mode'), false)
+  assert.equal(state.currentPositions[0].leverage, 50)
+})
+
+test('verified close snapshot replaces stale position quantity rather than leaving a phantom residual', () => {
+  const component = options('components/QuickTradePanel/QuickTradePanel.vue')
+  const other = { side: 'long', size: 2 }
+  const state = { currentPositions: [{ side: 'short', size: 1.6396 }, other] }
+  component.methods.applyConfirmedClose.call(state, { status: 'filled', filled: 1.6275, remaining_size: 0, close_complete: true }, 'short')
+  assert.deepEqual(state.currentPositions, [other])
+  state.currentPositions.push({ side: 'short', size: 3 })
+  component.methods.applyConfirmedClose.call(state, { status: 'partially_filled', filled: 1, remaining_size: .5 }, 'short')
+  assert.equal(state.currentPositions[1].size, .5)
 })
 
 test('Alpaca history uses individual exchange fills and execution timestamps', async () => {

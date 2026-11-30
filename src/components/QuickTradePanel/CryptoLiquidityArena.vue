@@ -110,7 +110,7 @@
                 <span>{{ $t('quickTrade.liquidityArena.levelsConsumed') }}<strong>{{ executionPreview.levels }}</strong></span>
               </div>
               <div class="qla-impact__meter"><i :style="{ width: `${impactMeterWidth}%` }" /></div>
-              <small v-if="executionPreview.coverage < 99.5">{{ $t('quickTrade.liquidityArena.insufficientDepth', { coverage: Math.round(executionPreview.coverage) }) }}</small>
+              <small :class="{ 'qla-impact__note--hidden': executionPreview.coverage >= 99.5 }" :aria-hidden="executionPreview.coverage >= 99.5">{{ $t('quickTrade.liquidityArena.insufficientDepth', { coverage: Math.round(executionPreview.coverage) }) }}</small>
             </template>
             <small v-else>{{ $t('quickTrade.liquidityArena.nativeContractsNote') }}</small>
           </div>
@@ -737,6 +737,7 @@ export default {
 .qla-impact.is-medium .qla-impact__meter i { background: #d48806; box-shadow: 0 0 8px color-mix(in srgb, #d48806 32%, transparent); }
 .qla-impact.is-high .qla-impact__meter i { background: var(--qtc-red); box-shadow: 0 0 8px color-mix(in srgb, var(--qtc-red) 32%, transparent); }
 .qla-impact > small { display: block; overflow: hidden; color: var(--qtc-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.qla-impact__note--hidden { visibility: hidden; }
 .qla-state { min-height: 190px; display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--qtc-muted); font-size: 12px; }
 .qla-state--error { flex-direction: column; }
 .qla-state button { color: var(--primary-color); }

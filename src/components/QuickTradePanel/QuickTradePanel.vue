@@ -809,6 +809,7 @@
               <a-icon type="wallet" /> {{ $t('quickTrade.currentPosition') }}
               <span v-if="currentPositions.length > 1" class="qt-position-count">({{ currentPositions.length }})</span>
             </div>
+            <div v-if="positionRefreshFailed" class="qt-hint-text" role="status">{{ $t('quickTrade.positionRefreshFailed') }}</div>
             <template v-if="floatingConsole && currentPositions.length > 0">
 
               <div class="qtc-table-scroll">
@@ -1227,7 +1228,6 @@ export default {
       balanceLoading: false,
       balanceSnapshotContext: '',
       balanceRequestId: 0,
-      quickTradeWarmupTimer: null,
       balance: {
         available: 0,
         total: 0,
@@ -1259,6 +1259,7 @@ export default {
       currentPrice: 0,
       currentPriceUpdatedAt: 0,
       currentPositions: [],
+      positionRefreshFailed: false,
       strategyConflict: null,
       recentTrades: [],
       recentOpenOrders: [],
@@ -1674,6 +1675,7 @@ export default {
       this.selectedCredentialId = undefined
       this.resetBalance()
       this.currentPositions = []
+      this.positionRefreshFailed = false
       this.recentTrades = []
       this.recentOpenOrders = []
       this.marketOrderConfirmations = {}
@@ -1708,6 +1710,7 @@ export default {
       this.sellAmount = null
       this.resetBalance()
       this.currentPositions = []
+      this.positionRefreshFailed = false
       this.recentTrades = []
       this.recentOpenOrders = []
       this.marketOrderConfirmations = {}
@@ -1735,12 +1738,6 @@ export default {
     orderType (value) {
       if (value === 'limit' && this.currentPrice > 0) this.limitPrice = this.currentPrice
     },
-    leverage () {
-      this.scheduleQuickTradeWarmup()
-    },
-    marginMode () {
-      this.scheduleQuickTradeWarmup()
-    },
     presetPrice (val) {
       if (val > 0) {
         this.currentPrice = val
@@ -1766,6 +1763,7 @@ export default {
         return
       }
       this.currentPositions = []
+      this.positionRefreshFailed = false
       this.recentTrades = []
       this.recentOpenOrders = []
       this.marketOrderConfirmations = {}
@@ -1803,14 +1801,6 @@ export default {
       if (!this.stockLotSize) return this.$t('brokerAccounts.forthright.lotUnavailable')
       const lot = this.$t('tradingUnits.boardLot', { lot: this.stockLotSize })
       return quantity > 0 ? `${lot} · ${this.$t('tradingUnits.totalShares', { lots: quantity / this.stockLotSize, shares: quantity })}` : lot
-    },
-    scheduleQuickTradeWarmup () {
-      if (this.quickTradeWarmupTimer) clearTimeout(this.quickTradeWarmupTimer)
-      if (!this.selectedCredentialId || !this.currentSymbol || !this.isSwapMode) return
-      this.quickTradeWarmupTimer = setTimeout(() => {
-        this.quickTradeWarmupTimer = null
-        this.loadBalance()
-      }, 250)
     },
     normalizeLeverage () {
       this.leverage = Math.max(1, Math.min(125, Math.round(Number(this.leverage) || 1)))
@@ -1894,6 +1884,7 @@ export default {
         this.selectedCredentialId = undefined
         this.resetBalance()
         this.currentPositions = []
+        this.positionRefreshFailed = false
         this.recentTrades = []
         this.recentOpenOrders = []
         return false
@@ -2328,6 +2319,7 @@ export default {
             this.selectedCredentialId = undefined
             this.resetBalance()
             this.currentPositions = []
+            this.positionRefreshFailed = false
           }
           if (!this.selectedCredentialId && this.credentials.length > 0) {
             this.selectedCredentialId = this.credentials[0].id
@@ -2343,6 +2335,7 @@ export default {
             this.selectedCredentialId = undefined
             this.resetBalance()
             this.currentPositions = []
+            this.positionRefreshFailed = false
           }
           if (this.exchangeId) {
             this.syncCredentialToExchange(this.exchangeId)
@@ -2388,7 +2381,7 @@ export default {
       const credentialId = this.selectedCredentialId
       const marketType = this.effectiveMarketType
       const symbolContext = this.currentSymbol
-      const snapshotContext = JSON.stringify([credentialId, this.normalizedMarket, marketType, symbolContext, this.leverage, this.marginMode])
+      const snapshotContext = JSON.stringify([credentialId, this.normalizedMarket, marketType, symbolContext])
       const requestId = (this.balanceRequestId || 0) + 1
       this.balanceRequestId = requestId
       const isCurrent = () => this.selectedCredentialId === credentialId && this.currentSymbol === symbolContext && this.effectiveMarketType === marketType && this.balanceRequestId === requestId
@@ -2424,8 +2417,6 @@ export default {
           credential_id: credentialId,
           market_type: marketType,
           symbol: this.currentSymbol,
-          leverage: this.leverage,
-          margin_mode: this.marginMode,
           resolve_product: this.isCryptoMarket ? '1' : undefined,
           refresh: fresh === true ? '1' : undefined
         }
@@ -2489,6 +2480,11 @@ export default {
         if (this.isStockMarket) {
           const res = await (this.selectedStockBrokerClient || broker.alpaca).positions({ credential_id: credentialId })
           if (!isCurrent()) return
+          if (res.success === false || res.code === 0) {
+            this.positionRefreshFailed = true
+            return false
+          }
+          this.positionRefreshFailed = false
           const payload = this.apiPayload(res)
           const items = Array.isArray(payload) ? payload : (payload.positions || payload.items || payload.data || [])
           const matched = items.filter(p => stockSymbolsMatch(p.symbol || p.asset_symbol, symbol, this.normalizedMarket, this.selectedStockBrokerId))
@@ -2506,13 +2502,18 @@ export default {
         const res = await getQuickTradePosition(params)
         if (!isCurrent()) return
         if (res.code === 1 && res.data && Array.isArray(res.data.positions)) {
+          this.positionRefreshFailed = false
           this.currentPositions = res.data.positions.map(p => this.normalizePosition(p))
           this.strategyConflict = res.data.strategy_conflict && res.data.strategy_conflict.active
             ? res.data.strategy_conflict
             : null
           return this.currentPositions.length > 0
         }
-      } catch (e) { console.warn('loadPosition error:', e) }
+        this.positionRefreshFailed = true
+      } catch (e) {
+        if (isCurrent()) this.positionRefreshFailed = true
+        console.warn('loadPosition error:', e)
+      }
       return false
     },
     async loadPositionWithRetry (maxRetries = 3, delayMs = 2000) {
@@ -2961,24 +2962,43 @@ export default {
         return
       }
       const leg = (pos.side || '').toLowerCase()
+      const closeContext = [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
+      const isCurrentClose = () => closeContext === [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
       this.closingPositionSide = leg || null
       this.positionRequestId = (this.positionRequestId || 0) + 1
       try {
         if (this.isStockMarket) {
-          const qty = parseFloat(pos.size || pos.qty || 0) || 0
-          if (!(qty > 0)) return
-          const res = await (this.selectedStockBrokerClient || broker.alpaca).placeOrder({
-            credential_id: this.selectedCredentialId,
-            symbol: this.normalizeBrokerSymbol(this.currentSymbol),
-            side: 'sell',
-            quantity: Number(qty.toFixed(6)),
+          const credentialId = this.selectedCredentialId
+          const symbol = this.currentSymbol
+          const client = this.selectedStockBrokerClient || broker.alpaca
+          await this.loadPosition()
+          if (!isCurrentClose()) return
+          if (this.positionRefreshFailed) {
+            this.tradeFeedback = { type: 'warning', text: this.$t('quickTrade.positionRefreshFailed') }
+            return
+          }
+          const position = this.currentPositions.find(item => item.side === leg)
+          if (!position) return
+          const available = leg === 'short' ? position.size : (position.salable_qty ?? position.available_qty ?? position.available ?? position.size)
+          const qty = Math.min(Number(position.size), Number(available))
+          if (!Number.isFinite(qty) || !(qty > 0)) {
+            this.tradeFeedback = { type: 'warning', text: this.$t('quickTrade.lockedBalanceHint') }
+            return
+          }
+          const res = await client.placeOrder({
+            credential_id: credentialId,
+            symbol: this.normalizeBrokerSymbol(symbol),
+            side: leg === 'short' ? 'buy' : 'sell',
+            quantity: qty,
             marketType: this.priceMarketParam,
-            orderType: 'market',
+            orderType: exitType,
+            price: exitType === 'limit' ? exitPrice : 0,
             reference_price: this.currentPrice,
             source: 'manual'
           })
+          if (!isCurrentClose()) return
           if (this.apiSuccess(res)) {
-            this.$message.success(this.$t('quickTrade.positionClosed'))
+            this.$message.success(this.$t('brokerAccounts.orderPlaced'))
             await this.loadBalance()
             await this.loadHistory()
             await this.loadPositionWithRetry()
@@ -2992,7 +3012,7 @@ export default {
           credential_id: this.selectedCredentialId,
           symbol: this.currentSymbol,
           market_type: this.effectiveMarketType,
-          size: this.isSwapMode ? Math.max(0, Number(pos.size || pos.qty || 0)) : 0,
+          size: 0,
           close_scope: this.floatingConsole ? 'full' : (this.isSwapMode ? this.closeScope : 'full'),
           order_type: exitType,
           price: exitPrice,
@@ -3002,6 +3022,7 @@ export default {
         appendStrictProductIdentity(payload, this)
         if (this.isCryptoMarket) payload.resolve_product = true
         const res = await closeQuickTradePosition(payload)
+        if (!isCurrentClose()) return
         if (res.code === 1) {
           let closeData = res.data || {}
           let totalFilled = Math.max(0, Number(closeData.filled) || 0)
@@ -3010,6 +3031,7 @@ export default {
             for (let attempt = 0; attempt < 2 && closeData.close_complete === false && retrySize > 0; attempt += 1) {
               try {
                 const retryResponse = await closeQuickTradePosition({ ...payload, size: retrySize })
+                if (!isCurrentClose()) return
                 if (retryResponse.code === 1) {
                   const retryData = retryResponse.data || {}
                   totalFilled += Math.max(0, Number(retryData.filled) || 0)
@@ -3024,6 +3046,7 @@ export default {
               }
             }
           }
+          if (!isCurrentClose()) return
           const verifiedIncomplete = closeData.close_complete === false
           if (verifiedIncomplete) {
             this.tradeFeedback = { type: 'warning', text: this.$t('quickTrade.workflow.exitIncomplete', { size: Number(closeData.remaining_size || retrySize).toFixed(8).replace(/\.?0+$/, '') }) }
@@ -3049,6 +3072,7 @@ export default {
           this.tradeFeedback = { type: 'error', text: hint || translateApiMessage(this, res.msg) || this.$t('quickTrade.orderFailed') }
         }
       } catch (e) {
+        if (!isCurrentClose()) return
         const rd = (e && e.response && e.response.data) || {}
         const hint = translateApiMessage(this, rd.error_hint)
         this.tradeFeedback = { type: 'error', text: hint || translateApiMessage(this, rd.msg) || translateApiMessage(this, e.message) || this.$t('quickTrade.orderFailed') }
@@ -3057,10 +3081,12 @@ export default {
       }
     },
     applyConfirmedClose (data, side) {
-      if (!data || data.status !== 'filled' || !(Number(data.filled) > 0)) return
+      if (!data) return
+      const verifiedRemaining = data.remaining_size != null && Number.isFinite(Number(data.remaining_size)) && Number(data.remaining_size) >= 0
+      if (!verifiedRemaining && (data.status !== 'filled' || !(Number(data.filled) > 0))) return
       this.positionRequestId = (this.positionRequestId || 0) + 1
       this.currentPositions = this.currentPositions.map(pos => pos.side === side
-        ? { ...pos, size: Math.max(0, Number(pos.size) - Number(data.filled)) }
+        ? { ...pos, size: verifiedRemaining ? Number(data.remaining_size) : Math.max(0, Number(pos.size) - Number(data.filled)) }
         : pos).filter(pos => pos.size > 1e-12)
     },
     refreshAfterTrade () {
@@ -3282,7 +3308,6 @@ export default {
     }
   },
   beforeDestroy () {
-    if (this.quickTradeWarmupTimer) clearTimeout(this.quickTradeWarmupTimer)
     this.stopPolling()
     this.$emit('position-overlay-change', { symbol: this.currentSymbol, marketType: this.effectiveMarketType, positions: [] })
   }
