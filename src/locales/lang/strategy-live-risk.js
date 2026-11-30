@@ -1066,6 +1066,23 @@ Object.entries(rebalanceReplayLocales).forEach(([localeKey, message]) => {
   healthReasonTargets[localeKey]['strategyV2.rebalanceReplaySkipped'] = message
 })
 
+const brokerSubmittedLocales = {
+  "en-US": "Order submitted for {symbol}; awaiting execution confirmation. Status: {status}.",
+  "zh-CN": "{symbol} 订单已提交，等待成交确认。状态：{status}。",
+  "zh-TW": "{symbol} 訂單已提交，等待成交確認。狀態：{status}。",
+  "ja-JP": "{symbol} の注文を送信しました。約定確認を待っています。状態: {status}。",
+  "ko-KR": "{symbol} 주문을 제출했으며 체결 확인을 기다리고 있습니다. 상태: {status}.",
+  "de-DE": "Auftrag für {symbol} übermittelt; Ausführungsbestätigung ausstehend. Status: {status}.",
+  "fr-FR": "Ordre transmis pour {symbol} ; en attente de confirmation d’exécution. Statut : {status}.",
+  "ru-RU": "Ордер для {symbol} отправлен; ожидается подтверждение исполнения. Статус: {status}.",
+  "vi-VN": "Đã gửi lệnh cho {symbol}; đang chờ xác nhận khớp lệnh. Trạng thái: {status}.",
+  "th-TH": "ส่งคำสั่งสำหรับ {symbol} แล้ว กำลังรอการยืนยันการจับคู่ สถานะ: {status}",
+  "ar-SA": "تم إرسال أمر {symbol}؛ بانتظار تأكيد التنفيذ. الحالة: {status}."
+}
+Object.entries(brokerSubmittedLocales).forEach(([localeKey, message]) => {
+  healthReasonTargets[localeKey]['trading-assistant.logs.message.brokerOrderSubmitted'] = message
+})
+
 export default {
   'en-US': locale,
   'zh-CN': zhCN,

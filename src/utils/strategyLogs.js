@@ -25,7 +25,7 @@ const EXCHANGE_ERROR_RULES = Object.freeze([
   ['invalid_symbol', /(?:(?:code|retcode|scode|error(?:\s+code)?)['" :=-]*(?:-1121|10029|25100|200)\b|invalid symbol|bad_symbol|contract_not_found|trading pair .*does not exist|no security definition)/i],
   ['price_band', /(?:(?:code|retcode|scode|error(?:\s+code)?)['" :=-]*(?:-4016|-4024|51137|51138|110003|110120|110121|25205|25206|30208|30209)\b|price_too_deviated|price .*deviat|price .*allowable range|outside (?:the )?price band|percent_price)/i],
   ['insufficient_funds', /(?:(?:code|retcode|scode|error(?:\s+code)?)['" :=-]*(?:-2018|-2019|110004|110006|110007|110012|110044|110045|51008|25202|25203|40310000)\b|insufficient_available|insufficient (?:balance|margin|buying power)|not enough balance|margin .*while available|balance_not_enough)/i],
-  ['order_size', /(?:(?:code|retcode|scode|error(?:\s+code)?)['" :=-]*(?:-1111|-4003|-4004|-4005|110017|110094|25207|25208)\b|bad precision|step size|min_?notional|minqty|minsize|invalid (?:qty|quantity|size|amount)|too many decimals)/i],
+  ['order_size', /(?:(?:code|retcode|scode|error(?:\s+code)?)['" :=-]*(?:-1111|-4003|-4004|-4005|110017|110094|25207|25208)\b|belowBoardLot|wholeBoardLot|bad precision|step size|min_?notional|minqty|minsize|invalid (?:qty|quantity|size|amount)|too many decimals)/i],
   ['account_configuration', /(?:(?:code|retcode|scode|error(?:\s+code)?)['" :=-]*(?:51010|10008|110015|110024|110026|110028|110029|110036|110038|110073|25009|25010)\b|position mode|margin mode|account mode|hedge mode|one-way mode|leverage too (?:high|low))/i],
   ['position_conflict', /(?:(?:code|retcode|scode|error(?:\s+code)?)['" :=-]*(?:-2022|-2024|110005|110008|110010|110034)\b|reduce.?only .*reject|position (?:not sufficient|not found|does not exist)|position_empty|position side does not match)/i],
   ['risk_limit', /(?:(?:code|retcode|scode|error(?:\s+code)?)['" :=-]*(?:-2023|-2027|-2028|110011|110013|110039|110040|110046|110089|110090)\b|risk_limit_exceeded|liquidate_immediately|in liquidation|forced liquidation|maximum risk limit)/i],
@@ -35,10 +35,10 @@ const EXCHANGE_ERROR_RULES = Object.freeze([
 
 const legacyExchangeError = text => {
   const lower = text.toLowerCase()
-  const isWrapped = /^(?:exchange order failed|unexpected order error|auto-stopped|leverage or margin-mode setup failed|exchange client creation failed|ibkr order|alpaca order)/i.test(text)
+  const isWrapped = /^(?:exchange order failed|unexpected order error|auto-stopped|leverage or margin-mode setup failed|exchange client creation failed|(?:ibkr|alpaca|tiger|webull|forthright) order (?:failed|exception|rejected)\b)/i.test(text)
   if (!isWrapped) return null
   const rule = EXCHANGE_ERROR_RULES.find(([, pattern]) => pattern.test(text))
-  const exchange = ['binance', 'okx', 'gate', 'bybit', 'bitget', 'htx', 'alpaca', 'ibkr'].find(value => lower.includes(value)) || 'exchange'
+  const exchange = ['binance', 'okx', 'gate', 'bybit', 'bitget', 'htx', 'alpaca', 'ibkr', 'tiger', 'webull', 'forthright'].find(value => lower.includes(value)) || 'exchange'
   const context = text.match(/^[^(]+\(([^)]+)\)/)?.[1] || text.match(/^Leverage or margin-mode setup failed for\s+([^:]+)/i)?.[1] || ''
   return {
     category: rule?.[0] || 'exchange_rejected',
@@ -53,6 +53,13 @@ export const translateStrategyRuntimeMessage = (message, translate, exchangeErro
   const localize = (key, params = {}) => {
     const value = String(translate(key, params) || '')
     return value && value !== key ? value : ''
+  }
+
+  const submitted = text.match(/^(?:alpaca|ibkr|tiger|webull|forthright) order submitted: (\w+) (\S+) status=([^,]+), awaiting fill$/i)
+  if (submitted) {
+    return localize('trading-assistant.logs.message.brokerOrderSubmitted', {
+      symbol: submitted[2], status: submitted[3]
+    }) || text
   }
 
   const exchangeFailure = exchangeError?.category ? exchangeError : legacyExchangeError(text)
