@@ -2898,11 +2898,11 @@ export default {
     formatQuantityInput (value) { return this.isStockMarket ? compactQuantity(value) : value },
     friendlyOrderErrorMessage (payload, fallback = '') {
       if (payload && payload.broker_details) return forthrightErrorMessage(payload, this.$t.bind(this))
-      for (const value of [payload && payload.error_hint, fallback, payload && payload.msg, payload && payload.message, payload && payload.detail]) {
+      for (const value of [payload && payload.error_hint, payload && payload.error, fallback, payload && payload.msg, payload && payload.message, payload && payload.detail]) {
         const localized = translateApiMessage(this, value)
         if (localized && localized !== String(value || '').trim()) return localized
       }
-      const raw = [fallback, payload && payload.msg, payload && payload.message, payload && payload.detail, JSON.stringify(payload || {})].filter(Boolean).join(' ')
+      const raw = [payload && payload.error, fallback, payload && payload.msg, payload && payload.message, payload && payload.detail, JSON.stringify(payload || {})].filter(Boolean).join(' ')
       if (/quickTrade\.alpacaFractionalNotSupported|not fractionable/i.test(raw)) return this.$t('quickTrade.alpacaFractionalNotSupported')
       if (/quickTrade\.alpacaAssetNotTradable|asset.+not tradable/i.test(raw)) return this.$t('quickTrade.alpacaAssetNotTradable')
       if (this.isStockMarket && /40310000|insufficient buying power/i.test(raw)) {
@@ -2921,7 +2921,7 @@ export default {
         }
         return this.$t('quickTrade.alpacaBuyingPowerRejected')
       }
-      return fallback || (payload && (payload.msg || payload.message || payload.detail)) || this.$t('quickTrade.orderFailed')
+      return (payload && payload.error) || fallback || (payload && (payload.msg || payload.message || payload.detail)) || this.$t('quickTrade.orderFailed')
     },
     binanceTradFiAgreementError (payload, fallback = '') {
       const raw = [fallback, payload && payload.msg, payload && payload.message, payload && payload.detail, JSON.stringify(payload || {})].filter(Boolean).join(' ')
@@ -3074,6 +3074,10 @@ export default {
       } catch (e) {
         if (!isCurrentClose()) return
         const rd = (e && e.response && e.response.data) || {}
+        if (this.isStockMarket) {
+          this.tradeFeedback = { type: 'error', text: this.friendlyOrderErrorMessage(rd, e.message || '') }
+          return
+        }
         const hint = translateApiMessage(this, rd.error_hint)
         this.tradeFeedback = { type: 'error', text: hint || translateApiMessage(this, rd.msg) || translateApiMessage(this, e.message) || this.$t('quickTrade.orderFailed') }
       } finally {

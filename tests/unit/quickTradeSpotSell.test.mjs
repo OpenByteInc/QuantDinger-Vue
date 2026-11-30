@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
-import { stockQuantityPrecision } from '../../src/utils/forthright.js'
+import { stockQuantityPrecision, forthrightErrorMessage } from '../../src/utils/forthright.js'
 import { quantityFromAmount } from '../../src/utils/orderQuantity.mjs'
 import { stockSymbolsMatch } from '../../src/utils/stockSymbol.mjs'
 
@@ -322,7 +322,7 @@ test('base-currency funds are not treated as quote-currency budget', () => {
 
 function options (file, mocks = {}) {
   let script = fs.readFileSync(new URL('../../src/' + file, import.meta.url), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1]
-  const scope = { protectionCapabilities, trailingPayload, stockQuantityPrecision, quantityFromAmount, stockSymbolsMatch, ...mocks, console, setTimeout, clearTimeout }
+  const scope = { protectionCapabilities, trailingPayload, stockQuantityPrecision, forthrightErrorMessage, quantityFromAmount, stockSymbolsMatch, ...mocks, console, setTimeout, clearTimeout }
   script = script.replace(/^import\s+([\s\S]*?)\s+from\s+['"][^'"]+['"]\s*$/gm, (_, names) => {
     for (const item of names.replace(/[{}]/g, '').split(',')) {
       const name = item.trim().split(/\s+as\s+/).pop()
@@ -366,6 +366,34 @@ test('stock close fails closed when the position refresh fails or the account ch
       } }
     await panel.methods.handleClosePosition.call(state, state.currentPositions[0])
     assert.equal(calls, 0)
+  }
+})
+
+test('fractional stock close preserves fresh quantity and displays broker rejection details', async () => {
+  const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
+  for (const body of [
+    { error: 'brokerAccounts.invalidOrder' },
+    { error: 'brokerAccounts.orderFailed', broker_details: { code: '10022', message: 'Selling restricted' } }
+  ]) {
+    const calls = []
+    const state = {
+      isStockMarket: true, selectedCredentialId: 7, currentSymbol: 'INTC', priceMarketParam: 'USStock', currentPrice: 59.1,
+      normalizeBrokerSymbol: value => value,
+      friendlyOrderErrorMessage: panel.methods.friendlyOrderErrorMessage,
+      $te: key => key.startsWith('brokerAccounts.'),
+      $t: (key, params) => params ? `${params.code}: ${params.message}` : `translated:${key}`,
+      loadPosition: async () => { state.currentPositions = [{ side: 'long', size: .0706, salable_qty: .0706 }] },
+      selectedStockBrokerClient: { placeOrder: async payload => {
+        calls.push(payload)
+        throw Object.assign(new Error('Request failed with status code 502'), { response: { data: body } })
+      } }
+    }
+    await panel.methods.handleClosePosition.call(state, { side: 'long', size: 10.0706 })
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].quantity, .0706)
+    assert.ok(state.tradeFeedback.text.includes(`translated:${body.error}`))
+    if (body.broker_details) assert.ok(state.tradeFeedback.text.includes('10022: Selling restricted'))
+    assert.equal(state.closingPositionSide, null)
   }
 })
 
