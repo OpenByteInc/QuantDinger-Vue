@@ -459,14 +459,18 @@
                             :disabled-date="disabledUniverseHistoryDate"
                           />
                         </label>
-                        <a-button type="primary" :loading="universeSyncing" @click="handleUniverseSync">
+                        <a-button type="primary" :loading="universeSyncing" :disabled="!visibleSelectedUniverseCodes.length" @click="handleUniverseSync">
                           <a-icon type="sync" />
                           {{ universeSyncing ? $t('settings.universeSync.syncing') : $t('settings.universeSync.sync') }}
                         </a-button>
                       </div>
                     </div>
+                    <a-tabs v-model="universeMarket" class="universe-market-tabs">
+                      <a-tab-pane v-for="market in universeMarketTabs" :key="market" :tab="`${market === 'all' ? $t('universeManager.allMarkets') : $t(`universeManager.market.${market}`)} (${universeRowsForMarket(market).length})`" />
+                    </a-tabs>
                     <a-spin :spinning="universeLoading">
-                      <a-checkbox-group v-model="selectedUniverseCodes" class="universe-sync-list">
+                      <a-empty v-if="!visibleUniverseRows.length" :description="$t('common.noData')" />
+                      <div v-else class="catalog-table-wrap">
                         <table class="catalog-table universe-table">
                           <thead><tr>
                             <th class="universe-selection-column"><span class="sync-visually-hidden">{{ $t('settings.universeSync.sync') }}</span></th>
@@ -478,17 +482,18 @@
                             <th>{{ $t('common.actions') }}</th>
                           </tr></thead>
                           <tbody>
-                            <tr v-for="item in systemUniverseRows" :key="item.id" :class="{ 'is-hidden': item.status === 'hidden' }">
+                            <tr v-for="item in visibleUniverseRows" :key="item.id" :class="{ 'is-hidden': item.status === 'hidden' }">
                               <td>
                                 <a-checkbox
                                   v-if="syncableUniverseCodes.includes(item.code)"
-                                  :value="item.code"
+                                  :checked="selectedUniverseCodes.includes(item.code)"
                                   :aria-label="universeAdminLabel(item)"
                                   :disabled="item.status === 'hidden'"
+                                  @change="toggleUniverseSelection(item.code, $event.target.checked)"
                                 />
                                 <span v-else class="universe-checkbox-spacer" />
                               </td>
-                              <td><div class="universe-sync-name"><strong :title="universeAdminLabel(item)">{{ universeAdminLabel(item) }}</strong><span>{{ item.market }}</span></div></td>
+                              <td><div class="universe-sync-name"><strong :title="universeAdminLabel(item)">{{ universeAdminLabel(item) }}</strong><span>{{ $t(`universeManager.market.${item.market}`) }}</span></div></td>
                               <td>{{ Number(item.member_count || 0).toLocaleString() }}</td>
                               <td><span class="sync-cell-ellipsis" :title="item.source_version || universeSnapshotDate(item)">{{ item.source_version || universeSnapshotDate(item) }}</span></td>
                               <td><span class="sync-cell-ellipsis" :title="universeHistoryLabel(item)">{{ universeHistoryLabel(item) }}</span></td>
@@ -524,7 +529,7 @@
                             </tr>
                           </tbody>
                         </table>
-                      </a-checkbox-group>
+                      </div>
                     </a-spin>
                   </section>
                 </a-tab-pane>
@@ -1206,6 +1211,7 @@ export default {
       universeSyncing: false,
       universeOverview: null,
       selectedUniverseCodes: [],
+      universeMarket: 'all',
       universeHistoryFrom: moment().subtract(3, 'years').startOf('year'),
       systemUniverseEditorVisible: false,
       systemUniverseSaving: false,
@@ -1438,6 +1444,16 @@ export default {
     },
     systemUniverseRows () {
       return (this.universeOverview && this.universeOverview.universes) || []
+    },
+    universeMarketTabs () {
+      return ['all', ...new Set([...this.systemUniverseMarkets, ...this.systemUniverseRows.map(item => item.market)])]
+    },
+    visibleUniverseRows () {
+      return this.universeRowsForMarket(this.universeMarket)
+    },
+    visibleSelectedUniverseCodes () {
+      const codes = new Set(this.visibleUniverseRows.filter(item => item.status !== 'hidden').map(item => item.code))
+      return this.selectedUniverseCodes.filter(code => codes.has(code) && this.syncableUniverseCodes.includes(code))
     },
     syncableUniverseCodes () {
       return (this.universeOverview && this.universeOverview.syncable_codes) || []
@@ -1794,6 +1810,13 @@ export default {
       const translated = key ? this.$t(key) : ''
       return translated && translated !== key ? translated : (item.name || item.code)
     },
+    universeRowsForMarket (market) {
+      return this.systemUniverseRows.filter(item => market === 'all' || item.market === market)
+    },
+    toggleUniverseSelection (code, checked) {
+      this.selectedUniverseCodes = this.selectedUniverseCodes.filter(selected => selected !== code)
+      if (checked) this.selectedUniverseCodes.push(code)
+    },
     universeSnapshotDate (item) {
       return (item.metadata && item.metadata.snapshot_as_of) || (item.updated_at ? String(item.updated_at).slice(0, 10) : '-')
     },
@@ -1861,6 +1884,7 @@ export default {
     },
     openSystemUniverseCreate () {
       this.resetSystemUniverseEditor()
+      if (this.systemUniverseMarkets.includes(this.universeMarket)) this.systemUniverseForm.market = this.universeMarket
       this.systemUniverseEditorVisible = true
     },
     async openSystemUniverseEdit (item) {
@@ -1961,7 +1985,7 @@ export default {
       }
     },
     async handleUniverseSync () {
-      if (!this.selectedUniverseCodes.length) {
+      if (!this.visibleSelectedUniverseCodes.length) {
         this.$message.warning(this.$t('settings.universeSync.selectionRequired'))
         return
       }
@@ -1969,7 +1993,7 @@ export default {
       try {
         const historyFrom = this.universeHistoryFrom && this.universeHistoryFrom.format('YYYY-MM-DD')
         const res = await syncSystemUniverses({
-          codes: this.selectedUniverseCodes,
+          codes: this.visibleSelectedUniverseCodes,
           history_from: historyFrom
         })
         if (res.code === 1) {

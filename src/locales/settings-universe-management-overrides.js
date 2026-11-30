@@ -87,4 +87,40 @@ const messages = Object.fromEntries(locales.map(locale => [locale, en]))
 messages['zh-CN'] = zhCN
 messages['zh-TW'] = zhCN
 
+const sectorNames = {
+  'en-US': ['Hang Seng Finance', 'Hang Seng Utilities', 'Hang Seng Properties', 'Hang Seng Commerce & Industry'],
+  'zh-CN': ['恒生金融', '恒生公用事业', '恒生地产', '恒生工商业'],
+  'zh-TW': ['恒生金融', '恒生公用事業', '恒生地產', '恒生工商業'],
+  'ja-JP': ['ハンセン金融', 'ハンセン公益事業', 'ハンセン不動産', 'ハンセン商工業'],
+  'ko-KR': ['항셍 금융', '항셍 공익사업', '항셍 부동산', '항셍 상공업'],
+  'de-DE': ['Hang Seng Finanzen', 'Hang Seng Versorger', 'Hang Seng Immobilien', 'Hang Seng Handel und Industrie'],
+  'fr-FR': ['Hang Seng Secteur financier', 'Hang Seng Services publics', 'Hang Seng Immobilier', 'Hang Seng Commerce et industrie'],
+  'ar-SA': ['هانغ سنغ للقطاع المالي', 'هانغ سنغ للمرافق', 'هانغ سنغ للعقارات', 'هانغ سنغ للتجارة والصناعة'],
+  'ru-RU': ['Hang Seng: финансы', 'Hang Seng: коммунальные услуги', 'Hang Seng: недвижимость', 'Hang Seng: торговля и промышленность'],
+  'th-TH': ['ฮั่งเส็งการเงิน', 'ฮั่งเส็งสาธารณูปโภค', 'ฮั่งเส็งอสังหาริมทรัพย์', 'ฮั่งเส็งพาณิชย์และอุตสาหกรรม'],
+  'vi-VN': ['Hang Seng Tài chính', 'Hang Seng Tiện ích', 'Hang Seng Bất động sản', 'Hang Seng Thương mại và công nghiệp']
+}
+const sectorKeys = ['hkHsiFinance', 'hkHsiUtilities', 'hkHsiProperties', 'hkHsiCommerceIndustry']
+const cryptoNames = {
+  'en-US': ['Bitcoin & Ethereum', 'Crypto Market Cap Selection 20', 'Crypto Market Cap Selection 50', 'Crypto Top 100 — Volume Selection 30'],
+  'zh-CN': ['BTC / ETH 核心池', '加密货币市值精选20', '加密货币市值精选50', '市值前100 · 成交额精选30'],
+  'zh-TW': ['BTC / ETH 核心池', '加密貨幣市值精選20', '加密貨幣市值精選50', '市值前100 · 成交額精選30'],
+  'ja-JP': ['ビットコイン・イーサリアム', '暗号資産 時価総額上位20選', '暗号資産 時価総額上位50選', '時価総額トップ100の取引高上位30選'],
+  'ko-KR': ['비트코인·이더리움', '암호화폐 시가총액 상위 20선', '암호화폐 시가총액 상위 50선', '시가총액 상위 100종 중 거래대금 30선'],
+  'de-DE': ['Bitcoin und Ethereum', 'Krypto: 20 nach Marktkapitalisierung', 'Krypto: 50 nach Marktkapitalisierung', 'Krypto-Top-100: 30 nach Handelsvolumen'],
+  'fr-FR': ['Bitcoin et Ethereum', 'Crypto : sélection de 20 par capitalisation', 'Crypto : sélection de 50 par capitalisation', 'Top 100 crypto : sélection de 30 par volume'],
+  'ar-SA': ['بيتكوين وإيثريوم', 'اختيار 20 عملة حسب القيمة السوقية', 'اختيار 50 عملة حسب القيمة السوقية', 'أعلى 30 حسب حجم التداول من أكبر 100 عملة'],
+  'ru-RU': ['Биткоин и Эфириум', 'Криптовалюты: 20 по капитализации', 'Криптовалюты: 50 по капитализации', 'Топ-100: 30 по объёму торгов'],
+  'th-TH': ['บิตคอยน์และอีเธอเรียม', 'คริปโตคัดเลือก 20 ตามมูลค่าตลาด', 'คริปโตคัดเลือก 50 ตามมูลค่าตลาด', 'คัดเลือก 30 ตามปริมาณซื้อขายจาก 100 อันดับมูลค่าตลาด'],
+  'vi-VN': ['Bitcoin và Ethereum', 'Tiền mã hóa: 20 theo vốn hóa', 'Tiền mã hóa: 50 theo vốn hóa', 'Top 100 vốn hóa: 30 theo khối lượng giao dịch']
+}
+const cryptoKeys = ['cryptoBtcEth', 'cryptoMarketCap20', 'cryptoMarketCap50', 'cryptoTop100Volume30']
+for (const [locale, names] of Object.entries(sectorNames)) {
+  messages[locale] = {
+    ...messages[locale],
+    ...Object.fromEntries(sectorKeys.map((key, index) => [`universe.catalog.${key}`, names[index]])),
+    ...Object.fromEntries(cryptoKeys.map((key, index) => [`universe.catalog.${key}`, cryptoNames[locale][index]]))
+  }
+}
+
 export default messages
