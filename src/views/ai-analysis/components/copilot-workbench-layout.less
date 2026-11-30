@@ -279,7 +279,6 @@
   .professional-report-button,
   .composer-actions ::v-deep .ant-btn,
   .add-watch ::v-deep .ant-btn { font-size: 13px; font-weight: 500; }
-  .professional-report-button,
   .composer-actions ::v-deep .ant-btn:not(.ant-btn-primary),
   .add-watch ::v-deep .ant-btn {
     color: var(--qd-text-muted);
@@ -287,7 +286,6 @@
     border-color: var(--qd-border);
     box-shadow: none;
   }
-  .professional-report-button:not(:disabled):hover,
   .composer-actions ::v-deep .ant-btn:not(.ant-btn-primary):not(:disabled):hover,
   .add-watch ::v-deep .ant-btn:hover { color: var(--qd-accent); border-color: var(--qd-accent); }
   .add-watch ::v-deep .ant-btn {
@@ -301,6 +299,17 @@
     background: color-mix(in srgb, var(--qd-accent) 88%, #fff);
     border-color: var(--qd-accent);
     color: #fff;
+  }
+  .professional-report-button.ant-btn-primary {
+    color: #fff;
+    background: var(--qd-accent);
+    border-color: var(--qd-accent);
+    box-shadow: none;
+  }
+  .professional-report-button.ant-btn-primary:not(:disabled):hover,
+  .professional-report-button.ant-btn-primary:not(:disabled):focus {
+    background: color-mix(in srgb, var(--qd-accent) 88%, #fff);
+    border-color: var(--qd-accent);
   }
   .professional-report-button:disabled { opacity: 0.5; }
   .composer textarea { font-family: inherit; font-size: 14px; line-height: 1.6; }

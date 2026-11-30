@@ -114,7 +114,7 @@ test('indicator assistant floats independently without reserving editor height',
   assert.match(viewSource, /v-show="!aiPanelExpanded"[\s\S]*?ref="indicatorAiLauncher"/)
   assert.match(viewSource, /aiPanelExpanded: false/)
   assert.match(viewSource, /@keydown\.esc\.stop="closeIndicatorAiPanel"/)
-  assert.match(viewSource, /\.indicator-ide \.indicator-ai-floating\s*\{[\s\S]*?position: fixed;/)
+  assert.match(viewSource, /\.indicator-ide \.indicator-ai-floating\s*\{[\s\S]*?position: absolute;/)
 })
 
 test('indicator assistant opening focuses input and closing retains conversation and draft', () => {

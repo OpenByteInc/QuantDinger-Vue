@@ -622,193 +622,193 @@
             </div>
           </div>
         </div>
-      </div>
 
-    </div>
-
-    <button
-      v-if="codeDrawerVisible && !selectedIndicatorCodeHidden"
-      v-show="!aiPanelExpanded"
-      ref="indicatorAiLauncher"
-      class="indicator-ai-launcher"
-      type="button"
-      aria-haspopup="dialog"
-      aria-controls="indicator-ai-dialog"
-      :aria-busy="aiGenerating ? 'true' : 'false'"
-      :aria-expanded="aiPanelExpanded ? 'true' : 'false'"
-      @click="openIndicatorAiPanel"
-    >
-      <a-icon v-if="aiGenerating" type="loading" spin />
-      <QuantCatIcon v-else />
-      <span>{{ $t('indicatorIde.aiCollaborate') }}</span>
-    </button>
-
-    <div
-      v-show="codeDrawerVisible && !selectedIndicatorCodeHidden && aiPanelExpanded"
-      id="indicator-ai-dialog"
-      ref="indicatorAiDialog"
-      role="dialog"
-      tabindex="-1"
-      :aria-label="$t('indicatorIde.aiCollaborate')"
-      class="ai-workspace-section indicator-ai-floating"
-      @keydown.esc.stop="closeIndicatorAiPanel"
-    >
-
-      <div
-        v-if="aiPanelExpanded && aiDebugSummary"
-        class="ai-debug-card"
-        :class="`ai-debug-card--${aiDebugState()}`"
-      >
-        <div class="ai-debug-card__header">
-          <div class="ai-debug-card__badge">
-            <a-icon :type="aiDebugStateIcon()" />
-          </div>
-          <div class="ai-debug-card__headline">
-            <span class="ai-debug-card__tag">{{ $t('indicatorIde.aiQaTag') || 'AI QA' }}</span>
-            <span class="ai-debug-card__title">{{ aiDebugSummary.title }}</span>
-          </div>
-          <a-icon type="close" class="ai-debug-card__dismiss" @click="aiDebugSummary = null" />
-        </div>
-        <div class="ai-debug-card__chips">
-          <span :class="['ai-debug-chip', `ai-debug-chip--${aiDebugState()}`]">{{ aiDebugStateLabel() }}</span>
-          <span v-if="aiDebugSummary.fixed_messages.length" class="ai-debug-chip ai-debug-chip--success">
-            <a-icon type="check" style="font-size: 10px;" /> {{ aiDebugSummary.fixed_messages.length }} {{ $t('indicatorIde.fixed') || 'fixed' }}
-          </span>
-          <span v-if="aiDebugSummary.remaining_messages.length" class="ai-debug-chip ai-debug-chip--warning">
-            <a-icon type="eye" style="font-size: 10px;" /> {{ aiDebugSummary.remaining_messages.length }} {{ $t('indicatorIde.toWatch') || 'to review' }}
-          </span>
-        </div>
-        <div v-if="aiDebugSummary.returned_text" class="ai-debug-card__body">
-          {{ aiDebugSummary.returned_text }}
-        </div>
-        <div v-if="aiDebugSummary.fixed_messages.length" class="ai-debug-card__group ai-debug-card__group--fixed">
-          <div class="ai-debug-card__group-label"><a-icon type="check-circle" /> {{ $t('indicatorIde.autoFixed') || 'Auto fixed' }}</div>
-          <div v-for="(msg, idx) in aiDebugSummary.fixed_messages" :key="`fixed-${idx}`" class="ai-debug-card__item">
-            <span class="ai-debug-card__bullet ai-debug-card__bullet--green"></span>{{ msg }}
-          </div>
-        </div>
-        <div v-if="aiDebugSummary.remaining_messages.length" class="ai-debug-card__group ai-debug-card__group--remaining">
-          <div class="ai-debug-card__group-label"><a-icon type="warning" /> {{ $t('indicatorIde.needAttention') || 'Needs attention' }}</div>
-          <div v-for="(msg, idx) in aiDebugSummary.remaining_messages" :key="`remaining-${idx}`" class="ai-debug-card__item">
-            <span class="ai-debug-card__bullet ai-debug-card__bullet--orange"></span>{{ msg }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Indicator-bound AI collaboration workspace -->
-      <div ref="aiGeneratorPanel" class="ai-gen-panel">
-        <div class="ai-gen-header">
-          <a-icon type="code" />
-          <span>{{ $t('indicatorIde.aiCollaborate') }}</span>
-          <span v-if="selectedIndicatorId && !selectedIndicatorCodeHidden" class="ai-memory-badge">
-            <a-icon type="link" /> {{ $t('indicatorIde.aiMemoryActive') }}
-          </span>
-          <a-button
-            v-if="aiMessages.length || aiCandidate"
-            type="link"
-            size="small"
-            class="ai-clear-button"
-            :disabled="aiGenerating"
-            @click.stop="clearAiWorkspace"
-          >{{ $t('indicatorIde.aiClearConversation') }}</a-button>
-          <a-button
-            size="small"
-            class="indicator-ai-close"
-            :title="$t('common.close')"
-            :aria-label="$t('common.close')"
-            @click="closeIndicatorAiPanel"
-          ><a-icon type="close" /></a-button>
-        </div>
-        <div
-          v-show="aiPanelExpanded"
-          class="ai-gen-body"
-          :class="{ 'is-empty': !aiWorkspaceLoading && !aiMessages.length }"
+        <button
+          v-if="codeDrawerVisible && !selectedIndicatorCodeHidden"
+          v-show="!aiPanelExpanded"
+          ref="indicatorAiLauncher"
+          class="indicator-ai-launcher"
+          type="button"
+          aria-haspopup="dialog"
+          aria-controls="indicator-ai-dialog"
+          :aria-busy="aiGenerating ? 'true' : 'false'"
+          :aria-expanded="aiPanelExpanded ? 'true' : 'false'"
+          @click="openIndicatorAiPanel"
         >
-          <div v-if="!selectedIndicatorId || selectedIndicatorCodeHidden" class="ai-workspace-blocked">
-            <a-icon :type="selectedIndicatorCodeHidden ? 'lock' : 'save'" />
-            <span>{{ selectedIndicatorCodeHidden ? $t('indicatorIde.aiHiddenSourceUnavailable') : $t('indicatorIde.aiNoSavedIndicator') }}</span>
-          </div>
-          <template v-else>
-            <div ref="aiConversation" class="ai-conversation">
-              <div v-if="aiWorkspaceLoading" class="ai-workspace-loading"><a-icon type="loading" spin /></div>
-              <div v-else-if="!aiMessages.length" class="ai-conversation-empty">
-                <div class="ai-conversation-empty__intro">
-                  <a-icon type="code" />
-                  <div class="ai-conversation-empty__copy">
-                    <strong>{{ $t('indicatorIde.aiConversationEmptyTitle') }}</strong>
-                  </div>
-                </div>
-                <div class="ai-quick-prompts">
-                  <button v-for="item in aiQuickPrompts" :key="item.label" type="button" @click="useAiQuickPrompt(item)">
-                    <span>{{ item.label }}</span>
-                  </button>
-                </div>
-              </div>
-              <div
-                v-for="messageItem in aiMessages"
-                :key="messageItem.localId || messageItem.id"
-                :class="[
-                  'ai-message',
-                  `ai-message--${messageItem.role || 'assistant'}`,
-                  { 'ai-message--has-candidate': isActiveAiCandidateMessage(messageItem) }
-                ]"
-              >
-                <div class="ai-message__role">
-                  {{ messageItem.role === 'user' ? $t('indicatorIde.aiYou') : 'AI' }}
-                  <span v-if="messageItem.role !== 'user' && messageItem.message_type === 'discussion'" class="ai-message__badge">{{ $t('indicatorIde.aiDiscussionBadge') }}</span>
-                  <span v-else-if="messageItem.role !== 'user' && messageItem.message_type === 'candidate'" class="ai-message__badge ai-message__badge--candidate">{{ $t('indicatorIde.aiCandidateBadge') }}</span>
-                </div>
-                <div class="ai-message__content" v-html="renderAiMessage(messageItem)" />
-                <div
-                  v-if="isActiveAiCandidateMessage(messageItem)"
-                  class="ai-message-candidate"
-                  :class="{ 'ai-message-candidate--warning': !aiCandidateValidationPassed }"
-                >
-                  <div class="ai-message-candidate__status">
-                    <a-icon :type="aiCandidateValidationPassed ? 'check-circle' : 'exclamation-circle'" />
-                    <span>{{ aiCandidateValidationPassed ? $t('indicatorIde.aiCandidateValid') : $t('indicatorIde.aiCandidateNeedsReview') }}</span>
-                  </div>
-                  <div class="ai-candidate-actions">
-                    <a-button size="small" @click="previewAiCandidate"><a-icon type="eye" /> {{ $t('indicatorIde.aiPreview') }}</a-button>
-                    <a-button size="small" type="primary" :disabled="!aiCandidateValidationPassed" @click="applyAiCandidate"><a-icon type="check" /> {{ $t('indicatorIde.aiApply') }}</a-button>
-                    <a-button size="small" type="link" @click="discardAiCandidate">{{ $t('indicatorIde.aiDiscard') }}</a-button>
-                  </div>
-                </div>
-              </div>
-              <div v-if="aiGenerating" class="ai-message ai-message--assistant ai-message--thinking">
-                <div class="ai-message__role">AI</div>
-                <div class="ai-message__content"><a-icon type="loading" spin /> {{ $t('indicatorIde.aiThinking') }}</div>
-              </div>
-            </div>
+          <a-icon v-if="aiGenerating" type="loading" spin />
+          <QuantCatIcon v-else />
+          <span>{{ $t('indicatorIde.aiCollaborate') }}</span>
+        </button>
 
-            <div class="ai-composer">
-              <a-textarea
-                ref="indicatorAiPrompt"
-                v-model="aiPrompt"
-                class="ai-prompt-input"
-                :placeholder="$t('indicatorIde.aiPromptPlaceholder')"
-                :rows="3"
-                :disabled="aiGenerating"
-                @input="aiInteractionMode = 'auto'"
-                @pressEnter="handleAIGenerateEnterKey"
-              />
-              <div class="ai-composer-toolbar">
-                <span class="ai-composer-shortcut">{{ $t('indicatorIde.aiSendShortcut') }}</span>
-                <a-button
-                  type="primary"
-                  class="ai-composer-send"
-                  :title="$t('indicatorIde.aiSend')"
-                  :loading="aiGenerating"
-                  :disabled="!aiPrompt.trim()"
-                  @click="handleAIGenerate"
-                >
-                  <span v-if="!aiGenerating">{{ $t('indicatorIde.aiSend') }}</span>
-                </a-button>
+        <div
+          v-show="codeDrawerVisible && !selectedIndicatorCodeHidden && aiPanelExpanded"
+          id="indicator-ai-dialog"
+          ref="indicatorAiDialog"
+          role="dialog"
+          tabindex="-1"
+          :aria-label="$t('indicatorIde.aiCollaborate')"
+          class="ai-workspace-section indicator-ai-floating"
+          @keydown.esc.stop="closeIndicatorAiPanel"
+        >
+
+          <div
+            v-if="aiPanelExpanded && aiDebugSummary"
+            class="ai-debug-card"
+            :class="`ai-debug-card--${aiDebugState()}`"
+          >
+            <div class="ai-debug-card__header">
+              <div class="ai-debug-card__badge">
+                <a-icon :type="aiDebugStateIcon()" />
+              </div>
+              <div class="ai-debug-card__headline">
+                <span class="ai-debug-card__tag">{{ $t('indicatorIde.aiQaTag') || 'AI QA' }}</span>
+                <span class="ai-debug-card__title">{{ aiDebugSummary.title }}</span>
+              </div>
+              <a-icon type="close" class="ai-debug-card__dismiss" @click="aiDebugSummary = null" />
+            </div>
+            <div class="ai-debug-card__chips">
+              <span :class="['ai-debug-chip', `ai-debug-chip--${aiDebugState()}`]">{{ aiDebugStateLabel() }}</span>
+              <span v-if="aiDebugSummary.fixed_messages.length" class="ai-debug-chip ai-debug-chip--success">
+                <a-icon type="check" style="font-size: 10px;" /> {{ aiDebugSummary.fixed_messages.length }} {{ $t('indicatorIde.fixed') || 'fixed' }}
+              </span>
+              <span v-if="aiDebugSummary.remaining_messages.length" class="ai-debug-chip ai-debug-chip--warning">
+                <a-icon type="eye" style="font-size: 10px;" /> {{ aiDebugSummary.remaining_messages.length }} {{ $t('indicatorIde.toWatch') || 'to review' }}
+              </span>
+            </div>
+            <div v-if="aiDebugSummary.returned_text" class="ai-debug-card__body">
+              {{ aiDebugSummary.returned_text }}
+            </div>
+            <div v-if="aiDebugSummary.fixed_messages.length" class="ai-debug-card__group ai-debug-card__group--fixed">
+              <div class="ai-debug-card__group-label"><a-icon type="check-circle" /> {{ $t('indicatorIde.autoFixed') || 'Auto fixed' }}</div>
+              <div v-for="(msg, idx) in aiDebugSummary.fixed_messages" :key="`fixed-${idx}`" class="ai-debug-card__item">
+                <span class="ai-debug-card__bullet ai-debug-card__bullet--green"></span>{{ msg }}
               </div>
             </div>
-          </template>
+            <div v-if="aiDebugSummary.remaining_messages.length" class="ai-debug-card__group ai-debug-card__group--remaining">
+              <div class="ai-debug-card__group-label"><a-icon type="warning" /> {{ $t('indicatorIde.needAttention') || 'Needs attention' }}</div>
+              <div v-for="(msg, idx) in aiDebugSummary.remaining_messages" :key="`remaining-${idx}`" class="ai-debug-card__item">
+                <span class="ai-debug-card__bullet ai-debug-card__bullet--orange"></span>{{ msg }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Indicator-bound AI collaboration workspace -->
+          <div ref="aiGeneratorPanel" class="ai-gen-panel">
+            <div class="ai-gen-header">
+              <a-icon type="code" />
+              <span>{{ $t('indicatorIde.aiCollaborate') }}</span>
+              <span v-if="selectedIndicatorId && !selectedIndicatorCodeHidden" class="ai-memory-badge">
+                <a-icon type="link" /> {{ $t('indicatorIde.aiMemoryActive') }}
+              </span>
+              <a-button
+                v-if="aiMessages.length || aiCandidate"
+                type="link"
+                size="small"
+                class="ai-clear-button"
+                :disabled="aiGenerating"
+                @click.stop="clearAiWorkspace"
+              >{{ $t('indicatorIde.aiClearConversation') }}</a-button>
+              <a-button
+                size="small"
+                class="indicator-ai-close"
+                :title="$t('common.close')"
+                :aria-label="$t('common.close')"
+                @click="closeIndicatorAiPanel"
+              ><a-icon type="close" /></a-button>
+            </div>
+            <div
+              v-show="aiPanelExpanded"
+              class="ai-gen-body"
+              :class="{ 'is-empty': !aiWorkspaceLoading && !aiMessages.length }"
+            >
+              <div v-if="!selectedIndicatorId || selectedIndicatorCodeHidden" class="ai-workspace-blocked">
+                <a-icon :type="selectedIndicatorCodeHidden ? 'lock' : 'save'" />
+                <span>{{ selectedIndicatorCodeHidden ? $t('indicatorIde.aiHiddenSourceUnavailable') : $t('indicatorIde.aiNoSavedIndicator') }}</span>
+              </div>
+              <template v-else>
+                <div ref="aiConversation" class="ai-conversation">
+                  <div v-if="aiWorkspaceLoading" class="ai-workspace-loading"><a-icon type="loading" spin /></div>
+                  <div v-else-if="!aiMessages.length" class="ai-conversation-empty">
+                    <div class="ai-conversation-empty__intro">
+                      <a-icon type="code" />
+                      <div class="ai-conversation-empty__copy">
+                        <strong>{{ $t('indicatorIde.aiConversationEmptyTitle') }}</strong>
+                      </div>
+                    </div>
+                    <div class="ai-quick-prompts">
+                      <button v-for="item in aiQuickPrompts" :key="item.label" type="button" @click="useAiQuickPrompt(item)">
+                        <span>{{ item.label }}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div
+                    v-for="messageItem in aiMessages"
+                    :key="messageItem.localId || messageItem.id"
+                    :class="[
+                      'ai-message',
+                      `ai-message--${messageItem.role || 'assistant'}`,
+                      { 'ai-message--has-candidate': isActiveAiCandidateMessage(messageItem) }
+                    ]"
+                  >
+                    <div class="ai-message__role">
+                      {{ messageItem.role === 'user' ? $t('indicatorIde.aiYou') : 'AI' }}
+                      <span v-if="messageItem.role !== 'user' && messageItem.message_type === 'discussion'" class="ai-message__badge">{{ $t('indicatorIde.aiDiscussionBadge') }}</span>
+                      <span v-else-if="messageItem.role !== 'user' && messageItem.message_type === 'candidate'" class="ai-message__badge ai-message__badge--candidate">{{ $t('indicatorIde.aiCandidateBadge') }}</span>
+                    </div>
+                    <div class="ai-message__content" v-html="renderAiMessage(messageItem)" />
+                    <div
+                      v-if="isActiveAiCandidateMessage(messageItem)"
+                      class="ai-message-candidate"
+                      :class="{ 'ai-message-candidate--warning': !aiCandidateValidationPassed }"
+                    >
+                      <div class="ai-message-candidate__status">
+                        <a-icon :type="aiCandidateValidationPassed ? 'check-circle' : 'exclamation-circle'" />
+                        <span>{{ aiCandidateValidationPassed ? $t('indicatorIde.aiCandidateValid') : $t('indicatorIde.aiCandidateNeedsReview') }}</span>
+                      </div>
+                      <div class="ai-candidate-actions">
+                        <a-button size="small" @click="previewAiCandidate"><a-icon type="eye" /> {{ $t('indicatorIde.aiPreview') }}</a-button>
+                        <a-button size="small" type="primary" :disabled="!aiCandidateValidationPassed" @click="applyAiCandidate"><a-icon type="check" /> {{ $t('indicatorIde.aiApply') }}</a-button>
+                        <a-button size="small" type="link" @click="discardAiCandidate">{{ $t('indicatorIde.aiDiscard') }}</a-button>
+                      </div>
+                    </div>
+                  </div>
+                  <div v-if="aiGenerating" class="ai-message ai-message--assistant ai-message--thinking">
+                    <div class="ai-message__role">AI</div>
+                    <div class="ai-message__content"><a-icon type="loading" spin /> {{ $t('indicatorIde.aiThinking') }}</div>
+                  </div>
+                </div>
+
+                <div class="ai-composer">
+                  <a-textarea
+                    ref="indicatorAiPrompt"
+                    v-model="aiPrompt"
+                    class="ai-prompt-input"
+                    :placeholder="$t('indicatorIde.aiPromptPlaceholder')"
+                    :rows="3"
+                    :disabled="aiGenerating"
+                    @input="aiInteractionMode = 'auto'"
+                    @pressEnter="handleAIGenerateEnterKey"
+                  />
+                  <div class="ai-composer-toolbar">
+                    <span class="ai-composer-shortcut">{{ $t('indicatorIde.aiSendShortcut') }}</span>
+                    <a-button
+                      type="primary"
+                      class="ai-composer-send"
+                      :title="$t('indicatorIde.aiSend')"
+                      :loading="aiGenerating"
+                      :disabled="!aiPrompt.trim()"
+                      @click="handleAIGenerate"
+                    >
+                      <span v-if="!aiGenerating">{{ $t('indicatorIde.aiSend') }}</span>
+                    </a-button>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
         </div>
       </div>
+
     </div>
 
     <!-- Add symbol modal -->
@@ -7156,6 +7156,7 @@ body.dark .ide-signal-alert-modal-wrap {
   overflow: hidden;
 }
 .ide-right--workspace {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -8987,13 +8988,12 @@ body.dark .ide-signal-alert-modal-wrap {
 .indicator-ide .ai-gen-panel .ai-composer-send { font-weight: 500; border-radius: 6px; }
 
 .indicator-ide .indicator-ai-floating {
-  position: fixed;
-  right: 24px;
+  position: absolute;
+  left: 24px;
   bottom: 24px;
   z-index: 100;
-  width: min(460px, calc(100vw - 32px));
-  height: min(680px, calc(100vh - 112px));
-  height: min(680px, calc(100dvh - 112px));
+  width: min(460px, calc(100% - 48px));
+  height: min(680px, calc(100% - 48px));
   min-height: 0;
   border: 1px solid #e3e7ec;
   border-radius: 10px;
@@ -9011,8 +9011,8 @@ body.dark .ide-signal-alert-modal-wrap {
 }
 .indicator-ide.theme-dark .indicator-ai-floating { border-color: #2a2a2a; }
 .indicator-ide .indicator-ai-launcher {
-  position: fixed;
-  right: 24px;
+  position: absolute;
+  left: 24px;
   bottom: 24px;
   z-index: 100;
   display: inline-flex;
@@ -9049,8 +9049,8 @@ body.dark .ide-signal-alert-modal-wrap {
 }
 
 @media (max-width: 480px) {
-  .indicator-ide .indicator-ai-floating { right: 12px; bottom: 12px; width: calc(100vw - 24px); height: calc(100dvh - 88px); }
-  .indicator-ide .indicator-ai-launcher { right: 16px; bottom: 16px; }
+  .indicator-ide .indicator-ai-floating { left: 12px; bottom: 12px; width: calc(100% - 24px); height: calc(100% - 24px); }
+  .indicator-ide .indicator-ai-launcher { left: 16px; bottom: 16px; }
 }
 </style>
 

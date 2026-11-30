@@ -258,7 +258,7 @@
               <a-select
                 ref="contextSymbolSelect"
                 v-model="selectedSymbolValue"
-                option-label-prop="label"
+                option-label-prop="children"
                 show-search
                 allow-clear
                 size="large"
@@ -275,17 +275,16 @@
                   v-for="item in selectableSymbols"
                   :key="symbolOptionValue(item)"
                   :value="symbolOptionValue(item)"
-                  :label="item.symbol"
                 >
                   <div class="symbol-option">
+                    <em :class="['watch-market-tag', marketPillClass(item.market)]" :title="marketLabel(item.market)">{{ watchMarketLabel(item.market) }}</em>
                     <strong>{{ item.symbol }}</strong>
-                    <span>{{ watchlistContextLabel(item) }}</span>
-                    <em :class="['symbol-market-pill', marketPillClass(item.market)]">{{ marketLabel(item.market) }}</em>
+                    <span class="symbol-option-description">{{ watchlistContextLabel(item) }}</span>
                   </div>
                 </a-select-option>
               </a-select>
             </div>
-            <a-button class="professional-report-button" :disabled="!context.symbol || sending" @click="confirmProfessionalAnalysis">
+            <a-button type="primary" class="professional-report-button" :disabled="!context.symbol || sending" @click="confirmProfessionalAnalysis">
               <a-icon type="file-text" /> {{ text.professionalReport }}
             </a-button>
             <button type="button" class="session-memory-status" @click="openMemoryManager">
@@ -5355,6 +5354,15 @@ export default {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+.symbol-option .watch-market-tag {
+  flex: none;
+  font-style: normal;
+}
+
+.hero-symbol-picker ::v-deep .ant-select-selection-selected-value .symbol-option-description {
+  display: none;
 }
 
 .symbol-option span {
