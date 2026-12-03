@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-const source = readFileSync(new URL('../../src/views/indicator-ide/index.vue', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../../src/views/indicator-ide/index.vue', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 test('indicator version preview opens in a modal instead of below the history list', () => {
   const drawerStart = source.indexOf('<a-drawer\n      :title="$t(\'indicatorIde.codeVersionHistory\')"')

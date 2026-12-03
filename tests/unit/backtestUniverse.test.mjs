@@ -84,7 +84,8 @@ test('missing or inaccessible pools do not show current catalog counts as histor
 test('zero historical constituents is a valid result and closing the modal preserves inputs', async () => {
   const vm = makePreview(async () => [])
   await flush()
-  assert.deepEqual(vm.members, [])
+  assert.ok(Array.isArray(vm.members))
+  assert.equal(vm.members.length, 0)
   assert.equal(vm.error, false)
   vm.visible = true
   vm.visible = false

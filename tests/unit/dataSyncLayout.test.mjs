@@ -22,7 +22,8 @@ test('universe rows share a table header and preserve management actions', () =>
   for (const action of ['openSystemUniverseEdit(item)', 'toggleSystemUniverseVisibility(item)', 'removeSystemUniverse(item)']) {
     assert.ok(settings.includes(action))
   }
-  assert.match(settings, /v-model="selectedUniverseCodes"/)
+  assert.match(settings, /:checked="selectedUniverseCodes\.includes\(item\.code\)"/)
+  assert.match(settings, /@change="toggleUniverseSelection\(item\.code, \$event\.target\.checked\)"/)
   assert.match(settings, /:disabled="item.status === 'hidden'"/)
   assert.match(styles, /\.universe-sync-list[^\n]*overflow-x: auto/)
   assert.match(settings, /:title="item.source_version \|\| universeSnapshotDate\(item\)"/)
