@@ -115,11 +115,12 @@ export function deleteStrategy (id) {
   })
 }
 
-export function getStrategyTrades (id, lang, { page, page_size: pageSize, signal } = {}) {
+export function getStrategyTrades (id, lang, { page, page_size: pageSize, group_by: groupBy, signal } = {}) {
   const params = { id }
   if (lang) params.lang = lang
   if (page !== undefined) params.page = page
   if (pageSize !== undefined) params.page_size = pageSize
+  if (groupBy !== undefined) params.group_by = groupBy
   return request({
     url: api.trades,
     method: 'get',

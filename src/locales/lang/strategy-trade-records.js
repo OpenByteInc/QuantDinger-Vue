@@ -1,4 +1,6 @@
 const locale = {
+  'trading-assistant.execution.fillCount': '{count} fills · View details',
+  'trading-assistant.execution.partialFill': 'Partial fill',
   'trading-assistant.table.instrument': 'Instrument',
   'trading-assistant.table.positionCost': 'Position cost',
   'trading-assistant.table.marketValue': 'Market value',
@@ -42,6 +44,8 @@ export default {
   'en-US': locale,
   'ar-SA': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': '{count} تنفيذات · عرض التفاصيل',
+    'trading-assistant.execution.partialFill': 'تنفيذ جزئي',
     'trading-assistant.table.positionCost': 'تكلفة المركز',
     'trading-assistant.table.marketValue': 'القيمة السوقية',
     'trading-assistant.table.averageEntryPrice': 'متوسط سعر الدخول',
@@ -57,6 +61,8 @@ export default {
   },
   'de-DE': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': '{count} Ausführungen · Details anzeigen',
+    'trading-assistant.execution.partialFill': 'Teilausführung',
     'trading-assistant.table.positionCost': 'Positionskosten',
     'trading-assistant.table.marketValue': 'Marktwert',
     'trading-assistant.table.averageEntryPrice': 'Durchschnittlicher Einstiegspreis',
@@ -72,6 +78,8 @@ export default {
   },
   'fr-FR': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': '{count} exécutions · Voir les détails',
+    'trading-assistant.execution.partialFill': 'Exécution partielle',
     'trading-assistant.table.positionCost': 'Coût de la position',
     'trading-assistant.table.marketValue': 'Valeur de marché',
     'trading-assistant.table.averageEntryPrice': 'Prix d’entrée moyen',
@@ -87,6 +95,8 @@ export default {
   },
   'ja-JP': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': '{count} 回の約定 · 詳細を表示',
+    'trading-assistant.execution.partialFill': '分割約定',
     'trading-assistant.table.positionCost': 'ポジション原価',
     'trading-assistant.table.marketValue': '時価評価額',
     'trading-assistant.table.averageEntryPrice': '平均建値',
@@ -102,6 +112,8 @@ export default {
   },
   'ko-KR': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': '{count}건 체결 · 상세 보기',
+    'trading-assistant.execution.partialFill': '부분 체결',
     'trading-assistant.table.positionCost': '포지션 원가',
     'trading-assistant.table.marketValue': '시장 가치',
     'trading-assistant.table.averageEntryPrice': '평균 진입가',
@@ -117,6 +129,8 @@ export default {
   },
   'ru-RU': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': '{count} исполнений · Подробнее',
+    'trading-assistant.execution.partialFill': 'Частичное исполнение',
     'trading-assistant.table.positionCost': 'Себестоимость позиции',
     'trading-assistant.table.marketValue': 'Рыночная стоимость',
     'trading-assistant.table.averageEntryPrice': 'Средняя цена входа',
@@ -132,6 +146,8 @@ export default {
   },
   'th-TH': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': 'จับคู่ {count} ครั้ง · ดูรายละเอียด',
+    'trading-assistant.execution.partialFill': 'จับคู่บางส่วน',
     'trading-assistant.table.positionCost': 'ต้นทุนสถานะ',
     'trading-assistant.table.marketValue': 'มูลค่าตลาด',
     'trading-assistant.table.averageEntryPrice': 'ราคาเข้าเฉลี่ย',
@@ -147,6 +163,8 @@ export default {
   },
   'vi-VN': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': '{count} lần khớp · Xem chi tiết',
+    'trading-assistant.execution.partialFill': 'Khớp một phần',
     'trading-assistant.table.positionCost': 'Giá vốn vị thế',
     'trading-assistant.table.marketValue': 'Giá trị thị trường',
     'trading-assistant.table.averageEntryPrice': 'Giá vào lệnh trung bình',
@@ -162,6 +180,8 @@ export default {
   },
   'zh-CN': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': '分 {count} 笔成交 · 查看明细',
+    'trading-assistant.execution.partialFill': '分批成交',
     'trading-assistant.table.instrument': '交易标的',
     'trading-assistant.table.positionCost': '持仓成本',
     'trading-assistant.table.marketValue': '当前市值',
@@ -200,6 +220,8 @@ export default {
   },
   'zh-TW': {
     ...enUSFallback,
+    'trading-assistant.execution.fillCount': '分 {count} 筆成交 · 查看明細',
+    'trading-assistant.execution.partialFill': '分批成交',
     'trading-assistant.table.instrument': '交易標的',
     'trading-assistant.table.positionCost': '持倉成本',
     'trading-assistant.table.marketValue': '目前市值',

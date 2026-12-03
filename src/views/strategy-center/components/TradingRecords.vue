@@ -34,14 +34,24 @@
       @change="handlePageChange"
       size="small"
       rowKey="id"
-      :scroll="{ x: 1370 }"
+      :expanded-row-keys="expandedOrderKeys"
+      @expand="setOrderExpanded"
+      :scroll="{ x: 1460 }"
     >
       <template slot="type" slot-scope="text, record">
         <div class="trade-type-cell">
           <a-tag :color="getTradeTypeColor(text)" class="trade-type-tag">
-            {{ getTradeTypeText(text) }}
+            {{ record.is_fill_detail ? $t('trading-assistant.execution.partialFill') : getTradeTypeText(text) }}
           </a-tag>
-          <div class="trade-type-desc">{{ getTradeActionDescription(record) }}</div>
+          <div v-if="!record.is_fill_detail" class="trade-type-desc">{{ getTradeActionDescription(record) }}</div>
+          <a-button
+            v-if="record.fill_count > 1"
+            type="link"
+            size="small"
+            class="order-fill-toggle"
+            :aria-expanded="expandedOrderKeys.includes(record.id)"
+            @click="setOrderExpanded(!expandedOrderKeys.includes(record.id), record)"
+          >{{ $t('trading-assistant.execution.fillCount', { count: record.fill_count }) }}</a-button>
         </div>
       </template>
       <template slot="instrument" slot-scope="text, record">
@@ -69,7 +79,7 @@
       </template>
       <template slot="exchange_pnl" slot-scope="text, record">
         <a-popover
-          v-if="text && text.status === 'reported'"
+          v-if="!record.is_fill_detail && text && text.status === 'reported'"
           placement="top"
           trigger="hover"
           :overlay-class-name="isDark ? 'strategy-pnl-popover strategy-pnl-popover--dark' : 'strategy-pnl-popover'"
@@ -251,7 +261,7 @@ export default {
           title: this.$t('trading-assistant.table.time'),
           dataIndex: 'created_at',
           key: 'created_at',
-          width: 150,
+          width: 240,
           scopedSlots: { customRender: 'time' }
         },
         {
@@ -323,6 +333,7 @@ export default {
   data () {
     return {
       records: [],
+      expandedOrderKeys: [],
       costSummary: null,
       recordsLoading: false,
       recordsRequestId: 0,
@@ -340,6 +351,7 @@ export default {
         this.recordsPage = 1
         this.recordsTotal = 0
         this.records = []
+        this.expandedOrderKeys = []
         this.costSummary = null
         this.reportRefreshAttempts = 0
         this.cancelRecordsRequest()
@@ -366,6 +378,10 @@ export default {
     this.cancelRecordsRequest()
   },
   methods: {
+    setOrderExpanded (expanded, record) {
+      this.expandedOrderKeys = this.expandedOrderKeys.filter(id => id !== record.id)
+      if (expanded) this.expandedOrderKeys.push(record.id)
+    },
     cancelRecordsRequest () {
       this.recordsRequestId += 1
       if (this.recordsController) this.recordsController.abort()
@@ -387,6 +403,7 @@ export default {
       return formatTradeMoney(value)
     },
     formatReportedPnl (report, record) {
+      if (record && record.is_fill_detail) return '--'
       if (!report || report.status === 'not_applicable') return '--'
       if (report.status === 'unsupported') {
         return this.$t('trading-assistant.execution.reportUnsupported')
@@ -423,11 +440,12 @@ export default {
       this.recordsLoading = true
       try {
         const res = await getStrategyTrades(this.strategyId, this.$i18n && this.$i18n.locale, {
-          page: this.recordsPage, page_size: 10, signal: this.recordsController.signal
+          page: this.recordsPage, page_size: 10, group_by: 'order', signal: this.recordsController.signal
         })
         if (requestId !== this.recordsRequestId) return
         if (res.code === 1) {
           const list = res.data.trades || res.data.items || []
+          this.expandedOrderKeys = this.expandedOrderKeys.filter(id => list.some(row => row.id === id))
           this.recordsTotal = Number(res.data.total ?? list.length)
           this.costSummary = res.data.cost_summary || null
           this.records = list.map(trade => {
@@ -482,7 +500,7 @@ export default {
       if (getUserTimezoneFromStorage()) {
         return formatUserDateTime(time, { locale: loc, fallback: '--' })
       }
-      return formatBrowserLocalDateTime(time, { locale: loc, fallback: '--' })
+      return formatBrowserLocalDateTime(time, { locale: loc, withSeconds: true, fallback: '--' })
     },
     /** Net realised P&L after open + close fees (API may pre-compute net_pnl / profit). */
     netTradePnl (row) {
@@ -864,6 +882,14 @@ export default {
 
   .trade-type-cell {
     max-width: 280px;
+    .order-fill-toggle {
+      display: block;
+      height: auto;
+      padding: 0;
+      font-size: 12px;
+      white-space: normal;
+      text-align: left;
+    }
     .trade-type-tag {
       margin: 0 0 4px 0;
       font-weight: 600;
@@ -2029,6 +2055,11 @@ body.realdark .trading-records {
 </style>
 
 <style lang="less">
+.trading-records .execution-records-table .ant-table-tbody > tr > td .ant-btn.order-fill-toggle,
+.trading-records .execution-records-table .ant-table-tbody > tr > td .ant-btn.order-fill-toggle span {
+  color: var(--primary-color, #1890ff) !important;
+}
+
 .theme-dark .trading-records,
 .theme-dark .trading-records *,
 body.dark .trading-records,

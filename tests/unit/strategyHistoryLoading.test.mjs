@@ -51,6 +51,7 @@ test('trade pagination cancels old requests and ignores responses from a previou
   assert.equal(calls[0].options.signal.aborted, true)
   assert.equal(calls[1].options.page, 2)
   assert.equal(calls[1].options.page_size, 10)
+  assert.equal(calls[1].options.group_by, 'order')
   calls[1].resolve({ code: 1, data: { items: [{ id: 22 }], total: 100 } })
   await second
   calls[0].resolve({ code: 1, data: { items: [{ id: 11 }], total: 90 } })
@@ -71,6 +72,26 @@ test('deactivation cancels trade requests and pending report refreshes', async (
   call.resolve({ code: 1, data: { items: [{ id: 1 }], total: 1 } })
   await work
   assert.equal(page.records.length, 0)
+})
+
+test('grouped fills expand independently and keep order PnL on the summary only', async () => {
+  const summary = { id: 'order:3', fill_count: 3, children: [
+    { id: 3, amount: 1.262447963, is_fill_detail: true },
+    { id: 2, amount: 7, is_fill_detail: true },
+    { id: 1, amount: 6, is_fill_detail: true }
+  ] }
+  const { page } = component('TradingRecords', {
+    getStrategyTrades: async () => ({ code: 1, data: { items: [summary], total: 1 } })
+  })
+  await page.loadRecords()
+  assert.equal(page.recordsTotal, 1)
+  assert.equal(page.records[0].children.length, 3)
+  page.setOrderExpanded(true, summary)
+  page.setOrderExpanded(true, summary)
+  assert.deepEqual(Array.from(page.expandedOrderKeys), ['order:3'])
+  page.setOrderExpanded(false, summary)
+  assert.equal(page.expandedOrderKeys.length, 0)
+  assert.equal(page.formatReportedPnl({ status: 'reported', amount: 10 }, summary.children[0]), '--')
 })
 
 test('logs have one in-flight request and use the server cursor including filtered rows', async () => {
