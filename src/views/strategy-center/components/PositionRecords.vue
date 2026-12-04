@@ -161,7 +161,26 @@
           <span>{{ $t(ownershipExchangeId === 'alpaca' ? 'strategyCenter.positionOwnership.alpacaHelp' : 'strategyCenter.positionOwnership.toleranceHelp') }}</span>
         </div>
       </div>
+      <a-alert
+        v-if="ownershipError"
+        class="ownership-warning-alert"
+        :class="{ 'is-dark': isDark }"
+        type="warning"
+        show-icon
+        :message="$t('strategyCenter.positionOwnership.loadFailed')"
+        :description="ownershipError"
+      />
+      <a-button
+        v-if="ownershipError"
+        class="ownership-retry"
+        type="primary"
+        :loading="ownershipLoading"
+        @click="openOwnershipRepair"
+      >
+        {{ $t('strategyCenter.positionOwnership.recheck') }}
+      </a-button>
       <a-table
+        v-else
         :columns="ownershipColumns"
         :data-source="ownershipRows"
         :loading="ownershipLoading"
@@ -210,7 +229,7 @@
               <a-tag color="red">{{ $t('strategyCenter.positionOwnership.shortfall') }}</a-tag>
             </a-tooltip>
           </span>
-          <a-button v-else type="link" size="small" @click="repairOwnership(record, 'recheck')">
+          <a-button v-else type="link" size="small" :disabled="ownershipLoading || !!ownershipRepairKey" @click="repairOwnership(record, 'recheck')">
             {{ $t('strategyCenter.positionOwnership.recheck') }}
           </a-button>
         </template>
@@ -282,6 +301,8 @@ export default {
       },
       ownershipVisible: false,
       ownershipLoading: false,
+      ownershipError: '',
+      ownershipRequestId: 0,
       ownershipRepairKey: '',
       ownershipExchangeId: '',
       ownershipRows: [],
@@ -479,6 +500,7 @@ export default {
   watch: {
     strategyId: {
       handler (val) {
+        this.resetOwnership()
         if (val) {
           this.loadPositions()
           this.startPolling()
@@ -490,9 +512,19 @@ export default {
     }
   },
   beforeDestroy () {
+    this.resetOwnership()
     this.stopPolling()
   },
   methods: {
+    resetOwnership () {
+      this.ownershipRequestId++
+      this.ownershipVisible = false
+      this.ownershipLoading = false
+      this.ownershipError = ''
+      this.ownershipRows = []
+      this.ownershipExchangeId = ''
+      this.ownershipRepairKey = ''
+    },
     async openOwnershipRepair () {
       this.ownershipVisible = true
       if (await this.loadOwnership()) {
@@ -501,46 +533,57 @@ export default {
       }
     },
     async loadOwnership () {
-      if (!this.strategyId) return
+      if (!this.strategyId || this.ownershipLoading) return false
+      const strategyId = this.strategyId
+      const requestId = ++this.ownershipRequestId
       this.ownershipLoading = true
       try {
-        const res = await getStrategyPositionOwnership(this.strategyId)
+        const res = await getStrategyPositionOwnership(strategyId)
+        if (requestId !== this.ownershipRequestId || strategyId !== this.strategyId) return false
         if (res.code !== 1) throw new Error(this.$t(res.msg || 'strategyCenter.positionOwnership.loadFailed'))
-        const data = res.data || {}
-        const rows = data.items || []
+        const data = res.data
+        if (!data || !Array.isArray(data.items)) throw new Error(this.$t('positionOwnership.snapshotUnavailable'))
+        const rows = data.items
         this.ownershipExchangeId = String(data.exchange_id || '').toLowerCase()
         this.ownershipRows = rows.map(row => ({
           ...row,
           rowKey: `${row.symbol || ''}:${row.side || ''}`
         }))
+        this.ownershipError = ''
         return true
       } catch (error) {
+        if (requestId !== this.ownershipRequestId || strategyId !== this.strategyId) return false
         this.ownershipExchangeId = ''
         this.ownershipRows = []
-        this.$message.error((error && error.message) || this.$t('strategyCenter.positionOwnership.loadFailed'))
+        this.ownershipError = (error && error.message) || this.$t('positionOwnership.snapshotUnavailable')
         return false
       } finally {
-        this.ownershipLoading = false
+        if (requestId === this.ownershipRequestId) this.ownershipLoading = false
       }
     },
     async repairOwnership (record, action) {
+      if (this.ownershipLoading || this.ownershipError || this.ownershipRepairKey) return
+      const strategyId = this.strategyId
+      const requestId = this.ownershipRequestId
       this.ownershipRepairKey = record.rowKey
       try {
         const res = await repairStrategyPositionOwnership({
-          id: this.strategyId,
+          id: strategyId,
           symbol: record.symbol,
           side: record.side,
           action
         })
+        if (requestId !== this.ownershipRequestId || strategyId !== this.strategyId) return
         if (res.code !== 1) throw new Error(res.msg ? this.$t(res.msg) : this.$t('strategyCenter.positionOwnership.repairFailed'))
         this.$message.success(this.$t('strategyCenter.positionOwnership.repairSuccess'))
         await this.loadOwnership()
         await this.loadPositions()
         this.$emit('ownership-reconciled')
       } catch (error) {
+        if (strategyId !== this.strategyId) return
         this.$message.error((error && error.message) || this.$t('strategyCenter.positionOwnership.repairFailed'))
       } finally {
-        this.ownershipRepairKey = ''
+        if (strategyId === this.strategyId) this.ownershipRepairKey = ''
       }
     },
     formatOwnershipQty (value) {
@@ -1134,6 +1177,10 @@ export default {
       }
     }
   }
+}
+
+.ownership-retry {
+  margin-top: 12px;
 }
 
 .ownership-shortfall-alert {
