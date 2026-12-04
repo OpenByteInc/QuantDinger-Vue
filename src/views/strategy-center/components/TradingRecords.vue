@@ -8,6 +8,7 @@
       <div v-for="item in costSummaryItems" :key="item.key" class="cost-summary-card">
         <span>{{ item.label }}</span>
         <strong :class="item.tone">{{ item.value }}</strong>
+        <small v-if="item.hint">{{ item.hint }}</small>
       </div>
     </div>
     <div v-if="records.length === 0 && !isRecordsLoading" class="empty-state strategy-tab-empty">
@@ -40,7 +41,7 @@
     >
       <template slot="type" slot-scope="text, record">
         <div class="trade-type-cell">
-          <a-tag :color="getTradeTypeColor(text)" class="trade-type-tag">
+          <a-tag :color="getTradeTypeColor(text)" class="trade-type-tag" :class="{ 'trade-type-tag--adjustment': isAccountAdjustment(record) }">
             {{ record.is_fill_detail ? $t('trading-assistant.execution.partialFill') : getTradeTypeText(text) }}
           </a-tag>
           <div v-if="!record.is_fill_detail" class="trade-type-desc">{{ getTradeActionDescription(record) }}</div>
@@ -58,7 +59,8 @@
         <span class="trade-instrument">{{ formatTradeInstrument(record) }}</span>
       </template>
       <template slot="execution" slot-scope="text, record">
-        <div class="execution-cell">
+        <span v-if="isAccountAdjustment(record)">—</span>
+        <div v-else class="execution-cell">
           <a-tooltip :title="formatExecutionNumber(record.price) + (record.exchange_order_id ? ' · ' + $t('trading-assistant.execution.orderId') + ': ' + record.exchange_order_id : '')">
             <strong>{{ formatExecutionPrice(record.price) }}</strong>
           </a-tooltip>
@@ -68,7 +70,8 @@
         </div>
       </template>
       <template slot="execution_quality" slot-scope="text, record">
-        <div class="execution-quality-cell">
+        <span v-if="isAccountAdjustment(record)">—</span>
+        <div v-else class="execution-quality-cell">
           <a-tooltip :title="formatExecutionNumber(record.reference_price)">
             <strong>{{ formatExecutionPrice(record.reference_price) }}</strong>
           </a-tooltip>
@@ -78,8 +81,9 @@
         </div>
       </template>
       <template slot="exchange_pnl" slot-scope="text, record">
+        <span v-if="isAccountAdjustment(record)">—</span>
         <a-popover
-          v-if="!record.is_fill_detail && text && text.status === 'reported'"
+          v-else-if="!record.is_fill_detail && text && text.status === 'reported'"
           placement="top"
           trigger="hover"
           :overlay-class-name="isDark ? 'strategy-pnl-popover strategy-pnl-popover--dark' : 'strategy-pnl-popover'"
@@ -103,8 +107,11 @@
         <span v-else class="pnl-status">{{ formatReportedPnl(text, record) }}</span>
       </template>
       <template slot="profit" slot-scope="text, record">
+        <a-tooltip v-if="isAccountAdjustment(record)" :title="$t('trading-assistant.execution.accountAdjustmentHint')">
+          <span class="ta-pnl">{{ formatSignedMoney(netTradePnl(record)) }}</span>
+        </a-tooltip>
         <a-popover
-          v-if="hasRealizedProfit(record) || record.pnl_source === 'grid_exchange_order_pairs'"
+          v-else-if="hasRealizedProfit(record) || record.pnl_source === 'grid_exchange_order_pairs'"
           placement="top"
           trigger="hover"
           :overlay-class-name="isDark ? 'strategy-pnl-popover strategy-pnl-popover--dark' : 'strategy-pnl-popover'"
@@ -139,7 +146,8 @@
         </span>
       </template>
       <template slot="commission" slot-scope="text, record">
-        <a-tooltip v-if="record.fee_source === 'virtual_simulation'" :title="virtualFeeBasis(record)">
+        <span v-if="isAccountAdjustment(record)">—</span>
+        <a-tooltip v-else-if="record.fee_source === 'virtual_simulation'" :title="virtualFeeBasis(record)">
           <span>{{ formatCommission(text, record) }}</span>
         </a-tooltip>
         <span v-else>{{ formatCommission(text, record) }}</span>
@@ -251,6 +259,9 @@ export default {
           ? [{ key: 'slippage', label: this.$t('trading-assistant.costs.slippage'), value: this.formatExpense(summary.slippage_cost), tone: this.moneyTone(-summary.slippage_cost) }]
           : []),
         { key: 'funding', label: this.$t('trading-assistant.costs.funding'), value: this.formatSignedMoney(funding), tone: this.moneyTone(funding) },
+        ...(Number.isFinite(Number(summary.account_adjustment)) && Number(summary.account_adjustment) !== 0
+          ? [{ key: 'adjustment', label: this.$t('trading-assistant.costs.accountAdjustment'), value: this.formatSignedMoney(summary.account_adjustment), tone: 'cost-neutral', hint: this.$t('trading-assistant.execution.accountAdjustmentHint') }]
+          : []),
         { key: 'net', label: this.$t('trading-assistant.costs.netRealized'), value: this.formatSignedMoney(summary.net_realized_pnl), tone: this.moneyTone(summary.net_realized_pnl) }
       )
       return items
@@ -423,6 +434,7 @@ export default {
       return this.$t('trading-assistant.execution.' + key)
     },
     formatTradeInstrument (record) {
+      if (this.isAccountAdjustment(record)) return '—'
       if (!record || typeof record !== 'object') return '--'
       const raw = record.symbol || record.symbol_canonical || record.instrument || record.inst_id || record.ticker
       if (raw === null || raw === undefined || String(raw).trim() === '') return '--'
@@ -571,6 +583,7 @@ export default {
       return map[ty] || null
     },
     getTradeActionDescription (recordOrType) {
+      if (this.isAccountAdjustment(recordOrType)) return this.$t('trading-assistant.execution.accountAdjustmentHint')
       const record = recordOrType && typeof recordOrType === 'object' ? recordOrType : null
       const type = record ? record.type : recordOrType
 
@@ -620,6 +633,7 @@ export default {
       return 'ta-pnl-zero'
     },
     getTradeTypeColor (type) {
+      if (this.isAccountAdjustment({ type })) return undefined
       const ty = String(type || '').toLowerCase()
       const colorMap = {
         buy: 'green',
@@ -643,6 +657,7 @@ export default {
       return colorMap[ty] || 'default'
     },
     getTradeTypeText (type) {
+      if (this.isAccountAdjustment({ type })) return this.$t('trading-assistant.execution.badDebt')
       const ty = String(type || '').toLowerCase()
       const textMap = {
         buy: this.$t('dashboard.indicator.backtest.buy'),
@@ -664,6 +679,9 @@ export default {
         reduce_short: this.$t('dashboard.indicator.backtest.reduceShort')
       }
       return textMap[ty] || type
+    },
+    isAccountAdjustment (record) {
+      return String(record && record.type || '').toLowerCase() === 'bad_debt'
     },
     formatMoney (value) {
       if (value === null || value === undefined) return '--'
@@ -798,6 +816,7 @@ export default {
     scrollbar-width: thin;
   }
   .cost-summary-card {
+    small { display: block; margin-top: 6px; color: var(--sc-muted, #64748b); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
     min-width: 0;
     padding: 10px 12px;
     border: 1px solid var(--sc-border, #e2e8f0);
@@ -894,6 +913,14 @@ export default {
       margin: 0 0 4px 0;
       font-weight: 600;
       border-radius: 6px;
+    }
+    .trade-type-tag--adjustment {
+      max-width: 100%;
+      color: var(--sc-text, #17202d);
+      background: var(--sc-surface-subtle, #f1f5f9);
+      border-color: var(--sc-border, #e2e8f0);
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     .trade-type-desc {
       font-size: 12px;
