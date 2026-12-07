@@ -4,6 +4,13 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import moment from 'moment'
 
+test('fundamental API uses market synchronization without retired universe endpoints', () => {
+  const source = fs.readFileSync(new URL('../../src/api/factor.js', import.meta.url), 'utf8')
+  assert.ok(!source.includes('/fundamentals/universe'))
+  assert.ok(!source.includes('UniverseFundamentals'))
+  assert.ok(source.includes('/fundamentals/market/'))
+})
+
 function harness (fetch, sync = async () => ({ code: 1 })) {
   const source = fs.readFileSync(new URL('../../src/views/settings/FundamentalSyncPanel.vue', import.meta.url), 'utf8')
   const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'component =')
