@@ -240,7 +240,7 @@ export default {
       if (this.noticeSound) this.noticeSound.stop()
       this.noticeSound = getIndicatorSignalSound(this.soundUserId)
       this.noticeSound?.start()
-      const refresh = () => { this.startPolling(); this.fetchUnreadCount(true) }
+      const refresh = () => { this.startPolling(); return this.fetchUnreadCount(true) }
       this.unsubscribeSound = this.noticeSound?.subscribe(refresh)
       if (!this.noticeSound) refresh()
     },

@@ -922,7 +922,7 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
     },
     changeCandidatePageSize (page, size) {
       this.candidatePageSize = size
-      this.changeCandidatePage(1)
+      return this.changeCandidatePage(1)
     },
     valueTone (value) {
       if (value === null || value === undefined || !Number.isFinite(Number(value)) || Number(value) === 0) return 'metric-muted'

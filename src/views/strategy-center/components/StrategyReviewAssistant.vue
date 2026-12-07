@@ -183,7 +183,11 @@ export default {
       const exchange = item.exchange_config && typeof item.exchange_config === 'object' ? item.exchange_config.exchange_id : ''
       return [item.strategy_name || item.name, item.symbol, config.timeframe, exchange, '#' + item.id].filter(Boolean).join(' · ')
     },
-    show () { this.open = true; if (!this.loaded) this.loadHistory(true); this.$nextTick(() => this.$refs.composer.focus()) },
+    show () {
+      this.open = true
+      this.$nextTick(() => this.$refs.composer.focus())
+      if (!this.loaded) return this.loadHistory(true)
+    },
     minimize () { this.historyOpen = false; this.open = false; this.$nextTick(() => this.$refs.launcher.focus()) },
     usePrompt (key) { this.draft = this.copy('prompt.' + key); this.$refs.composer.focus() },
     newConversation () { this.historyOpen = false; this.messages = []; this.historyId = null; this.draft = ''; this.error = ''; this.failedUsage = null; this.unsaved = false; this.$nextTick(() => this.$refs.composer.focus()) },
@@ -244,7 +248,7 @@ export default {
         this.historyId = res.data.history_id
         this.unsaved = !res.data.history_saved
         if (this.unsaved) this.error = 'reviewChat.saveFailed'
-        else this.loadHistory()
+        else await this.loadHistory()
         this.scroll()
       } catch (err) {
         if (seq !== this.sequence) return

@@ -50,7 +50,7 @@ export function createIndicatorSignalSound (userId, env = globalThis) {
     } catch (_) { return false }
   }
 
-  const onGesture = () => { if (enabled) unlock() }
+  const onGesture = () => { if (enabled) return unlock() }
   const onStorage = event => {
     if (event.key !== `${prefix}.enabled` && event.key !== null) return
     const next = read(`${prefix}.enabled`) === 'true'

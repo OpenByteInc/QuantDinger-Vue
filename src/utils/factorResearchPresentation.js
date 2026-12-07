@@ -40,7 +40,7 @@ export function factorResearchSignature (context) {
   const multiple = context.factors.length > 1
   const canonical = value => {
     if (Array.isArray(value)) return value.map(canonical)
-    if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]))
+    if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort((a, b) => a.localeCompare(b, 'en')).map(key => [key, canonical(value[key])]))
     return value
   }
   return JSON.stringify(canonical({

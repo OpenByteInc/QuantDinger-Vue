@@ -205,7 +205,7 @@ export default {
   mounted () { this.load() },
   beforeDestroy () { clearTimeout(this.timer); this.requestVersion++ },
   methods: {
-    changePage (page) { this.page = page; this.load() },
+    changePage (page) { this.page = page; return this.load() },
     popupContainer (trigger) { return trigger.parentNode },
     fieldLabel (field) { return this.$t('fundamentalField.' + field) },
     hiddenFieldLabel () { return this.$t('fundamentalSync.moreFields', { count: Math.max(0, this.fields.length - 2) }) },
@@ -228,7 +228,7 @@ export default {
       this.asOf = defaultAsOf(this.mode)
       this.selectionChanged()
     },
-    selectionChanged () { this.page = 1; this.result = null; this.loading = false; this.error = ''; this.requestVersion++; this.load() },
+    selectionChanged () { this.page = 1; this.result = null; this.loading = false; this.error = ''; this.requestVersion++; return this.load() },
     async load () {
       clearTimeout(this.timer)
       if (!this.market || !this.fields.length) return

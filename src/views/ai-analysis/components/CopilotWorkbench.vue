@@ -321,7 +321,14 @@
           />
           <div class="composer-foot">
             <div class="research-input-tools">
-              <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp,.pdf,.docx,.csv,.xlsx" multiple @change="handleFiles">
+              <input
+                ref="fileInput"
+                type="file"
+                :aria-label="$t('researchComposer.documentUpload')"
+                accept="image/png,image/jpeg,image/webp,.pdf,.docx,.csv,.xlsx"
+                multiple
+                @change="handleFiles"
+              >
               <a-tooltip :title="$t('researchComposer.documentUpload')"><button type="button" class="research-icon-button" :aria-label="$t('researchComposer.documentUpload')" @click="$refs.fileInput.click()"><a-icon type="paper-clip" /></button></a-tooltip>
               <a-tooltip :title="$t('researchComposer.add')"><button type="button" class="research-icon-button" :aria-label="$t('researchComposer.add')" @click="objectPickerVisible = true"><a-icon type="plus" /></button></a-tooltip>
               <AiModelSelect v-model="aiSelectedModel" :disabled="sending || generatingStrategy || messages.some(item => item.reportLoading)" />
@@ -1847,10 +1854,10 @@ export default {
       if (!event.isComposing && /(^|[^a-zA-Z0-9._%+-])@$/.test(this.draft)) this.objectPickerVisible = true
     },
     sendResearchMessage (event) {
-      if (!event.isComposing && !this.objectPickerVisible) this.sendMessage()
+      if (!event.isComposing && !this.objectPickerVisible) return this.sendMessage()
     },
     handleResearchTool ({ key }) {
-      if (key === 'memory') this.openMemoryManager()
+      if (key === 'memory') return this.openMemoryManager()
       else if (key === 'prompts') this.savedPromptsVisible = true
     },
     askWatch (item) {

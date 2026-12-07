@@ -48,5 +48,5 @@ test('starters fill drafts, the picker and watchlist do not send requests', () =
   assert.match(source, /@click="usePrompt\(\$t\('researchComposer\.' \+ item.key \+ 'Prompt'\)\)"/)
   const select = source.match(/selectResearchObject \(item\) \{[\s\S]*?\n    \},/)[0]
   assert.doesNotMatch(select, /sendMessage|executeProfessionalAnalysis/)
-  assert.match(source, /if \(!event.isComposing && !this.objectPickerVisible\) this.sendMessage\(\)/)
+  assert.match(source, /if \(!event.isComposing && !this.objectPickerVisible\) return this.sendMessage\(\)/)
 })

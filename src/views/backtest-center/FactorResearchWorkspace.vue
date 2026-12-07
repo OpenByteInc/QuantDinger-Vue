@@ -158,8 +158,12 @@ export default {
     drawdownTone (value) { return value != null && Number(value) > 0 ? 'negative' : '' },
     order (key) { return key === this.sortField ? this.ascending ? 'ascend' : 'descend' : null },
     tableChange (pagination, filters, sorter) { this.page = pagination.current; this.pageSize = pagination.pageSize; if (sorter && sorter.order) { this.sortField = sorter.columnKey || sorter.field; this.ascending = sorter.order === 'ascend' } },
-    selectResult () { this.loadDetail(); this.redraw() },
-    openAnalysis (id) { this.selectedId = id; this.tab = 'analysis'; this.loadDetail() },
+    selectResult () {
+      const detail = this.loadDetail()
+      this.redraw()
+      return detail
+    },
+    openAnalysis (id) { this.selectedId = id; this.tab = 'analysis'; return this.loadDetail() },
     localizeError (error) { return translateStrategyRuntimeError(error, key => this.$t(key)) || String(error || '') },
     heat (value) { return value == null ? {} : { background: `color-mix(in srgb, ${Number(value) >= 0 ? this.accent : 'var(--lab-negative)'} ${Math.abs(Number(value)) * 42 + 4}%, var(--lab-surface))` } },
     chartTooltip (points) {
