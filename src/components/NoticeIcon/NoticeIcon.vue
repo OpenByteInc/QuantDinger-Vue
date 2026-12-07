@@ -224,10 +224,10 @@ export default {
     }
   },
   watch: {
-    soundUserId () { this.bindSound() }
+    soundUserId () { return this.bindSound() }
   },
   mounted () {
-    this.bindSound()
+    return this.bindSound()
   },
   beforeDestroy () {
     this.stopPolling()
@@ -242,7 +242,7 @@ export default {
       this.noticeSound?.start()
       const refresh = () => { this.startPolling(); return this.fetchUnreadCount(true) }
       this.unsubscribeSound = this.noticeSound?.subscribe(refresh)
-      if (!this.noticeSound) refresh()
+      if (!this.noticeSound) return refresh()
     },
     startPolling () {
       this.stopPolling()
