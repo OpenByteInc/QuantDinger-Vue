@@ -29,7 +29,8 @@ test('quotes may fail after the saved assets and selection are already visible',
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(vm.watchlist[0].symbol, asset.symbol)
   assert.equal(vm.loadingWatchlist, false)
-  assert.equal(vm.selectedSymbolValue, 'asset:1')
+  assert.equal(vm.selectedSymbolValue, '')
+  assert.deepEqual(vm.context, {})
   quote.reject(new Error('price request timed out'))
   await request
   assert.equal(vm.watchlist.length, 1)
@@ -81,7 +82,7 @@ test('an older list cannot overwrite a more recent refresh', async () => {
   old.resolve({ code: 1, data: [asset] })
   await first
   assert.equal(vm.watchlist[0].symbol, nextAsset.symbol)
-  assert.equal(vm.context.symbol, nextAsset.symbol)
+  assert.equal(vm.context.symbol, undefined)
 })
 
 test('late quotes cannot overwrite the latest list or its prices', async () => {

@@ -87,6 +87,9 @@
         </a-tooltip>
       </div>
       <div class="chart-content-area">
+        <div v-if="$scopedSlots['candle-detail']" class="candle-detail-line">
+          <slot name="candle-detail" />
+        </div>
         <div
           v-if="showIndicatorToolbar && (showIndicatorLibraryTrigger || activePresetIndicators.length)"
           class="indicator-toolbar"
@@ -385,12 +388,16 @@ export default {
       type: Array,
       default: () => []
     },
+    priceAxisWidth: {
+      type: Number,
+      default: null
+    },
     userId: {
       type: Number,
       default: null
     }
   },
-  emits: ['retry', 'price-change', 'load', 'indicator-toggle', 'indicators-updated'],
+  emits: ['retry', 'price-change', 'load', 'indicator-toggle', 'indicators-updated', 'crosshair-change'],
   setup (props, { emit }) {
     const klineData = shallowRef([])
     const loading = ref(false)
@@ -2105,7 +2112,7 @@ registerOverlay({
                 borderSize: 1,
                 borderDashedValue: isDashed ? [3, 3] : []
               },
-              ignoreEvent: true
+              ignoreEvent: !overlay.extendData?.interactive
             },
             {
               type: 'text',
@@ -2117,7 +2124,7 @@ registerOverlay({
                 baseline: 'middle'
               },
               styles: { color: labelTextColor, size: compactFontSize, weight: '700' },
-              ignoreEvent: true
+              ignoreEvent: !overlay.extendData?.interactive
             }
           ]
         }
@@ -3778,6 +3785,9 @@ registerOverlay({
         }
 
         if (chartRef.value && typeof chartRef.value.subscribeAction === 'function') {
+          chartRef.value.subscribeAction('onCrosshairChange', (event) => {
+            emit('crosshair-change', event && event.kLineData ? event.kLineData.timestamp : null)
+          })
           chartRef.value.subscribeAction('onDataReady', () => {
             scheduleSyncVolumePaneLayout()
             renderQuickTradePositionOverlays()
@@ -3992,7 +4002,7 @@ registerOverlay({
             showRule: 'always',
             showType: 'standard',
             offsetLeft: 8,
-            offsetTop: 31,
+            offsetTop: proxy.$scopedSlots['candle-detail'] ? 8 : 31,
             offsetRight: 8,
             offsetBottom: 5,
             text: {
@@ -4105,6 +4115,7 @@ registerOverlay({
         },
         yAxis: {
           show: true,
+          size: props.priceAxisWidth > 0 ? props.priceAxisWidth : 'auto',
           axisLine: {
             show: false,
             color: theme.borderColor
@@ -6553,9 +6564,11 @@ registerOverlay({
 
       nextTick(() => {
         const el = chartContainerRef.value
-        if (!el || typeof ResizeObserver === 'undefined') return
-        chartResizeObserver = new ResizeObserver(handleResize)
-        chartResizeObserver.observe(el)
+        if (!el) return
+        if (typeof ResizeObserver !== 'undefined') {
+          chartResizeObserver = new ResizeObserver(handleResize)
+          chartResizeObserver.observe(el)
+        }
       })
 
       nextTick(() => {
@@ -7299,6 +7312,18 @@ registerOverlay({
   overflow: hidden;
   position: relative;
 }
+
+.candle-detail-line {
+  flex: 0 0 auto;
+  min-height: 40px;
+  margin: 6px 12px 0;
+  color: #6a6d78;
+  font-size: 11px;
+  line-height: 20px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chart-left.theme-dark .candle-detail-line { color: #9ca3af; }
 
 .qd-wm-layer {
   position: absolute !important;

@@ -10,338 +10,338 @@
     @cancel="close">
     <div class="editor-content-scroll">
       <a-spin :spinning="loading">
-      <section class="editor-section editor-section--source">
-        <a-form layout="vertical" class="editor-form editor-form--source">
-          <div class="deploy-primary-grid">
-            <a-form-item :label="$t('trading-assistant.form.scriptSource')" required>
-              <a-select
-                v-model="model.scriptSourceId"
-                show-search
-                option-filter-prop="children"
-                :loading="loadingSources"
-                :placeholder="$t('trading-assistant.form.scriptSourcePlaceholder')"
-                @change="loadSourceDetail"
-                @dropdownVisibleChange="onSourceDropdownVisibleChange">
-                <a-select-option v-for="source in sources" :key="String(source.id)" :value="String(source.id)">
-                  {{ source.name || source.title || source.strategy_name || `#${source.id}` }}
-                </a-select-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item :label="$t('trading-assistant.form.strategyName')" required>
-              <a-input v-model.trim="model.name" :disabled="!model.scriptSourceId" :placeholder="$t('trading-assistant.placeholders.inputStrategyName')" />
-            </a-form-item>
-          </div>
-          <a-alert
-            v-if="model.scriptSourceId && sourceContractError"
-            show-icon
-            type="error"
-            :message="$t('strategyV2.compileFailed')" />
-          <div v-if="hasCurrentContract" class="strategy-v2-summary">
-            <div class="strategy-v2-summary__head">
-              <div>
-                <strong>{{ $t('strategyV2.deploymentContractTitle') }}</strong>
-                <p>{{ manifestUniverseLabel }} · {{ manifestFrequency }}</p>
-              </div>
-              <div class="strategy-v2-summary__meta">
-                <span>{{ $t('strategyV2.strategyType') }} · {{ $t(`strategyV2.${strategyManifest.strategyType === 'portfolio' ? 'portfolio' : 'cta'}`) }}</span>
-                <span>{{ $t('strategyV2.markets') }} · {{ manifestMarkets }}</span>
-              </div>
-            </div>
-            <div v-if="canEditSourceRuntime" class="strategy-runtime-editor">
-              <div v-if="sourceRuntimeContract.hasInstrument" class="strategy-runtime-field strategy-runtime-field--symbol">
-                <span class="strategy-runtime-field__label">
-                  <span>{{ $t('strategyBuilder.symbol') }}</span>
-                  <small v-if="runtimeWatchlistOptions.length">
-                    <a-icon type="star" theme="filled" />
-                    {{ $t('universeManager.tabs.watchlist') }} {{ runtimeWatchlistOptions.length }}
-                  </small>
-                </span>
+        <section class="editor-section editor-section--source">
+          <a-form layout="vertical" class="editor-form editor-form--source">
+            <div class="deploy-primary-grid">
+              <a-form-item :label="$t('trading-assistant.form.scriptSource')" required>
                 <a-select
+                  v-model="model.scriptSourceId"
                   show-search
-                  option-label-prop="label"
-                  :filter-option="filterRuntimeSymbolOption"
-                  :value="runtimeSymbolValue"
-                  :loading="runtimeSymbolLoading"
-                  :placeholder="$t('strategyBuilder.symbolPlaceholder')"
-                  :dropdown-class-name="isDarkTheme ? 'watchlist-select-dropdown watchlist-select-dropdown--dark' : 'watchlist-select-dropdown'"
-                  @change="handleRuntimeSymbolChange"
-                  @dropdownVisibleChange="onRuntimeSymbolDropdownVisibleChange">
-                  <a-select-option
-                    v-for="option in runtimeSymbolOptions"
-                    :key="option.value"
-                    :value="option.value"
-                    :label="option.symbol"
-                    :title="[option.symbol, option.context_label].filter(Boolean).join(' · ')">
-                    <span class="runtime-symbol-option">
-                      <span class="runtime-symbol-market" :class="'runtime-symbol-market--' + String(option.market || '').toLowerCase()">
-                        {{ runtimeOptionMarketLabel(option.market) }}
-                      </span>
-                      <strong>{{ option.symbol }}</strong>
-                      <span class="runtime-symbol-context">{{ option.context_label }}</span>
-                    </span>
-                  </a-select-option>
-                  <a-select-option key="__add__" value="__add__" class="runtime-symbol-add-option">
-                    <span class="runtime-symbol-add-row">
-                      <a-icon type="plus" />
-                      <span>{{ $t('watchlistAssets.add') }}</span>
-                    </span>
+                  option-filter-prop="children"
+                  :loading="loadingSources"
+                  :placeholder="$t('trading-assistant.form.scriptSourcePlaceholder')"
+                  @change="loadSourceDetail"
+                  @dropdownVisibleChange="onSourceDropdownVisibleChange">
+                  <a-select-option v-for="source in sources" :key="String(source.id)" :value="String(source.id)">
+                    {{ source.name || source.title || source.strategy_name || `#${source.id}` }}
                   </a-select-option>
                 </a-select>
-              </div>
-              <div class="strategy-runtime-editor__controls">
-                <div v-if="sourceRuntimeContract.hasProduct && runtimeDraft.market_category === 'Crypto'" class="strategy-runtime-field">
-                  <span>{{ $t('strategyBuilder.product') }}</span>
-                  <a-radio-group
-                    class="strategy-runtime-product"
-                    :value="runtimeDraft.market_type"
-                    @change="setRuntimeDraft('market_type', $event.target.value)">
-                    <a-radio-button value="spot">{{ $t('strategyBuilder.spot') }}</a-radio-button>
-                    <a-radio-button value="swap">{{ $t('strategyBuilder.swap') }}</a-radio-button>
-                  </a-radio-group>
-                </div>
-                <div v-if="sourceRuntimeContract.hasTimeframe" class="strategy-runtime-field">
-                  <span>{{ $t('strategyBuilder.timeframe') }}</span>
-                  <a-select :value="runtimeDraft.timeframe" @change="setRuntimeDraft('timeframe', $event)">
-                    <a-select-option v-for="timeframe in runtimeTimeframes" :key="timeframe" :value="timeframe">{{ timeframe }}</a-select-option>
-                  </a-select>
-                </div>
-              </div>
-            </div>
-            <div v-else class="strategy-v2-summary__instrument">
-              <em>{{ $t('strategyV2.instrument') }}</em>
-              <b>{{ manifestUniverseLabel }}</b>
-            </div>
-            <a-collapse v-if="parameterDefinitions.length" v-model="expandedSections" :bordered="false" class="deploy-collapse deploy-collapse--parameters">
-              <a-collapse-panel key="parameters">
-                <template #header>
-                  <span class="deploy-collapse__title">
-                    <span>{{ $t('trading-assistant.editor.paramsTab') }}</span>
-                    <a-tag>{{ parameterDefinitions.length }}</a-tag>
-                  </span>
-                </template>
-                <div class="parameter-panel parameter-panel--source">
-                  <div class="parameter-grid">
-                    <a-form-item v-for="param in parameterDefinitions" :key="param.name" :label="parameterLabel(param)">
-                      <a-switch
-                        v-if="param.type === 'boolean'"
-                        :checked="Boolean(model.templateParams[param.name])"
-                        :disabled="isParameterDisabled(param)"
-                        @change="value => setParameter(param.name, value)" />
-                      <a-input-number
-                        v-else-if="['integer', 'number', 'percent'].includes(param.type)"
-                        :value="model.templateParams[param.name]"
-                        :min="param.min"
-                        :max="param.max"
-                        :step="param.step || (param.type === 'integer' ? 1 : 0.01)"
-                        :precision="param.type === 'integer' ? 0 : undefined"
-                        :formatter="param.type === 'percent' ? formatRatioPercent : undefined"
-                        :parser="param.type === 'percent' ? parseRatioPercent : undefined"
-                        @change="value => setParameter(param.name, value)" />
-                      <a-select
-                        v-else-if="parameterOptions(param).length"
-                        :value="model.templateParams[param.name]"
-                        @change="value => setParameter(param.name, value)">
-                        <a-select-option v-for="option in parameterOptions(param)" :key="String(option.value)" :value="option.value">
-                          {{ parameterOptionLabel(param, option) }}
-                        </a-select-option>
-                      </a-select>
-                      <a-input
-                        v-else
-                        :value="model.templateParams[param.name]"
-                        @input="value => setParameter(param.name, value && value.target ? value.target.value : value)" />
-                      <div v-if="parameterDescription(param)" class="parameter-description">{{ parameterDescription(param) }}</div>
-                    </a-form-item>
-                  </div>
-                  <p class="parameter-contract-hint">{{ $t('strategyCenter.editor.deploymentParametersHint') }}</p>
-                </div>
-              </a-collapse-panel>
-            </a-collapse>
-            <div v-if="canEditSourceDefinition" class="strategy-source-apply">
-              <span><a-icon type="info-circle" /> {{ $t('strategyCenter.editor.sourceChangesHint') }}</span>
-              <a-button
-                size="small"
-                type="primary"
-                :loading="savingSourceRuntime"
-                :disabled="!sourceDefinitionDirty"
-                @click="applySourceDefinitionChanges"
-              >
-                {{ $t('strategyCenter.editor.applySourceChanges') }}
-              </a-button>
-            </div>
-          </div>
-        </a-form>
-      </section>
-
-      <section v-if="model.scriptSourceId && hasCurrentContract" class="editor-section editor-section--execution">
-        <a-form layout="vertical" class="editor-form editor-form--execution">
-          <div class="execution-panel execution-panel--mode">
-            <div class="execution-panel__head">
-              <div>
-                <strong>{{ $t('trading-assistant.form.executionMode') }}</strong>
-                <span>{{ $t(model.executionMode === 'live' ? 'strategyV2.liveSourceHint' : 'strategyV2.signalSourceHint') }}</span>
-              </div>
-            </div>
-            <a-radio-group
-              v-model="model.executionMode"
-              class="execution-mode-grid"
-              :class="{ 'is-single': !liveTradingEnabled }">
-              <a-radio
-                v-if="liveTradingEnabled"
-                value="live"
-                :disabled="!supportsLive"
-                class="execution-mode-card"
-                :class="{ 'is-selected': model.executionMode === 'live' }">
-                <span class="execution-mode-card__icon" aria-hidden="true"><a-icon type="thunderbolt" /></span>
-                <span class="execution-mode-card__copy">
-                  <strong>{{ $t('trading-assistant.form.executionModeLive') }}</strong>
-                  <span>{{ $t('trading-assistant.form.executionModeLiveDesc') }}</span>
-                </span>
-              </a-radio>
-              <a-radio
-                value="signal"
-                class="execution-mode-card"
-                :class="{ 'is-selected': model.executionMode === 'signal' }">
-                <span class="execution-mode-card__icon" aria-hidden="true"><a-icon type="notification" /></span>
-                <span class="execution-mode-card__copy">
-                  <strong>{{ $t('trading-assistant.form.executionModeSignal') }}</strong>
-                  <span>{{ $t('strategyCenter.editor.signalExecutionModeDesc') }}</span>
-                </span>
-              </a-radio>
-            </a-radio-group>
-          </div>
-
-          <div class="deployment-finance-grid">
-            <a-form-item :label="$t(capitalFieldLabelKey)" required>
-              <a-input-number v-model="model.initialCapital" :min="1" :max="1000000000" :precision="2" :step="1000" />
-              <div v-if="capitalCurrency" class="field-hint">
-                {{ $t(model.executionMode === 'signal' ? 'strategyCenter.editor.paperCapitalCurrencyHint' : 'strategyV2.capitalCurrencyHint', { currency: capitalCurrency }) }}
-              </div>
-              <div v-else class="field-hint">
-                {{ $t(model.executionMode === 'signal' ? 'strategyCenter.editor.paperCapitalGenericHint' : 'strategyCenter.editor.capitalCurrencyGenericHint') }}
-              </div>
-              <div v-if="capitalIsMargin" class="field-hint field-hint--notional">
-                {{ $t(capitalCurrency ? 'strategyCenter.editor.marginNotionalCapacity' : 'strategyCenter.editor.marginNotionalCapacityGeneric', {
-                  margin: formattedInitialCapital,
-                  leverage: effectiveLeverage,
-                  notional: formattedNotionalCapacity,
-                  currency: capitalCurrency
-                }) }}
-              </div>
-            </a-form-item>
-            <div v-if="supportsStrategyV2Leverage" class="leverage-panel">
-              <div class="leverage-panel__copy">
-                <strong>{{ $t('strategyCenter.editor.leverageAutoTitle') }}</strong>
-                <span>{{ $t('strategyCenter.editor.leverageAutoHint', { max: platformMaxLeverage }) }}</span>
-              </div>
-              <div class="leverage-panel__control">
-                <a-input-number v-model="model.leverage" :min="1" :max="platformMaxLeverage" :step="1" :precision="0" />
-                <b>×</b>
-              </div>
+              </a-form-item>
+              <a-form-item :label="$t('trading-assistant.form.strategyName')" required>
+                <a-input v-model.trim="model.name" :disabled="!model.scriptSourceId" :placeholder="$t('trading-assistant.placeholders.inputStrategyName')" />
+              </a-form-item>
             </div>
             <a-alert
-              v-else-if="requiresDirectionMode && String(runtimeDraft.market_type || '').toLowerCase() === 'swap'"
+              v-if="model.scriptSourceId && sourceContractError"
               show-icon
-              type="info"
-              :message="$t('strategyV2.leverageNotAllowed')" />
-            <a-alert
-              v-if="supportsStrategyV2Leverage && effectiveLeverage > 1"
-              class="leverage-risk-alert"
-              show-icon
-              type="warning"
-              :message="$t('strategyCenter.editor.liquidationRiskTitle')"
-              :description="$t('strategyCenter.editor.liquidationRiskHint')" />
-          </div>
-
-          <div class="strategy-equity-risk">
-            <div class="strategy-equity-risk__head">
-              <div>
-                <strong>{{ $t('strategyCenter.editor.strategyEquityRiskTitle') }}</strong>
-                <span>{{ $t('strategyCenter.editor.strategyEquityRiskHint') }}</span>
-              </div>
-              <a-tag>{{ $t('strategyCenter.editor.equityRiskAction') }}</a-tag>
-            </div>
-            <div class="strategy-equity-risk__grid">
-              <div class="strategy-equity-risk__row" :class="{ 'is-enabled': model.equityStopLossEnabled }">
-                <a-switch v-model="model.equityStopLossEnabled" size="small" />
-                <div class="strategy-equity-risk__copy">
-                  <strong>{{ $t('strategyCenter.editor.equityStopLoss') }}</strong>
-                  <span>{{ model.equityStopLossEnabled
-                    ? $t('strategyCenter.editor.equityTriggerValue', { value: formattedStopEquity, currency: riskCurrencyLabel })
-                    : $t('strategyCenter.editor.equityStopLossHint') }}</span>
-                </div>
-                <a-input-number
-                  v-model="model.equityStopLossPct"
-                  :disabled="!model.equityStopLossEnabled"
-                  :min="0.01"
-                  :max="1"
-                  :step="0.01"
-                  :precision="2"
-                  :formatter="formatRatioPercent"
-                  :parser="parseRatioPercent" />
-              </div>
-              <div class="strategy-equity-risk__row" :class="{ 'is-enabled': model.equityTakeProfitEnabled }">
-                <a-switch v-model="model.equityTakeProfitEnabled" size="small" />
-                <div class="strategy-equity-risk__copy">
-                  <strong>{{ $t('strategyCenter.editor.equityTakeProfit') }}</strong>
-                  <span>{{ model.equityTakeProfitEnabled
-                    ? $t('strategyCenter.editor.equityTriggerValue', { value: formattedTakeProfitEquity, currency: riskCurrencyLabel })
-                    : $t('strategyCenter.editor.equityTakeProfitHint') }}</span>
-                </div>
-                <a-input-number
-                  v-model="model.equityTakeProfitPct"
-                  :disabled="!model.equityTakeProfitEnabled"
-                  :min="0.01"
-                  :max="10"
-                  :step="0.01"
-                  :precision="2"
-                  :formatter="formatRatioPercent"
-                  :parser="parseRatioPercent" />
-              </div>
-            </div>
-          </div>
-
-          <transition name="editor-reveal">
-            <div v-if="model.executionMode === 'live'" class="execution-panel execution-panel--live">
-              <div class="execution-panel__head">
+              type="error"
+              :message="$t('strategyV2.compileFailed')" />
+            <div v-if="hasCurrentContract" class="strategy-v2-summary">
+              <div class="strategy-v2-summary__head">
                 <div>
-                  <strong>{{ $t('trading-assistant.form.savedCredential') }}</strong>
-                  <span>{{ $t('trading-assistant.form.executionModeLiveDesc') }}</span>
+                  <strong>{{ $t('strategyV2.deploymentContractTitle') }}</strong>
+                  <p>{{ manifestUniverseLabel }} · {{ manifestFrequency }}</p>
                 </div>
-                <a-tag v-if="selectedCredentialExchange" class="execution-panel__status" color="orange">
-                  {{ exchangeName(selectedCredentialExchange) }}
-                </a-tag>
+                <div class="strategy-v2-summary__meta">
+                  <span>{{ $t('strategyV2.strategyType') }} · {{ $t(`strategyV2.${strategyManifest.strategyType === 'portfolio' ? 'portfolio' : 'cta'}`) }}</span>
+                  <span>{{ $t('strategyV2.markets') }} · {{ manifestMarkets }}</span>
+                </div>
               </div>
-
-              <div class="live-connection-grid">
-                <a-form-item required>
-                  <template #label>
-                    <span class="credential-field-label">
-                      <span>{{ $t('trading-assistant.form.savedCredential') }}</span>
-                      <a-button type="link" size="small" icon="plus" @click.stop="openBrokerAccounts">
-                        {{ $t('strategyCenter.editor.addAccount') }}
-                      </a-button>
-                    </span>
-                  </template>
+              <div v-if="canEditSourceRuntime" class="strategy-runtime-editor">
+                <div v-if="sourceRuntimeContract.hasInstrument" class="strategy-runtime-field strategy-runtime-field--symbol">
+                  <span class="strategy-runtime-field__label">
+                    <span>{{ $t('strategyBuilder.symbol') }}</span>
+                    <small v-if="runtimeWatchlistOptions.length">
+                      <a-icon type="star" theme="filled" />
+                      {{ $t('universeManager.tabs.watchlist') }} {{ runtimeWatchlistOptions.length }}
+                    </small>
+                  </span>
                   <a-select
-                    v-model="model.credentialId"
-                    :loading="loadingCredentials"
-                    :placeholder="$t('trading-assistant.placeholders.selectSavedCredential')">
-                    <a-select-option v-for="credential in compatibleCredentials" :key="credential.id" :value="credential.id">
-                      {{ credentialLabel(credential) }}
+                    show-search
+                    option-label-prop="label"
+                    :filter-option="filterRuntimeSymbolOption"
+                    :value="runtimeSymbolValue"
+                    :loading="runtimeSymbolLoading"
+                    :placeholder="$t('strategyBuilder.symbolPlaceholder')"
+                    :dropdown-class-name="isDarkTheme ? 'watchlist-select-dropdown watchlist-select-dropdown--dark' : 'watchlist-select-dropdown'"
+                    @change="handleRuntimeSymbolChange"
+                    @dropdownVisibleChange="onRuntimeSymbolDropdownVisibleChange">
+                    <a-select-option
+                      v-for="option in runtimeSymbolOptions"
+                      :key="option.value"
+                      :value="option.value"
+                      :label="option.symbol"
+                      :title="[option.symbol, option.context_label].filter(Boolean).join(' · ')">
+                      <span class="runtime-symbol-option">
+                        <span class="runtime-symbol-market" :class="'runtime-symbol-market--' + String(option.market || '').toLowerCase()">
+                          {{ runtimeOptionMarketLabel(option.market) }}
+                        </span>
+                        <strong>{{ option.symbol }}</strong>
+                        <span class="runtime-symbol-context">{{ option.context_label }}</span>
+                      </span>
+                    </a-select-option>
+                    <a-select-option key="__add__" value="__add__" class="runtime-symbol-add-option">
+                      <span class="runtime-symbol-add-row">
+                        <a-icon type="plus" />
+                        <span>{{ $t('watchlistAssets.add') }}</span>
+                      </span>
                     </a-select-option>
                   </a-select>
-                  <div v-if="!compatibleCredentials.length" class="field-hint field-hint--warning">
-                    {{ $t('trading-assistant.noCredentialForLive.title') }}
-                    <a href="#/broker-accounts" class="credential-config-link" @click.prevent.stop="openBrokerAccounts">
-                      {{ $t('trading-assistant.form.goToProfile') }}
-                    </a>
+                </div>
+                <div class="strategy-runtime-editor__controls">
+                  <div v-if="sourceRuntimeContract.hasProduct && runtimeDraft.market_category === 'Crypto'" class="strategy-runtime-field">
+                    <span>{{ $t('strategyBuilder.product') }}</span>
+                    <a-radio-group
+                      class="strategy-runtime-product"
+                      :value="runtimeDraft.market_type"
+                      @change="setRuntimeDraft('market_type', $event.target.value)">
+                      <a-radio-button value="spot">{{ $t('strategyBuilder.spot') }}</a-radio-button>
+                      <a-radio-button value="swap">{{ $t('strategyBuilder.swap') }}</a-radio-button>
+                    </a-radio-group>
                   </div>
-                </a-form-item>
+                  <div v-if="sourceRuntimeContract.hasTimeframe" class="strategy-runtime-field">
+                    <span>{{ $t('strategyBuilder.timeframe') }}</span>
+                    <a-select :value="runtimeDraft.timeframe" @change="setRuntimeDraft('timeframe', $event)">
+                      <a-select-option v-for="timeframe in runtimeTimeframes" :key="timeframe" :value="timeframe">{{ timeframe }}</a-select-option>
+                    </a-select>
+                  </div>
+                </div>
+              </div>
+              <div v-else class="strategy-v2-summary__instrument">
+                <em>{{ $t('strategyV2.instrument') }}</em>
+                <b>{{ manifestUniverseLabel }}</b>
+              </div>
+              <a-collapse v-if="parameterDefinitions.length" v-model="expandedSections" :bordered="false" class="deploy-collapse deploy-collapse--parameters">
+                <a-collapse-panel key="parameters">
+                  <template #header>
+                    <span class="deploy-collapse__title">
+                      <span>{{ $t('trading-assistant.editor.paramsTab') }}</span>
+                      <a-tag>{{ parameterDefinitions.length }}</a-tag>
+                    </span>
+                  </template>
+                  <div class="parameter-panel parameter-panel--source">
+                    <div class="parameter-grid">
+                      <a-form-item v-for="param in parameterDefinitions" :key="param.name" :label="parameterLabel(param)">
+                        <a-switch
+                          v-if="param.type === 'boolean'"
+                          :checked="Boolean(model.templateParams[param.name])"
+                          :disabled="isParameterDisabled(param)"
+                          @change="value => setParameter(param.name, value)" />
+                        <a-input-number
+                          v-else-if="['integer', 'number', 'percent'].includes(param.type)"
+                          :value="model.templateParams[param.name]"
+                          :min="param.min"
+                          :max="param.max"
+                          :step="param.step || (param.type === 'integer' ? 1 : 0.01)"
+                          :precision="param.type === 'integer' ? 0 : undefined"
+                          :formatter="param.type === 'percent' ? formatRatioPercent : undefined"
+                          :parser="param.type === 'percent' ? parseRatioPercent : undefined"
+                          @change="value => setParameter(param.name, value)" />
+                        <a-select
+                          v-else-if="parameterOptions(param).length"
+                          :value="model.templateParams[param.name]"
+                          @change="value => setParameter(param.name, value)">
+                          <a-select-option v-for="option in parameterOptions(param)" :key="String(option.value)" :value="option.value">
+                            {{ parameterOptionLabel(param, option) }}
+                          </a-select-option>
+                        </a-select>
+                        <a-input
+                          v-else
+                          :value="model.templateParams[param.name]"
+                          @input="value => setParameter(param.name, value && value.target ? value.target.value : value)" />
+                        <div v-if="parameterDescription(param)" class="parameter-description">{{ parameterDescription(param) }}</div>
+                      </a-form-item>
+                    </div>
+                    <p class="parameter-contract-hint">{{ $t('strategyCenter.editor.deploymentParametersHint') }}</p>
+                  </div>
+                </a-collapse-panel>
+              </a-collapse>
+              <div v-if="canEditSourceDefinition" class="strategy-source-apply">
+                <span><a-icon type="info-circle" /> {{ $t('strategyCenter.editor.sourceChangesHint') }}</span>
+                <a-button
+                  size="small"
+                  type="primary"
+                  :loading="savingSourceRuntime"
+                  :disabled="!sourceDefinitionDirty"
+                  @click="applySourceDefinitionChanges"
+                >
+                  {{ $t('strategyCenter.editor.applySourceChanges') }}
+                </a-button>
               </div>
             </div>
-          </transition>
+          </a-form>
+        </section>
 
-          <div class="deployment-options">
+        <section v-if="model.scriptSourceId && hasCurrentContract" class="editor-section editor-section--execution">
+          <a-form layout="vertical" class="editor-form editor-form--execution">
+            <div class="execution-panel execution-panel--mode">
+              <div class="execution-panel__head">
+                <div>
+                  <strong>{{ $t('trading-assistant.form.executionMode') }}</strong>
+                  <span>{{ $t(model.executionMode === 'live' ? 'strategyV2.liveSourceHint' : 'strategyV2.signalSourceHint') }}</span>
+                </div>
+              </div>
+              <a-radio-group
+                v-model="model.executionMode"
+                class="execution-mode-grid"
+                :class="{ 'is-single': !liveTradingEnabled }">
+                <a-radio
+                  v-if="liveTradingEnabled"
+                  value="live"
+                  :disabled="!supportsLive"
+                  class="execution-mode-card"
+                  :class="{ 'is-selected': model.executionMode === 'live' }">
+                  <span class="execution-mode-card__icon" aria-hidden="true"><a-icon type="thunderbolt" /></span>
+                  <span class="execution-mode-card__copy">
+                    <strong>{{ $t('trading-assistant.form.executionModeLive') }}</strong>
+                    <span>{{ $t('trading-assistant.form.executionModeLiveDesc') }}</span>
+                  </span>
+                </a-radio>
+                <a-radio
+                  value="signal"
+                  class="execution-mode-card"
+                  :class="{ 'is-selected': model.executionMode === 'signal' }">
+                  <span class="execution-mode-card__icon" aria-hidden="true"><a-icon type="notification" /></span>
+                  <span class="execution-mode-card__copy">
+                    <strong>{{ $t('trading-assistant.form.executionModeSignal') }}</strong>
+                    <span>{{ $t('strategyCenter.editor.signalExecutionModeDesc') }}</span>
+                  </span>
+                </a-radio>
+              </a-radio-group>
+            </div>
+
+            <div class="deployment-finance-grid">
+              <a-form-item :label="$t(capitalFieldLabelKey)" required>
+                <a-input-number v-model="model.initialCapital" :min="1" :max="1000000000" :precision="2" :step="1000" />
+                <div v-if="capitalCurrency" class="field-hint">
+                  {{ $t(model.executionMode === 'signal' ? 'strategyCenter.editor.paperCapitalCurrencyHint' : 'strategyV2.capitalCurrencyHint', { currency: capitalCurrency }) }}
+                </div>
+                <div v-else class="field-hint">
+                  {{ $t(model.executionMode === 'signal' ? 'strategyCenter.editor.paperCapitalGenericHint' : 'strategyCenter.editor.capitalCurrencyGenericHint') }}
+                </div>
+                <div v-if="capitalIsMargin" class="field-hint field-hint--notional">
+                  {{ $t(capitalCurrency ? 'strategyCenter.editor.marginNotionalCapacity' : 'strategyCenter.editor.marginNotionalCapacityGeneric', {
+                    margin: formattedInitialCapital,
+                    leverage: effectiveLeverage,
+                    notional: formattedNotionalCapacity,
+                    currency: capitalCurrency
+                  }) }}
+                </div>
+              </a-form-item>
+              <div v-if="supportsStrategyV2Leverage" class="leverage-panel">
+                <div class="leverage-panel__copy">
+                  <strong>{{ $t('strategyCenter.editor.leverageAutoTitle') }}</strong>
+                  <span>{{ $t('strategyCenter.editor.leverageAutoHint', { max: platformMaxLeverage }) }}</span>
+                </div>
+                <div class="leverage-panel__control">
+                  <a-input-number v-model="model.leverage" :min="1" :max="platformMaxLeverage" :step="1" :precision="0" />
+                  <b>×</b>
+                </div>
+              </div>
+              <a-alert
+                v-else-if="requiresDirectionMode && String(runtimeDraft.market_type || '').toLowerCase() === 'swap'"
+                show-icon
+                type="info"
+                :message="$t('strategyV2.leverageNotAllowed')" />
+              <a-alert
+                v-if="supportsStrategyV2Leverage && effectiveLeverage > 1"
+                class="leverage-risk-alert"
+                show-icon
+                type="warning"
+                :message="$t('strategyCenter.editor.liquidationRiskTitle')"
+                :description="$t('strategyCenter.editor.liquidationRiskHint')" />
+            </div>
+
+            <div class="strategy-equity-risk">
+              <div class="strategy-equity-risk__head">
+                <div>
+                  <strong>{{ $t('strategyCenter.editor.strategyEquityRiskTitle') }}</strong>
+                  <span>{{ $t('strategyCenter.editor.strategyEquityRiskHint') }}</span>
+                </div>
+                <a-tag>{{ $t('strategyCenter.editor.equityRiskAction') }}</a-tag>
+              </div>
+              <div class="strategy-equity-risk__grid">
+                <div class="strategy-equity-risk__row" :class="{ 'is-enabled': model.equityStopLossEnabled }">
+                  <a-switch v-model="model.equityStopLossEnabled" size="small" />
+                  <div class="strategy-equity-risk__copy">
+                    <strong>{{ $t('strategyCenter.editor.equityStopLoss') }}</strong>
+                    <span>{{ model.equityStopLossEnabled
+                      ? $t('strategyCenter.editor.equityTriggerValue', { value: formattedStopEquity, currency: riskCurrencyLabel })
+                      : $t('strategyCenter.editor.equityStopLossHint') }}</span>
+                  </div>
+                  <a-input-number
+                    v-model="model.equityStopLossPct"
+                    :disabled="!model.equityStopLossEnabled"
+                    :min="0.01"
+                    :max="1"
+                    :step="0.01"
+                    :precision="2"
+                    :formatter="formatRatioPercent"
+                    :parser="parseRatioPercent" />
+                </div>
+                <div class="strategy-equity-risk__row" :class="{ 'is-enabled': model.equityTakeProfitEnabled }">
+                  <a-switch v-model="model.equityTakeProfitEnabled" size="small" />
+                  <div class="strategy-equity-risk__copy">
+                    <strong>{{ $t('strategyCenter.editor.equityTakeProfit') }}</strong>
+                    <span>{{ model.equityTakeProfitEnabled
+                      ? $t('strategyCenter.editor.equityTriggerValue', { value: formattedTakeProfitEquity, currency: riskCurrencyLabel })
+                      : $t('strategyCenter.editor.equityTakeProfitHint') }}</span>
+                  </div>
+                  <a-input-number
+                    v-model="model.equityTakeProfitPct"
+                    :disabled="!model.equityTakeProfitEnabled"
+                    :min="0.01"
+                    :max="10"
+                    :step="0.01"
+                    :precision="2"
+                    :formatter="formatRatioPercent"
+                    :parser="parseRatioPercent" />
+                </div>
+              </div>
+            </div>
+
+            <transition name="editor-reveal">
+              <div v-if="model.executionMode === 'live'" class="execution-panel execution-panel--live">
+                <div class="execution-panel__head">
+                  <div>
+                    <strong>{{ $t('trading-assistant.form.savedCredential') }}</strong>
+                    <span>{{ $t('trading-assistant.form.executionModeLiveDesc') }}</span>
+                  </div>
+                  <a-tag v-if="selectedCredentialExchange" class="execution-panel__status" color="orange">
+                    {{ exchangeName(selectedCredentialExchange) }}
+                  </a-tag>
+                </div>
+
+                <div class="live-connection-grid">
+                  <a-form-item required>
+                    <template #label>
+                      <span class="credential-field-label">
+                        <span>{{ $t('trading-assistant.form.savedCredential') }}</span>
+                        <a-button type="link" size="small" icon="plus" @click.stop="openBrokerAccounts">
+                          {{ $t('strategyCenter.editor.addAccount') }}
+                        </a-button>
+                      </span>
+                    </template>
+                    <a-select
+                      v-model="model.credentialId"
+                      :loading="loadingCredentials"
+                      :placeholder="$t('trading-assistant.placeholders.selectSavedCredential')">
+                      <a-select-option v-for="credential in compatibleCredentials" :key="credential.id" :value="credential.id">
+                        {{ credentialLabel(credential) }}
+                      </a-select-option>
+                    </a-select>
+                    <div v-if="!compatibleCredentials.length" class="field-hint field-hint--warning">
+                      {{ $t('trading-assistant.noCredentialForLive.title') }}
+                      <a href="#/broker-accounts" class="credential-config-link" @click.prevent.stop="openBrokerAccounts">
+                        {{ $t('trading-assistant.form.goToProfile') }}
+                      </a>
+                    </div>
+                  </a-form-item>
+                </div>
+              </div>
+            </transition>
+
+            <div class="deployment-options">
               <div v-if="model.executionMode === 'live' && requiresDirectionFallback" class="advanced-field">
                 <strong>{{ $t('strategyCenter.editor.directionMode') }}</strong>
                 <a-radio-group v-model="model.directionMode" class="full-radio-group">
@@ -389,9 +389,9 @@
                   </a-checkbox>
                 </a-checkbox-group>
               </div>
-          </div>
-        </a-form>
-      </section>
+            </div>
+          </a-form>
+        </section>
 
       </a-spin>
     </div>

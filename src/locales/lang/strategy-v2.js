@@ -1,4 +1,20 @@
+import equityBacktestMessages, { equityCoverageMessages, equitySessionMessages } from './equity-backtest.js'
+import backtestReviewMessages from './backtest-review.js'
+import backtestChatMessages from './backtest-chat.js'
+
 const locale = {
+  'strategyV2.backtest.equityModelTitle': 'Cash-equity simulation · trading rules and data limits',
+  'strategyV2.backtest.equityModelHint': 'Raw prices are used for fills; signals use adjustments known at the time. Lot sizes and A-share T+1 are enforced. HK lots may use today’s catalog. HK/CN stock taxes are estimated; US regulatory fees, broker minimums, withholding tax, rights issues and odd-lot/limit queues are not modeled. Unpaid dividends ({receivable}, in account currency) count toward equity but cannot be reinvested without a known payment date.',
+  'strategyV2.equityBoardLotMissing': 'The security has no verified board-lot specification. Synchronize the instrument catalog and retry.',
+  'strategyV2.equityActionsUnavailable': 'Raw equity prices and split/dividend data are unavailable. The backtest cannot safely use adjusted prices for fills.',
+  'strategyV2.equityRawDataUnavailable': 'Raw equity history is unavailable for this range. Adjust the dates or check the data source.',
+  'strategyV2.equityFrequencyUnsupported': 'This equity execution model supports 1m, 5m, 15m, 30m, 1h and 1d. Use one of these timeframes to preserve corporate-action timing.',
+  'strategyV2.equityInstrumentUnsupported': 'This cash-share model does not support this instrument’s settlement rules.',
+  'strategyV2.equityActionUnsupported': 'An unsupported corporate action was found. The backtest was stopped to avoid incorrect accounting.',
+  'strategyV2.equityInputInvalid': 'Equity trading rules or corporate-action inputs are invalid.',
+  'strategyV2.equityMixedCurrencyUnsupported': 'Run each equity market separately. This model does not yet convert mixed-currency portfolios or combine cash shares with derivatives.',
+  'strategyV2.equityBorrowUnsupported': 'This cash-share model requires 1× leverage. Borrow costs and margin-account settlement are not modeled.',
+  'strategyV2.equityDataRateLimited': 'The equity history provider (Yahoo) is rate limiting requests. Retry later; no adjusted-price fallback will be used for execution.',
   'marketData.invalidCryptoIdentifier': 'The crypto instrument format is invalid. Use Crypto:BASE/QUOTE@spot or Crypto:BASE/QUOTE@swap. Add @exchange:spot or @exchange:swap only when explicitly pinning a venue.',
   'marketData.invalidCryptoExchange': 'The crypto exchange identifier is invalid.',
   'marketData.invalidCryptoProduct': 'The crypto product type is invalid. Use spot or swap.',
@@ -9,7 +25,7 @@ const locale = {
   'strategyV2.cancellationNeedsReconciliation': 'Cancellation requested, but an earlier submission has no confirmed broker order ID. Reconcile the broker order before retrying; this order still reserves a position slot.',
   'strategyV2.fundamentalDataMissing': 'Required financial data is missing for the following stocks. Synchronize historical financial statements before retrying. Details:',
   'strategyV2.insufficientWarmupData': 'Historical data does not cover the required warmup. Choose a supported timeframe or a later start date.',
-  'strategyV2.backtest.mode.portfolio': 'Portfolio Backtest',
+  'strategyV2.backtest.mode.portfolio': 'Strategy Backtest',
   'strategyV2.backtest.mode.factor': 'Factor Research',
   'strategyV2.backtest.portfolioDashboard': 'Portfolio performance and risk',
   'strategyV2.backtest.chartInteractionHint': 'Gross exposure shows total risk · net exposure shows direction · cash is shown as a share of equity · hover for linked values',
@@ -775,6 +791,18 @@ const enUSFallback = locale
 
 const zhCN = {
   ...enUSFallback,
+  'strategyV2.backtest.equityModelTitle': '股票回测 · 交易规则与数据限制',
+  'strategyV2.backtest.equityModelHint': '使用原始价格成交、当时已知的复权价格计算信号，执行交易单位和 A 股 T+1 限制。港股每手股数可能采用当前目录。港股／A 股税费为估算；美股监管费、券商最低佣金、股息税、配股及碎股／涨跌停排队未模拟。应收股息 {receivable}（账户币种）计入净值，缺少派息日时不提前用于再投资。',
+  'strategyV2.equityBoardLotMissing': '缺少该标的可信的每手股数，请同步标的目录后重试。',
+  'strategyV2.equityActionsUnavailable': '无法取得原始行情及拆股、分红数据，不能直接用复权价格撮合。',
+  'strategyV2.equityRawDataUnavailable': '当前区间缺少原始股票行情，请调整日期或检查数据源。',
+  'strategyV2.equityFrequencyUnsupported': '股票成交模型目前支持 1m、5m、15m、30m、1h 和 1d，请选用这些周期以保持公司行动发生时间准确。',
+  'strategyV2.equityInstrumentUnsupported': '当前股票模型尚未支持该品种的结算规则。',
+  'strategyV2.equityActionUnsupported': '存在未支持的公司行动，已停止回测，避免错误记账。',
+  'strategyV2.equityInputInvalid': '股票交易规则或公司行动数据无效。',
+  'strategyV2.equityMixedCurrencyUnsupported': '请按股票市场分别回测，当前模型尚未支持组合内跨币种换汇或股票与衍生品混合记账。',
+  'strategyV2.equityBorrowUnsupported': '当前现货股票模型需使用 1 倍杠杆，尚未模拟融资费用与保证金账户结算。',
+  'strategyV2.equityDataRateLimited': '股票历史数据源 Yahoo 当前限流，请稍后重试。系统不会改用复权价格直接成交。',
   'marketData.invalidCryptoIdentifier': '加密资产标的格式无效。普通标的请使用 Crypto:基础币/计价币@spot 或 Crypto:基础币/计价币@swap；仅在明确锁定交易所时添加 @交易所:spot 或 @交易所:swap。',
   'marketData.invalidCryptoExchange': '加密资产交易所标识无效。',
   'marketData.invalidCryptoProduct': '加密资产产品类型无效，请使用 spot 或 swap。',
@@ -797,7 +825,7 @@ const zhCN = {
   'strategyV2.backtest.rangeLimitExceeded': '所选区间超过 {timeframe} 上限，请缩短到 {maxDays} 天以内，或改用更高 K 线周期。',
   'strategyV2.backtest.rangeLimitAdjusted': '日期区间已自动调整为 {timeframe} 的 {maxDays} 天上限。',
   'strategyV2.backtest.endDateAdjusted': '结束日期已自动调整为昨天，回测仅使用已经完成的行情数据。',
-  'strategyV2.backtest.mode.portfolio': '组合回测',
+  'strategyV2.backtest.mode.portfolio': '策略回测',
   'strategyV2.backtest.mode.factor': '因子研究',
   'strategyV2.backtest.portfolioDashboard': '组合表现与风险',
   'strategyV2.backtest.chartInteractionHint': '总敞口表示整体风险规模 · 净敞口表示方向 · 现金按权益占比展示 · 悬停联动查看数据',
@@ -1548,6 +1576,19 @@ const zhCN = {
 
 const zhTW = {
   ...zhCN,
+  'strategyV2.backtest.mode.portfolio': '策略回測',
+  'strategyV2.backtest.equityModelTitle': '股票回測 · 交易規則與資料限制',
+  'strategyV2.backtest.equityModelHint': '使用原始價格成交、當時已知的復權價格計算訊號，執行交易單位及 A 股 T+1 限制。港股每手股數可能採用目前目錄。港股／A 股稅費為估算；美股監管費、券商最低佣金、股息稅、配股及碎股／漲跌停排隊未模擬。應收股息 {receivable}（帳戶幣別）計入淨值，缺少派息日時不提前用於再投資。',
+  'strategyV2.equityBoardLotMissing': '缺少該標的可信的每手股數，請同步標的目錄後重試。',
+  'strategyV2.equityActionsUnavailable': '無法取得原始行情及拆股、分紅資料，不能直接用復權價格撮合。',
+  'strategyV2.equityRawDataUnavailable': '目前區間缺少原始股票行情，請調整日期或檢查資料源。',
+  'strategyV2.equityFrequencyUnsupported': '股票成交模型目前支援 1m、5m、15m、30m、1h 及 1d，請選用這些週期以保持公司行動發生時間準確。',
+  'strategyV2.equityInstrumentUnsupported': '目前股票模型尚未支援該品種的結算規則。',
+  'strategyV2.equityActionUnsupported': '存在未支援的公司行動，已停止回測，避免錯誤記帳。',
+  'strategyV2.equityInputInvalid': '股票交易規則或公司行動資料無效。',
+  'strategyV2.equityMixedCurrencyUnsupported': '請按股票市場分別回測，目前模型尚未支援組合內跨幣別換匯或股票與衍生品混合記帳。',
+  'strategyV2.equityBorrowUnsupported': '目前現貨股票模型需使用 1 倍槓桿，尚未模擬融資費用與保證金帳戶結算。',
+  'strategyV2.equityDataRateLimited': '股票歷史資料源 Yahoo 目前限流，請稍後重試。系統不會改用復權價格直接成交。',
   'strategyV2.signalSourceHint': '僅通知模式使用系統行情來源和虛擬帳戶記帳，不需要選擇執行帳戶。',
   'strategyV2.leverageExceedsStrategyLimit': '槓桿倍數不能超過策略原始碼聲明的 {max} 倍上限。',
   'marketData.invalidCryptoIdentifier': '加密資產標的格式無效。一般標的請使用 Crypto:基礎幣/計價幣@spot 或 Crypto:基礎幣/計價幣@swap；僅在明確鎖定交易所時加入 @交易所:spot 或 @交易所:swap。',
@@ -2775,7 +2816,11 @@ Object.entries(deploymentEditorLocales).forEach(([localeKey, messages]) => {
   })
 })
 
-export default {
+Object.entries(equityBacktestMessages).forEach(([language, messages]) => {
+  Object.assign(additionalAiContractErrors[language], messages)
+})
+
+const strategyMessages = {
   'en-US': locale,
   'ar-SA': additionalAiContractErrors['ar-SA'],
   'de-DE': additionalAiContractErrors['de-DE'],
@@ -2788,3 +2833,19 @@ export default {
   'zh-CN': zhCN,
   'zh-TW': zhTW
 }
+
+Object.entries(equityCoverageMessages).forEach(([language, message]) => {
+  strategyMessages[language]['strategyV2.backtest.excludedMembers'] = message
+})
+Object.entries(equitySessionMessages).forEach(([language, message]) => {
+  strategyMessages[language]['strategyV2.backtest.statusReasonValue.equity_market_closed'] = message
+})
+Object.entries(backtestReviewMessages).forEach(([language, messages]) => {
+  Object.assign(strategyMessages[language], messages)
+})
+
+Object.keys(strategyMessages).forEach(language => {
+  Object.assign(strategyMessages[language], backtestChatMessages[language] || backtestChatMessages['en-US'])
+})
+
+export default strategyMessages

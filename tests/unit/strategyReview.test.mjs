@@ -32,6 +32,29 @@ test('review template compiles and does not expose grid assumptions or live muta
   assert.match(source, /strategyReviewV2\.optimizationDirections/)
 })
 
+test('review forwards the chosen model only when AI is requested', async () => {
+  const requests = []
+  const { instance: view } = instance({ generate: async (_, data) => { requests.push(data); return { code: 1, data: {} } } })
+  view.aiSelectedModel = 'test-model'
+  await view.loadReport()
+  assert.equal(requests[0].model, 'test-model')
+  view.includeAi = false
+  await view.loadReport()
+  assert.equal(requests[1].model, undefined)
+})
+
+test('review keeps billed failure receipts and clears them when changing reports', async () => {
+  const receipt = { total_tokens: 30, charged_credits: '0.100000' }
+  const { instance: view, component } = instance({ generate: async () => ({ code: 0, ai_usage: receipt }) })
+  await view.loadReport()
+  assert.equal(view.failedAiUsage, receipt)
+  await view.selectHistory(12)
+  assert.equal(view.failedAiUsage, null)
+  view.failedAiUsage = receipt
+  component.watch.strategyId.call(view)
+  assert.equal(view.failedAiUsage, null)
+})
+
 test('Chinese and English review messages have identical keys', () => {
   assert.deepEqual(Object.keys(messages['en-US']).sort(), Object.keys(messages['zh-CN']).sort())
   for (const locale of Object.values(messages)) for (const value of Object.values(locale)) assert.ok(value && !value.includes('\uFFFD'))

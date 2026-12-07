@@ -10,53 +10,21 @@
     <section v-if="mode !== 'evolution'" class="workspace-toolbar">
       <div class="workspace-toolbar__primary">
         <span v-if="mode !== 'factor'" class="workspace-toolbar__context">{{ $t('backtest-center.title') }} · {{ modeContextLabel }}</span>
-        <div v-else class="workspace-factor-mode" data-testid="factor-research-mode-chooser">
-          <span class="workspace-factor-mode__label">{{ $t('strategyV2.factorResearch.currentWorkflow') }}</span>
-          <div class="factor-mode-compact">
-            <a-tooltip :title="$t('strategyV2.factorResearch.singleModeDesc')" placement="bottom">
-              <button
-                type="button"
-                class="factor-mode-compact__button"
-                :class="{ active: factorResearchMode === 'single' }"
-                :aria-pressed="factorResearchMode === 'single'"
-                data-testid="factor-mode-single"
-                @click="selectFactorResearchMode('single')"
-              >
-                <a-icon type="line-chart" />
-                <span>{{ $t('strategyV2.factorResearch.singleMode') }}</span>
-                <b>{{ factorHistory.length }}</b>
-              </button>
-            </a-tooltip>
-            <a-tooltip :title="$t('strategyV2.factorResearch.benchmarkModeDesc')" placement="bottom">
-              <button
-                type="button"
-                class="factor-mode-compact__button"
-                :class="{ active: factorResearchMode === 'benchmark' }"
-                :aria-pressed="factorResearchMode === 'benchmark'"
-                data-testid="factor-mode-benchmark"
-                @click="selectFactorResearchMode('benchmark')"
-              >
-                <a-icon type="experiment" />
-                <span>{{ $t('strategyV2.factorResearch.benchmarkMode') }}</span>
-                <b>{{ factorBenchmarkHistory.length }}</b>
-              </button>
-            </a-tooltip>
-          </div>
-        </div>
+        <span v-else class="workspace-toolbar__context" data-testid="factor-research-lab">{{ $t('factorLab.title') }}</span>
       </div>
       <div v-if="mode !== 'evolution'" class="hero-actions">
-        <span class="hero-stat"><strong>{{ mode === 'factor' ? researchableUniverses.length : availableSources.length }}</strong>{{ mode === 'factor' ? $t('strategyV2.factorResearch.eligibleUniverses') : $t('strategyV2.backtest.sources') }}</span>
-        <span class="hero-stat"><strong>{{ mode === 'factor' ? totalFactorHistoryCount : history.length }}</strong>{{ mode === 'factor' ? $t('strategyV2.factorResearch.runs') : $t('strategyV2.backtest.runs') }}</span>
-        <a-tooltip :title="settingsVisible ? $t('backtestWorkbench.hideSettings') : $t('backtestWorkbench.advancedSettings')">
+        <span v-if="mode !== 'factor'" class="hero-stat"><strong>{{ availableSources.length }}</strong>{{ $t('strategyV2.backtest.sources') }}</span>
+        <span v-if="mode !== 'factor'" class="hero-stat"><strong>{{ history.length }}</strong>{{ $t('strategyV2.backtest.runs') }}</span>
+        <a-tooltip :title="settingsToggleLabel">
           <a-button
-            class="toolbar-icon-button toolbar-theme-button"
+            class="toolbar-theme-button"
             icon="control"
             :type="settingsVisible ? 'primary' : 'default'"
-            :aria-label="settingsVisible ? $t('backtestWorkbench.hideSettings') : $t('backtestWorkbench.advancedSettings')"
+            :aria-label="settingsToggleLabel"
             @click="settingsVisible = !settingsVisible"
-          />
+          >{{ settingsToggleLabel }}</a-button>
         </a-tooltip>
-        <a-button class="toolbar-theme-button" icon="reload" :loading="historyLoading" @click="refreshPage">
+        <a-button v-if="mode !== 'factor'" class="toolbar-theme-button" icon="reload" :loading="historyLoading" @click="refreshPage">
           {{ $t('backtest-center.refreshHistory') }}
         </a-button>
         <a-button class="toolbar-theme-button" icon="history" @click="openHistoryDrawer">
@@ -65,18 +33,29 @@
       </div>
     </section>
 
-    <strategy-evolution v-if="mode === 'evolution'" @apply="applyEvolutionParams" />
+    <strategy-evolution v-if="mode === 'evolution'" :initial-source-id="Number($route.query.sourceId) || form.sourceId" :applying="applyingEvolution" @apply="applyEvolutionParams" />
     <template v-else>
       <div class="workspace-grid" :class="{ 'settings-open': settingsVisible }">
         <section v-show="settingsVisible" class="panel config-panel">
           <div class="config-scroll">
+            <factor-selection
+              v-if="mode === 'factor'"
+              :value="factorSpecifications"
+              :factors="researchFactorOptions"
+              :combine="factorCombine"
+              :loading="factorCatalogLoading"
+              :is-dark="isDarkTheme"
+              @input="setFactorSpecifications"
+              @combine="factorCombine = $event"
+              @reload="loadResearchFactors"
+              @catalog-factor="addCatalogFactor" />
             <section class="config-section config-section--source">
               <div class="panel-heading config-section__heading config-step-heading">
                 <div>
-                  <span class="step-badge">1</span>
+                  <span class="step-badge">{{ mode === 'factor' ? 2 : 1 }}</span>
                   <h2>{{ mode === 'factor' ? $t('strategyV2.factorResearch.universeTitle') : $t('strategyV2.sourceTitle') }}</h2>
                 </div>
-                <a-tag v-if="mode === 'factor' ? selectedUniverse : manifest" class="theme-ready-tag config-step-heading__meta">{{ $t('strategyV2.backtest.ready') }}</a-tag>
+                <a-tag v-if="mode !== 'factor' && manifest" class="theme-ready-tag config-step-heading__meta">{{ $t('strategyV2.backtest.ready') }}</a-tag>
               </div>
               <a-radio-group
                 v-if="mode === 'portfolio'"
@@ -106,7 +85,6 @@
                 data-testid="factor-universe-select"
                 :loading="universesLoading"
                 :placeholder="$t('strategyV2.factorResearch.universePlaceholder')"
-                @change="handleFactorResearchContextChange"
               >
                 <a-select-option v-for="item in researchableUniverses" :key="item.id" :value="item.id">
                   {{ universeName(item) }} · {{ item.market }} · {{ $t('strategyV2.symbolCount', { count: item.member_count }) }}
@@ -137,19 +115,7 @@
                 :description="$t('strategyV2.backtest.noPortfolioSourceHint')"
               />
 
-              <div v-if="mode === 'factor' && selectedUniverse" class="manifest-card">
-                <div class="manifest-title">
-                  <a-icon type="global" />
-                  {{ $t('strategyV2.factorResearch.universeMode') }}
-                </div>
-                <div class="manifest-grid">
-                  <div><span>{{ $t('strategyV2.factorResearch.universe') }}</span><strong>{{ factorUniverseLabel }}</strong></div>
-                  <div><span>{{ $t('strategyV2.markets') }}</span><strong>{{ selectedUniverse.market || '-' }}</strong></div>
-                  <div><span>{{ $t('strategyV2.factorResearch.members') }}</span><strong>{{ selectedUniverse.member_count }}</strong></div>
-                  <div><span>{{ $t('strategyV2.frequency') }}</span><strong>{{ manifestFrequency }}</strong></div>
-                </div>
-              </div>
-              <div v-else-if="mode === 'portfolio' && summaryManifest" class="manifest-card">
+              <div v-if="mode === 'portfolio' && summaryManifest" class="manifest-card">
                 <div class="manifest-title">
                   <a-icon type="safety-certificate" />
                   {{ resultManifest ? $t('strategyV2.backtest.resultContractTitle') : $t('strategyV2.manifestTitle') }}
@@ -179,7 +145,7 @@
               <section class="config-section config-section--runtime">
                 <div class="panel-heading config-section__heading config-step-heading">
                   <div>
-                    <span class="step-badge">2</span>
+                    <span class="step-badge">{{ mode === 'factor' ? 3 : 2 }}</span>
                     <h2>
                       {{ mode === 'factor' ? $t('strategyV2.factorResearch.runtimeTitle') : $t('strategyV2.runtimeTitle') }}
                       <a-tooltip :title="mode === 'factor' ? $t('strategyV2.factorResearch.runtimeHint') : $t('strategyV2.runtimeHint')">
@@ -239,10 +205,24 @@
                     <a-input-number v-model="form.initialCapital" :min="10" class="full-width" />
                   </a-form-item>
                   <a-form-item :label="$t('backtest-center.commission')">
-                    <a-input-number v-model="form.commission" :min="0" :max="1" :step="0.0001" class="full-width" />
+                    <a-input-number
+                      v-model="form.commission"
+                      :min="0"
+                      :max="1"
+                      :step="0.0001"
+                      :formatter="mode === 'factor' ? formatFeePercent : undefined"
+                      :parser="mode === 'factor' ? parseRatioPercent : undefined"
+                      class="full-width" />
                   </a-form-item>
                   <a-form-item :label="$t('backtest-center.slippage')">
-                    <a-input-number v-model="form.slippage" :min="0" :max="1" :step="0.0001" class="full-width" />
+                    <a-input-number
+                      v-model="form.slippage"
+                      :min="0"
+                      :max="1"
+                      :step="0.0001"
+                      :formatter="mode === 'factor' ? formatFeePercent : undefined"
+                      :parser="mode === 'factor' ? parseRatioPercent : undefined"
+                      class="full-width" />
                   </a-form-item>
                   <a-form-item v-if="mode === 'portfolio'" :label="$t('strategyV2.leverageEnabled')">
                     <div class="switch-row">
@@ -266,7 +246,7 @@
               <section v-if="mode === 'portfolio' && paramDefinitions.length" class="config-section params-section">
                 <div class="panel-heading config-section__heading config-step-heading">
                   <div>
-                    <span class="step-badge">3</span>
+                    <span class="step-badge">4</span>
                     <h2>
                       {{ $t('backtest-center.codeParams') }}
                       <a-tooltip :title="$t('strategyBuilder.sourceContractHint')">
@@ -337,110 +317,13 @@
               <section v-if="mode === 'factor'" class="config-section params-section factor-settings">
                 <div class="panel-heading config-section__heading config-step-heading">
                   <div>
-                    <span class="step-badge">3</span>
+                    <span class="step-badge">4</span>
                     <h2>{{ $t('strategyV2.factorResearch.settings') }}</h2>
                   </div>
                 </div>
-                <div class="factor-contract-note">
-                  <a-icon type="info-circle" />
-                  <div>
-                    <strong>{{ $t('strategyV2.factorResearch.universeMode') }}</strong>
-                    <span>{{ $t('strategyV2.factorResearch.universeModeDesc') }}</span>
-                  </div>
-                </div>
-                <div v-if="factorResearchMode === 'benchmark'" class="benchmark-selection-summary">
-                  <span><a-icon type="experiment" /></span>
-                  <div>
-                    <strong>{{ $t('strategyV2.factorResearch.validationControls') }}</strong>
-                    <small>{{ $t('strategyV2.factorResearch.selectedFactorsCount', { count: benchmarkFactorIds.length }) }}</small>
-                  </div>
-                  <em>{{ benchmarkFactorIds.length }}</em>
-                </div>
                 <div class="form-grid">
                   <a-form-item :label="$t('strategyV2.factorResearch.frequency')">
-                    <a-select v-model="factorForm.frequency" class="full-width" @change="handleFactorResearchContextChange">
-                      <a-select-option v-for="frequency in factorFrequencyOptions" :key="frequency" :value="frequency">
-                        {{ frequency }}
-                      </a-select-option>
-                    </a-select>
-                  </a-form-item>
-                  <a-form-item v-if="factorResearchMode === 'single'" :label="$t('strategyV2.factorResearch.factor')">
-                    <a-select
-                      v-model="factorForm.factorId"
-                      class="full-width"
-                      show-search
-                      option-filter-prop="children"
-                      :loading="factorCatalogLoading"
-                      @change="handleResearchFactorChange"
-                    >
-                      <a-select-option v-for="factor in researchFactorOptions" :key="factor.factor_id" :value="factor.factor_id">
-                        {{ researchFactorName(factor) }} · {{ factor.factor_id }}
-                      </a-select-option>
-                    </a-select>
-                  </a-form-item>
-                  <a-form-item v-else :label="$t('strategyV2.factorResearch.benchmarkFactors')">
-                    <a-select
-                      v-model="benchmarkFactorIds"
-                      mode="multiple"
-                      class="full-width"
-                      show-search
-                      option-filter-prop="children"
-                      :loading="factorCatalogLoading"
-                      :placeholder="$t('strategyV2.factorResearch.benchmarkFactorsPlaceholder')"
-                      @change="handleFactorResearchContextChange"
-                    >
-                      <a-select-option v-for="factor in researchFactorOptions" :key="factor.factor_id" :value="factor.factor_id">
-                        {{ researchFactorName(factor) }} · {{ factor.factor_id }}
-                      </a-select-option>
-                    </a-select>
-                  </a-form-item>
-                  <a-form-item
-                    v-if="factorResearchMode === 'single'"
-                    v-for="entry in researchFactorParameterEntries"
-                    :key="entry[0]"
-                    :label="entry[0]"
-                  >
-                    <a-select
-                      v-if="researchFactorParameterSchema(entry[0]).type === 'enum'"
-                      :value="factorParams[entry[0]]"
-                      class="full-width"
-                      @change="setResearchFactorParam(entry[0], $event)"
-                    >
-                      <a-select-option
-                        v-for="option in researchFactorParameterSchema(entry[0]).options"
-                        :key="option"
-                        :value="option"
-                      >{{ option }}</a-select-option>
-                    </a-select>
-                    <a-switch
-                      v-else-if="researchFactorParameterSchema(entry[0]).type === 'boolean'"
-                      :checked="factorParams[entry[0]]"
-                      @change="setResearchFactorParam(entry[0], $event)"
-                    />
-                    <a-input-number
-                      v-else-if="['integer', 'number'].includes(researchFactorParameterSchema(entry[0]).type)"
-                      :value="factorParams[entry[0]]"
-                      :min="researchFactorParameterSchema(entry[0]).minimum"
-                      :max="researchFactorParameterSchema(entry[0]).maximum"
-                      :step="researchFactorParameterSchema(entry[0]).step"
-                      :precision="researchFactorParameterSchema(entry[0]).type === 'integer' ? 0 : undefined"
-                      class="full-width"
-                      @change="setResearchFactorParam(entry[0], $event)"
-                    />
-                    <a-input
-                      v-else
-                      :value="factorParams[entry[0]]"
-                      @change="setResearchFactorParam(entry[0], $event.target.value)"
-                    />
-                  </a-form-item>
-                  <a-form-item v-if="factorResearchMode === 'benchmark'" :label="$t('strategyV2.factorResearch.trainFraction')">
-                    <a-input-number v-model="benchmarkValidation.trainFraction" :min="0.5" :max="0.8" :step="0.05" class="full-width" />
-                  </a-form-item>
-                  <a-form-item v-if="factorResearchMode === 'benchmark'" :label="$t('strategyV2.factorResearch.falseDiscoveryRate')">
-                    <a-input-number v-model="benchmarkValidation.falseDiscoveryRate" :min="0.01" :max="0.5" :step="0.01" class="full-width" />
-                  </a-form-item>
-                  <a-form-item v-if="factorResearchMode === 'benchmark'" :label="$t('strategyV2.factorResearch.minimumOosIc')">
-                    <a-input-number v-model="benchmarkValidation.minimumAbsOosIc" :min="0" :max="1" :step="0.01" class="full-width" />
+                    <a-select v-model="factorForm.frequency" class="full-width"><a-select-option v-for="frequency in factorFrequencyOptions" :key="frequency" :value="frequency">{{ frequency }}</a-select-option></a-select>
                   </a-form-item>
                   <a-form-item :label="$t('strategyV2.factorResearch.groups')">
                     <a-input-number v-model="factorForm.groups" :min="2" :max="10" class="full-width" />
@@ -448,10 +331,19 @@
                   <a-form-item :label="$t('strategyV2.factorResearch.holdingPeriod')">
                     <a-input-number v-model="factorForm.holdingPeriod" :min="1" :max="60" class="full-width" />
                   </a-form-item>
-                  <a-form-item :label="$t('strategyV2.factorResearch.industryNeutralization')">
-                    <div class="switch-row"><a-switch v-model="factorForm.neutralizeIndustry" /><span>{{ $t('strategyV2.factorResearch.neutralizationHint') }}</span></div>
-                  </a-form-item>
                 </div>
+                <details class="factor-advanced">
+                  <summary>{{ $t('factorLab.advanced') }}</summary>
+                  <div class="form-grid">
+                    <a-form-item :label="$t('strategyV2.factorResearch.industryNeutralization')"><a-switch v-model="factorForm.neutralizeIndustry" /></a-form-item>
+                    <a-form-item v-if="factorResearchMode === 'benchmark'" :label="$t('factorLab.segmented')"><a-switch v-model="factorSegmented" /></a-form-item>
+                    <template v-if="factorResearchMode === 'benchmark' && factorSegmented">
+                      <a-form-item :label="$t('strategyV2.factorResearch.trainFraction')"><a-input-number v-model="benchmarkValidation.trainFraction" :min="0.5" :max="0.8" :step="0.05" class="full-width" /></a-form-item>
+                      <a-form-item :label="$t('strategyV2.factorResearch.falseDiscoveryRate')"><a-input-number v-model="benchmarkValidation.falseDiscoveryRate" :min="0.01" :max="0.5" :step="0.01" class="full-width" /></a-form-item>
+                      <a-form-item :label="$t('strategyV2.factorResearch.minimumOosIc')"><a-input-number v-model="benchmarkValidation.minimumAbsOosIc" :min="0" :max="1" :step="0.01" class="full-width" /></a-form-item>
+                    </template>
+                  </div>
+                </details>
               </section>
 
               <div v-if="fundamentalDependencies.length" class="dependency-summary">
@@ -487,7 +379,7 @@
           <div class="panel-heading result-heading">
             <div>
               <h2>{{ mode === 'factor' ? $t('strategyV2.factorResearch.workspace') : $t('backtest-center.resultOverview') }}</h2>
-              <span v-if="mode === 'factor' ? selectedUniverse : source" class="result-source-name">{{ mode === 'factor' ? factorUniverseLabel : source.name }}</span>
+              <span v-if="mode === 'factor' ? selectedUniverse || factorResult : source" class="result-source-name">{{ mode === 'factor' ? factorResultUniverseLabel : source.name }}</span>
             </div>
             <span v-if="selectedRun" class="run-id">{{ selectedRunLabel }}</span>
           </div>
@@ -546,6 +438,11 @@
           </div>
 
           <template v-else>
+            <div v-if="mode === 'factor' && factorConditionsChanged" class="factor-context-notice" role="status">
+              <div><strong>{{ $t('factorLab.conditionsChanged') }}</strong><span>{{ $t('factorLab.previousResult') }}</span></div>
+              <a-button size="small" :disabled="running" @click="restoreFactorContext">{{ $t('factorLab.restoreConditions') }}</a-button>
+              <a-button size="small" type="primary" :disabled="runDisabled" :loading="running" @click="runFactorResearch">{{ $t('factorLab.run') }}</a-button>
+            </div>
             <div v-if="running" class="result-progress-strip" aria-live="polite">
               <div>
                 <a-icon type="loading" />
@@ -555,8 +452,12 @@
               <a-progress :percent="runProgressPercent" :show-info="false" status="active" />
             </div>
             <portfolio-result v-if="mode === 'portfolio'" :result="result" :is-dark="isDarkTheme" />
-            <factor-benchmark-result v-else-if="factorResult && factorResult.researchMode === 'benchmark'" :result="factorResult" :is-dark="isDarkTheme" />
-            <factor-research-result v-else :result="factorResult" :is-dark="isDarkTheme" />
+            <factor-research-workspace
+              v-else-if="factorResult"
+              :result="factorResult"
+              :factors="researchFactorOptions"
+              :is-dark="isDarkTheme"
+              :accent="primaryColor" />
           </template>
         </section>
       </div>
@@ -573,17 +474,6 @@
       @close="historyVisible = false"
     >
       <div class="drawer-history-toolbar" :class="{ 'drawer-history-toolbar--factor': mode === 'factor' }">
-        <a-radio-group
-          v-if="mode === 'factor'"
-          v-model="factorHistoryView"
-          class="factor-history-switch"
-          button-style="solid"
-          data-testid="factor-history-filter"
-        >
-          <a-radio-button value="all">{{ $t('strategyV2.factorResearch.historyAll') }} <b>{{ totalFactorHistoryCount }}</b></a-radio-button>
-          <a-radio-button value="single">{{ $t('strategyV2.factorResearch.historySingle') }} <b>{{ factorHistory.length }}</b></a-radio-button>
-          <a-radio-button value="benchmark">{{ $t('strategyV2.factorResearch.historyBenchmark') }} <b>{{ factorBenchmarkHistory.length }}</b></a-radio-button>
-        </a-radio-group>
         <div class="drawer-history-header" data-testid="backtest-history">
           <p>{{ historyDrawerDescription }}</p>
           <a-tooltip :title="$t('backtest-center.refreshHistory')">
@@ -599,14 +489,21 @@
           </a-tooltip>
         </div>
       </div>
+      <a-input
+        v-if="mode === 'factor'"
+        v-model="historyQuery"
+        allow-clear
+        class="factor-history-search"
+        :placeholder="$t('factorLab.historySearch')"
+        :aria-label="$t('factorLab.historySearch')"><a-icon slot="prefix" type="search" /></a-input>
       <div v-if="historyDetailLoading" class="drawer-detail-loading" role="status" aria-live="polite">
         <a-icon type="loading" />
         <span>{{ historyDetailLoadingText }}</span>
       </div>
-      <a-empty v-if="!historyLoading && !history.length" :description="mode === 'factor' ? $t('strategyV2.factorResearch.noHistory') : $t('strategyV2.backtest.noHistory')" />
+      <a-empty v-if="!historyLoading && !filteredHistory.length" :description="historyQuery && mode === 'factor' ? $t('factorLab.historyNoMatches') : mode === 'factor' ? $t('strategyV2.factorResearch.noHistory') : $t('strategyV2.backtest.noHistory')" />
       <div v-else class="drawer-run-list">
         <button
-          v-for="item in history"
+          v-for="item in filteredHistory"
           :key="historyItemKey(item)"
           type="button"
           class="run-card"
@@ -615,24 +512,25 @@
             loading: historyDetailLoading && historyDetailRunId === historyItemKey(item),
             'run-card--benchmark': item.history_type === 'benchmark'
           }"
-          :disabled="historyDetailLoading"
+          :disabled="historyDetailLoading || running"
           @click="openRun(item)"
         >
           <span class="run-card__top">
-            <strong><a-icon v-if="historyDetailLoading && historyDetailRunId === historyItemKey(item)" type="loading" />{{ mode === 'factor' ? (item.universe_name || item.source_name || item.factor_id) : (item.strategy_name || item.symbol) }}</strong>
+            <strong><a-icon v-if="historyDetailLoading && historyDetailRunId === historyItemKey(item)" type="loading" />{{ mode === 'factor' ? historyUniverseName(item) : (item.strategy_name || item.symbol) }}</strong>
             <em>{{ historyRunLabel(item) }}</em>
           </span>
           <span class="run-card__meta">{{ item.market }} · {{ item.timeframe }} · {{ formatDate(item.created_at) }}</span>
           <template v-if="mode === 'factor'">
+            <span v-if="item.start_date && item.end_date" class="run-card__meta">{{ item.start_date.slice(0, 10) }} — {{ item.end_date.slice(0, 10) }}</span>
             <span class="history-kind-pill" :class="`history-kind-pill--${item.history_type || 'single'}`">
               <a-icon :type="item.history_type === 'benchmark' ? 'experiment' : 'line-chart'" />
               {{ $t(item.history_type === 'benchmark' ? 'strategyV2.factorResearch.historyTypeBenchmark' : 'strategyV2.factorResearch.historyTypeSingle') }}
             </span>
             <template v-if="item.history_type === 'benchmark'">
-              <span class="run-card__status status-complete">{{ $t('strategyV2.factorResearch.factorsCompleted', { completed: item.completed_count, total: item.factor_count }) }} · {{ $t('strategyV2.factorResearch.validatedFactors', { count: item.validated_count }) }}</span>
+              <span class="run-card__status status-complete">{{ $t('strategyV2.factorResearch.factorsCompleted', { completed: item.completed_count, total: item.factor_count }) }}<template v-if="item.evaluation_mode !== 'full'"> · {{ $t('strategyV2.factorResearch.validatedFactors', { count: item.validated_count }) }}</template></span>
               <span class="run-card__metrics factor-history-metrics">
-                <b>{{ $t('strategyV2.factorResearch.historyBestFactor', { factor: item.best_factor_id || '-' }) }}</b>
-                <small>{{ $t('strategyV2.factorResearch.score') }} {{ formatNumber(item.best_score, 1) }} · {{ $t('strategyV2.factorResearch.failedFactorsCount', { count: item.failed_count || 0 }) }}</small>
+                <b>{{ $t('strategyV2.factorResearch.historyBestFactor', { factor: factorLabel(item.best_factor_id) || '-' }) }}</b>
+                <small><template v-if="item.evaluation_mode === 'full'">{{ $t('strategyV2.factorResearch.netReturn') }} {{ item.best_return == null ? '—' : formatRate(item.best_return) }}</template><template v-else>{{ $t('strategyV2.factorResearch.score') }} {{ item.best_score == null ? '—' : formatNumber(item.best_score, 1) }}</template> · {{ $t('strategyV2.factorResearch.failedFactorsCount', { count: item.failed_count || 0 }) }}</small>
               </span>
             </template>
             <template v-else>
@@ -653,16 +551,26 @@
         </button>
       </div>
     </a-drawer>
+    <backtest-assistant
+      v-if="mode === 'portfolio' && result && selectedRun && Number(selectedRun.id || selectedRun.runId)"
+      :run-id="Number(selectedRun.id || selectedRun.runId)"
+      :current-run="selectedRun"
+      :runs="portfolioHistory"
+      :is-dark="isDarkTheme"
+      @open-experiment="openBacktestExperiment" />
   </div>
 </template>
 
 <script>
 import * as echarts from 'echarts'
 import moment from 'moment'
+import sha256 from 'crypto-js/sha256'
 import { mapState } from 'vuex'
 import { calculateTradeValueUsd } from '@/utils/tradeReview'
 import { timestampMillisecondsUtc } from '@/utils/utcInstant'
 import { formatBacktestTime } from '@/utils/userTime'
+import { translateStrategyRuntimeError } from '@/utils/strategyRuntimeError'
+import { factorResearchSignature } from '@/utils/factorResearchPresentation'
 import {
   compileScriptSource,
   getScriptSourceDetail,
@@ -680,8 +588,9 @@ import {
   updateScriptSource
 } from '@/api/strategy'
 import PortfolioResult from './PortfolioResult.vue'
-import FactorResearchResult from './FactorResearchResult.vue'
-import FactorBenchmarkResult from './FactorBenchmarkResult.vue'
+import BacktestAssistant from './BacktestAssistant.vue'
+import FactorResearchWorkspace from './FactorResearchWorkspace.vue'
+import FactorSelection from './FactorSelection.vue'
 import StrategyEvolution from './StrategyEvolution.vue'
 import UniversePreview from './UniversePreview.vue'
 import { createUniverseMemberLoader } from '@/utils/backtestUniverse'
@@ -698,7 +607,6 @@ import { buildScriptCodeWithParamValues } from '@/views/strategy-ide/components/
 
 const WORKSPACE_MODE_STORAGE_KEY = 'quantdinger:backtest-center:mode'
 const FACTOR_ID_STORAGE_KEY = 'quantdinger:backtest-center:factor-id'
-const FACTOR_RESEARCH_MODE_STORAGE_KEY = 'quantdinger:backtest-center:factor-research-mode'
 
 function storedWorkspaceMode () {
   const value = window.localStorage.getItem(WORKSPACE_MODE_STORAGE_KEY)
@@ -709,20 +617,16 @@ function storedFactorId () {
   return window.localStorage.getItem(FACTOR_ID_STORAGE_KEY) || 'momentum_20'
 }
 
-function storedFactorResearchMode () {
-  const value = window.localStorage.getItem(FACTOR_RESEARCH_MODE_STORAGE_KEY)
-  return ['single', 'benchmark'].includes(value) ? value : 'single'
-}
-
 export default {
   name: 'BacktestCenter',
-  components: { PortfolioResult, FactorResearchResult, FactorBenchmarkResult, StrategyEvolution, UniversePreview },
+  components: { PortfolioResult, FactorResearchWorkspace, FactorSelection, StrategyEvolution, UniversePreview, BacktestAssistant },
   data () {
     const latestCompleteDate = moment().subtract(1, 'day').startOf('day')
     return {
-      mode: storedWorkspaceMode(),
+      mode: ['portfolio', 'factor', 'evolution'].includes(this.$route.query.mode) ? this.$route.query.mode : storedWorkspaceMode(),
       sources: [],
       sourcesLoading: false,
+      applyingEvolution: false,
       universes: [],
       universesLoading: false,
       loadUniversePreviewMembers: createUniverseMemberLoader(getUniverseMembers),
@@ -736,6 +640,9 @@ export default {
       params: {},
       result: null,
       factorResult: null,
+      factorResultContext: null,
+      pendingFactorContext: null,
+      historyQuery: '',
       selectedRun: null,
       running: false,
       settingsVisible: true,
@@ -746,7 +653,6 @@ export default {
       runTimer: null,
       historyLoading: false,
       historyVisible: false,
-      factorHistoryView: 'all',
       historyLoadedByMode: { portfolio: false, factor: false },
       historyRequestSequence: 0,
       historyDetailLoading: false,
@@ -771,14 +677,14 @@ export default {
       factorForm: {
         universeId: null,
         frequency: '1d',
-        factorId: storedFactorId(),
         groups: 5,
         holdingPeriod: 5,
         neutralizeIndustry: false
       },
-      factorParams: {},
-      factorResearchMode: storedFactorResearchMode(),
-      benchmarkFactorIds: ['momentum_20', 'volatility_20', 'reversal_5'],
+      factorSpecOverrides: {},
+      factorCombine: false,
+      factorSegmented: false,
+      selectedFactorIds: [storedFactorId()],
       benchmarkValidation: {
         trainFraction: 0.6,
         falseDiscoveryRate: 0.1,
@@ -789,6 +695,41 @@ export default {
     }
   },
   computed: {
+    settingsToggleLabel () {
+      return this.$t(this.mode === 'factor'
+        ? (this.settingsVisible ? 'factorLab.hideSettings' : 'factorLab.showSettings')
+        : (this.settingsVisible ? 'backtestWorkbench.hideSettings' : 'backtestWorkbench.advancedSettings'))
+    },
+    currentFactorContext () {
+      return {
+        factorForm: { ...this.factorForm },
+        startDate: this.form.startDate ? this.form.startDate.format('YYYY-MM-DD') : null,
+        endDate: this.form.endDate ? this.form.endDate.format('YYYY-MM-DD') : null,
+        commission: this.form.commission,
+        slippage: this.form.slippage,
+        factors: this.factorSpecifications.map(item => ({ ...item, factorParams: { ...item.factorParams } })),
+        combine: this.factorCombine,
+        segmented: this.factorSegmented,
+        validation: { ...this.benchmarkValidation }
+      }
+    },
+    factorConditionsChanged () {
+      return !!this.factorResult && !!this.factorResultContext && factorResearchSignature(this.currentFactorContext) !== factorResearchSignature(this.factorResultContext)
+    },
+    factorResultUniverseLabel () {
+      if (!this.factorResult) return this.factorUniverseLabel
+      const saved = this.factorResult.universe || {}
+      const universe = this.universes.find(item => Number(item.id) === Number(this.factorResultContext && this.factorResultContext.factorForm.universeId))
+      return universe ? this.universeName(universe) : (saved.nameI18nKey && this.$te(saved.nameI18nKey) ? this.$t(saved.nameI18nKey) : saved.name || this.factorResult.universeName || '')
+    },
+    filteredHistory () {
+      if (this.mode !== 'factor' || !this.historyQuery.trim()) return this.history
+      const terms = this.historyQuery.toLocaleLowerCase().trim().split(/\s+/)
+      return this.history.filter(item => {
+        const text = [this.historyUniverseName(item), item.universe_name, item.factor_id, item.best_factor_id, this.factorLabel(item.factor_id), this.factorLabel(item.best_factor_id), this.historyRunLabel(item), item.start_date, item.end_date, item.created_at].filter(Boolean).join(' ').toLocaleLowerCase()
+        return terms.every(term => text.includes(term))
+      })
+    },
     ...mapState({
       navTheme: state => state.app.theme,
       primaryColor: state => state.app.color || '#52C41A'
@@ -800,35 +741,18 @@ export default {
       return this.mode === 'portfolio' ? this.result : this.factorResult
     },
     runProgressPercent () {
-      if (this.mode === 'factor' && this.running) return this.factorEstimatedProgress
+      if (this.mode === 'factor' && this.running && !(this.runProgress && this.runProgress.percent)) return 0
       const percent = Number(this.runProgress && this.runProgress.percent)
       return Number.isFinite(percent) ? Math.max(0, Math.min(100, Math.round(percent))) : 0
     },
-    factorEstimatedProgress () {
-      const factorCount = this.factorResearchMode === 'benchmark' ? Math.max(2, this.benchmarkFactorIds.length) : 1
-      const memberCount = Number((this.selectedUniverse && this.selectedUniverse.member_count) || 0)
-      const expectedSeconds = Math.max(24, 15 + factorCount * 3.2 + Math.min(memberCount, 300) * 0.12)
-      const completion = 1 - Math.exp(-Number(this.runElapsedSeconds || 0) / (expectedSeconds * 0.45))
-      return Math.max(4, Math.min(94, Math.round(4 + completion * 90)))
-    },
-    factorProgressPhase () {
-      if (this.factorEstimatedProgress < 20) return 'loading_universe'
-      if (this.factorEstimatedProgress < 72) return 'computing_factors'
-      if (this.factorEstimatedProgress < 90) return 'validating'
-      return 'saving'
-    },
     currentProgressLabel () {
-      if (this.mode === 'factor') return this.$t(`strategyV2.factorResearch.stage.${this.factorProgressPhase}`)
+      if (this.mode === 'factor') return this.$t(`strategyV2.factorResearch.stage.${(['loading_universe', 'computing_factors', 'validating', 'saving'].includes((this.runProgress || {}).phase) ? this.runProgress.phase : 'computing_factors')}`)
       const phase = String((this.runProgress && this.runProgress.phase) || 'preparing')
       const key = `backtestWorkbench.stage.${phase}`
       return this.$te(key) ? this.$t(key) : this.$t('strategyV2.backtest.runningTitle')
     },
     modeContextLabel () {
-      if (this.mode === 'factor') {
-        return this.$t(this.factorResearchMode === 'benchmark'
-          ? 'strategyV2.factorResearch.benchmarkMode'
-          : 'strategyV2.factorResearch.singleMode')
-      }
+      if (this.mode === 'factor') return this.$t('factorLab.title')
       if (this.mode === 'evolution') return this.$t('strategyEvolution.workspace')
       return this.$t('backtest-center.resultOverview')
     },
@@ -853,8 +777,6 @@ export default {
     },
     history () {
       if (this.mode !== 'factor') return this.portfolioHistory
-      if (this.factorHistoryView === 'single') return this.factorHistory
-      if (this.factorHistoryView === 'benchmark') return this.factorBenchmarkHistory
       return [...this.factorHistory, ...this.factorBenchmarkHistory]
         .sort((left, right) => new Date(right.created_at || 0) - new Date(left.created_at || 0))
     },
@@ -863,20 +785,14 @@ export default {
     },
     historyButtonLabel () {
       if (this.mode !== 'factor') return this.$t('strategyV2.backtest.historyTitle')
-      return this.$t(this.factorResearchMode === 'benchmark'
-        ? 'strategyV2.factorResearch.benchmarkHistoryTitle'
-        : 'strategyV2.factorResearch.singleHistoryTitle')
+      return this.$t('strategyV2.factorResearch.historyTitle')
     },
     historyDrawerTitle () {
       if (this.mode !== 'factor') return this.$t('strategyV2.backtest.historyTitle')
-      if (this.factorHistoryView === 'single') return this.$t('strategyV2.factorResearch.singleHistoryTitle')
-      if (this.factorHistoryView === 'benchmark') return this.$t('strategyV2.factorResearch.benchmarkHistoryTitle')
       return this.$t('strategyV2.factorResearch.historyTitle')
     },
     historyDrawerDescription () {
       if (this.mode !== 'factor') return this.$t('strategyV2.backtest.historyDesc')
-      if (this.factorHistoryView === 'single') return this.$t('strategyV2.factorResearch.singleHistoryDesc')
-      if (this.factorHistoryView === 'benchmark') return this.$t('strategyV2.factorResearch.benchmarkHistoryDesc')
       return this.$t('strategyV2.factorResearch.historyDesc')
     },
     historyDetailDisplayId () {
@@ -894,7 +810,7 @@ export default {
       if (!this.selectedRun) return ''
       const id = this.selectedRun.benchmark_id || this.selectedRun.id || this.selectedRun.runId
       if (this.mode !== 'factor') return `#${id}`
-      if (this.factorResearchMode === 'benchmark') return `MF-${String(id || '').slice(0, 8)}`
+      if (this.factorResult && this.factorResult.researchMode === 'benchmark') return `MF-${String(id || '').slice(0, 8)}`
       return `FR-${id}`
     },
     factorCompatible () {
@@ -914,17 +830,27 @@ export default {
         default_params: {},
         parameter_schema: {}
       }))
-      return [...legacy, ...this.researchFactors]
+      return [...new Map([...legacy, ...this.researchFactors].map(item => [item.factor_id, item])).values()]
     },
-    selectedResearchFactor () {
-      const selected = String(this.factorForm.factorId || '').toLowerCase()
-      return this.researchFactorOptions.find(item => String(item.factor_id || '').toLowerCase() === selected) || null
+    factorResearchMode () {
+      return this.selectedFactorIds.length > 1 ? 'benchmark' : 'single'
     },
-    researchFactorParameterEntries () {
-      return Object.entries((this.selectedResearchFactor && this.selectedResearchFactor.default_params) || {})
+    factorSpecifications () {
+      return this.selectedFactorIds.map(factorId => {
+        const factor = this.researchFactorOptions.find(item => item.factor_id === factorId) || {}
+        const saved = this.factorSpecOverrides[factorId] || {}
+        return {
+          factorId,
+          direction: factor.direction_hint === 'lower_is_bullish' ? -1 : 1,
+          weight: 1,
+          ...saved,
+          factorParams: { ...(factor.default_params || {}), ...(saved.factorParams || {}) }
+        }
+      })
     },
     emptyResultTitle () {
       if (this.mode === 'factor') {
+        if (!this.selectedFactorIds.length) return this.$t('factorLab.selectFactors')
         if (!this.selectedUniverse) return this.$t('strategyV2.factorResearch.selectUniverseTitle')
         if (!this.factorCompatible) return this.$t('strategyV2.factorResearch.incompatibleTitle')
         return this.$t('strategyV2.factorResearch.readyTitle')
@@ -933,6 +859,7 @@ export default {
     },
     emptyResultDescription () {
       if (this.mode === 'factor') {
+        if (!this.selectedFactorIds.length) return this.$t('factorLab.selectionSingle')
         if (!this.selectedUniverse) return this.$t('strategyV2.factorResearch.selectUniverseDesc')
         if (!this.factorCompatible) return this.$t('strategyV2.factorResearch.incompatibleDesc')
         return this.$t('strategyV2.factorResearch.readyDesc')
@@ -1048,15 +975,13 @@ export default {
     },
     runDisabled () {
       if (this.mode === 'factor') {
-        const factorSelectionInvalid = this.factorResearchMode === 'benchmark' && this.benchmarkFactorIds.length < 2
+        const factorSelectionInvalid = !this.selectedFactorIds.length
         return this.universesLoading || this.backtestRangeExceeded || !this.factorCompatible || factorSelectionInvalid
       }
       return this.sourceContractLoading || !this.manifest || this.backtestRangeExceeded
     },
     factorRunLabel () {
-      return this.$t(this.factorResearchMode === 'benchmark'
-        ? 'strategyV2.factorResearch.runBenchmark'
-        : 'strategyV2.factorResearch.run')
+      return this.$t('factorLab.run')
     },
     strategyTypeLabel () {
       const type = String((this.manifest && this.manifest.strategyType) || 'cta')
@@ -1197,10 +1122,11 @@ export default {
     },
     mode (value) {
       window.localStorage.setItem(WORKSPACE_MODE_STORAGE_KEY, value)
+      if (this.$route.query.mode !== value) this.$router.replace({ query: { ...this.$route.query, mode: value, sourceId: this.form.sourceId || undefined } }).catch(() => {})
       this.handleModeChange(value)
     },
-    factorResearchMode (value) {
-      window.localStorage.setItem(FACTOR_RESEARCH_MODE_STORAGE_KEY, value)
+    '$route.query.mode' (value) {
+      if (['portfolio', 'factor', 'evolution'].includes(value) && this.mode !== value) this.mode = value
     },
     '$route.query.sourceId' () {
       if (this.pageReady && this.mode === 'portfolio') this.syncRouteSource({ fallback: true })
@@ -1219,6 +1145,7 @@ export default {
     window.addEventListener('resize', this.resizeEquityChart)
   },
   activated () {
+    this.settingsVisible = true
     if (this.pageReady && this.mode === 'portfolio') {
       this.syncRouteSource({ fallback: true, forceReload: true, preserveParams: true }).catch(error => {
         this.$message.error((error && error.backendMessage) || this.$t('strategyV2.backtest.runFailed'))
@@ -1384,14 +1311,21 @@ export default {
       }
       return (universe && (universe.name || universe.code)) || ''
     },
+    addCatalogFactor (factor) { this.researchFactors = [...this.researchFactors.filter(item => item.factor_id !== factor.factor_id), factor] },
+    setFactorSpecifications (specs) {
+      for (const spec of specs) this.$set(this.factorSpecOverrides, spec.factorId, spec)
+      this.selectedFactorIds = specs.map(item => item.factorId)
+      if (specs.length < 2) {
+        this.factorCombine = false
+        this.factorSegmented = false
+      }
+      if (specs[0]) window.localStorage.setItem(FACTOR_ID_STORAGE_KEY, specs[0].factorId)
+    },
     async loadResearchFactors () {
       this.factorCatalogLoading = true
       try {
-        const response = await getFactorCatalog({ type: 'technical' })
+        const response = await getFactorCatalog({})
         this.researchFactors = Array.isArray(response.data) ? response.data : []
-        if (this.selectedResearchFactor && !Object.keys(this.factorParams).length) {
-          this.factorParams = { ...(this.selectedResearchFactor.default_params || {}) }
-        }
       } finally {
         this.factorCatalogLoading = false
       }
@@ -1404,27 +1338,23 @@ export default {
       }
       return (factor && (factor.display_name || factor.factor_id)) || ''
     },
-    researchFactorParameterSchema (key) {
-      return (this.selectedResearchFactor && this.selectedResearchFactor.parameter_schema && this.selectedResearchFactor.parameter_schema[key]) || { type: 'string' }
+    restoreFactorContext () {
+      if (!this.factorResultContext || this.running) return
+      const saved = JSON.parse(JSON.stringify(this.factorResultContext))
+      this.factorForm = saved.factorForm
+      this.form.startDate = moment(saved.startDate)
+      this.form.endDate = moment(saved.endDate)
+      this.form.commission = saved.commission
+      this.form.slippage = saved.slippage
+      this.selectedFactorIds = saved.factors.map(item => item.factorId)
+      this.factorSpecOverrides = Object.fromEntries(saved.factors.map(item => [item.factorId, item]))
+      this.factorCombine = saved.combine
+      this.factorSegmented = saved.segmented
+      this.benchmarkValidation = saved.validation
     },
-    setResearchFactorParam (key, value) {
-      if (value === null || value === undefined) return
-      this.$set(this.factorParams, key, value)
-    },
-    handleResearchFactorChange () {
-      window.localStorage.setItem(FACTOR_ID_STORAGE_KEY, this.factorForm.factorId || '')
-      this.factorParams = { ...((this.selectedResearchFactor && this.selectedResearchFactor.default_params) || {}) }
-      this.handleFactorResearchContextChange()
-    },
-    handleFactorResearchContextChange () {
-      this.factorResult = null
-      this.selectedRun = null
-    },
-    selectFactorResearchMode (value) {
-      if (!['single', 'benchmark'].includes(value) || value === this.factorResearchMode) return
-      this.factorResearchMode = value
-      this.factorHistoryView = value
-      this.handleFactorResearchContextChange()
+    historyUniverseName (item) {
+      const universe = this.universes.find(value => (item.universe_id && Number(value.id) === Number(item.universe_id)) || [value.code, value.name].filter(Boolean).includes(item.universe_name))
+      return universe ? this.universeName(universe) : item.universe_name || item.source_name || this.factorLabel(item.factor_id) || '—'
     },
     onSourceDropdownVisibleChange (visible) {
       if (!visible || this.sourcesLoading) return
@@ -1462,7 +1392,6 @@ export default {
       return this.loadHistory({ mode: this.mode, force: true })
     },
     openHistoryDrawer () {
-      if (this.mode === 'factor') this.factorHistoryView = this.factorResearchMode
       this.historyVisible = true
       this.loadHistory({ mode: this.mode }).catch(error => {
         this.$message.error((error && error.backendMessage) || this.$t('strategyV2.backtest.historyLoadFailed'))
@@ -1501,6 +1430,7 @@ export default {
       await this.selectSource(sourceId, { preserveParams })
     },
     async handleModeChange () {
+      this.settingsVisible = true
       this.selectedRun = null
       this.historyVisible = false
       if (this.mode === 'evolution') return
@@ -1526,31 +1456,62 @@ export default {
       this.applyBacktestRangePolicy()
       this.$nextTick(() => this.resizeEquityChart())
     },
+    async openBacktestExperiment (study) {
+      const context = study.context || {}
+      await this.applyEvolutionParams({
+        sourceId: study.sourceId,
+        sourceHash: study.sourceHash,
+        params: study.params,
+        context: { startDate: context.start_date, endDate: context.end_date, initialCapital: context.initial_capital, commission: context.commission, slippage: context.slippage }
+      })
+      if (Number(this.form.sourceId) === Number(study.sourceId)) {
+        this.form.leverage = Number(context.leverage) || 1
+        this.form.leverageEnabled = this.form.leverage > 1
+      }
+    },
     async applyEvolutionParams (selection) {
+      if (this.applyingEvolution) return
       const sourceId = Number(selection && selection.sourceId)
-      this.mode = 'portfolio'
-      await this.$nextTick()
-      const target = this.sources.find(item => Number(item.id) === sourceId)
-      if (target) {
+      if (!Number.isInteger(sourceId) || sourceId <= 0) return
+      this.applyingEvolution = true
+      try {
+        const response = await getScriptSourceDetail(sourceId)
+        const target = response.data || {}
+        if (selection.sourceHash && sha256(String(target.code || '')).toString() !== selection.sourceHash) {
+          this.$message.warning(this.$t('evolutionAi.sourceChanged'))
+          return
+        }
+        if (!this.sources.some(item => Number(item.id) === sourceId)) this.sources = [...this.sources, { ...target, id: sourceId }]
         this.sourceCategory = target.asset_type === 'portfolio_strategy' ? 'portfolio_strategy' : 'script'
         this.form.sourceId = sourceId
         await this.selectSource(sourceId)
+        await this.$router.replace({ query: { ...this.$route.query, mode: 'portfolio', sourceId } }).catch(() => {})
+        this.mode = 'portfolio'
+        await this.$nextTick()
+        this.appliedParamDefinitions = Array.isArray(selection && selection.parameterDefinitions)
+          ? selection.parameterDefinitions
+          : []
+        const selectedParams = { ...((selection && selection.params) || {}) }
+        this.params = this.paramDefinitions.reduce((output, item) => {
+          output[item.name] = Object.prototype.hasOwnProperty.call(selectedParams, item.name)
+            ? selectedParams[item.name]
+            : item.default
+          return output
+        }, { ...selectedParams })
+        const context = (selection && selection.context) || {}
+        ;['startDate', 'endDate'].forEach(key => {
+          if (context[key] && moment(context[key], 'YYYY-MM-DD', true).isValid()) this.form[key] = moment(context[key], 'YYYY-MM-DD')
+        })
+        ;['initialCapital', 'commission', 'slippage'].forEach(key => {
+          if (context[key] !== undefined && context[key] !== null && Number.isFinite(Number(context[key]))) this.form[key] = Number(context[key])
+        })
+        this.settingsVisible = true
+        this.$message.success(this.$t('strategyEvolution.paramsApplied'))
+      } catch (error) {
+        this.$message.error((error && error.backendMessage) || this.$t('strategyEvolution.runFailed'))
+      } finally {
+        this.applyingEvolution = false
       }
-      this.appliedParamDefinitions = Array.isArray(selection && selection.parameterDefinitions)
-        ? selection.parameterDefinitions
-        : []
-      const selectedParams = { ...((selection && selection.params) || {}) }
-      this.params = this.paramDefinitions.reduce((output, item) => {
-        output[item.name] = Object.prototype.hasOwnProperty.call(selectedParams, item.name)
-          ? selectedParams[item.name]
-          : item.default
-        return output
-      }, { ...selectedParams })
-      this.settingsVisible = true
-      const messageKey = selection && selection.recommended
-        ? 'strategyEvolution.paramsApplied'
-        : 'strategyEvolution.paramsAppliedForReview'
-      this.$message[selection && selection.recommended ? 'success' : 'warning'](this.$t(messageKey))
     },
     async handleSourceCategoryChange () {
       const currentId = Number(this.form.sourceId)
@@ -1638,6 +1599,7 @@ export default {
     parameterOptionLabel (item, option) {
       return strategyParameterOptionLabel(item, option, key => this.$t(key))
     },
+    formatFeePercent (value) { return ratioPercentInputFormatter(value, 4) },
     formatRatioPercent (value) {
       return ratioPercentInputFormatter(value)
     },
@@ -1791,6 +1753,8 @@ export default {
           const result = job.result || {}
           if (job.kind === 'factor_research' || job.kind === 'factor_benchmark_human') {
             this.factorResult = result
+            this.factorResultContext = this.pendingFactorContext
+            this.pendingFactorContext = null
             this.selectedRun = {
               id: job.kind === 'factor_benchmark_human' ? result.benchmarkId : result.runId
             }
@@ -1815,7 +1779,7 @@ export default {
           return
         }
         if (job.status === 'failed' || job.status === 'cancelled') {
-          throw new Error(job.error || this.$t('strategyV2.backtest.runFailed'))
+          throw new Error(translateStrategyRuntimeError(job.error, key => this.$t(key)) || this.$t('strategyV2.backtest.runFailed'))
         }
         this.scheduleJobPoll()
       } catch (error) {
@@ -1875,6 +1839,7 @@ export default {
       }
     },
     async runFactorResearch () {
+      if (this.running || !this.factorSpecifications.length) return
       if (!this.factorForm.universeId) {
         this.$message.warning(this.$t('strategyV2.factorResearch.universeRequired'))
         return
@@ -1885,6 +1850,7 @@ export default {
         this.$message.info(this.$t('strategyV2.backtest.endDateAdjusted'))
       }
       if (!this.ensureBacktestRangeAllowed()) return
+      this.pendingFactorContext = JSON.parse(JSON.stringify(this.currentFactorContext))
       this.running = true
       this.runProgress = { phase: 'loading_universe', percent: 4 }
       this.startRunTimer()
@@ -1903,13 +1869,16 @@ export default {
         const response = this.factorResearchMode === 'benchmark'
           ? await runStrategyFactorBenchmark({
             ...sharedPayload,
-            factors: this.benchmarkFactorIds.map(factorId => ({ factorId, factorParams: {} })),
+            factors: this.factorSpecifications,
+            combine: this.factorCombine,
+            evaluationMode: this.factorSegmented ? 'segmented' : 'full',
             ...this.benchmarkValidation
           })
           : await runStrategyFactorResearch({
             ...sharedPayload,
-            factorId: this.factorForm.factorId,
-            factorParams: { ...this.factorParams }
+            factorId: this.factorSpecifications[0].factorId,
+            factorParams: { ...this.factorSpecifications[0].factorParams },
+            direction: this.factorSpecifications[0].direction
           })
         this.activeJobId = response.data && response.data.jobId
         this.runProgress = { ...((response.data && response.data.progress) || this.runProgress) }
@@ -1927,7 +1896,7 @@ export default {
       return this.mode === 'portfolio' ? this.run() : this.runFactorResearch()
     },
     async openRun (item) {
-      if (this.historyDetailLoading) return
+      if (this.historyDetailLoading || this.running) return
       if (this.mode === 'factor') {
         return item.history_type === 'benchmark'
           ? this.openFactorBenchmarkRun(item)
@@ -1989,18 +1958,20 @@ export default {
       try {
         const response = await getStrategyFactorResearchRun(item.id)
         const run = response.data || {}
-        this.factorResearchMode = 'single'
         this.selectedRun = run
         this.factorResult = run.result || null
         this.factorForm = {
           universeId: Number(run.universe_id || (run.result && run.result.universeId)) || null,
           frequency: run.timeframe || (run.result && run.result.frequency) || '1d',
-          factorId: run.factor_id || 'momentum_20',
-          groups: Number(run.groups_count || 5),
+          groups: Number((run.result && run.result.requestedGroups) || (run.result && run.result.executionAssumptions && run.result.executionAssumptions.groups) || run.groups_count || 5),
           holdingPeriod: Number(run.holding_period || 5),
           neutralizeIndustry: Boolean(run.neutralize_industry)
         }
-        this.factorParams = { ...((run.result && run.result.factorParams) || {}) }
+        const factorId = run.factor_id || (run.result && run.result.factorId) || 'momentum_20'
+        this.selectedFactorIds = [factorId]
+        this.factorSpecOverrides = { [factorId]: { factorId, factorParams: { ...((run.result && run.result.factorParams) || {}) }, direction: run.result && run.result.direction === -1 ? -1 : 1, weight: 1 } }
+        this.factorCombine = false
+        this.factorSegmented = false
         this.form.commission = Number(run.commission || 0)
         this.form.slippage = Number(run.slippage || 0)
         if (run.start_date) this.form.startDate = moment(run.start_date)
@@ -2013,6 +1984,7 @@ export default {
           this.manifest = compiled.data && compiled.data.manifest
           this.backtestRangePolicy = compiled.data && compiled.data.backtestRangePolicy
         }
+        this.factorResultContext = JSON.parse(JSON.stringify(this.currentFactorContext))
         this.historyVisible = false
       } catch (error) {
         this.$message.error((error && error.backendMessage) || this.$t('strategyV2.factorResearch.historyLoadFailed'))
@@ -2029,18 +2001,19 @@ export default {
         const response = await getStrategyFactorBenchmarkRun(item.id)
         const run = response.data || {}
         const result = run.result || {}
-        this.factorResearchMode = 'benchmark'
         this.selectedRun = run
         this.factorResult = result
         this.factorForm = {
           universeId: Number(run.universe_id || (result.universe && result.universe.id)) || null,
           frequency: run.timeframe || result.frequency || '1d',
-          factorId: this.factorForm.factorId,
-          groups: Number(run.groups_count || 5),
+          groups: Number((run.result && run.result.requestedGroups) || (run.result && run.result.executionAssumptions && run.result.executionAssumptions.groups) || run.groups_count || 5),
           holdingPeriod: Number(run.holding_period || 5),
           neutralizeIndustry: Boolean(run.neutralize_industry)
         }
-        this.benchmarkFactorIds = (result.rankings || []).map(row => row.factorId).filter(Boolean)
+        this.selectedFactorIds = (result.factorSpecifications || result.rankings || []).map(row => row.factorId).filter(Boolean)
+        this.factorSpecOverrides = Object.fromEntries((result.factorSpecifications || result.rankings || []).map(item => [item.factorId, { factorId: item.factorId, factorParams: item.factorParams || {}, direction: item.direction === -1 ? -1 : 1, weight: item.weight || 1 }]))
+        this.factorCombine = !!result.combinationRequested
+        this.factorSegmented = result.evaluationMode !== 'full'
         if (result.validation) {
           this.benchmarkValidation = {
             trainFraction: Number(result.validation.trainFraction || 0.6),
@@ -2052,6 +2025,7 @@ export default {
         this.form.slippage = Number(run.slippage || 0)
         if (run.start_date) this.form.startDate = moment(run.start_date)
         if (run.end_date) this.form.endDate = moment(run.end_date)
+        this.factorResultContext = JSON.parse(JSON.stringify(this.currentFactorContext))
         this.historyVisible = false
       } catch (error) {
         this.$message.error((error && error.backendMessage) || this.$t('strategyV2.factorResearch.historyLoadFailed'))
@@ -2063,14 +2037,15 @@ export default {
     factorLabel (factorId) {
       const selected = this.researchFactorOptions.find(item => String(item.factor_id || '').toLowerCase() === String(factorId || '').toLowerCase())
       if (selected) return this.researchFactorName(selected)
-      return this.$t(`strategyV2.factorResearch.factors.${{
+      const key = {
         momentum_20: 'momentum20',
         volatility_20: 'volatility20',
         reversal_5: 'reversal5',
         value: 'value',
         quality: 'quality',
         size: 'size'
-      }[factorId] || 'momentum20'}`)
+      }[factorId]
+      return key ? this.$t(`strategyV2.factorResearch.factors.${key}`) : factorId
     },
     factorTone (value) {
       const number = Number(value || 0)
@@ -2115,6 +2090,7 @@ export default {
 </script>
 
 <style lang="less" scoped>
+.factor-history-search { margin-bottom: 16px; }
 .backtest-page {
   --workspace-heading: #17233d;
   --workspace-text: #445269;
@@ -2136,14 +2112,6 @@ export default {
 .workspace-mode-tabs /deep/ .ant-radio-button-wrapper:first-child { border-radius: 6px 0 0 6px; }
 .workspace-mode-tabs /deep/ .ant-radio-button-wrapper:last-child { border-radius: 0 6px 6px 0; }
 .workspace-toolbar__context { overflow: hidden; color: var(--workspace-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-factor-mode { display: inline-flex; min-width: 0; align-items: center; gap: 7px; }
-.workspace-factor-mode__label { color: var(--workspace-muted); font-size: 10px; white-space: nowrap; }
-.factor-mode-compact { display: inline-flex; overflow: hidden; flex: none; padding: 2px; border: 1px solid var(--workspace-border); border-radius: 7px; background: var(--workspace-surface); }
-.factor-mode-compact__button { display: inline-flex; height: 26px; align-items: center; gap: 6px; padding: 0 9px; border: 0; border-radius: 5px; color: var(--workspace-muted); background: transparent; font-size: 11px; font-weight: 600; line-height: 26px; white-space: nowrap; cursor: pointer; transition: color .16s ease, background .16s ease, box-shadow .16s ease; }
-.factor-mode-compact__button:hover { color: var(--primary-color, #52c41a); }
-.factor-mode-compact__button.active { color: var(--primary-color, #52c41a); background: #fff; box-shadow: 0 1px 4px rgba(15, 35, 60, .13); }
-.factor-mode-compact__button b { min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; color: var(--workspace-faint); background: color-mix(in srgb, var(--workspace-border) 58%, transparent); font-size: 9px; font-weight: 700; line-height: 17px; text-align: center; }
-.factor-mode-compact__button.active b { color: #fff; background: var(--primary-color, #52c41a); }
 .section-hint, .history-title-row p { margin: 0; color: var(--workspace-muted); font-size: 12px; line-height: 1.55; }
 .hero-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .toolbar-icon-button { display: inline-flex; width: 34px; height: 34px; flex: 0 0 34px; align-items: center; justify-content: center; padding: 0; }
@@ -2323,12 +2291,6 @@ export default {
 .drawer-history-toolbar { margin-bottom: 14px; }
 .drawer-history-toolbar--factor { padding: 10px; border: 1px solid #e6eaf0; border-radius: 11px; background: #f8fafc; }
 .drawer-history-header { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; }
-.factor-history-switch { display: flex; width: 100%; margin-bottom: 10px; }
-.factor-history-switch /deep/ .ant-radio-button-wrapper { display: inline-flex; min-width: 0; height: 36px; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; color: #64748b; text-align: center; }
-.factor-history-switch /deep/ .ant-radio-button-wrapper:first-child { border-radius: 7px 0 0 7px; }
-.factor-history-switch /deep/ .ant-radio-button-wrapper:last-child { border-radius: 0 7px 7px 0; }
-.factor-history-switch /deep/ .ant-radio-button-wrapper b { display: inline-flex; min-width: 18px; height: 18px; align-items: center; justify-content: center; padding: 0 5px; border-radius: 999px; color: inherit; background: rgba(100, 116, 139, .1); font-size: 9px; }
-.factor-history-switch /deep/ .ant-radio-button-wrapper-checked b { background: rgba(255, 255, 255, .2); }
 .drawer-history-header p { min-width: 0; flex: 1; margin: 0; color: #718096; font-size: 11px; line-height: 1.5; }
 .drawer-refresh-button { display: inline-flex; height: 34px; flex: none; align-items: center; justify-content: center; padding: 0 12px; border-color: #dce3eb; border-radius: 8px; color: #526174; background: #fff; box-shadow: 0 2px 8px rgba(15, 23, 42, .05); }
 .drawer-history-toolbar--factor .drawer-refresh-button { width: 34px; padding: 0; }
@@ -2360,12 +2322,6 @@ export default {
   color: var(--workspace-text);
 }
 .theme-dark .workspace-toolbar, .theme-dark .panel { border-color: #2d2d2d; background: #111111; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.24); }
-.theme-dark .factor-mode-compact { border-color: #303030; background: #0d0d0d; }
-.theme-dark .factor-mode-compact__button { color: rgba(255, 255, 255, .5); }
-.theme-dark .factor-mode-compact__button:hover { color: var(--primary-color, #52c41a); }
-.theme-dark .factor-mode-compact__button.active { color: var(--primary-color, #52c41a); background: #1b1b1b; box-shadow: 0 1px 5px rgba(0, 0, 0, .35); }
-.theme-dark .factor-mode-compact__button b { color: rgba(255, 255, 255, .42); background: #292929; }
-.theme-dark .factor-mode-compact__button.active b { color: #fff; background: var(--primary-color, #52c41a); }
 .theme-dark .result-progress-strip { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 34%, #2d2d2d); background: color-mix(in srgb, var(--primary-color, #52c41a) 7%, #111111); }
 .theme-dark .workspace-toolbar__context { color: rgba(255, 255, 255, 0.42); }
 .theme-dark .run-action-bar { border-color: #2d2d2d; background: #111111; box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.28); }
@@ -2426,7 +2382,6 @@ export default {
 .theme-dark /deep/ .ant-form-item-label > label, .theme-dark /deep/ .ant-table { color: rgba(255, 255, 255, 0.72); }
 .theme-dark /deep/ .ant-table-thead > tr > th { border-color: rgba(255, 255, 255, 0.1); background: #0d0d0d; color: rgba(255, 255, 255, 0.68); }
 .theme-dark /deep/ .ant-table-tbody > tr > td { border-color: rgba(255, 255, 255, 0.08); background: #111; color: rgba(255, 255, 255, 0.72); }
-@media (max-width: 1280px) { .workspace-factor-mode__label { display: none; } }
 @media (max-width: 1100px) { .workspace-toolbar { flex-wrap: wrap; }.workspace-grid, .workspace-grid.settings-open { grid-template-columns: 1fr; } .config-panel { position: static; overflow: visible; height: auto; min-height: 0; max-height: none; } .config-scroll { overflow: visible; } .result-panel { min-height: 560px; } .result-empty { min-height: 480px; } }
 @media (max-width: 720px) { .backtest-page { padding: var(--qd-page-gutter, 12px); } .workspace-toolbar { top: 0; width: 100%; align-items: flex-start; flex-direction: column; margin-right: 0; margin-left: 0; padding-right: 12px; padding-left: 12px; } .workspace-toolbar__primary { width: 100%; align-items: flex-start; flex-direction: column; }.hero-actions { justify-content: flex-start; } .result-progress-strip { grid-template-columns: 1fr; }.result-empty { padding: 12px 0; }.empty-hero-card { grid-template-columns: 34px minmax(0, 1fr); padding: 14px; }.empty-orbit { width: 34px; height: 34px; }.empty-checks { grid-column: 1 / 3; }.form-grid, .manifest-grid, .metrics-grid, .assumption-strip, .empty-preview-grid { grid-template-columns: 1fr; }.range-presets__buttons { width: 100%; }.range-preset-wrap /deep/ .ant-btn { width: 100%; } }
 </style>
@@ -2450,8 +2405,6 @@ export default {
 .backtest-history-drawer.theme-dark .drawer-refresh-button { border-color: #353535; color: rgba(255, 255, 255, .72); background: #1b1b1b; box-shadow: none; }
 .backtest-history-drawer.theme-dark .drawer-refresh-button:hover,
 .backtest-history-drawer.theme-dark .drawer-refresh-button:focus { border-color: var(--primary-color, #52c41a); color: var(--primary-color, #52c41a); }
-.backtest-history-drawer.theme-dark .factor-history-switch .ant-radio-button-wrapper { border-color: #303030; color: rgba(255, 255, 255, .58); background: #111; }
-.backtest-history-drawer.theme-dark .factor-history-switch .ant-radio-button-wrapper-checked { border-color: var(--primary-color, #52c41a); color: #fff; background: var(--primary-color, #52c41a); box-shadow: -1px 0 0 0 var(--primary-color, #52c41a); }
 .backtest-history-drawer.theme-dark .run-card { border-color: rgba(255, 255, 255, 0.1); background: #0d0d0d; color: rgba(255, 255, 255, 0.72); }
 .backtest-history-drawer.theme-dark .run-card:hover,
 .backtest-history-drawer.theme-dark .run-card.active { border-color: var(--primary-color, #52c41a); background: color-mix(in srgb, var(--primary-color, #52c41a) 10%, #111); }
@@ -2460,4 +2413,9 @@ export default {
 .backtest-history-drawer.theme-dark .history-kind-pill { border-color: #303030; color: rgba(255, 255, 255, .58); background: #151515; }
 .backtest-history-drawer.theme-dark .history-kind-pill--benchmark { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 40%, #303030); color: var(--primary-color, #52c41a); background: color-mix(in srgb, var(--primary-color, #52c41a) 9%, #111); }
 .param-description { margin-top: 5px; color: #8c8c8c; font-size: 11px; line-height: 1.45; }
+</style>
+
+<style scoped>
+.factor-advanced { border-top: 1px solid var(--workspace-border); padding-top: 14px; color: var(--workspace-text); }
+.factor-advanced summary { cursor: pointer; margin-bottom: 14px; }
 </style>

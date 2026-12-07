@@ -1,0 +1,31 @@
+diff --git a/dist/compiler-sfc.js b/dist/compiler-sfc.js
+index 91da3e0cfdf408205ead083b7229dd1800e890a1..a88f8e619d73d5d625e89a3f4def5de500e7c957 100644
+--- a/dist/compiler-sfc.js
++++ b/dist/compiler-sfc.js
+@@ -480,7 +480,7 @@ function parseHTML(html, options) {
+             let endTagLength = 0;
+             const stackedTag = lastTag.toLowerCase();
+             const reStackedTag = reCache[stackedTag] ||
+-                (reCache[stackedTag] = new RegExp('([\\s\\S]*?)(</' + stackedTag + '[^>]*>)', 'i'));
++                (reCache[stackedTag] = new RegExp('^([\\s\\S]*?)(</' + stackedTag + '[^>]*>)', 'i'));
+             const rest = html.replace(reStackedTag, function (all, text, endTag) {
+                 endTagLength = endTag.length;
+                 if (!isPlainTextElement(stackedTag) && stackedTag !== 'noscript') {
+@@ -6416,7 +6416,7 @@ function transformNode$1(el, options) {
+ }
+ function genData$2(el) {
+     let data = '';
+-    if (el.staticClass) {
++    if (Object.prototype.hasOwnProperty.call(el, 'staticClass') && el.staticClass) {
+         data += `staticClass:${el.staticClass},`;
+     }
+     if (el.classBinding) {
+@@ -6466,7 +6466,7 @@ function transformNode(el, options) {
+ }
+ function genData$1(el) {
+     let data = '';
+-    if (el.staticStyle) {
++    if (Object.prototype.hasOwnProperty.call(el, 'staticStyle') && el.staticStyle) {
+         data += `staticStyle:${el.staticStyle},`;
+     }
+     if (el.styleBinding) {

@@ -364,4 +364,24 @@ const messages = {
   }
 }
 
+const marketFilterLabels = {
+  'en-US': ['All', 'Filter watchlist by market'],
+  'zh-CN': ['全部', '按市场筛选自选'],
+  'zh-TW': ['全部', '依市場篩選自選'],
+  'ja-JP': ['すべて', '市場でウォッチリストを絞り込む'],
+  'ko-KR': ['전체', '시장별 관심 목록 필터'],
+  'de-DE': ['Alle', 'Watchlist nach Markt filtern'],
+  'fr-FR': ['Tous', 'Filtrer la liste par marché'],
+  'ru-RU': ['Все', 'Фильтр списка по рынку'],
+  'th-TH': ['ทั้งหมด', 'กรองรายการติดตามตามตลาด'],
+  'vi-VN': ['Tất cả', 'Lọc danh sách theo thị trường'],
+  'ar-SA': ['الكل', 'تصفية قائمة المتابعة حسب السوق']
+}
+for (const [locale, labels] of Object.entries(marketFilterLabels)) {
+  Object.assign(messages[locale], {
+    'watchlistAssets.allMarkets': labels[0],
+    'watchlistAssets.marketFilter': labels[1]
+  })
+}
+
 export default messages

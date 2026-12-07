@@ -215,7 +215,7 @@ test('diagnose command uses the final curated translation layer', async () => {
   }
   assert.match(workbench, /displayDiagnoseText \(value\)/)
   assert.match(workbench, /session\.title\) \|\| text\.untitled/)
-  assert.match(workbench, /renderMarkdown\(displayDiagnoseText\(msg\.content\)\)/)
+  assert.match(workbench, /renderMarkdown\(displayDiagnoseText\(msg\.role === 'user' \? splitPastedText\(msg\.content\)\.content : msg\.content\)\)/)
 })
 
 test('professional reports support anonymous read-only snapshot links', () => {

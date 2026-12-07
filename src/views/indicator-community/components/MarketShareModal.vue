@@ -65,6 +65,7 @@
             <a-radio-button value="article">{{ $t('community.share.formatArticle') }}</a-radio-button>
           </a-radio-group>
           <div class="market-share__ai-panel">
+            <AiModelSelect v-model="aiSelectedModel" :disabled="aiGenerating" />
             <a-button size="small" :loading="aiGenerating" @click="generateAiDraft">
               <a-icon v-if="!aiGenerating" type="edit" />
               {{ aiGenerating ? $t('community.share.aiGenerating') : $t('community.share.aiGenerate') }}
@@ -88,6 +89,7 @@
             </div>
           </div>
           <a-textarea v-model="draft" class="market-share__textarea" :aria-label="$t('community.share.copyTitle')" :rows="8" :dir="textDirection" />
+          <AiUsageReceipt :usage="aiUsage" />
           <div class="market-share__copy-meta">
             <span>{{ $t('community.share.characterCount', { count: draft.length }) }}</span>
             <div class="market-share__draft-actions">
@@ -163,6 +165,7 @@ const CARD_WIDTH = 1200
 const CARD_HEIGHT = 675
 
 export default {
+  components: { AiModelSelect: () => import('@/components/AiModelSelect.vue'), AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
   name: 'MarketShareModal',
   props: {
     visible: {
@@ -194,7 +197,9 @@ export default {
       aiGenerating: false,
       aiGenerated: false,
       aiBilling: null,
+      aiUsage: null,
       aiModel: '',
+      aiSelectedModel: '',
       aiRequestId: 0,
       platforms: [
         { id: 'x', label: 'X', icon: 'twitter' },
@@ -402,6 +407,7 @@ export default {
       this.draft = this.generatedCopy
       this.aiGenerated = false
       this.aiBilling = null
+      this.aiUsage = null
       this.aiModel = ''
     },
     composeAiDraft (payload) {
@@ -424,12 +430,14 @@ export default {
       const requestedLocale = this.$i18n.locale
       const requestId = ++this.aiRequestId
       this.aiGenerating = true
+      this.aiUsage = null
       try {
         const response = await request({
           url: `/api/community/indicators/${this.detail.id}/share-draft`,
           method: 'post',
           timeout: AI_GENERATE_TIMEOUT,
           data: {
+            model: this.aiSelectedModel,
             format: this.copyFormat,
             locale: requestedLocale
           }
@@ -442,6 +450,7 @@ export default {
         }
         this.draft = this.composeAiDraft(result.draft)
         this.aiBilling = result.billing || null
+        this.aiUsage = result.ai_usage || response.ai_usage || null
         this.aiModel = String(result.draft.model || '').trim()
         this.aiGenerated = true
         if (this.aiBilling && this.aiBilling.remaining != null) {
@@ -451,6 +460,7 @@ export default {
       } catch (error) {
         if (requestId !== this.aiRequestId || requestedLocale !== this.$i18n.locale) return
         const details = error && error.response && error.response.data && error.response.data.data
+        this.aiUsage = (error.response && error.response.data && error.response.data.ai_usage) || (details && details.ai_usage) || null
         const key = details && details.error_type === 'INSUFFICIENT_CREDITS'
           ? 'community.share.aiInsufficientCredits'
           : 'community.share.aiGenerateFailed'

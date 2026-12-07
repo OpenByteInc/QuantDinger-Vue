@@ -39,13 +39,13 @@ test('strategy template cards expose the backend TA-Lib version metadata', () =>
   assert.ok((source.match(/templateTaLibLabel\(tpl\)/g) || []).length >= 2)
 })
 
-test('factor research loads the unified technical catalog and submits selected parameters', () => {
+test('factor research loads the unified catalog and submits selected parameters', () => {
   const source = fs.readFileSync(path.join(root, 'src/views/backtest-center/index.vue'), 'utf8')
 
-  assert.match(source, /getFactorCatalog\(\{ type: 'technical' \}\)/)
+  assert.match(source, /getFactorCatalog\(\{\}\)/)
   assert.doesNotMatch(source, /getFactorCatalog\(\{ type: 'technical', provider: 'ta-lib' \}\)/)
-  assert.match(source, /factorParams: \{ \.\.\.this\.factorParams \}/)
-  assert.match(source, /researchFactorParameterEntries/)
+  assert.match(source, /factorParams: \{ \.\.\.this\.factorSpecifications\[0\]\.factorParams \}/)
+  assert.match(source, /factors: this\.factorSpecifications/)
 })
 
 test('distribution factors have localized research labels in every desktop locale', () => {
@@ -66,7 +66,9 @@ test('TA-Lib locale messages are merged into initial and lazy-loaded locales', (
   const source = fs.readFileSync(path.join(root, 'src/locales/index.js'), 'utf8')
 
   assert.match(source, /import talibFactorMessages from '\.\/lang\/talib-factors'/)
-  assert.ok((source.match(/talibFactorMessages\[/g) || []).length >= 3)
+  assert.equal((source.match(/talibFactorMessages\[/g) || []).length, 1)
   assert.match(source, /import factorResearchMessages from '\.\/lang\/factor-research-factors'/)
-  assert.ok((source.match(/factorResearchMessages\[/g) || []).length >= 3)
+  assert.equal((source.match(/factorResearchMessages\[/g) || []).length, 1)
+  assert.match(source, /localeOverrides\(defaultLang\)/)
+  assert.match(source, /\.\.\.localeOverrides\(lang\)/)
 })

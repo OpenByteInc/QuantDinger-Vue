@@ -1251,6 +1251,12 @@
           </a-table>
         </a-card>
       </a-tab-pane>
+      <a-tab-pane key="ai-usage" :tab="$t('aiToken.adminUsageTab')">
+        <ai-usage-admin v-if="activeTab === 'ai-usage'" />
+      </a-tab-pane>
+      <a-tab-pane v-if="agentGatewayEnabled" key="agents" :tab="$t('menu.agentTokens')">
+        <agent-tokens v-if="activeTab === 'agents'" class="embedded-agents-panel" />
+      </a-tab-pane>
     </a-tabs>
 
     <!-- Create/Edit User Modal -->
@@ -1451,6 +1457,7 @@ import { getExchangeDisplayName } from '@/utils/exchangeCredential'
 
 export default {
   name: 'UserManage',
+  components: { AgentTokens: () => import('@/views/agent-tokens'), AiUsageAdmin: () => import('./AiUsageAdmin.vue') },
   mixins: [baseMixin],
   data () {
     return {
@@ -1587,6 +1594,9 @@ export default {
     }
   },
   computed: {
+    agentGatewayEnabled () {
+      return this.$store.state.features.config.agent_gateway_enabled !== false
+    },
     billingEnabled () {
       return this.$store.state.features.config.billing_enabled !== false
     },
@@ -2126,6 +2136,7 @@ export default {
     this.resetPasswordForm = this.$form.createForm(this, { name: 'resetPassword' })
   },
   mounted () {
+    this.applyAgentRouteTab()
     this.loadUsers()
     this.loadRoles()
     this.loadUserStats()
@@ -2135,9 +2146,32 @@ export default {
     window.removeEventListener('resize', this._handleChartResize)
     this._disposeCharts()
   },
+  watch: {
+    '$route.query.tab' () {
+      this.applyAgentRouteTab()
+    },
+    agentGatewayEnabled () {
+      this.applyAgentRouteTab()
+    }
+  },
   methods: {
+    applyAgentRouteTab () {
+      if (this.$route.query.tab === 'ai-usage') {
+        this.activeTab = 'ai-usage'
+      } else if (this.$route.query.tab === 'agents' && this.agentGatewayEnabled) {
+        this.activeTab = 'agents'
+      } else if (['agents', 'ai-usage'].includes(this.activeTab)) {
+        this.activeTab = 'users'
+      }
+    },
     handleTabChange (key) {
       this.activeTab = key
+      const query = { ...this.$route.query }
+      if (['agents', 'ai-usage'].includes(key)) query.tab = key
+      else if (['agents', 'ai-usage'].includes(query.tab)) delete query.tab
+      if (query.tab !== this.$route.query.tab) {
+        this.$router.replace({ query })
+      }
       if (key === 'strategies' && !this.strategiesLoaded) {
         this.loadSystemStrategies()
       }
@@ -3484,6 +3518,11 @@ export default {
 @import './user-manage-polish.less';
 
 .user-manage-page {
+  .embedded-agents-panel {
+    padding: 0 !important;
+    min-height: 0;
+  }
+
   padding: var(--qd-page-gutter, 16px) !important;
   min-height: calc(100vh - 120px);
   background: var(--qd-surface-subtle);

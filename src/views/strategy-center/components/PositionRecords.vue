@@ -62,7 +62,10 @@
       >
         <template slot="symbol" slot-scope="text, record">
           <span class="position-symbol">
-            <strong>{{ record.symbol || text }}</strong>
+            <span class="position-instrument" :title="record.symbol_name || undefined">
+              <strong>{{ record.symbol || text }}</strong>
+              <small v-if="record.symbol_name" class="position-company">{{ record.symbol_name }}</small>
+            </span>
             <a-tooltip v-if="record.position_state === 'exit_residual'" :title="$t('quickTrade.dustBalanceHint')">
               <a-tag color="orange" class="position-residual-tag">
                 {{ $t('quickTrade.dustBalance') }}
@@ -332,7 +335,7 @@ export default {
             title: this.$t('trading-assistant.table.symbol'),
             dataIndex: 'symbol',
             key: 'symbol',
-            width: 120,
+            width: 170,
             scopedSlots: { customRender: 'symbol' }
           },
           {
@@ -391,7 +394,7 @@ export default {
           title: this.$t('trading-assistant.table.symbol'),
           dataIndex: 'symbol',
           key: 'symbol',
-          width: 120,
+          width: 170,
           scopedSlots: { customRender: 'symbol' }
         },
         {
@@ -498,6 +501,9 @@ export default {
     }
   },
   watch: {
+    '$i18n.locale' () {
+      if (this.strategyId) this.loadPositions()
+    },
     strategyId: {
       handler (val) {
         this.resetOwnership()
@@ -626,6 +632,7 @@ export default {
             return {
               id: position.id || index,
               symbol: position.symbol || '',
+              symbol_name: position.symbol_name || '',
               side: position.side || 'long',
               size: size > 0 ? size.toString() : '0',
               entry_price: entryPrice > 0 ? entryPrice.toString() : '0',
@@ -870,6 +877,19 @@ export default {
     align-items: center;
     gap: 6px;
   }
+
+  .position-instrument { display: block; min-width: 0; max-width: 160px; }
+  .position-company {
+    display: block;
+    margin-top: 3px;
+    color: var(--sc-muted, #64748b);
+    font-size: 12px;
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &.theme-dark .position-company { color: var(--sc-muted, #8f98a5); }
 
   .position-residual-tag {
     margin-right: 0;

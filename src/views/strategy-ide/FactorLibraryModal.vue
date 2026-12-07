@@ -122,7 +122,8 @@
                 {{ factorDescription(selectedFactor) }}
               </p>
             </div>
-            <a-button icon="copy" :disabled="!supportsCurrent(selectedFactor)" @click="copyText(factorCall(selectedFactor))">
+            <a-button v-if="selectionMode" type="primary" icon="plus" :disabled="!supportsCurrent(selectedFactor)" @click="$emit('select', { ...selectedFactor, default_params: { ...parameterValues } })">{{ $t('factorLab.addResearch') }}</a-button>
+            <a-button v-else icon="copy" :disabled="!supportsCurrent(selectedFactor)" @click="copyText(factorCall(selectedFactor))">
               {{ $t('factorLibrary.copyCall') }}
             </a-button>
           </div>
@@ -343,22 +344,26 @@
               </div>
             </a-form>
             <aside class="custom-factor-ai" :aria-label="$t('factorLibrary.custom.ai.tab')">
-              <div class="custom-factor-ai__heading"><a-icon type="thunderbolt" /><strong>{{ $t('factorLibrary.custom.ai.tab') }}</strong></div>
-              <a-textarea
+              <AiComposer
                 v-model="customAiPrompt"
-                :rows="2"
                 :max-length="4000"
-                :disabled="customAiGenerating"
-                :aria-label="$t('factorLibrary.custom.ai.heading')"
-                :placeholder="$t('factorLibrary.custom.ai.placeholder')" />
-              <div class="custom-factor-ai__actions">
-                <a-tooltip :title="$t('factorLibrary.custom.ai.billingHint')">
-                  <span v-if="customAiCost !== null" tabindex="0">{{ $t('factorLibrary.custom.ai.cost', { cost: customAiCost }) }}</span>
-                </a-tooltip>
-                <a-button v-if="customAiCost === null" type="link" size="small" :loading="customAiPricingLoading" @click="loadCustomAiPricing">{{ $t('factorLibrary.custom.ai.loadPrice') }}</a-button>
-                <a-button type="primary" :loading="customAiGenerating" :disabled="!customAiPrompt.trim() || customAiCost === null || customSaving" @click="generateCustomAiFactor">{{ $t(customAiGenerating ? 'factorLibrary.custom.ai.generating' : 'factorLibrary.custom.ai.generate') }}</a-button>
-              </div>
+                :loading="customAiGenerating"
+                :disabled="customSaving"
+                :send-disabled="customAiCost === null"
+                :send-label="$t('factorLibrary.custom.ai.generate')"
+                :placeholder="$t('factorLibrary.custom.ai.placeholder')"
+                @submit="generateCustomAiFactor">
+                <AiModelSelect slot="model" v-model="customAiModel" :reasoning.sync="customAiReasoning" allow-reasoning :disabled="customAiGenerating || customSaving" />
+                <a-button
+                  v-if="customAiCost === null"
+                  slot="status"
+                  type="link"
+                  size="small"
+                  :loading="customAiPricingLoading"
+                  @click="loadCustomAiPricing">{{ $t('factorLibrary.custom.ai.loadPrice') }}</a-button>
+              </AiComposer>
               <a-alert v-if="customAiError" type="error" show-icon :message="customAiError" />
+              <AiUsageReceipt :usage="customAiUsage" />
               <article v-if="customAiCandidate" class="custom-factor-example custom-factor-ai__candidate">
                 <div class="custom-factor-example__heading"><strong>{{ customAiCandidate.name }}</strong></div>
                 <pre>{{ customAiCandidate.expression }}</pre>
@@ -411,8 +416,10 @@ import { createCustomFactor, generateCustomFactor, getFactorCatalog, validateCus
 import { getMembershipPlans } from '@/api/billing'
 
 export default {
+  components: { AiComposer: () => import('@/components/AiComposer.vue'), AiModelSelect: () => import('@/components/AiModelSelect.vue'), AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
   name: 'FactorLibraryModal',
   props: {
+    selectionMode: { type: Boolean, default: false },
     visible: {
       type: Boolean,
       default: false
@@ -454,6 +461,9 @@ export default {
       customAiPrompt: '',
       customAiGenerating: false,
       customAiCandidate: null,
+      customAiUsage: null,
+      customAiModel: '',
+      customAiReasoning: '',
       customAiError: '',
       customAiCost: null,
       customAiPricingLoading: false,
@@ -599,8 +609,7 @@ export default {
         const response = await getMembershipPlans()
         const data = (response && response.data) || {}
         const billing = data.billing || data.billing_config || {}
-        const price = billing.feature_costs && billing.feature_costs.ai_code_gen
-        this.customAiCost = billing.billing_enabled === false ? 0 : (price != null && Number.isFinite(Number(price)) ? Number(price) : null)
+        this.customAiCost = billing.billing_enabled === false ? 0 : 'tokens'
       } catch (_) {
         this.customAiCost = null
       } finally {
@@ -615,15 +624,18 @@ export default {
       const prompt = this.customAiPrompt.trim()
       if (!prompt || this.customAiGenerating || this.customSaving || this.customAiCost === null) return
       this.customAiGenerating = true
+      this.customAiUsage = null
       this.customAiError = ''
       this.customAiCandidate = null
       try {
-        const response = await generateCustomFactor({ prompt, locale: this.$i18n.locale })
+        const response = await generateCustomFactor({ prompt, locale: this.$i18n.locale, model: this.customAiModel, reasoning_choice: this.customAiReasoning || undefined })
+        this.customAiUsage = (response && (response.ai_usage || (response.data && response.data.ai_usage))) || null
         this.updateCustomAiCredits(response && response.data)
         if (!response || response.code !== 1 || !response.data || !response.data.candidate) throw new Error((response && response.msg) || 'factor.aiInvalid')
         this.customAiCandidate = response.data.candidate
       } catch (error) {
         this.updateCustomAiCredits(error.response && error.response.data && error.response.data.data)
+        this.customAiUsage = (error.response && error.response.data && (error.response.data.ai_usage || (error.response.data.data && error.response.data.data.ai_usage))) || this.customAiUsage
         this.customAiError = this.customFactorErrorMessage(error, 'factor.aiFailed')
       } finally {
         this.customAiGenerating = false
@@ -1722,15 +1734,14 @@ export default {
 
 .custom-factor-ai {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 8px 10px;
-  padding: 9px 11px;
+  padding: 0;
   margin-top: 10px;
-  border: 1px solid var(--cf-border);
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.025);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   min-width: 0;
   &__heading { display: flex; align-items: center; gap: 6px; color: var(--cf-text); font-size: 12px; white-space: nowrap; }
   &__heading strong { font-weight: 600; }
@@ -1739,7 +1750,8 @@ export default {
   &__actions .ant-btn-primary { height: 30px; padding: 0 12px; }
   > .ant-input { min-height: 38px; max-height: 72px; padding: 8px 10px; resize: vertical; border-color: #e4e9ef; background: #f7f9fb; }
   > .ant-input:focus { border-color: var(--primary-color); background: #fff; }
-  > .ant-alert, &__candidate { grid-column: ~"1 / -1"; }
+  > .ant-alert, > .ai-usage-receipt, &__candidate, &__model { grid-column: ~"1 / -1"; }
+  &__model { padding: 0 0 6px; }
   &__candidate { margin: 5px 0 0; }
   &__candidate > p { margin: 0; padding: 0 16px; color: var(--cf-muted); font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 }

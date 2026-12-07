@@ -60,6 +60,8 @@ export function inferMarketPricePrecision (data, market) {
     const referencePrice = latestReferencePrice(data)
     return referencePrice > 0 && referencePrice < 1 ? 4 : 2
   }
+  if (marketKey === 'hkstock' || marketKey === 'hshare') return 3
+  if (['ashare', 'astock', 'cnstock'].includes(marketKey)) return 3
 
   let maxDecimals = 0
   const sample = data.length > 50 ? data.slice(-50) : data

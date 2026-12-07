@@ -1,6 +1,6 @@
 <template>
   <div class="factor-result" :class="{ 'theme-dark': isDark }">
-    <section class="factor-summary-panel">
+    <section v-if="!analysisOnly" class="factor-summary-panel">
       <div class="metrics-grid">
         <div v-for="item in metrics" :key="item.key" class="metric-card" :class="{ 'metric-card--featured': item.featured }">
           <span class="metric-card__label">{{ item.label }}</span>
@@ -16,19 +16,20 @@
       show-icon
       :message="sampleWarning.title"
       :description="sampleWarning.description" />
-    <section class="chart-card factor-analysis-card">
-      <div class="chart-heading">
-        <div class="chart-heading__copy"><h3>{{ $t('strategyV2.factorResearch.dashboard') }}</h3><span>{{ $t('strategyV2.factorResearch.pointInTimeHint') }}</span></div>
-        <div class="chart-tags">
-          <a-tag v-if="groupsAdjusted" color="orange">{{ $t('strategyV2.factorResearch.groupsAdjusted', { requested: result.requestedGroups, effective: result.effectiveGroups }) }}</a-tag>
-          <a-tag :color="result.neutralized ? 'green' : 'default'">{{ result.neutralized ? $t('strategyV2.factorResearch.neutralized') : $t('strategyV2.factorResearch.rawFactor') }}</a-tag>
-          <a-tag>{{ $t('strategyV2.factorResearch.longShortConvention', { exposure: longShortGrossExposure }) }}</a-tag>
-        </div>
-      </div>
-      <div ref="chart" class="factor-chart" />
-    </section>
-    <a-tabs class="factor-tabs factor-detail-tabs" default-active-key="overview">
-      <a-tab-pane key="overview" :tab="$t('strategyV2.backtest.tabs.overview')">
+    <a-tabs v-model="detailTab" class="factor-tabs factor-detail-tabs" :animated="false">
+      <a-tab-pane key="overview" :tab="$t('factorLab.analysisOverview')">
+        <section class="chart-card factor-analysis-card">
+          <div class="chart-heading">
+            <div class="chart-heading__copy"><h3>{{ $t('strategyV2.factorResearch.dashboard') }}</h3><span>{{ $t('strategyV2.factorResearch.pointInTimeHint') }}</span></div>
+            <div class="chart-tags">
+              <a-tag v-if="groupsAdjusted" color="orange">{{ $t('strategyV2.factorResearch.groupsAdjusted', { requested: result.requestedGroups, effective: result.effectiveGroups }) }}</a-tag>
+              <a-tag :color="result.neutralized ? 'green' : 'default'">{{ result.neutralized ? $t('strategyV2.factorResearch.neutralized') : $t('strategyV2.factorResearch.rawFactor') }}</a-tag>
+              <a-tag>{{ $t('strategyV2.factorResearch.longShortConvention', { exposure: longShortGrossExposure }) }}</a-tag>
+            </div>
+          </div>
+          <div ref="chart" class="factor-chart" />
+        </section>
+
         <div class="overview-grid">
           <div class="overview-card"><span>{{ $t('strategyV2.factorResearch.firstHalfIc') }}</span><strong>{{ formatNumber(stability.firstHalfIc, 4) }}</strong></div>
           <div class="overview-card"><span>{{ $t('strategyV2.factorResearch.secondHalfIc') }}</span><strong>{{ formatNumber(stability.secondHalfIc, 4) }}</strong></div>
@@ -75,10 +76,12 @@ import moment from 'moment'
 export default {
   name: 'FactorResearchResult',
   props: {
+    accent: { type: String, default: '#1890ff' },
+    analysisOnly: Boolean,
     result: { type: Object, required: true },
     isDark: { type: Boolean, default: false }
   },
-  data () { return { chart: null, resizeObserver: null } },
+  data () { return { detailTab: 'overview', chart: null, resizeObserver: null } },
   computed: {
     stability () { return this.result.stability || {} },
     correlation () { return this.result.factorCorrelation || {} },
@@ -144,12 +147,12 @@ export default {
       ]
     }
   },
-  watch: { result: { deep: true, handler () { this.$nextTick(this.renderChart) } }, isDark () { this.$nextTick(this.renderChart) } },
+  watch: { detailTab () { this.$nextTick(this.renderChart) }, accent () { this.$nextTick(this.renderChart) }, '$i18n.locale' () { this.$nextTick(this.renderChart) }, result: { deep: true, handler () { this.$nextTick(this.renderChart) } }, isDark () { this.$nextTick(this.renderChart) } },
   mounted () { this.renderChart(); window.addEventListener('resize', this.resizeChart) },
   beforeDestroy () { window.removeEventListener('resize', this.resizeChart); if (this.resizeObserver) this.resizeObserver.disconnect(); if (this.chart) this.chart.dispose() },
   methods: {
     renderChart () {
-      if (!this.$refs.chart) return
+      if (!this.$refs.chart || this.detailTab !== 'overview') return
       if (!this.chart) {
         this.chart = echarts.init(this.$refs.chart)
         if (typeof ResizeObserver !== 'undefined') { this.resizeObserver = new ResizeObserver(this.resizeChart); this.resizeObserver.observe(this.$refs.chart) }
@@ -167,7 +170,7 @@ export default {
       const lowerLegend = [rankIcName, rollingIcName]
       this.chart.setOption({
         animationDuration: 260,
-        color: ['#52c41a', '#69c0ff', '#9254de', '#faad14', '#ff7875', '#13c2c2', '#2f54eb'],
+        color: [this.accent, '#69c0ff', '#9254de', '#faad14', '#ff7875', '#13c2c2', '#2f54eb'],
         tooltip: { trigger: 'axis', confine: true, axisPointer: { type: 'cross' }, formatter: this.tooltipFormatter, backgroundColor: this.isDark ? 'rgba(14,14,14,.98)' : '#fff', borderColor: grid, textStyle: { color: this.isDark ? '#f5f5f5' : '#1f2937' } },
         legend: [
           { type: 'scroll', data: upperLegend, top: 8, left: 64, right: 24, itemGap: 16, textStyle: { color: text } },
@@ -257,7 +260,8 @@ export default {
 .chart-heading h3 { margin: 0; color: var(--factor-text); font-size: 14px; }
 .chart-heading span { color: var(--factor-muted); font-size: 11px; }
 .factor-chart { width: 100%; height: 560px; margin-top: 8px; }
-.factor-tabs { margin-top: 14px; }
+.factor-tabs { margin-top: 0; }
+.factor-analysis-card { margin: 0 0 16px; }
 .factor-detail-tabs { padding: 0 14px 14px; border: 1px solid var(--factor-border); border-radius: 12px; background: var(--factor-surface); }
 .factor-detail-tabs /deep/ .ant-tabs-bar { margin: 0 -14px 14px; padding: 0 14px; border-bottom-color: var(--factor-border); border-radius: 12px 12px 0 0; background: var(--factor-surface-soft); }
 .factor-detail-tabs /deep/ .ant-tabs-tab { padding: 13px 2px 11px; color: var(--factor-muted); font-weight: 600; }

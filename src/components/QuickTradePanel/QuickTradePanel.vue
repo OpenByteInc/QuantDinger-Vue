@@ -24,244 +24,303 @@
         @order-success="value => $emit('order-success', value)"
         @contract-change="$emit('update:symbol', $event)" />
       <div v-if="normalizedMarket !== 'Futures'" v-show="!floatingConsole || !consoleMinimized" :class="{ 'qt-console-content': floatingConsole }">
-      <p v-if="selectedStockBrokerId === 'forthright' && balance.nativeCash != null" class="qt-native-cash">{{ $t('brokerAccounts.forthright.nativeCash') }}: {{ formatPrice(balance.nativeCash) }} {{ orderCurrency }} · {{ $t('brokerAccounts.forthright.currencyHint') }}</p>
-      <template v-if="floatingConsole">
-        <div class="qtc-account-row">
-          <a-select
-            v-model="selectedCredentialId"
-            :placeholder="accountPlaceholder"
-            :loading="credLoading"
-            :get-popup-container="qtSelectPopupContainer"
-            :dropdown-class-name="qtSelectDropdownClass"
-            @change="onCredentialChange"
-          >
-            <a-select-option v-for="c in credentials" :key="c.id" :value="c.id">{{ formatCredentialOptionLabel(c) }}</a-select-option>
-          </a-select>
-          <a-button class="qtc-icon-button" :title="$t('quickTrade.addAccountInline')" :aria-label="$t('quickTrade.addAccountInline')" @click="handleAddAccountClick"><a-icon type="plus" /></a-button>
-          <div class="qtc-balance"><span>{{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }}</span><strong class="qtc-positive">{{ balanceErrorMessage ? '—' : formatPrice(activeBalanceAvailable) }}</strong><span>{{ accountCurrency }}</span></div>
-          <div class="qtc-balance"><span>{{ $t('quickTrade.totalAssets') }}</span><strong>{{ balanceErrorMessage ? '—' : formatPrice(activeBalanceTotal) }}</strong><span>{{ accountCurrency }}</span></div>
-          <a-button class="qtc-icon-button" :title="$t('common.refresh')" :aria-label="$t('common.refresh')" :loading="dockRefreshing" @click="refreshDockData"><a-icon type="reload" /></a-button>
-        </div>
-        <crypto-liquidity-arena
-          v-if="isCryptoMarket"
-          :symbol="currentSymbol"
-          :exchange-id="activeCryptoExchangeId"
-          :market-type="effectiveMarketType"
-          :current-price="currentPrice"
-          :order-notional="estimatedNotionalUsdt"
-          :order-side="side"
-          :active="visible && !consoleMinimized"
-          :dark="isDark"
-          @price-select="applyLiquidityPrice"
-        />
-        <div v-if="balanceErrorMessage" class="qtc-error">{{ balanceErrorMessage }}</div>
-        <div v-if="strategyConflict" class="qtc-conflict" role="alert">
-          <a-icon type="warning" />
-          <span>{{ $t('quickTrade.workflow.strategyConflict', { id: strategyConflict.strategy_id || '-' }) }}</span>
-        </div>
-        <div class="qtc-ticket">
-          <div class="qtc-quotes">
-            <div class="qtc-quote qtc-quote-buy"><span>{{ buyActionText }}</span><strong>{{ currentPrice > 0 ? formatPrice(currentPrice) : '—' }}</strong></div>
-            <a-radio-group v-model="orderType" button-style="solid" class="qtc-order-type">
-              <a-radio-button value="market">{{ $t('quickTrade.market') }}</a-radio-button>
-              <a-radio-button value="limit">{{ $t('quickTrade.limit') }}</a-radio-button>
-            </a-radio-group>
-            <div class="qtc-quote qtc-quote-sell"><span>{{ sellActionText }}</span><strong>{{ currentPrice > 0 ? formatPrice(currentPrice) : '—' }}</strong></div>
+        <p v-if="selectedStockBrokerId === 'forthright' && balance.nativeCash != null" class="qt-native-cash">{{ $t('brokerAccounts.forthright.nativeCash') }}: {{ formatPrice(balance.nativeCash) }} {{ orderCurrency }} · {{ $t('brokerAccounts.forthright.currencyHint') }}</p>
+        <template v-if="floatingConsole">
+          <div class="qtc-account-row">
+            <a-select
+              v-model="selectedCredentialId"
+              :placeholder="accountPlaceholder"
+              :loading="credLoading"
+              :get-popup-container="qtSelectPopupContainer"
+              :dropdown-class-name="qtSelectDropdownClass"
+              @change="onCredentialChange"
+            >
+              <a-select-option v-for="c in credentials" :key="c.id" :value="c.id">{{ formatCredentialOptionLabel(c) }}</a-select-option>
+            </a-select>
+            <a-button class="qtc-icon-button" :title="$t('quickTrade.addAccountInline')" :aria-label="$t('quickTrade.addAccountInline')" @click="handleAddAccountClick"><a-icon type="plus" /></a-button>
+            <div class="qtc-balance"><span>{{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }}</span><strong class="qtc-positive">{{ balanceErrorMessage ? '—' : formatPrice(activeBalanceAvailable) }}</strong><span>{{ accountCurrency }}</span></div>
+            <div class="qtc-balance"><span>{{ $t('quickTrade.totalAssets') }}</span><strong>{{ balanceErrorMessage ? '—' : formatPrice(activeBalanceTotal) }}</strong><span>{{ accountCurrency }}</span></div>
+            <a-button class="qtc-icon-button" :title="$t('common.refresh')" :aria-label="$t('common.refresh')" :loading="dockRefreshing" @click="refreshDockData"><a-icon type="reload" /></a-button>
           </div>
-          <div v-if="isSwapMode" class="qtc-fields">
-            <div class="qtc-field-column">
-              <label v-if="orderType === 'limit'" class="qtc-field"><span>{{ $t('quickTrade.limitPrice') }} ({{ orderCurrency }})</span><a-input-number
-                v-model="limitPrice"
-                :disabled="orderType === 'market'"
-                :min="0"
-                :step="priceStep"
-                :precision="pricePrecision"
-                :placeholder="orderType === 'market' ? $t('quickTrade.market') : $t('quickTrade.enterPrice')"
-              /></label>
-              <label class="qtc-field"><span>{{ amountLabel }} ({{ orderCurrency }})</span><a-input-number v-model="amount" :min="1" :step="10" :precision="2" :placeholder="$t('quickTrade.enterAmount')" /></label>
-              <div class="qtc-percentages"><button v-for="percent in [10, 25, 50, 100]" :key="percent" type="button" :disabled="activeBalanceAvailable <= 0" @click="setQuickAmountByPercent(percent, 'buy')">{{ percent }}%</button></div>
+          <crypto-liquidity-arena
+            v-if="isCryptoMarket"
+            :symbol="currentSymbol"
+            :exchange-id="activeCryptoExchangeId"
+            :market-type="effectiveMarketType"
+            :current-price="currentPrice"
+            :order-notional="estimatedNotionalUsdt"
+            :order-side="side"
+            :active="visible && !consoleMinimized"
+            :dark="isDark"
+            @price-select="applyLiquidityPrice"
+          />
+          <div v-if="balanceErrorMessage" class="qtc-error">{{ balanceErrorMessage }}</div>
+          <div v-if="strategyConflict" class="qtc-conflict" role="alert">
+            <a-icon type="warning" />
+            <span>{{ $t('quickTrade.workflow.strategyConflict', { id: strategyConflict.strategy_id || '-' }) }}</span>
+          </div>
+          <div class="qtc-ticket">
+            <div class="qtc-quotes">
+              <div class="qtc-quote qtc-quote-buy"><span>{{ buyActionText }}</span><strong>{{ currentPrice > 0 ? formatPrice(currentPrice) : '—' }}</strong></div>
+              <a-radio-group v-model="orderType" button-style="solid" class="qtc-order-type">
+                <a-radio-button value="market">{{ $t('quickTrade.market') }}</a-radio-button>
+                <a-radio-button value="limit">{{ $t('quickTrade.limit') }}</a-radio-button>
+              </a-radio-group>
+              <div class="qtc-quote qtc-quote-sell"><span>{{ sellActionText }}</span><strong>{{ currentPrice > 0 ? formatPrice(currentPrice) : '—' }}</strong></div>
             </div>
-            <div class="qtc-field-column">
-              <div class="qtc-settings">
-                <div class="qtc-field qtc-leverage"><label>{{ $t('quickTrade.leverage') }}</label><a-input-number
-                  v-model="leverage"
-                  :aria-label="$t('quickTrade.leverage')"
-                  :min="1"
-                  :max="125"
-                  :step="1"
-                  :precision="0"
-                  :formatter="value => `${value}x`"
-                  :parser="value => value.replace(/[^0-9]/g, '')"
-                  @blur="normalizeLeverage"
-                /><a-slider
-                  v-model="leverage"
-                  :min="1"
-                  :max="125"
-                  :step="1"
-                  :tip-formatter="value => `${value}x`"
-                  :aria-label="$t('quickTrade.leverage')"
+            <div v-if="isSwapMode" class="qtc-fields">
+              <div class="qtc-field-column">
+                <label v-if="orderType === 'limit'" class="qtc-field"><span>{{ $t('quickTrade.limitPrice') }} ({{ orderCurrency }})</span><a-input-number
+                  v-model="limitPrice"
+                  :disabled="orderType === 'market'"
+                  :min="0"
+                  :step="priceStep"
+                  :precision="pricePrecision"
+                  :placeholder="orderType === 'market' ? $t('quickTrade.market') : $t('quickTrade.enterPrice')"
+                /></label>
+                <label class="qtc-field"><span>{{ amountLabel }} ({{ orderCurrency }})</span><a-input-number v-model="amount" :min="1" :step="10" :precision="2" :placeholder="$t('quickTrade.enterAmount')" /></label>
+                <div class="qtc-percentages"><button v-for="percent in [10, 25, 50, 100]" :key="percent" type="button" :disabled="activeBalanceAvailable <= 0" @click="setQuickAmountByPercent(percent, 'buy')">{{ percent }}%</button></div>
+              </div>
+              <div class="qtc-field-column">
+                <div class="qtc-settings">
+                  <div class="qtc-field qtc-leverage"><label>{{ $t('quickTrade.leverage') }}</label><a-input-number
+                    v-model="leverage"
+                    :aria-label="$t('quickTrade.leverage')"
+                    :min="1"
+                    :max="125"
+                    :step="1"
+                    :precision="0"
+                    :formatter="value => `${value}x`"
+                    :parser="value => value.replace(/[^0-9]/g, '')"
+                    @blur="normalizeLeverage"
+                  /><a-slider
+                    v-model="leverage"
+                    :min="1"
+                    :max="125"
+                    :step="1"
+                    :tip-formatter="value => `${value}x`"
+                    :aria-label="$t('quickTrade.leverage')"
+                  /></div>
+                  <label class="qtc-field"><span>{{ $t('quickTrade.marginMode') }}</span><a-select v-model="marginMode" :get-popup-container="qtSelectPopupContainer" :dropdown-class-name="qtSelectDropdownClass"><a-select-option value="cross">{{ $t('quickTrade.crossMargin') }}</a-select-option><a-select-option value="isolated">{{ $t('quickTrade.isolatedMargin') }}</a-select-option></a-select></label>
+                </div>
+                <div class="qtc-field qtc-notional-field"><span>{{ $t('quickTrade.floating.notional') }} ({{ orderCurrency }})</span><strong class="qtc-notional">≈ {{ formatPrice(estimatedNotionalUsdt) }} {{ orderCurrency }}</strong></div>
+              </div>
+            </div>
+            <template v-else>
+              <label v-if="orderType === 'limit'" class="qtc-field qtc-spot-price"><span>{{ $t('quickTrade.limitPrice') }} ({{ orderCurrency }})</span><a-input-number v-model="limitPrice" :min="0" :step="priceStep" :precision="pricePrecision" :placeholder="$t('quickTrade.enterPrice')" /></label>
+              <div class="qtc-fields qtc-spot-fields">
+                <div class="qtc-field-column">
+                  <div class="qtc-spot-label"><strong class="qtc-positive">{{ buyActionText }}</strong><a-radio-group v-if="!isHKStock" v-model="spotBuyInputMode" size="small"><a-radio-button value="quantity">{{ $t('quickTrade.byQuantity') }}</a-radio-button><a-radio-button value="amount">{{ $t('quickTrade.byAmount') }}</a-radio-button></a-radio-group></div>
+                  <label class="qtc-field"><span>{{ $t(isHKStock ? 'tradingUnits.lots' : spotBuyInputMode === 'quantity' ? 'quickTrade.buyQuantity' : 'quickTrade.buyAmount') }} <template v-if="!isHKStock">({{ spotBuyInputMode === 'quantity' ? baseAsset : orderCurrency }})</template></span><a-input-number
+                    v-if="isHKStock || spotBuyInputMode === 'quantity'"
+                    v-model="buyInputQuantity"
+                    :min="0"
+                    :step="quantityStep"
+                    :precision="quantityPrecision"
+                    :formatter="formatQuantityInput"
+                    :placeholder="$t(isHKStock ? 'tradingUnits.lots' : 'quickTrade.enterBuyQuantity')"
+                  /><a-input-number
+                    v-else
+                    v-model="amount"
+                    :min="0"
+                    :step="10"
+                    :precision="2"
+                    :placeholder="$t('quickTrade.enterAmount')"
+                  /></label>
+                  <div v-if="isHKStock" class="qt-lot-hint">
+                    <span>{{ stockLotHint(buyQuantity) }}</span>
+                    <span v-if="stockLotSize && buyQuantity > 0">{{ $t('quickTrade.floating.notional') }} · {{ spotBuyReferencePrice > 0 ? formatPrice(buyQuantity * spotBuyReferencePrice) : '—' }} {{ orderCurrency }}</span>
+                  </div>
+                  <div class="qtc-percentages"><button v-for="percent in [25, 50, 75, 100]" :key="percent" type="button" :disabled="activeBalanceAvailable <= 0 || buyingPowerCurrencyMismatch" @click="setQuickAmountByPercent(percent, 'buy')">{{ percent }}%</button></div>
+                </div>
+                <div class="qtc-field-column">
+                  <div class="qtc-spot-label"><strong class="qtc-negative">{{ sellActionText }}</strong><a-radio-group v-if="!isHKStock" v-model="spotSellInputMode" size="small"><a-radio-button value="quantity">{{ $t('quickTrade.byQuantity') }}</a-radio-button><a-radio-button value="amount">{{ $t('quickTrade.byAmount') }}</a-radio-button></a-radio-group></div>
+                  <label class="qtc-field"><span>{{ $t(isHKStock ? 'tradingUnits.lots' : spotSellInputMode === 'quantity' ? 'quickTrade.sellQuantity' : 'quickTrade.sellAmount') }} <template v-if="!isHKStock">({{ spotSellInputMode === 'quantity' ? baseAsset : orderCurrency }})</template></span><a-input-number
+                    v-if="isHKStock || spotSellInputMode === 'quantity'"
+                    v-model="sellInputQuantity"
+                    :min="0"
+                    :max="isHKStock ? stockSellLots : spotSellAvailable"
+                    :step="quantityStep"
+                    :precision="quantityPrecision"
+                    :formatter="formatQuantityInput"
+                    :placeholder="$t(isHKStock ? 'tradingUnits.lots' : 'quickTrade.enterSellQuantity')"
+                  /><a-input-number
+                    v-else
+                    v-model="sellAmount"
+                    :min="0"
+                    :max="spotSellAvailableValue"
+                    :step="10"
+                    :precision="2"
+                    :placeholder="$t('quickTrade.enterAmount')"
+                  /></label>
+                  <div v-if="isHKStock" class="qt-lot-hint">
+                    <span>{{ stockLotHint(sellQuantity) }}</span>
+                    <span v-if="stockLotSize && sellQuantity > 0">{{ $t('quickTrade.floating.notional') }} · {{ spotSellReferencePrice > 0 ? formatPrice(sellQuantity * spotSellReferencePrice) : '—' }} {{ orderCurrency }}</span>
+                  </div>
+                  <div class="qtc-percentages"><button v-for="percent in [25, 50, 75, 100]" :key="percent" type="button" :disabled="spotSellAvailable <= 0" @click="setQuickAmountByPercent(percent, 'sell')">{{ percent }}%</button></div>
+                </div>
+              </div>
+            </template>
+            <details v-if="supportsNativeProtection" class="qtc-entry-protection">
+              <summary>{{ $t('quickTrade.workflow.entryProtection') }}<a-tooltip :title="$t('quickTrade.workflow.entryProtectionHint')"><a-icon type="info-circle" /></a-tooltip><span v-if="consoleTpEnabled || consoleSlEnabled || Number(trailingPercent) > 0" class="qtc-positive">{{ $t('quickTrade.workflow.enabled') }}</span></summary>
+              <div class="qtc-protection">
+                <div><a-checkbox v-model="consoleTpEnabled">{{ $t('quickTrade.floating.tp') }}</a-checkbox><a-input-number
+                  v-model="tpPrice"
+                  :disabled="!consoleTpEnabled"
+                  :min="0"
+                  :step="priceStep"
+                  :precision="pricePrecision"
+                  :placeholder="$t('quickTrade.tpPlaceholder')"
                 /></div>
-                <label class="qtc-field"><span>{{ $t('quickTrade.marginMode') }}</span><a-select v-model="marginMode" :get-popup-container="qtSelectPopupContainer" :dropdown-class-name="qtSelectDropdownClass"><a-select-option value="cross">{{ $t('quickTrade.crossMargin') }}</a-select-option><a-select-option value="isolated">{{ $t('quickTrade.isolatedMargin') }}</a-select-option></a-select></label>
+                <div><a-checkbox v-model="consoleSlEnabled">{{ $t('quickTrade.floating.sl') }}</a-checkbox><a-input-number
+                  v-model="slPrice"
+                  :disabled="!consoleSlEnabled"
+                  :min="0"
+                  :step="priceStep"
+                  :precision="pricePrecision"
+                  :placeholder="$t('quickTrade.slPlaceholder')"
+                /></div>
               </div>
-              <div class="qtc-field qtc-notional-field"><span>{{ $t('quickTrade.floating.notional') }} ({{ orderCurrency }})</span><strong class="qtc-notional">≈ {{ formatPrice(estimatedNotionalUsdt) }} {{ orderCurrency }}</strong></div>
+              <div v-if="protectionCapabilities.trailing" class="qt-tpsl-row">
+                <label class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.trailingPercent') }}</span><a-input-number v-model="trailingPercent" :min="0" :max="protectionCapabilities.maxTrailing" :step="0.1" class="qt-input-full" /></label>
+                <label v-if="protectionCapabilities.activation" class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.activationPercent') }}</span><a-input-number v-model="trailingActivationPercent" :min="0" :max="99" :step="0.1" class="qt-input-full" /></label>
+                <span v-else class="qt-hint-text">{{ $t('quickTrade.protection.stockTrailingHint') }}</span>
+              </div>
+            </details>
+            <div class="qtc-submit">
+              <a-button class="qtc-buy" :loading="submittingSide === 'buy'" :disabled="!canSubmitBuy" @click="handleSubmit('buy')"><a-icon type="arrow-up" />{{ buyActionText }}</a-button>
+              <a-button class="qtc-sell" :loading="submittingSide === 'sell'" :disabled="!canSubmitSell" @click="handleSubmit('sell')"><a-icon type="arrow-down" />{{ sellActionText }}</a-button>
+            </div>
+            <div v-if="tradeFeedback && tradeFeedback.text" class="qt-trade-feedback" :class="`qt-trade-feedback--${tradeFeedback.type}`" role="alert">
+              <a-icon :type="tradeFeedback.type === 'warning' ? 'warning' : 'close-circle'" />
+              <span>{{ tradeFeedback.text }}</span>
             </div>
           </div>
-          <template v-else>
-            <label v-if="orderType === 'limit'" class="qtc-field qtc-spot-price"><span>{{ $t('quickTrade.limitPrice') }} ({{ orderCurrency }})</span><a-input-number v-model="limitPrice" :min="0" :step="priceStep" :precision="pricePrecision" :placeholder="$t('quickTrade.enterPrice')" /></label>
-            <div class="qtc-fields qtc-spot-fields">
-              <div class="qtc-field-column">
-                <div class="qtc-spot-label"><strong class="qtc-positive">{{ buyActionText }}</strong><a-radio-group v-if="!isHKStock" v-model="spotBuyInputMode" size="small"><a-radio-button value="quantity">{{ $t('quickTrade.byQuantity') }}</a-radio-button><a-radio-button value="amount">{{ $t('quickTrade.byAmount') }}</a-radio-button></a-radio-group></div>
-                <label class="qtc-field"><span>{{ $t(isHKStock ? 'tradingUnits.lots' : spotBuyInputMode === 'quantity' ? 'quickTrade.buyQuantity' : 'quickTrade.buyAmount') }} <template v-if="!isHKStock">({{ spotBuyInputMode === 'quantity' ? baseAsset : orderCurrency }})</template></span><a-input-number
-                  v-if="isHKStock || spotBuyInputMode === 'quantity'"
-                  v-model="buyInputQuantity"
-                  :min="0"
-                  :step="quantityStep"
-                  :precision="quantityPrecision"
-                  :formatter="formatQuantityInput"
-                  :placeholder="$t(isHKStock ? 'tradingUnits.lots' : 'quickTrade.enterBuyQuantity')"
-                /><a-input-number
-                  v-else
-                  v-model="amount"
-                  :min="0"
-                  :step="10"
-                  :precision="2"
-                  :placeholder="$t('quickTrade.enterAmount')"
-                /></label>
-                <div v-if="isHKStock" class="qt-lot-hint">
-                  <span>{{ stockLotHint(buyQuantity) }}</span>
-                  <span v-if="stockLotSize && buyQuantity > 0">{{ $t('quickTrade.floating.notional') }} · {{ spotBuyReferencePrice > 0 ? formatPrice(buyQuantity * spotBuyReferencePrice) : '—' }} {{ orderCurrency }}</span>
+        </template>
+        <!-- Header (hidden in embedded mode since parent tab already shows title) -->
+        <div v-if="!embedded" class="qt-header">
+          <div class="qt-header-left">
+            <a-icon type="thunderbolt" theme="filled" class="qt-icon" />
+            <span class="qt-header-title">{{ $t('quickTrade.title') }}</span>
+          </div>
+          <a-icon type="close" class="qt-close" @click="handleClose" />
+        </div>
+
+        <!-- Symbol & Price Bar -->
+        <div v-if="!embeddedDock" class="qt-symbol-bar">
+          <div v-if="symbolLocked" class="qt-symbol-summary">
+            <div class="qt-symbol-summary-main">
+              <span class="qt-symbol-label">{{ $t('quickTrade.syncedWithChart') }}</span>
+              <strong class="qt-symbol-name">{{ currentSymbol || '-' }}</strong>
+            </div>
+            <a-tag class="qt-market-tag">{{ priceMarketParam }}</a-tag>
+          </div>
+          <div v-else class="qt-symbol-selector">
+            <a-select
+              v-model="currentSymbol"
+              show-search
+              :placeholder="$t('quickTrade.selectSymbol')"
+              style="width: 100%"
+              :filter-option="false"
+              :not-found-content="symbolSearching ? null : undefined"
+              :get-popup-container="qtSelectPopupContainer"
+              :dropdown-class-name="qtSelectDropdownClass"
+              @search="handleSymbolSearch"
+              @change="handleSymbolChange"
+              @focus="handleSymbolFocus"
+              :loading="symbolSearching"
+            >
+              <a-icon slot="suffixIcon" type="search" style="color: #999" />
+              <a-select-option
+                v-for="item in symbolSuggestions"
+                :key="item.value"
+                :value="item.value"
+              >
+                <div class="qt-symbol-option">
+                  <span class="qt-symbol-option-name">{{ item.symbol }}</span>
+                  <span v-if="item.name" class="qt-symbol-option-desc">{{ item.name }}</span>
                 </div>
-                <div class="qtc-percentages"><button v-for="percent in [25, 50, 75, 100]" :key="percent" type="button" :disabled="activeBalanceAvailable <= 0 || buyingPowerCurrencyMismatch" @click="setQuickAmountByPercent(percent, 'buy')">{{ percent }}%</button></div>
+              </a-select-option>
+            </a-select>
+          </div>
+          <div class="qt-price-display" :class="priceChangeClass">
+            <span class="qt-price-label">{{ $t('quickTrade.syncedPrice') }}</span>
+            <span class="qt-current-price">${{ formatPrice(currentPrice) }}</span>
+          </div>
+        </div>
+
+        <div v-if="embeddedDock && !floatingConsole" class="qt-dock-header">
+          <template v-if="sideDock">
+            <div class="qt-side-account-block">
+              <div class="qt-side-section-heading">
+                <span>{{ accountLabel }}</span>
+                <span class="qt-dock-status" :class="{ 'is-connected': selectedCredentialId }">
+                  <i></i>{{ selectedCredentialId ? $t('quickTrade.connected') : accountPlaceholder }}
+                </span>
               </div>
-              <div class="qtc-field-column">
-                <div class="qtc-spot-label"><strong class="qtc-negative">{{ sellActionText }}</strong><a-radio-group v-if="!isHKStock" v-model="spotSellInputMode" size="small"><a-radio-button value="quantity">{{ $t('quickTrade.byQuantity') }}</a-radio-button><a-radio-button value="amount">{{ $t('quickTrade.byAmount') }}</a-radio-button></a-radio-group></div>
-                <label class="qtc-field"><span>{{ $t(isHKStock ? 'tradingUnits.lots' : spotSellInputMode === 'quantity' ? 'quickTrade.sellQuantity' : 'quickTrade.sellAmount') }} <template v-if="!isHKStock">({{ spotSellInputMode === 'quantity' ? baseAsset : orderCurrency }})</template></span><a-input-number
-                  v-if="isHKStock || spotSellInputMode === 'quantity'"
-                  v-model="sellInputQuantity"
-                  :min="0"
-                  :max="isHKStock ? stockSellLots : spotSellAvailable"
-                  :step="quantityStep"
-                  :precision="quantityPrecision"
-                  :formatter="formatQuantityInput"
-                  :placeholder="$t(isHKStock ? 'tradingUnits.lots' : 'quickTrade.enterSellQuantity')"
-                /><a-input-number
-                  v-else
-                  v-model="sellAmount"
-                  :min="0"
-                  :max="spotSellAvailableValue"
-                  :step="10"
-                  :precision="2"
-                  :placeholder="$t('quickTrade.enterAmount')"
-                /></label>
-                <div v-if="isHKStock" class="qt-lot-hint">
-                  <span>{{ stockLotHint(sellQuantity) }}</span>
-                  <span v-if="stockLotSize && sellQuantity > 0">{{ $t('quickTrade.floating.notional') }} · {{ spotSellReferencePrice > 0 ? formatPrice(sellQuantity * spotSellReferencePrice) : '—' }} {{ orderCurrency }}</span>
+              <div class="qt-side-account-control">
+                <a-select
+                  v-model="selectedCredentialId"
+                  class="qt-dock-account-select"
+                  :placeholder="accountPlaceholder"
+                  :get-popup-container="qtSelectPopupContainer"
+                  :dropdown-class-name="qtSelectDropdownClass"
+                  :loading="credLoading"
+                  :not-found-content="isStockMarket ? $t('quickTrade.noBrokerAccount') : $t('quickTrade.noExchange')"
+                  @change="onCredentialChange"
+                >
+                  <a-select-option v-for="c in credentials" :key="c.id" :value="c.id">
+                    {{ formatCredentialOptionLabel(c) }}
+                  </a-select-option>
+                </a-select>
+                <a-button class="qt-dock-icon-btn" :title="$t('quickTrade.addAccountInline')" @click="handleAddAccountClick"><a-icon type="plus" /></a-button>
+              </div>
+            </div>
+
+            <div v-if="isCryptoMarket" class="qt-side-trade-controls">
+              <div v-if="canSwitchMarketType" class="qt-dock-segmented qt-side-market-segmented">
+                <button type="button" :class="{ active: tradeMode === 'spot' }" @click="selectTradeMode('spot')">{{ $t('quickTrade.spot') }}</button>
+                <button type="button" :class="{ active: tradeMode === 'swap' }" @click="selectTradeMode('swap')">{{ $t('quickTrade.contractBadge') }}</button>
+              </div>
+              <div v-if="isSwapMode" class="qt-dock-trade-settings">
+                <div class="qt-dock-segmented qt-dock-margin-segmented">
+                  <button type="button" :class="{ active: marginMode === 'cross' }" @click="marginMode = 'cross'">{{ $t('quickTrade.crossMargin') }}</button>
+                  <button type="button" :class="{ active: marginMode === 'isolated' }" @click="marginMode = 'isolated'">{{ $t('quickTrade.isolatedMargin') }}</button>
                 </div>
-                <div class="qtc-percentages"><button v-for="percent in [25, 50, 75, 100]" :key="percent" type="button" :disabled="spotSellAvailable <= 0" @click="setQuickAmountByPercent(percent, 'sell')">{{ percent }}%</button></div>
+                <a-popover trigger="click" placement="bottom" overlay-class-name="qt-leverage-popover" :get-popup-container="qtSelectPopupContainer">
+                  <template slot="content">
+                    <div class="qt-leverage-editor">
+                      <a-slider v-model="leverage" :min="1" :max="125" :marks="leverageMarks" :tipFormatter="v => v + 'x'" />
+                      <div class="qt-leverage-presets">
+                        <button v-for="value in leveragePresets" :key="value" type="button" :class="{ active: leverage === value }" @click="leverage = value">{{ value }}x</button>
+                      </div>
+                      <a-input-number v-model="leverage" :min="1" :max="125" :formatter="v => `${v}x`" :parser="v => String(v).replace('x', '')" />
+                    </div>
+                  </template>
+                  <button type="button" class="qt-dock-leverage-trigger">
+                    <span>{{ $t('quickTrade.leverage') }}</span><strong>{{ leverage }}x</strong><a-icon type="down" />
+                  </button>
+                </a-popover>
               </div>
+            </div>
+
+            <div class="qt-side-balance-row">
+              <div class="qt-dock-balance">
+                <span>{{ isStockMarket ? $t('quickTrade.buyingPower') : (isSwapMode ? $t('quickTrade.swapAvailable') : $t('quickTrade.spotAvailable')) }}</span>
+                <strong>{{ balanceLoading ? '...' : `$${formatPrice(activeBalanceAvailable)}` }}</strong>
+              </div>
+              <div class="qt-dock-balance qt-dock-balance--secondary">
+                <span>{{ $t('quickTrade.totalAssets') }}</span>
+                <strong>${{ balanceErrorMessage ? '—' : formatPrice(activeBalanceTotal) }}</strong>
+              </div>
+              <a-button class="qt-dock-icon-btn" :title="$t('common.refresh')" :loading="dockRefreshing" @click="refreshDockData"><a-icon type="reload" /></a-button>
             </div>
           </template>
-          <details v-if="supportsNativeProtection" class="qtc-entry-protection">
-            <summary>{{ $t('quickTrade.workflow.entryProtection') }}<a-tooltip :title="$t('quickTrade.workflow.entryProtectionHint')"><a-icon type="info-circle" /></a-tooltip><span v-if="consoleTpEnabled || consoleSlEnabled || Number(trailingPercent) > 0" class="qtc-positive">{{ $t('quickTrade.workflow.enabled') }}</span></summary>
-            <div class="qtc-protection">
-            <div><a-checkbox v-model="consoleTpEnabled">{{ $t('quickTrade.floating.tp') }}</a-checkbox><a-input-number
-              v-model="tpPrice"
-              :disabled="!consoleTpEnabled"
-              :min="0"
-              :step="priceStep"
-              :precision="pricePrecision"
-              :placeholder="$t('quickTrade.tpPlaceholder')"
-            /></div>
-            <div><a-checkbox v-model="consoleSlEnabled">{{ $t('quickTrade.floating.sl') }}</a-checkbox><a-input-number
-              v-model="slPrice"
-              :disabled="!consoleSlEnabled"
-              :min="0"
-              :step="priceStep"
-              :precision="pricePrecision"
-              :placeholder="$t('quickTrade.slPlaceholder')"
-            /></div>
-            </div>
-            <div v-if="protectionCapabilities.trailing" class="qt-tpsl-row">
-              <label class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.trailingPercent') }}</span><a-input-number v-model="trailingPercent" :min="0" :max="protectionCapabilities.maxTrailing" :step="0.1" class="qt-input-full" /></label>
-              <label v-if="protectionCapabilities.activation" class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.activationPercent') }}</span><a-input-number v-model="trailingActivationPercent" :min="0" :max="99" :step="0.1" class="qt-input-full" /></label>
-              <span v-else class="qt-hint-text">{{ $t('quickTrade.protection.stockTrailingHint') }}</span>
-            </div>
-          </details>
-          <div class="qtc-submit">
-            <a-button class="qtc-buy" :loading="submittingSide === 'buy'" :disabled="!canSubmitBuy" @click="handleSubmit('buy')"><a-icon type="arrow-up" />{{ buyActionText }}</a-button>
-            <a-button class="qtc-sell" :loading="submittingSide === 'sell'" :disabled="!canSubmitSell" @click="handleSubmit('sell')"><a-icon type="arrow-down" />{{ sellActionText }}</a-button>
-          </div>
-          <div v-if="tradeFeedback && tradeFeedback.text" class="qt-trade-feedback" :class="`qt-trade-feedback--${tradeFeedback.type}`" role="alert">
-            <a-icon :type="tradeFeedback.type === 'warning' ? 'warning' : 'close-circle'" />
-            <span>{{ tradeFeedback.text }}</span>
-          </div>
-        </div>
-      </template>
-      <!-- Header (hidden in embedded mode since parent tab already shows title) -->
-      <div v-if="!embedded" class="qt-header">
-        <div class="qt-header-left">
-          <a-icon type="thunderbolt" theme="filled" class="qt-icon" />
-          <span class="qt-header-title">{{ $t('quickTrade.title') }}</span>
-        </div>
-        <a-icon type="close" class="qt-close" @click="handleClose" />
-      </div>
 
-      <!-- Symbol & Price Bar -->
-      <div v-if="!embeddedDock" class="qt-symbol-bar">
-        <div v-if="symbolLocked" class="qt-symbol-summary">
-          <div class="qt-symbol-summary-main">
-            <span class="qt-symbol-label">{{ $t('quickTrade.syncedWithChart') }}</span>
-            <strong class="qt-symbol-name">{{ currentSymbol || '-' }}</strong>
-          </div>
-          <a-tag class="qt-market-tag">{{ priceMarketParam }}</a-tag>
-        </div>
-        <div v-else class="qt-symbol-selector">
-          <a-select
-            v-model="currentSymbol"
-            show-search
-            :placeholder="$t('quickTrade.selectSymbol')"
-            style="width: 100%"
-            :filter-option="false"
-            :not-found-content="symbolSearching ? null : undefined"
-            :get-popup-container="qtSelectPopupContainer"
-            :dropdown-class-name="qtSelectDropdownClass"
-            @search="handleSymbolSearch"
-            @change="handleSymbolChange"
-            @focus="handleSymbolFocus"
-            :loading="symbolSearching"
-          >
-            <a-icon slot="suffixIcon" type="search" style="color: #999" />
-            <a-select-option
-              v-for="item in symbolSuggestions"
-              :key="item.value"
-              :value="item.value"
-            >
-              <div class="qt-symbol-option">
-                <span class="qt-symbol-option-name">{{ item.symbol }}</span>
-                <span v-if="item.name" class="qt-symbol-option-desc">{{ item.name }}</span>
-              </div>
-            </a-select-option>
-          </a-select>
-        </div>
-        <div class="qt-price-display" :class="priceChangeClass">
-          <span class="qt-price-label">{{ $t('quickTrade.syncedPrice') }}</span>
-          <span class="qt-current-price">${{ formatPrice(currentPrice) }}</span>
-        </div>
-      </div>
-
-      <div v-if="embeddedDock && !floatingConsole" class="qt-dock-header">
-        <template v-if="sideDock">
-          <div class="qt-side-account-block">
-            <div class="qt-side-section-heading">
-              <span>{{ accountLabel }}</span>
-              <span class="qt-dock-status" :class="{ 'is-connected': selectedCredentialId }">
-                <i></i>{{ selectedCredentialId ? $t('quickTrade.connected') : accountPlaceholder }}
-              </span>
-            </div>
-            <div class="qt-side-account-control">
+          <template v-else>
+            <div class="qt-dock-account">
               <a-select
                 v-model="selectedCredentialId"
-                class="qt-dock-account-select"
                 :placeholder="accountPlaceholder"
                 :get-popup-container="qtSelectPopupContainer"
                 :dropdown-class-name="qtSelectDropdownClass"
@@ -275,10 +334,7 @@
               </a-select>
               <a-button class="qt-dock-icon-btn" :title="$t('quickTrade.addAccountInline')" @click="handleAddAccountClick"><a-icon type="plus" /></a-button>
             </div>
-          </div>
-
-          <div v-if="isCryptoMarket" class="qt-side-trade-controls">
-            <div v-if="canSwitchMarketType" class="qt-dock-segmented qt-side-market-segmented">
+            <div v-if="isCryptoMarket && canSwitchMarketType" class="qt-dock-segmented">
               <button type="button" :class="{ active: tradeMode === 'spot' }" @click="selectTradeMode('spot')">{{ $t('quickTrade.spot') }}</button>
               <button type="button" :class="{ active: tradeMode === 'swap' }" @click="selectTradeMode('swap')">{{ $t('quickTrade.contractBadge') }}</button>
             </div>
@@ -302,9 +358,6 @@
                 </button>
               </a-popover>
             </div>
-          </div>
-
-          <div class="qt-side-balance-row">
             <div class="qt-dock-balance">
               <span>{{ isStockMarket ? $t('quickTrade.buyingPower') : (isSwapMode ? $t('quickTrade.swapAvailable') : $t('quickTrade.spotAvailable')) }}</span>
               <strong>{{ balanceLoading ? '...' : `$${formatPrice(activeBalanceAvailable)}` }}</strong>
@@ -313,830 +366,777 @@
               <span>{{ $t('quickTrade.totalAssets') }}</span>
               <strong>${{ balanceErrorMessage ? '—' : formatPrice(activeBalanceTotal) }}</strong>
             </div>
+            <span class="qt-dock-status" :class="{ 'is-connected': selectedCredentialId }">
+              <i></i>{{ selectedCredentialId ? $t('quickTrade.connected') : accountPlaceholder }}
+            </span>
             <a-button class="qt-dock-icon-btn" :title="$t('common.refresh')" :loading="dockRefreshing" @click="refreshDockData"><a-icon type="reload" /></a-button>
-          </div>
-        </template>
+          </template>
+        </div>
 
-        <template v-else>
-          <div class="qt-dock-account">
-            <a-select
-              v-model="selectedCredentialId"
-              :placeholder="accountPlaceholder"
-              :get-popup-container="qtSelectPopupContainer"
-              :dropdown-class-name="qtSelectDropdownClass"
-              :loading="credLoading"
-              :not-found-content="isStockMarket ? $t('quickTrade.noBrokerAccount') : $t('quickTrade.noExchange')"
-              @change="onCredentialChange"
-            >
-              <a-select-option v-for="c in credentials" :key="c.id" :value="c.id">
-                {{ formatCredentialOptionLabel(c) }}
-              </a-select-option>
-            </a-select>
-            <a-button class="qt-dock-icon-btn" :title="$t('quickTrade.addAccountInline')" @click="handleAddAccountClick"><a-icon type="plus" /></a-button>
-          </div>
-          <div v-if="isCryptoMarket && canSwitchMarketType" class="qt-dock-segmented">
-            <button type="button" :class="{ active: tradeMode === 'spot' }" @click="selectTradeMode('spot')">{{ $t('quickTrade.spot') }}</button>
-            <button type="button" :class="{ active: tradeMode === 'swap' }" @click="selectTradeMode('swap')">{{ $t('quickTrade.contractBadge') }}</button>
-          </div>
-          <div v-if="isSwapMode" class="qt-dock-trade-settings">
-            <div class="qt-dock-segmented qt-dock-margin-segmented">
-              <button type="button" :class="{ active: marginMode === 'cross' }" @click="marginMode = 'cross'">{{ $t('quickTrade.crossMargin') }}</button>
-              <button type="button" :class="{ active: marginMode === 'isolated' }" @click="marginMode = 'isolated'">{{ $t('quickTrade.isolatedMargin') }}</button>
-            </div>
-            <a-popover trigger="click" placement="bottom" overlay-class-name="qt-leverage-popover" :get-popup-container="qtSelectPopupContainer">
-              <template slot="content">
-                <div class="qt-leverage-editor">
-                  <a-slider v-model="leverage" :min="1" :max="125" :marks="leverageMarks" :tipFormatter="v => v + 'x'" />
-                  <div class="qt-leverage-presets">
-                    <button v-for="value in leveragePresets" :key="value" type="button" :class="{ active: leverage === value }" @click="leverage = value">{{ value }}x</button>
+        <div :class="['qt-embedded-split', { 'qt-embedded-split--cols': embedded }]">
+          <div v-if="!floatingConsole" class="qt-embedded-col qt-embedded-col-left">
+
+            <!-- Credential Selector -->
+            <div v-if="!embeddedDock" class="qt-section qt-account-section">
+              <div class="qt-label">{{ accountLabel }} <span class="qt-crypto-hint">{{ accountHint }}</span></div>
+              <a-select
+                v-model="selectedCredentialId"
+                :placeholder="accountPlaceholder"
+                style="width: 100%"
+                :get-popup-container="qtSelectPopupContainer"
+                :dropdown-class-name="qtSelectDropdownClass"
+                @change="onCredentialChange"
+                :loading="credLoading"
+                :notFoundContent="isStockMarket ? $t('quickTrade.noBrokerAccount') : $t('quickTrade.noExchange')"
+              >
+                <a-select-option v-for="c in credentials" :key="c.id" :value="c.id">
+                  {{ formatCredentialOptionLabel(c) }}
+                  <a-tag v-if="c.enable_demo_trading" color="orange" size="small" style="margin-left: 6px;">{{ credentialEnvironmentLabel(c) }}</a-tag>
+                  <a-tag v-if="c.market_type" size="small" style="margin-left: 6px;">{{ c.market_type }}</a-tag>
+                </a-select-option>
+              </a-select>
+              <div class="qt-account-actions">
+                <a-button type="primary" block size="small" class="qt-add-account-btn" @click="handleAddAccountClick">
+                  <a-icon type="plus" /> {{ $t('quickTrade.addAccountInline') }}
+                </a-button>
+              </div>
+              <div class="qt-balance" v-if="selectedCredentialId">
+                <template v-if="balanceLoading">
+                  <a-spin size="small" />
+                  <span class="qt-balance-label qt-balance-loading-text">{{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }}...</span>
+                </template>
+                <template v-else>
+                  <template v-if="isStockMarket">
+                    <div class="qt-balance-line qt-balance-line--active">
+                      <span class="qt-balance-label">{{ $t('quickTrade.buyingPower') }}</span>
+                      <span class="qt-balance-value">${{ balanceErrorMessage ? '—' : formatPrice(activeBalanceAvailable) }}</span>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <div
+                      class="qt-balance-line"
+                      :class="{ 'qt-balance-line--active': isSwapMode }"
+                    >
+                      <span class="qt-balance-label">{{ $t('quickTrade.swapAvailable') }}</span>
+                      <span class="qt-balance-value">${{ formatPrice(swapBalanceAvailable) }}</span>
+                    </div>
+                    <div
+                      class="qt-balance-line"
+                      :class="{ 'qt-balance-line--active': !isSwapMode }"
+                    >
+                      <span class="qt-balance-label">{{ $t('quickTrade.spotAvailable') }}</span>
+                      <span class="qt-balance-value">${{ formatPrice(spotBalanceAvailable) }}</span>
+                    </div>
+                  </template>
+                  <div
+                    v-if="balanceErrorMessage"
+                    class="qt-balance-error-hint"
+                    :title="balance.error"
+                  >
+                    {{ balanceErrorMessage }}
                   </div>
-                  <a-input-number v-model="leverage" :min="1" :max="125" :formatter="v => `${v}x`" :parser="v => String(v).replace('x', '')" />
-                </div>
-              </template>
-              <button type="button" class="qt-dock-leverage-trigger">
-                <span>{{ $t('quickTrade.leverage') }}</span><strong>{{ leverage }}x</strong><a-icon type="down" />
-              </button>
-            </a-popover>
-          </div>
-          <div class="qt-dock-balance">
-            <span>{{ isStockMarket ? $t('quickTrade.buyingPower') : (isSwapMode ? $t('quickTrade.swapAvailable') : $t('quickTrade.spotAvailable')) }}</span>
-            <strong>{{ balanceLoading ? '...' : `$${formatPrice(activeBalanceAvailable)}` }}</strong>
-          </div>
-          <div class="qt-dock-balance qt-dock-balance--secondary">
-            <span>{{ $t('quickTrade.totalAssets') }}</span>
-            <strong>${{ balanceErrorMessage ? '—' : formatPrice(activeBalanceTotal) }}</strong>
-          </div>
-          <span class="qt-dock-status" :class="{ 'is-connected': selectedCredentialId }">
-            <i></i>{{ selectedCredentialId ? $t('quickTrade.connected') : accountPlaceholder }}
-          </span>
-          <a-button class="qt-dock-icon-btn" :title="$t('common.refresh')" :loading="dockRefreshing" @click="refreshDockData"><a-icon type="reload" /></a-button>
-        </template>
-      </div>
-
-      <div :class="['qt-embedded-split', { 'qt-embedded-split--cols': embedded }]">
-        <div v-if="!floatingConsole" class="qt-embedded-col qt-embedded-col-left">
-
-          <!-- Credential Selector -->
-          <div v-if="!embeddedDock" class="qt-section qt-account-section">
-            <div class="qt-label">{{ accountLabel }} <span class="qt-crypto-hint">{{ accountHint }}</span></div>
-            <a-select
-              v-model="selectedCredentialId"
-              :placeholder="accountPlaceholder"
-              style="width: 100%"
-              :get-popup-container="qtSelectPopupContainer"
-              :dropdown-class-name="qtSelectDropdownClass"
-              @change="onCredentialChange"
-              :loading="credLoading"
-              :notFoundContent="isStockMarket ? $t('quickTrade.noBrokerAccount') : $t('quickTrade.noExchange')"
-            >
-              <a-select-option v-for="c in credentials" :key="c.id" :value="c.id">
-                {{ formatCredentialOptionLabel(c) }}
-                <a-tag v-if="c.enable_demo_trading" color="orange" size="small" style="margin-left: 6px;">{{ credentialEnvironmentLabel(c) }}</a-tag>
-                <a-tag v-if="c.market_type" size="small" style="margin-left: 6px;">{{ c.market_type }}</a-tag>
-              </a-select-option>
-            </a-select>
-            <div class="qt-account-actions">
-              <a-button type="primary" block size="small" class="qt-add-account-btn" @click="handleAddAccountClick">
-                <a-icon type="plus" /> {{ $t('quickTrade.addAccountInline') }}
-              </a-button>
+                </template>
+              </div>
             </div>
-            <div class="qt-balance" v-if="selectedCredentialId">
-              <template v-if="balanceLoading">
-                <a-spin size="small" />
-                <span class="qt-balance-label qt-balance-loading-text">{{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }}...</span>
-              </template>
-              <template v-else>
-                <template v-if="isStockMarket">
-                  <div class="qt-balance-line qt-balance-line--active">
-                    <span class="qt-balance-label">{{ $t('quickTrade.buyingPower') }}</span>
-                    <span class="qt-balance-value">${{ balanceErrorMessage ? '—' : formatPrice(activeBalanceAvailable) }}</span>
+
+            <div class="qt-order-entry-stack">
+              <!-- Order Type -->
+              <div v-if="!floatingConsole" class="qt-section qt-order-type-section">
+                <a-radio-group v-model="orderType" button-style="solid" size="small" style="width: 100%;">
+                  <a-radio-button value="market" style="width: 50%; text-align: center;">
+                    {{ $t('quickTrade.market') }}
+                  </a-radio-button>
+                  <a-radio-button value="limit" style="width: 50%; text-align: center;">
+                    {{ $t('quickTrade.limit') }}
+                  </a-radio-button>
+                </a-radio-group>
+              </div>
+
+              <!-- Limit Price -->
+              <div class="qt-section qt-limit-section" v-if="orderType === 'limit'">
+                <div class="qt-label">{{ $t('quickTrade.limitPrice') }}</div>
+                <a-input-number
+                  v-model="limitPrice"
+                  :min="0"
+                  :step="priceStep"
+                  :precision="pricePrecision"
+                  style="width: 100%"
+                  :placeholder="$t('quickTrade.enterPrice')"
+                />
+              </div>
+
+              <!-- Amount / quantity -->
+              <div class="qt-section qt-amount-block">
+                <template v-if="isSpotCashOrder">
+                  <div class="qt-spot-order-inputs">
+                    <div class="qt-side-amount qt-side-amount--buy">
+                      <div class="qt-side-heading">
+                        <strong class="qt-side-title qt-side-title--buy">
+                          <a-icon type="arrow-up" />
+                          {{ buyActionText }}
+                        </strong>
+                        <a-radio-group
+                          v-if="!isHKStock"
+                          v-model="spotBuyInputMode"
+                          button-style="solid"
+                          size="small"
+                          class="qt-buy-unit-toggle"
+                        >
+                          <a-radio-button value="quantity">{{ $t('quickTrade.byQuantity') }}</a-radio-button>
+                          <a-radio-button value="amount">{{ $t('quickTrade.byAmount') }}</a-radio-button>
+                        </a-radio-group>
+                      </div>
+                      <div class="qt-amount-label-row">
+                        <div class="qt-label">
+                          {{ $t(isHKStock ? 'tradingUnits.lots' : spotBuyInputMode === 'quantity' ? 'quickTrade.buyQuantity' : 'quickTrade.buyAmount') }}
+                          <template v-if="!isHKStock">({{ spotBuyInputMode === 'quantity' ? baseAsset : orderCurrency }})</template>
+                        </div>
+                        <span class="qt-side-available">{{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }} {{ formatPrice(spotBalanceAvailable) }}</span>
+                      </div>
+                      <a-input-number
+                        v-if="isHKStock || spotBuyInputMode === 'quantity'"
+                        v-model="buyInputQuantity"
+                        :min="0"
+                        :step="quantityStep"
+                        :precision="quantityPrecision"
+                        :formatter="formatQuantityInput"
+                        style="width: 100%"
+                        :placeholder="$t(isHKStock ? 'tradingUnits.lots' : 'quickTrade.enterBuyQuantity')"
+                      />
+                      <a-input-number
+                        v-else
+                        v-model="amount"
+                        :min="0"
+                        :step="10"
+                        :precision="2"
+                        style="width: 100%"
+                        :placeholder="$t('quickTrade.enterAmount')"
+                      />
+                      <div v-if="isHKStock" class="qt-lot-hint">
+                        <span>{{ stockLotHint(buyQuantity) }}</span>
+                        <span v-if="stockLotSize && buyQuantity > 0">{{ $t('quickTrade.floating.notional') }} · {{ spotBuyReferencePrice > 0 ? formatPrice(buyQuantity * spotBuyReferencePrice) : '—' }} {{ orderCurrency }}</span>
+                      </div>
+                      <div class="qt-quick-amounts">
+                        <a-button
+                          v-for="percent in [25, 50, 75, 100]"
+                          :key="`buy-${percent}`"
+                          size="small"
+                          :disabled="balanceLoading || spotBalanceAvailable <= 0 || buyingPowerCurrencyMismatch"
+                          @click="setQuickAmountByPercent(percent, 'buy')"
+                        >{{ percent }}%</a-button>
+                      </div>
+                    </div>
+                    <div class="qt-side-amount qt-side-amount--sell">
+                      <div class="qt-side-heading">
+                        <strong class="qt-side-title qt-side-title--sell">
+                          <a-icon type="arrow-down" />
+                          {{ sellActionText }}
+                        </strong>
+                        <a-radio-group
+                          v-if="!isHKStock"
+                          v-model="spotSellInputMode"
+                          button-style="solid"
+                          size="small"
+                          class="qt-sell-unit-toggle"
+                        >
+                          <a-radio-button value="quantity">{{ $t('quickTrade.byQuantity') }}</a-radio-button>
+                          <a-radio-button value="amount">{{ $t('quickTrade.byAmount') }}</a-radio-button>
+                        </a-radio-group>
+                      </div>
+                      <div class="qt-amount-label-row">
+                        <div class="qt-label">
+                          {{ $t(isHKStock ? 'tradingUnits.lots' : spotSellInputMode === 'quantity' ? 'quickTrade.sellQuantity' : 'quickTrade.sellAmount') }}
+                          <template v-if="!isHKStock">({{ spotSellInputMode === 'quantity' ? baseAsset : orderCurrency }})</template>
+                        </div>
+                        <span class="qt-side-available">
+                          {{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }}
+                          {{ isHKStock ? stockSellLots + ' ' + $t('tradingUnits.lots') : spotSellInputMode === 'quantity' ? formatQuantity(spotSellAvailable) : formatPrice(spotSellAvailableValue) }}
+                        </span>
+                      </div>
+                      <a-input-number
+                        v-if="isHKStock || spotSellInputMode === 'quantity'"
+                        v-model="sellInputQuantity"
+                        :min="0"
+                        :max="isHKStock ? stockSellLots : spotSellAvailable"
+                        :step="quantityStep"
+                        :precision="quantityPrecision"
+                        :formatter="formatQuantityInput"
+                        style="width: 100%"
+                        :placeholder="$t(isHKStock ? 'tradingUnits.lots' : 'quickTrade.enterSellQuantity')"
+                      />
+                      <a-input-number
+                        v-else
+                        v-model="sellAmount"
+                        :min="0"
+                        :max="spotSellAvailableValue"
+                        :step="10"
+                        :precision="2"
+                        style="width: 100%"
+                        :placeholder="$t('quickTrade.enterSellAmount')"
+                      />
+                      <div v-if="isHKStock" class="qt-lot-hint">
+                        <span>{{ stockLotHint(sellQuantity) }}</span>
+                        <span v-if="stockLotSize && sellQuantity > 0">{{ $t('quickTrade.floating.notional') }} · {{ spotSellReferencePrice > 0 ? formatPrice(sellQuantity * spotSellReferencePrice) : '—' }} {{ orderCurrency }}</span>
+                      </div>
+                      <div class="qt-quick-amounts">
+                        <a-button
+                          v-for="percent in [25, 50, 75, 100]"
+                          :key="`sell-${percent}`"
+                          size="small"
+                          :disabled="balanceLoading || spotSellAvailable <= 0"
+                          @click="setQuickAmountByPercent(percent, 'sell')"
+                        >{{ percent }}%</a-button>
+                      </div>
+                    </div>
                   </div>
                 </template>
                 <template v-else>
-                  <div
-                    class="qt-balance-line"
-                    :class="{ 'qt-balance-line--active': isSwapMode }"
-                  >
-                    <span class="qt-balance-label">{{ $t('quickTrade.swapAvailable') }}</span>
-                    <span class="qt-balance-value">${{ formatPrice(swapBalanceAvailable) }}</span>
+                  <div class="qt-amount-label-row">
+                    <div class="qt-label">{{ amountLabel }} ({{ orderCurrency }})</div>
+                    <span
+                      v-if="embeddedDock && isSwapMode"
+                      class="qt-inline-notional"
+                      :title="$t('quickTrade.marginNotionalFormula', {
+                        margin: formatPrice(amount),
+                        leverage: leverage,
+                        notional: formatPrice(estimatedNotionalUsdt),
+                        currency: orderCurrency
+                      })"
+                    >≈ {{ formatPrice(estimatedNotionalUsdt) }} {{ orderCurrency }}</span>
                   </div>
-                  <div
-                    class="qt-balance-line"
-                    :class="{ 'qt-balance-line--active': !isSwapMode }"
-                  >
-                    <span class="qt-balance-label">{{ $t('quickTrade.spotAvailable') }}</span>
-                    <span class="qt-balance-value">${{ formatPrice(spotBalanceAvailable) }}</span>
+                  <a-input-number
+                    v-model="amount"
+                    :min="1"
+                    :step="10"
+                    :precision="2"
+                    style="width: 100%"
+                    :placeholder="$t('quickTrade.enterAmount')"
+                  />
+                  <div v-if="isSwapMode" class="qt-quick-amounts qt-quick-amounts--swap">
+                    <a-button
+                      v-for="percent in [10, 25, 50, 100]"
+                      :key="`swap-${percent}`"
+                      size="small"
+                      :disabled="balanceLoading || activeBalanceAvailable <= 0"
+                      @click="setQuickAmountByPercent(percent, 'buy')"
+                    >{{ percent }}%</a-button>
                   </div>
-                </template>
-                <div
-                  v-if="balanceErrorMessage"
-                  class="qt-balance-error-hint"
-                  :title="balance.error"
-                >
-                  {{ balanceErrorMessage }}
-                </div>
-              </template>
-            </div>
-          </div>
-
-          <div class="qt-order-entry-stack">
-            <!-- Order Type -->
-            <div v-if="!floatingConsole" class="qt-section qt-order-type-section">
-              <a-radio-group v-model="orderType" button-style="solid" size="small" style="width: 100%;">
-                <a-radio-button value="market" style="width: 50%; text-align: center;">
-                  {{ $t('quickTrade.market') }}
-                </a-radio-button>
-                <a-radio-button value="limit" style="width: 50%; text-align: center;">
-                  {{ $t('quickTrade.limit') }}
-                </a-radio-button>
-              </a-radio-group>
-            </div>
-
-            <!-- Limit Price -->
-            <div class="qt-section qt-limit-section" v-if="orderType === 'limit'">
-              <div class="qt-label">{{ $t('quickTrade.limitPrice') }}</div>
-              <a-input-number
-                v-model="limitPrice"
-                :min="0"
-                :step="priceStep"
-                :precision="pricePrecision"
-                style="width: 100%"
-                :placeholder="$t('quickTrade.enterPrice')"
-              />
-            </div>
-
-            <!-- Amount / quantity -->
-            <div class="qt-section qt-amount-block">
-              <template v-if="isSpotCashOrder">
-                <div class="qt-spot-order-inputs">
-                  <div class="qt-side-amount qt-side-amount--buy">
-                    <div class="qt-side-heading">
-                      <strong class="qt-side-title qt-side-title--buy">
-                        <a-icon type="arrow-up" />
-                        {{ buyActionText }}
-                      </strong>
-                      <a-radio-group
-                        v-if="!isHKStock"
-                        v-model="spotBuyInputMode"
-                        button-style="solid"
-                        size="small"
-                        class="qt-buy-unit-toggle"
-                      >
-                        <a-radio-button value="quantity">{{ $t('quickTrade.byQuantity') }}</a-radio-button>
-                        <a-radio-button value="amount">{{ $t('quickTrade.byAmount') }}</a-radio-button>
-                      </a-radio-group>
-                    </div>
-                    <div class="qt-amount-label-row">
-                      <div class="qt-label">
-                        {{ $t(isHKStock ? 'tradingUnits.lots' : spotBuyInputMode === 'quantity' ? 'quickTrade.buyQuantity' : 'quickTrade.buyAmount') }}
-                        <template v-if="!isHKStock">({{ spotBuyInputMode === 'quantity' ? baseAsset : orderCurrency }})</template>
-                      </div>
-                      <span class="qt-side-available">{{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }} {{ formatPrice(spotBalanceAvailable) }}</span>
-                    </div>
-                    <a-input-number
-                      v-if="isHKStock || spotBuyInputMode === 'quantity'"
-                      v-model="buyInputQuantity"
-                      :min="0"
-                      :step="quantityStep"
-                      :precision="quantityPrecision"
-                      :formatter="formatQuantityInput"
-                      style="width: 100%"
-                      :placeholder="$t(isHKStock ? 'tradingUnits.lots' : 'quickTrade.enterBuyQuantity')"
-                    />
-                    <a-input-number
-                      v-else
-                      v-model="amount"
-                      :min="0"
-                      :step="10"
-                      :precision="2"
-                      style="width: 100%"
-                      :placeholder="$t('quickTrade.enterAmount')"
-                    />
-                    <div v-if="isHKStock" class="qt-lot-hint">
-                      <span>{{ stockLotHint(buyQuantity) }}</span>
-                      <span v-if="stockLotSize && buyQuantity > 0">{{ $t('quickTrade.floating.notional') }} · {{ spotBuyReferencePrice > 0 ? formatPrice(buyQuantity * spotBuyReferencePrice) : '—' }} {{ orderCurrency }}</span>
-                    </div>
-                    <div class="qt-quick-amounts">
-                      <a-button
-                        v-for="percent in [25, 50, 75, 100]"
-                        :key="`buy-${percent}`"
-                        size="small"
-                        :disabled="balanceLoading || spotBalanceAvailable <= 0 || buyingPowerCurrencyMismatch"
-                        @click="setQuickAmountByPercent(percent, 'buy')"
-                      >{{ percent }}%</a-button>
-                    </div>
-                  </div>
-                  <div class="qt-side-amount qt-side-amount--sell">
-                    <div class="qt-side-heading">
-                      <strong class="qt-side-title qt-side-title--sell">
-                        <a-icon type="arrow-down" />
-                        {{ sellActionText }}
-                      </strong>
-                      <a-radio-group
-                        v-if="!isHKStock"
-                        v-model="spotSellInputMode"
-                        button-style="solid"
-                        size="small"
-                        class="qt-sell-unit-toggle"
-                      >
-                        <a-radio-button value="quantity">{{ $t('quickTrade.byQuantity') }}</a-radio-button>
-                        <a-radio-button value="amount">{{ $t('quickTrade.byAmount') }}</a-radio-button>
-                      </a-radio-group>
-                    </div>
-                    <div class="qt-amount-label-row">
-                      <div class="qt-label">
-                        {{ $t(isHKStock ? 'tradingUnits.lots' : spotSellInputMode === 'quantity' ? 'quickTrade.sellQuantity' : 'quickTrade.sellAmount') }}
-                        <template v-if="!isHKStock">({{ spotSellInputMode === 'quantity' ? baseAsset : orderCurrency }})</template>
-                      </div>
-                      <span class="qt-side-available">
-                        {{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }}
-                        {{ isHKStock ? stockSellLots + ' ' + $t('tradingUnits.lots') : spotSellInputMode === 'quantity' ? formatQuantity(spotSellAvailable) : formatPrice(spotSellAvailableValue) }}
-                      </span>
-                    </div>
-                    <a-input-number
-                      v-if="isHKStock || spotSellInputMode === 'quantity'"
-                      v-model="sellInputQuantity"
-                      :min="0"
-                      :max="isHKStock ? stockSellLots : spotSellAvailable"
-                      :step="quantityStep"
-                      :precision="quantityPrecision"
-                      :formatter="formatQuantityInput"
-                      style="width: 100%"
-                      :placeholder="$t(isHKStock ? 'tradingUnits.lots' : 'quickTrade.enterSellQuantity')"
-                    />
-                    <a-input-number
-                      v-else
-                      v-model="sellAmount"
-                      :min="0"
-                      :max="spotSellAvailableValue"
-                      :step="10"
-                      :precision="2"
-                      style="width: 100%"
-                      :placeholder="$t('quickTrade.enterSellAmount')"
-                    />
-                    <div v-if="isHKStock" class="qt-lot-hint">
-                      <span>{{ stockLotHint(sellQuantity) }}</span>
-                      <span v-if="stockLotSize && sellQuantity > 0">{{ $t('quickTrade.floating.notional') }} · {{ spotSellReferencePrice > 0 ? formatPrice(sellQuantity * spotSellReferencePrice) : '—' }} {{ orderCurrency }}</span>
-                    </div>
-                    <div class="qt-quick-amounts">
-                      <a-button
-                        v-for="percent in [25, 50, 75, 100]"
-                        :key="`sell-${percent}`"
-                        size="small"
-                        :disabled="balanceLoading || spotSellAvailable <= 0"
-                        @click="setQuickAmountByPercent(percent, 'sell')"
-                      >{{ percent }}%</a-button>
-                    </div>
-                  </div>
-                </div>
-              </template>
-              <template v-else>
-                <div class="qt-amount-label-row">
-                  <div class="qt-label">{{ amountLabel }} ({{ orderCurrency }})</div>
-                  <span
-                    v-if="embeddedDock && isSwapMode"
-                    class="qt-inline-notional"
-                    :title="$t('quickTrade.marginNotionalFormula', {
+                  <div v-if="isSwapMode && !embeddedDock" class="qt-notional-summary">
+                    {{ $t('quickTrade.marginNotionalFormula', {
                       margin: formatPrice(amount),
                       leverage: leverage,
                       notional: formatPrice(estimatedNotionalUsdt),
                       currency: orderCurrency
-                    })"
-                  >≈ {{ formatPrice(estimatedNotionalUsdt) }} {{ orderCurrency }}</span>
-                </div>
-                <a-input-number
-                  v-model="amount"
-                  :min="1"
-                  :step="10"
-                  :precision="2"
-                  style="width: 100%"
-                  :placeholder="$t('quickTrade.enterAmount')"
-                />
-                <div v-if="isSwapMode" class="qt-quick-amounts qt-quick-amounts--swap">
-                  <a-button
-                    v-for="percent in [10, 25, 50, 100]"
-                    :key="`swap-${percent}`"
-                    size="small"
-                    :disabled="balanceLoading || activeBalanceAvailable <= 0"
-                    @click="setQuickAmountByPercent(percent, 'buy')"
-                  >{{ percent }}%</a-button>
-                </div>
-                <div v-if="isSwapMode && !embeddedDock" class="qt-notional-summary">
-                  {{ $t('quickTrade.marginNotionalFormula', {
-                    margin: formatPrice(amount),
-                    leverage: leverage,
-                    notional: formatPrice(estimatedNotionalUsdt),
-                    currency: orderCurrency
-                  }) }}
-                </div>
-              </template>
-            </div>
-
-          </div>
-
-          <!-- Mode & Leverage -->
-          <div
-            v-if="isCryptoMarket && !embeddedDock"
-            class="qt-section qt-card qt-mode-card"
-          >
-            <div class="qt-section-title-row">
-              <span class="qt-section-title">{{ isSwapMode ? $t('quickTrade.leverage') : $t('quickTrade.spotModeTitle') }}</span>
-              <div class="qt-mode-toggle">
-                <div
-                  class="qt-mode-toggle-item"
-                  :class="{ active: tradeMode === 'swap' }"
-                  @click="tradeMode = 'swap'"
-                >{{ $t('quickTrade.contractBadge') }}</div>
-                <div
-                  class="qt-mode-toggle-item"
-                  :class="{ active: tradeMode === 'spot' }"
-                  @click="tradeMode = 'spot'"
-                >{{ $t('quickTrade.spotModeTitle') }}</div>
+                    }) }}
+                  </div>
+                </template>
               </div>
+
             </div>
-            <template v-if="isSwapMode">
-              <div class="qt-leverage-row">
-                <div class="qt-leverage-slider-wrap">
-                  <a-slider
+
+            <!-- Mode & Leverage -->
+            <div
+              v-if="isCryptoMarket && !embeddedDock"
+              class="qt-section qt-card qt-mode-card"
+            >
+              <div class="qt-section-title-row">
+                <span class="qt-section-title">{{ isSwapMode ? $t('quickTrade.leverage') : $t('quickTrade.spotModeTitle') }}</span>
+                <div class="qt-mode-toggle">
+                  <div
+                    class="qt-mode-toggle-item"
+                    :class="{ active: tradeMode === 'swap' }"
+                    @click="tradeMode = 'swap'"
+                  >{{ $t('quickTrade.contractBadge') }}</div>
+                  <div
+                    class="qt-mode-toggle-item"
+                    :class="{ active: tradeMode === 'spot' }"
+                    @click="tradeMode = 'spot'"
+                  >{{ $t('quickTrade.spotModeTitle') }}</div>
+                </div>
+              </div>
+              <template v-if="isSwapMode">
+                <div class="qt-leverage-row">
+                  <div class="qt-leverage-slider-wrap">
+                    <a-slider
+                      v-model="leverage"
+                      :min="1"
+                      :max="125"
+                      :marks="leverageMarks"
+                      :tipFormatter="v => v + 'x'"
+                    />
+                  </div>
+                  <a-input-number
                     v-model="leverage"
                     :min="1"
                     :max="125"
-                    :marks="leverageMarks"
-                    :tipFormatter="v => v + 'x'"
+                    :formatter="v => `${v}x`"
+                    :parser="v => String(v).replace('x', '')"
+                    class="qt-leverage-input"
                   />
                 </div>
-                <a-input-number
-                  v-model="leverage"
-                  :min="1"
-                  :max="125"
-                  :formatter="v => `${v}x`"
-                  :parser="v => String(v).replace('x', '')"
-                  class="qt-leverage-input"
-                />
+                <div class="qt-label qt-label-spaced">{{ $t('quickTrade.marginMode') }}</div>
+                <a-radio-group v-model="marginMode" size="small" button-style="solid" class="qt-margin-radio">
+                  <a-radio-button value="cross">{{ $t('quickTrade.crossMargin') }}</a-radio-button>
+                  <a-radio-button value="isolated">{{ $t('quickTrade.isolatedMargin') }}</a-radio-button>
+                </a-radio-group>
+                <div class="qt-hint-text">{{ $t('quickTrade.marginModeHint') }}</div>
+              </template>
+              <template v-else>
+                <div class="qt-spot-info">
+                  <a-icon type="wallet" class="qt-spot-info-icon" />
+                  <span class="qt-hint-text">{{ $t('quickTrade.spotModeHint') }}</span>
+                </div>
+              </template>
+            </div>
+            <div v-else-if="!embeddedDock" class="qt-section qt-card qt-mode-card qt-stock-mode-card">
+              <div class="qt-section-title-row">
+                <span class="qt-section-title">{{ $t('quickTrade.alpacaAccount') }}</span>
+                <span class="qt-optional-tag">1x</span>
               </div>
-              <div class="qt-label qt-label-spaced">{{ $t('quickTrade.marginMode') }}</div>
-              <a-radio-group v-model="marginMode" size="small" button-style="solid" class="qt-margin-radio">
-                <a-radio-button value="cross">{{ $t('quickTrade.crossMargin') }}</a-radio-button>
-                <a-radio-button value="isolated">{{ $t('quickTrade.isolatedMargin') }}</a-radio-button>
-              </a-radio-group>
-              <div class="qt-hint-text">{{ $t('quickTrade.marginModeHint') }}</div>
-            </template>
-            <template v-else>
               <div class="qt-spot-info">
-                <a-icon type="wallet" class="qt-spot-info-icon" />
-                <span class="qt-hint-text">{{ $t('quickTrade.spotModeHint') }}</span>
+                <a-icon type="bank" class="qt-spot-info-icon" />
+                <span class="qt-hint-text">{{ $t('quickTrade.stockSpotModeHint') }}</span>
               </div>
-            </template>
-          </div>
-          <div v-else-if="!embeddedDock" class="qt-section qt-card qt-mode-card qt-stock-mode-card">
-            <div class="qt-section-title-row">
-              <span class="qt-section-title">{{ $t('quickTrade.alpacaAccount') }}</span>
-              <span class="qt-optional-tag">1x</span>
             </div>
-            <div class="qt-spot-info">
-              <a-icon type="bank" class="qt-spot-info-icon" />
-              <span class="qt-hint-text">{{ $t('quickTrade.stockSpotModeHint') }}</span>
-            </div>
-          </div>
 
-          <div
-            class="qt-risk-action-stack"
-            :class="{ 'is-tpsl-open': embeddedDock && supportsNativeProtection && dockTpslEnabled }"
-          >
             <div
-              v-if="embeddedDock && supportsNativeProtection"
-              class="qt-dock-tpsl-toggle"
+              class="qt-risk-action-stack"
+              :class="{ 'is-tpsl-open': embeddedDock && supportsNativeProtection && dockTpslEnabled }"
             >
-              <a-checkbox v-model="dockTpslEnabled">{{ $t('quickTrade.tpsl') }}</a-checkbox>
-              <span>{{ $t('quickTrade.optional') }}</span>
-            </div>
-            <!-- TP / SL (optional, always expanded) -->
-            <div v-if="supportsNativeProtection" v-show="!embeddedDock || dockTpslEnabled" class="qt-section qt-card qt-tpsl-card">
-              <div v-if="!embeddedDock" class="qt-section-title-row">
-                <span class="qt-section-title">{{ $t('quickTrade.tpsl') }}</span>
-                <span class="qt-optional-tag">{{ $t('quickTrade.optional') }}</span>
-              </div>
-              <div class="qt-tpsl-row">
-                <div class="qt-tpsl-item">
-                  <span class="qt-label qt-tp-label">{{ $t('quickTrade.tp') }}</span>
-                  <a-input-number
-                    v-model="tpPrice"
-                    :min="0"
-                    :step="priceStep"
-                    :precision="pricePrecision"
-                    class="qt-input-full"
-                    :placeholder="$t('quickTrade.tpPlaceholder')" />
-                </div>
-                <div class="qt-tpsl-item">
-                  <span class="qt-label qt-sl-label">{{ $t('quickTrade.sl') }}</span>
-                  <a-input-number
-                    v-model="slPrice"
-                    :min="0"
-                    :step="priceStep"
-                    :precision="pricePrecision"
-                    class="qt-input-full"
-                    :placeholder="$t('quickTrade.slPlaceholder')" />
-                </div>
-              </div>
-              <div v-if="protectionCapabilities.trailing" class="qt-tpsl-row">
-                <label class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.trailingPercent') }}</span><a-input-number v-model="trailingPercent" :min="0" :max="protectionCapabilities.maxTrailing" :step="0.1" class="qt-input-full" /></label>
-                <label v-if="protectionCapabilities.activation" class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.activationPercent') }}</span><a-input-number v-model="trailingActivationPercent" :min="0" :max="99" :step="0.1" class="qt-input-full" /></label>
-                <span v-else class="qt-hint-text">{{ $t('quickTrade.protection.stockTrailingHint') }}</span>
-              </div>
-              <div class="qt-hint-text qt-tpsl-record-hint">{{ $t('quickTrade.tpslNativeHint') }}</div>
-            </div>
-
-            <!-- Submit Buttons -->
-            <div class="qt-submit-section qt-submit-section--embedded-left">
-              <a-button
-                type="primary"
-                size="large"
-                :loading="submittingSide === 'buy'"
-                :disabled="!canSubmitBuy"
-                @click="handleSubmit('buy')"
-                class="qt-submit-btn qt-btn-long"
-              >
-                <a-icon type="arrow-up" />
-                {{ buyActionText }}
-              </a-button>
-              <a-button
-                type="danger"
-                size="large"
-                :loading="submittingSide === 'sell'"
-                :disabled="!canSubmitSell"
-                @click="handleSubmit('sell')"
-                class="qt-submit-btn qt-btn-short"
-              >
-                <a-icon type="arrow-down" />
-                {{ sellActionText }}
-              </a-button>
-            </div>
-            <div v-if="tradeFeedback && tradeFeedback.text" class="qt-trade-feedback qt-trade-feedback--embedded" :class="`qt-trade-feedback--${tradeFeedback.type}`" role="alert">
-              <a-icon :type="tradeFeedback.type === 'warning' ? 'warning' : 'close-circle'" />
-              <span>{{ tradeFeedback.text }}</span>
-            </div>
-          </div>
-
-        </div>
-        <div class="qt-embedded-col qt-embedded-col-right">
-
-          <div v-if="embeddedDock" class="qt-dock-tabs" :style="floatingConsole ? { gridTemplateColumns: `repeat(${dockTabItems.length}, minmax(0, 1fr)) 24px` } : null">
-            <button
-              v-for="tab in dockTabItems"
-              :key="tab.key"
-              type="button"
-              :class="{ active: activeDockTab === tab.key }"
-              @click="selectDockTab(tab.key, $event)"
-            >
-              {{ tab.label }}<span v-if="tab.count">{{ tab.count }}</span>
-            </button>
-            <button
-              v-if="floatingConsole"
-              type="button"
-              class="qt-floating-activity-toggle"
-              :class="{ 'is-expanded': floatingActivityExpanded }"
-              :aria-label="$t('quickTrade.floating.activity')"
-              :aria-expanded="floatingActivityExpanded ? 'true' : 'false'"
-              @click="floatingActivityExpanded = !floatingActivityExpanded"
-            >
-              <a-icon :type="floatingActivityExpanded ? 'up' : 'down'" />
-            </button>
-          </div>
-
-          <!-- Current Positions -->
-          <div v-show="(!floatingConsole || floatingActivityExpanded) && (!embeddedDock || activeDockTab === 'positions')" class="qt-position-section">
-            <div v-if="!embeddedDock" class="qt-section-header">
-              <a-icon type="wallet" /> {{ $t('quickTrade.currentPosition') }}
-              <span v-if="currentPositions.length > 1" class="qt-position-count">({{ currentPositions.length }})</span>
-            </div>
-            <div v-if="positionRefreshFailed" class="qt-hint-text" role="status">{{ $t('quickTrade.positionRefreshFailed') }}</div>
-            <template v-if="floatingConsole && currentPositions.length > 0">
-
-              <div class="qtc-table-scroll">
-                <table class="qtc-positions qtc-current-positions">
-                  <thead><tr><th>{{ $t('ai-trading-assistant.table.symbol') }}</th><th>{{ $t('quickTrade.side') }}</th><th>{{ $t('quickTrade.posSize') }}</th><th>{{ $t('quickTrade.entryPrice') }}</th><th>{{ $t('quickTrade.markPrice') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
-                  <tbody><template v-for="(pos, index) in currentPositions">
-                  <tr :key="'position-main-' + index + '-' + pos.side" class="qtc-position-main-row">
-                    <td class="qtc-position-symbol"><strong>{{ pos.symbol || currentSymbol }}</strong><small v-if="isSwapMode">{{ formatLeverage(pos.effective_leverage) }}</small><small v-else-if="pos.is_locked" class="qt-dust-label" :title="$t('quickTrade.lockedBalanceHint')">{{ $t('quickTrade.lockedBalance') }}</small><small v-else-if="pos.is_dust" class="qt-dust-label" :title="$t('quickTrade.dustBalanceHint')">{{ $t('quickTrade.dustBalance') }}</small></td>
-                    <td><a-tag :color="pos.side === 'long' ? 'green' : 'red'">{{ pos.side === 'long' ? (isSwapMode ? $t('quickTrade.long') : $t('quickTrade.spotHold')) : $t('quickTrade.short') }}</a-tag></td>
-                    <td>{{ formatQuantity(pos.size) }}</td>
-                    <td>{{ pos.entry_price > 0 ? formatPrice(pos.entry_price) : '—' }}</td>
-                    <td>{{ pos.mark_price > 0 ? formatPrice(pos.mark_price) : '—' }}</td>
-                    <td><div class="qtc-position-actions">
-                      <a-button
-                        size="small"
-                        class="qtc-close"
-                        :title="pos.is_locked ? $t('quickTrade.lockedBalanceHint') : (pos.is_dust ? $t('quickTrade.dustBalanceHint') : $t(isSwapMode ? 'quickTrade.workflow.marketExitHint' : 'quickTrade.workflow.marketSellHint'))"
-                        :loading="closingPositionSide === pos.side"
-                        :disabled="!!closingPositionSide || !!submitting || !!pos.is_dust || !!pos.is_locked"
-                        @click="handleClosePosition(pos)"
-                      >{{ isSwapMode ? $t('quickTrade.floating.closeAll') : $t('quickTrade.floating.sellAll') }}</a-button>
-                      <a-dropdown v-if="isCryptoMarket" :trigger="['click']" :get-popup-container="qtSelectPopupContainer" :overlay-class-name="qtSelectDropdownClass">
-                        <a-button size="small" class="qtc-more" :disabled="!!closingPositionSide || !!submitting || !!pos.is_dust || !!pos.is_locked" :aria-label="$t('quickTrade.workflow.moreActions')"><a-icon type="ellipsis" /></a-button>
-                        <a-menu slot="overlay">
-                          <a-menu-item key="limit" @click="openPositionEditor(pos, 'limit')">{{ $t(isSwapMode ? 'quickTrade.workflow.limitClose' : 'quickTrade.workflow.limitSell') }}</a-menu-item>
-                          <a-menu-item v-if="isSwapMode && selectedCredential && ['gate', 'gateio'].includes(selectedCredential.exchange_id)" key="protection" @click="openPositionEditor(pos, 'protection')">{{ $t('quickTrade.workflow.protection') }}</a-menu-item>
-                        </a-menu>
-                      </a-dropdown>
-                    </div></td>
-                  </tr>
-                  <tr :key="'position-metrics-' + index + '-' + pos.side" class="qtc-position-metrics-row"><td colspan="6"><div class="qtc-position-metrics">
-                    <div class="qtc-position-metric"><span>{{ $t('quickTrade.investedAmount') }}</span><strong>{{ formatPrice(pos.invested_amount) }} {{ orderCurrency }}</strong></div>
-                    <div class="qtc-position-metric"><span>{{ $t('quickTrade.currentValue') }}</span><strong>{{ formatPrice(pos.current_value) }} {{ orderCurrency }}</strong></div>
-                    <div class="qtc-position-metric" :class="pos.unrealized_pnl >= 0 ? 'qtc-positive' : 'qtc-negative'"><span>{{ $t('quickTrade.unrealizedPnl') }}</span><strong>{{ formatSignedPrice(pos.unrealized_pnl) }} {{ orderCurrency }} <small>({{ formatSignedPercent(pos.pnl_percent) }})</small></strong></div>
-                  </div></td></tr>
-                  </template></tbody>
-                </table>
-              </div>
-              <div v-if="positionEditor" class="qtc-exit-editor">
-                <div class="qtc-exit-editor-heading"><strong>{{ $t(positionEditor.mode === 'limit' ? (isSwapMode ? 'quickTrade.workflow.limitClose' : 'quickTrade.workflow.limitSell') : 'quickTrade.workflow.addProtection') }} · {{ $t(isSwapMode ? (positionEditor.side === 'long' ? 'quickTrade.long' : 'quickTrade.short') : 'quickTrade.spotHold') }}</strong><a-button type="link" size="small" @click="positionEditor = null">{{ $t('quickTrade.workflow.cancel') }}</a-button></div>
-                <div class="qtc-exit-editor-fields">
-                  <a-radio-group v-if="positionEditor.mode === 'protection'" v-model="positionEditor.kind" size="small"><a-radio-button value="tp">{{ $t('quickTrade.tp') }}</a-radio-button><a-radio-button value="sl">{{ $t('quickTrade.sl') }}</a-radio-button></a-radio-group>
-                  <a-input-number
-                    v-model="positionEditor.price"
-                    :min="0"
-                    :step="priceStep"
-                    :precision="pricePrecision"
-                    :placeholder="$t(positionEditor.mode === 'limit' ? 'quickTrade.limitPrice' : 'quickTrade.workflow.triggerPrice')"
-                    :aria-label="$t(positionEditor.mode === 'limit' ? 'quickTrade.limitPrice' : 'quickTrade.workflow.triggerPrice')"
-                  />
-                  <a-button type="primary" size="small" :disabled="!(positionEditor.price > 0)" :loading="savingProtection || !!closingPositionSide" @click="submitPositionEditor">{{ $t(positionEditor.mode === 'limit' ? (isSwapMode ? 'quickTrade.workflow.submitExit' : 'quickTrade.workflow.submitSell') : 'common.save') }}</a-button>
-                </div>
-                <small v-if="positionEditor.mode === 'protection'">{{ $t('quickTrade.workflow.protectionHint') }}</small>
-              </div>
-            </template>
-            <template v-else-if="currentPositions.length > 0">
-              <div v-if="isSwapMode" class="qt-close-scope qt-close-scope-global">
-                <div class="qt-close-scope-toolbar">
-                  <a-radio-group v-model="closeScope" size="small" class="qt-close-scope-radio">
-                    <a-radio-button value="full">{{ $t('quickTrade.closeScopeFull') }}</a-radio-button>
-                    <a-radio-button value="system_tracked">{{ $t('quickTrade.closeScopeSystem') }}</a-radio-button>
-                  </a-radio-group>
-                  <a-tooltip :title="$t('quickTrade.closeScopeSystemHint')">
-                    <a-icon type="info-circle" class="qt-close-scope-help" />
-                  </a-tooltip>
-                </div>
-              </div>
               <div
-                v-for="(pos, idx) in currentPositions"
-                :key="'pos-' + idx + '-' + (pos.side || '') + '-' + String(pos.size || '')"
-                class="qt-position-card"
-                :class="pos.side"
+                v-if="embeddedDock && supportsNativeProtection"
+                class="qt-dock-tpsl-toggle"
               >
-                <div class="qt-pos-row qt-pos-row--side">
-                  <span>{{ $t('quickTrade.side') }}</span>
-                  <a-tag :color="pos.side === 'long' ? '#52c41a' : '#f5222d'" size="small">
-                    {{ pos.side === 'long'
-                      ? (isSwapMode ? $t('quickTrade.long') : $t('quickTrade.spotHold'))
-                      : $t('quickTrade.short') }}
-                  </a-tag>
+                <a-checkbox v-model="dockTpslEnabled">{{ $t('quickTrade.tpsl') }}</a-checkbox>
+                <span>{{ $t('quickTrade.optional') }}</span>
+              </div>
+              <!-- TP / SL (optional, always expanded) -->
+              <div v-if="supportsNativeProtection" v-show="!embeddedDock || dockTpslEnabled" class="qt-section qt-card qt-tpsl-card">
+                <div v-if="!embeddedDock" class="qt-section-title-row">
+                  <span class="qt-section-title">{{ $t('quickTrade.tpsl') }}</span>
+                  <span class="qt-optional-tag">{{ $t('quickTrade.optional') }}</span>
                 </div>
-                <div class="qt-pos-row qt-pos-row--size">
-                  <span>{{ $t('quickTrade.posSize') }}</span>
-                  <span>{{ pos.size }}</span>
+                <div class="qt-tpsl-row">
+                  <div class="qt-tpsl-item">
+                    <span class="qt-label qt-tp-label">{{ $t('quickTrade.tp') }}</span>
+                    <a-input-number
+                      v-model="tpPrice"
+                      :min="0"
+                      :step="priceStep"
+                      :precision="pricePrecision"
+                      class="qt-input-full"
+                      :placeholder="$t('quickTrade.tpPlaceholder')" />
+                  </div>
+                  <div class="qt-tpsl-item">
+                    <span class="qt-label qt-sl-label">{{ $t('quickTrade.sl') }}</span>
+                    <a-input-number
+                      v-model="slPrice"
+                      :min="0"
+                      :step="priceStep"
+                      :precision="pricePrecision"
+                      class="qt-input-full"
+                      :placeholder="$t('quickTrade.slPlaceholder')" />
+                  </div>
                 </div>
-                <div v-if="pos.is_dust" class="qt-pos-row qt-pos-row--dust">
-                  <span>{{ $t('quickTrade.dustBalance') }}</span>
-                  <span :title="$t('quickTrade.dustBalanceHint')">{{ $t('quickTrade.dustBalanceHint') }}</span>
+                <div v-if="protectionCapabilities.trailing" class="qt-tpsl-row">
+                  <label class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.trailingPercent') }}</span><a-input-number v-model="trailingPercent" :min="0" :max="protectionCapabilities.maxTrailing" :step="0.1" class="qt-input-full" /></label>
+                  <label v-if="protectionCapabilities.activation" class="qt-tpsl-item"><span class="qt-label">{{ $t('quickTrade.protection.activationPercent') }}</span><a-input-number v-model="trailingActivationPercent" :min="0" :max="99" :step="0.1" class="qt-input-full" /></label>
+                  <span v-else class="qt-hint-text">{{ $t('quickTrade.protection.stockTrailingHint') }}</span>
                 </div>
-                <div v-else-if="pos.is_locked" class="qt-pos-row qt-pos-row--dust">
-                  <span>{{ $t('quickTrade.lockedBalance') }}</span>
-                  <span :title="$t('quickTrade.lockedBalanceHint')">{{ $t('quickTrade.lockedBalanceHint') }}</span>
-                </div>
-                <div class="qt-pos-row qt-pos-row--value">
-                  <span>{{ $t('quickTrade.investedAmount') }}</span>
-                  <span>{{ formatPrice(pos.invested_amount) }} USDT</span>
-                </div>
-                <div class="qt-pos-row qt-pos-row--current-value">
-                  <span>{{ $t('quickTrade.currentValue') }}</span>
-                  <span>{{ formatPrice(pos.current_value) }} USDT</span>
-                </div>
-                <div class="qt-pos-row qt-pos-row--entry">
-                  <span>{{ $t('quickTrade.entryPrice') }}</span>
-                  <span>${{ formatPrice(pos.entry_price) }}</span>
-                </div>
-                <div class="qt-pos-row qt-pos-row--mark" v-if="pos.mark_price">
-                  <span>{{ $t('quickTrade.markPrice') }}</span>
-                  <span>${{ formatPrice(pos.mark_price) }}</span>
-                </div>
-                <div class="qt-pos-row qt-pos-row--leverage" v-if="pos.leverage && pos.leverage > 1">
-                  <span>{{ $t('quickTrade.leverage') }}</span>
-                  <span>{{ pos.leverage }}x</span>
-                </div>
-                <div class="qt-pos-row qt-pos-row--pnl">
-                  <span>{{ $t('quickTrade.unrealizedPnl') }}</span>
-                  <span :class="pos.unrealized_pnl >= 0 ? 'qt-green' : 'qt-red'">
-                    {{ formatSignedPrice(pos.unrealized_pnl) }} USDT ({{ formatSignedPercent(pos.pnl_percent) }})
-                  </span>
-                </div>
+                <div class="qt-hint-text qt-tpsl-record-hint">{{ $t('quickTrade.tpslNativeHint') }}</div>
+              </div>
+
+              <!-- Submit Buttons -->
+              <div class="qt-submit-section qt-submit-section--embedded-left">
+                <a-button
+                  type="primary"
+                  size="large"
+                  :loading="submittingSide === 'buy'"
+                  :disabled="!canSubmitBuy"
+                  @click="handleSubmit('buy')"
+                  class="qt-submit-btn qt-btn-long"
+                >
+                  <a-icon type="arrow-up" />
+                  {{ buyActionText }}
+                </a-button>
                 <a-button
                   type="danger"
-                  size="small"
-                  block
-                  ghost
-                  class="qt-position-close-btn"
-                  @click="handleClosePosition(pos)"
-                  :loading="closingPositionSide === pos.side"
-                  :disabled="!!pos.is_dust || !!pos.is_locked"
-                  :title="pos.is_locked ? $t('quickTrade.lockedBalanceHint') : (pos.is_dust ? $t('quickTrade.dustBalanceHint') : '')"
+                  size="large"
+                  :loading="submittingSide === 'sell'"
+                  :disabled="!canSubmitSell"
+                  @click="handleSubmit('sell')"
+                  class="qt-submit-btn qt-btn-short"
                 >
-                  {{ isSwapMode ? $t('quickTrade.closePosition') : $t('quickTrade.sellSpot') }}
+                  <a-icon type="arrow-down" />
+                  {{ sellActionText }}
                 </a-button>
               </div>
-            </template>
-            <div v-else class="qt-position-empty">
-              <a-icon type="inbox" class="qt-empty-icon" />
-              <span class="qt-empty-desc">{{ $t('quickTrade.noPositionHint') }}</span>
-            </div>
-          </div>
-
-          <!-- Trade Records -->
-          <div v-if="embeddedDock && ['openOrders', 'tradeRecords'].includes(activeDockTab)" v-show="!floatingConsole || floatingActivityExpanded" class="qt-history-section qt-dock-history">
-            <div v-if="activeDockTab === 'tradeRecords' && historyRecordSource === 'local_fallback'" class="qt-history-source-warning">
-              <a-icon type="exclamation-circle" />
-              <span>{{ $t('quickTrade.historyLocalFallback') }}</span>
-            </div>
-            <div v-if="dockTradeRows.length" class="qt-trade-list">
-              <div v-if="floatingConsole" class="qtc-record-grid qtc-record-head">
-                <span>{{ $t('quickTrade.floating.time') }}</span>
-                <span>{{ $t('quickTrade.floating.actionStatus') }}</span>
-                <span>{{ $t(activeDockTab === 'openOrders' ? 'quickTrade.requestedPrice' : 'quickTrade.averageFillPrice') }}</span>
-                <span>{{ $t(activeDockTab === 'openOrders' && isStockMarket ? 'quickTrade.requestedQuantityOrValue' : activeDockTab === 'openOrders' ? 'quickTrade.requestedAmount' : 'quickTrade.filledAmount') }}</span>
-                <span>{{ $t(activeDockTab === 'openOrders' ? 'quickTrade.filledAmount' : 'quickTrade.commission') }}</span>
-                <span class="qtc-record-actions-head">{{ $t('common.actions') }}</span>
+              <div v-if="tradeFeedback && tradeFeedback.text" class="qt-trade-feedback qt-trade-feedback--embedded" :class="`qt-trade-feedback--${tradeFeedback.type}`" role="alert">
+                <a-icon :type="tradeFeedback.type === 'warning' ? 'warning' : 'close-circle'" />
+                <span>{{ tradeFeedback.text }}</span>
               </div>
-              <div :class="floatingConsole ? 'qtc-record-item' : 'qt-trade-item qt-trade-item--dock'" v-for="t in dockTradeRows" :key="t.id">
-                <div v-if="floatingConsole" class="qtc-record-grid qtc-record-row">
-                  <time :title="formatFullTime(t.created_at)">{{ formatTime(t.created_at) }}</time>
-                  <div class="qtc-record-action"><strong :style="{ color: tradeActionColor(t) }">{{ tradeActionLabel(t) }}</strong><small>{{ tradeStatusLabel(t.status) }}</small></div>
-                  <span>{{ activeDockTab === 'openOrders' ? requestedOrderPriceLabel(t) : tradeFillPrice(t) > 0 ? formatPrice(tradeFillPrice(t)) : '—' }}</span>
-                  <span>{{ activeDockTab === 'openOrders' ? formatRequestedOrderSize(t) : t.filled_amount > 0 ? formatQuantity(t.filled_amount) : '—' }}</span>
-                  <span>{{ activeDockTab === 'openOrders' ? formatQuantity(t.filled_amount) : formatTradeCommission(t) }}</span>
-                  <div class="qtc-record-actions">
-                    <a-button
-                      v-if="activeDockTab === 'openOrders' && canCancelTrade(t)"
-                      type="danger"
-                      ghost
-                      size="small"
-                      class="qtc-cancel-order-btn"
-                      :loading="cancellingTradeId === t.id"
-                      @click="handleCancelTrade(t)"
-                    >{{ $t('brokerAccounts.cancelOrder') }}</a-button>
-                    <button type="button" class="qt-trade-detail-toggle" :aria-label="$t(isTradeDetailsExpanded(t.id) ? 'quickTrade.hideDetails' : 'quickTrade.details')" :aria-expanded="isTradeDetailsExpanded(t.id)" @click="toggleTradeDetails(t.id)"><a-icon :type="isTradeDetailsExpanded(t.id) ? 'up' : 'down'" /></button>
-                  </div>
+            </div>
+
+          </div>
+          <div class="qt-embedded-col qt-embedded-col-right">
+
+            <div v-if="embeddedDock" class="qt-dock-tabs" :style="floatingConsole ? { gridTemplateColumns: `repeat(${dockTabItems.length}, minmax(0, 1fr)) 24px` } : null">
+              <button
+                v-for="tab in dockTabItems"
+                :key="tab.key"
+                type="button"
+                :class="{ active: activeDockTab === tab.key }"
+                @click="selectDockTab(tab.key, $event)"
+              >
+                {{ tab.label }}<span v-if="tab.count">{{ tab.count }}</span>
+              </button>
+              <button
+                v-if="floatingConsole"
+                type="button"
+                class="qt-floating-activity-toggle"
+                :class="{ 'is-expanded': floatingActivityExpanded }"
+                :aria-label="$t('quickTrade.floating.activity')"
+                :aria-expanded="floatingActivityExpanded ? 'true' : 'false'"
+                @click="floatingActivityExpanded = !floatingActivityExpanded"
+              >
+                <a-icon :type="floatingActivityExpanded ? 'up' : 'down'" />
+              </button>
+            </div>
+
+            <!-- Current Positions -->
+            <div v-show="(!floatingConsole || floatingActivityExpanded) && (!embeddedDock || activeDockTab === 'positions')" class="qt-position-section">
+              <div v-if="!embeddedDock" class="qt-section-header">
+                <a-icon type="wallet" /> {{ $t('quickTrade.currentPosition') }}
+                <span v-if="currentPositions.length > 1" class="qt-position-count">({{ currentPositions.length }})</span>
+              </div>
+              <div v-if="positionRefreshFailed" class="qt-hint-text" role="status">{{ $t('quickTrade.positionRefreshFailed') }}</div>
+              <template v-if="floatingConsole && currentPositions.length > 0">
+
+                <div class="qtc-table-scroll">
+                  <table class="qtc-positions qtc-current-positions">
+                    <thead><tr><th>{{ $t('ai-trading-assistant.table.symbol') }}</th><th>{{ $t('quickTrade.side') }}</th><th>{{ $t('quickTrade.posSize') }}</th><th>{{ $t('quickTrade.entryPrice') }}</th><th>{{ $t('quickTrade.markPrice') }}</th><th>{{ $t('common.actions') }}</th></tr></thead>
+                    <tbody><template v-for="(pos, index) in currentPositions">
+                      <tr :key="'position-main-' + index + '-' + pos.side" class="qtc-position-main-row">
+                        <td class="qtc-position-symbol"><strong>{{ pos.symbol || currentSymbol }}</strong><small v-if="isSwapMode">{{ formatLeverage(pos.effective_leverage) }}</small><small v-else-if="pos.is_locked" class="qt-dust-label" :title="$t('quickTrade.lockedBalanceHint')">{{ $t('quickTrade.lockedBalance') }}</small><small v-else-if="pos.is_dust" class="qt-dust-label" :title="$t('quickTrade.dustBalanceHint')">{{ $t('quickTrade.dustBalance') }}</small></td>
+                        <td><a-tag :color="pos.side === 'long' ? 'green' : 'red'">{{ pos.side === 'long' ? (isSwapMode ? $t('quickTrade.long') : $t('quickTrade.spotHold')) : $t('quickTrade.short') }}</a-tag></td>
+                        <td>{{ formatQuantity(pos.size) }}</td>
+                        <td>{{ pos.entry_price > 0 ? formatPrice(pos.entry_price) : '—' }}</td>
+                        <td>{{ pos.mark_price > 0 ? formatPrice(pos.mark_price) : '—' }}</td>
+                        <td><div class="qtc-position-actions">
+                          <a-button
+                            size="small"
+                            class="qtc-close"
+                            :title="pos.is_locked ? $t('quickTrade.lockedBalanceHint') : (pos.is_dust ? $t('quickTrade.dustBalanceHint') : $t(isSwapMode ? 'quickTrade.workflow.marketExitHint' : 'quickTrade.workflow.marketSellHint'))"
+                            :loading="closingPositionSide === pos.side"
+                            :disabled="!!closingPositionSide || !!submitting || !!pos.is_dust || !!pos.is_locked"
+                            @click="handleClosePosition(pos)"
+                          >{{ isSwapMode ? $t('quickTrade.floating.closeAll') : $t('quickTrade.floating.sellAll') }}</a-button>
+                          <a-dropdown v-if="isCryptoMarket" :trigger="['click']" :get-popup-container="qtSelectPopupContainer" :overlay-class-name="qtSelectDropdownClass">
+                            <a-button size="small" class="qtc-more" :disabled="!!closingPositionSide || !!submitting || !!pos.is_dust || !!pos.is_locked" :aria-label="$t('quickTrade.workflow.moreActions')"><a-icon type="ellipsis" /></a-button>
+                            <a-menu slot="overlay">
+                              <a-menu-item key="limit" @click="openPositionEditor(pos, 'limit')">{{ $t(isSwapMode ? 'quickTrade.workflow.limitClose' : 'quickTrade.workflow.limitSell') }}</a-menu-item>
+                              <a-menu-item v-if="isSwapMode && selectedCredential && ['gate', 'gateio'].includes(selectedCredential.exchange_id)" key="protection" @click="openPositionEditor(pos, 'protection')">{{ $t('quickTrade.workflow.protection') }}</a-menu-item>
+                            </a-menu>
+                          </a-dropdown>
+                        </div></td>
+                      </tr>
+                      <tr :key="'position-metrics-' + index + '-' + pos.side" class="qtc-position-metrics-row"><td colspan="6"><div class="qtc-position-metrics">
+                        <div class="qtc-position-metric"><span>{{ $t('quickTrade.investedAmount') }}</span><strong>{{ formatPrice(pos.invested_amount) }} {{ orderCurrency }}</strong></div>
+                        <div class="qtc-position-metric"><span>{{ $t('quickTrade.currentValue') }}</span><strong>{{ formatPrice(pos.current_value) }} {{ orderCurrency }}</strong></div>
+                        <div class="qtc-position-metric" :class="pos.unrealized_pnl >= 0 ? 'qtc-positive' : 'qtc-negative'"><span>{{ $t('quickTrade.unrealizedPnl') }}</span><strong>{{ formatSignedPrice(pos.unrealized_pnl) }} {{ orderCurrency }} <small>({{ formatSignedPercent(pos.pnl_percent) }})</small></strong></div>
+                      </div></td></tr>
+                    </template></tbody>
+                  </table>
                 </div>
-                <div v-if="!floatingConsole" class="qt-trade-card-head">
-                  <div class="qt-trade-card-identity">
-                    <a-tag :color="tradeActionColor(t)" size="small">
-                      {{ tradeActionLabel(t) }}
-                    </a-tag>
-                    <span class="qt-trade-symbol">{{ t.symbol }}</span>
-                    <span class="qt-trade-order-type">{{ tradeOrderTypeLabel(t) }}</span>
-                    <span v-if="String(t.market_type || '').toLowerCase() === 'swap' && t.leverage" class="qt-trade-inline-meta">{{ t.leverage }}x</span>
-                    <span v-if="t.margin_mode" class="qt-trade-inline-meta">{{ tradeMarginModeLabel(t.margin_mode) }}</span>
+                <div v-if="positionEditor" class="qtc-exit-editor">
+                  <div class="qtc-exit-editor-heading"><strong>{{ $t(positionEditor.mode === 'limit' ? (isSwapMode ? 'quickTrade.workflow.limitClose' : 'quickTrade.workflow.limitSell') : 'quickTrade.workflow.addProtection') }} · {{ $t(isSwapMode ? (positionEditor.side === 'long' ? 'quickTrade.long' : 'quickTrade.short') : 'quickTrade.spotHold') }}</strong><a-button type="link" size="small" @click="positionEditor = null">{{ $t('quickTrade.workflow.cancel') }}</a-button></div>
+                  <div class="qtc-exit-editor-fields">
+                    <a-radio-group v-if="positionEditor.mode === 'protection'" v-model="positionEditor.kind" size="small"><a-radio-button value="tp">{{ $t('quickTrade.tp') }}</a-radio-button><a-radio-button value="sl">{{ $t('quickTrade.sl') }}</a-radio-button></a-radio-group>
+                    <a-input-number
+                      v-model="positionEditor.price"
+                      :min="0"
+                      :step="priceStep"
+                      :precision="pricePrecision"
+                      :placeholder="$t(positionEditor.mode === 'limit' ? 'quickTrade.limitPrice' : 'quickTrade.workflow.triggerPrice')"
+                      :aria-label="$t(positionEditor.mode === 'limit' ? 'quickTrade.limitPrice' : 'quickTrade.workflow.triggerPrice')"
+                    />
+                    <a-button type="primary" size="small" :disabled="!(positionEditor.price > 0)" :loading="savingProtection || !!closingPositionSide" @click="submitPositionEditor">{{ $t(positionEditor.mode === 'limit' ? (isSwapMode ? 'quickTrade.workflow.submitExit' : 'quickTrade.workflow.submitSell') : 'common.save') }}</a-button>
                   </div>
-                  <div class="qt-trade-card-state">
-                    <a-tag :color="tradeStatusColor(t.status)" size="small">{{ tradeStatusLabel(t.status) }}</a-tag>
-                    <span class="qt-trade-time" :title="formatFullTime(t.created_at)">{{ formatTime(t.created_at) }}</span>
-                    <a-button
-                      v-if="activeDockTab === 'openOrders' && canCancelTrade(t)"
-                      type="link"
-                      size="small"
-                      class="qt-cancel-order-btn"
-                      :loading="cancellingTradeId === t.id"
-                      @click="handleCancelTrade(t)"
-                    >{{ $t('brokerAccounts.cancelOrder') }}</a-button>
-                    <a-tooltip :title="$t(isTradeDetailsExpanded(t.id) ? 'quickTrade.hideDetails' : 'quickTrade.details')">
-                      <button type="button" class="qt-trade-detail-toggle" @click="toggleTradeDetails(t.id)">
-                        <a-icon :type="isTradeDetailsExpanded(t.id) ? 'up' : 'down'" />
-                      </button>
+                  <small v-if="positionEditor.mode === 'protection'">{{ $t('quickTrade.workflow.protectionHint') }}</small>
+                </div>
+              </template>
+              <template v-else-if="currentPositions.length > 0">
+                <div v-if="isSwapMode" class="qt-close-scope qt-close-scope-global">
+                  <div class="qt-close-scope-toolbar">
+                    <a-radio-group v-model="closeScope" size="small" class="qt-close-scope-radio">
+                      <a-radio-button value="full">{{ $t('quickTrade.closeScopeFull') }}</a-radio-button>
+                      <a-radio-button value="system_tracked">{{ $t('quickTrade.closeScopeSystem') }}</a-radio-button>
+                    </a-radio-group>
+                    <a-tooltip :title="$t('quickTrade.closeScopeSystemHint')">
+                      <a-icon type="info-circle" class="qt-close-scope-help" />
                     </a-tooltip>
                   </div>
                 </div>
-
-                <div v-if="!floatingConsole" class="qt-trade-summary-grid">
-                  <div class="qt-trade-metric">
-                    <span>{{ $t(t.is_close && tradeEntryPrice(t) > 0 ? 'quickTrade.entryExitPrice' : 'quickTrade.averageFillPrice') }}</span>
-                    <strong class="qt-trade-price-flow">
-                      <template v-if="t.is_close && tradeEntryPrice(t) > 0 && tradeFillPrice(t) > 0">
-                        ${{ formatPrice(tradeEntryPrice(t)) }} → ${{ formatPrice(tradeFillPrice(t)) }}
-                      </template>
-                      <template v-else>{{ tradeFillPrice(t) > 0 ? `$${formatPrice(tradeFillPrice(t))}` : '--' }}</template>
-                    </strong>
+                <div
+                  v-for="(pos, idx) in currentPositions"
+                  :key="'pos-' + idx + '-' + (pos.side || '') + '-' + String(pos.size || '')"
+                  class="qt-position-card"
+                  :class="pos.side"
+                >
+                  <div class="qt-pos-row qt-pos-row--side">
+                    <span>{{ $t('quickTrade.side') }}</span>
+                    <a-tag :color="pos.side === 'long' ? '#52c41a' : '#f5222d'" size="small">
+                      {{ pos.side === 'long'
+                        ? (isSwapMode ? $t('quickTrade.long') : $t('quickTrade.spotHold'))
+                        : $t('quickTrade.short') }}
+                    </a-tag>
                   </div>
-                  <div class="qt-trade-metric">
-                    <span>{{ $t('quickTrade.filledAmount') }}</span>
-                    <strong>{{ t.filled_amount > 0 ? formatQuantity(t.filled_amount) : '--' }}</strong>
+                  <div class="qt-pos-row qt-pos-row--size">
+                    <span>{{ $t('quickTrade.posSize') }}</span>
+                    <span>{{ pos.size }}</span>
                   </div>
-                  <div class="qt-trade-metric">
-                    <span>{{ $t('quickTrade.commission') }}</span>
-                    <strong>{{ formatTradeCommission(t) }}</strong>
+                  <div v-if="pos.is_dust" class="qt-pos-row qt-pos-row--dust">
+                    <span>{{ $t('quickTrade.dustBalance') }}</span>
+                    <span :title="$t('quickTrade.dustBalanceHint')">{{ $t('quickTrade.dustBalanceHint') }}</span>
                   </div>
-                  <div class="qt-trade-metric qt-trade-metric--pnl" :class="tradePnlTone(t)">
-                    <span>{{ $t('quickTrade.realizedPnl') }}</span>
-                    <strong>{{ formatTradePnl(t) }}</strong>
+                  <div v-else-if="pos.is_locked" class="qt-pos-row qt-pos-row--dust">
+                    <span>{{ $t('quickTrade.lockedBalance') }}</span>
+                    <span :title="$t('quickTrade.lockedBalanceHint')">{{ $t('quickTrade.lockedBalanceHint') }}</span>
                   </div>
+                  <div class="qt-pos-row qt-pos-row--value">
+                    <span>{{ $t('quickTrade.investedAmount') }}</span>
+                    <span>{{ formatPrice(pos.invested_amount) }} USDT</span>
+                  </div>
+                  <div class="qt-pos-row qt-pos-row--current-value">
+                    <span>{{ $t('quickTrade.currentValue') }}</span>
+                    <span>{{ formatPrice(pos.current_value) }} USDT</span>
+                  </div>
+                  <div class="qt-pos-row qt-pos-row--entry">
+                    <span>{{ $t('quickTrade.entryPrice') }}</span>
+                    <span>${{ formatPrice(pos.entry_price) }}</span>
+                  </div>
+                  <div class="qt-pos-row qt-pos-row--mark" v-if="pos.mark_price">
+                    <span>{{ $t('quickTrade.markPrice') }}</span>
+                    <span>${{ formatPrice(pos.mark_price) }}</span>
+                  </div>
+                  <div class="qt-pos-row qt-pos-row--leverage" v-if="pos.leverage && pos.leverage > 1">
+                    <span>{{ $t('quickTrade.leverage') }}</span>
+                    <span>{{ pos.leverage }}x</span>
+                  </div>
+                  <div class="qt-pos-row qt-pos-row--pnl">
+                    <span>{{ $t('quickTrade.unrealizedPnl') }}</span>
+                    <span :class="pos.unrealized_pnl >= 0 ? 'qt-green' : 'qt-red'">
+                      {{ formatSignedPrice(pos.unrealized_pnl) }} USDT ({{ formatSignedPercent(pos.pnl_percent) }})
+                    </span>
+                  </div>
+                  <a-button
+                    type="danger"
+                    size="small"
+                    block
+                    ghost
+                    class="qt-position-close-btn"
+                    @click="handleClosePosition(pos)"
+                    :loading="closingPositionSide === pos.side"
+                    :disabled="!!pos.is_dust || !!pos.is_locked"
+                    :title="pos.is_locked ? $t('quickTrade.lockedBalanceHint') : (pos.is_dust ? $t('quickTrade.dustBalanceHint') : '')"
+                  >
+                    {{ isSwapMode ? $t('quickTrade.closePosition') : $t('quickTrade.sellSpot') }}
+                  </a-button>
                 </div>
+              </template>
+              <div v-else class="qt-position-empty">
+                <a-icon type="inbox" class="qt-empty-icon" />
+                <span class="qt-empty-desc">{{ $t('quickTrade.noPositionHint') }}</span>
+              </div>
+            </div>
 
-                <div v-if="isTradeDetailsExpanded(t.id)" :class="floatingConsole ? 'qtc-record-details' : 'qt-trade-details'">
-                  <div v-if="floatingConsole" class="qt-trade-detail-wide qtc-record-context" :title="tradeSourceLabel(t.source)">
-                    <strong>{{ t.symbol }} · {{ tradeOrderTypeLabel(t) }}<template v-if="t.leverage && !t.is_close"> · {{ t.leverage }}x</template><template v-if="t.margin_mode"> · {{ tradeMarginModeLabel(t.margin_mode) }}</template></strong>
+            <!-- Trade Records -->
+            <div v-if="embeddedDock && ['openOrders', 'tradeRecords'].includes(activeDockTab)" v-show="!floatingConsole || floatingActivityExpanded" class="qt-history-section qt-dock-history">
+              <div v-if="activeDockTab === 'tradeRecords' && historyRecordSource === 'local_fallback'" class="qt-history-source-warning">
+                <a-icon type="exclamation-circle" />
+                <span>{{ $t('quickTrade.historyLocalFallback') }}</span>
+              </div>
+              <div v-if="dockTradeRows.length" class="qt-trade-list">
+                <div v-if="floatingConsole" class="qtc-record-grid qtc-record-head">
+                  <span>{{ $t('quickTrade.floating.time') }}</span>
+                  <span>{{ $t('quickTrade.floating.actionStatus') }}</span>
+                  <span>{{ $t(activeDockTab === 'openOrders' ? 'quickTrade.requestedPrice' : 'quickTrade.averageFillPrice') }}</span>
+                  <span>{{ $t(activeDockTab === 'openOrders' && isStockMarket ? 'quickTrade.requestedQuantityOrValue' : activeDockTab === 'openOrders' ? 'quickTrade.requestedAmount' : 'quickTrade.filledAmount') }}</span>
+                  <span>{{ $t(activeDockTab === 'openOrders' ? 'quickTrade.filledAmount' : 'quickTrade.commission') }}</span>
+                  <span class="qtc-record-actions-head">{{ $t('common.actions') }}</span>
+                </div>
+                <div :class="floatingConsole ? 'qtc-record-item' : 'qt-trade-item qt-trade-item--dock'" v-for="t in dockTradeRows" :key="t.id">
+                  <div v-if="floatingConsole" class="qtc-record-grid qtc-record-row">
+                    <time :title="formatFullTime(t.created_at)">{{ formatTime(t.created_at) }}</time>
+                    <div class="qtc-record-action"><strong :style="{ color: tradeActionColor(t) }">{{ tradeActionLabel(t) }}</strong><small>{{ tradeStatusLabel(t.status) }}</small></div>
+                    <span>{{ activeDockTab === 'openOrders' ? requestedOrderPriceLabel(t) : tradeFillPrice(t) > 0 ? formatPrice(tradeFillPrice(t)) : '—' }}</span>
+                    <span>{{ activeDockTab === 'openOrders' ? formatRequestedOrderSize(t) : t.filled_amount > 0 ? formatQuantity(t.filled_amount) : '—' }}</span>
+                    <span>{{ activeDockTab === 'openOrders' ? formatQuantity(t.filled_amount) : formatTradeCommission(t) }}</span>
+                    <div class="qtc-record-actions">
+                      <a-button
+                        v-if="activeDockTab === 'openOrders' && canCancelTrade(t)"
+                        type="danger"
+                        ghost
+                        size="small"
+                        class="qtc-cancel-order-btn"
+                        :loading="cancellingTradeId === t.id"
+                        @click="handleCancelTrade(t)"
+                      >{{ $t('brokerAccounts.cancelOrder') }}</a-button>
+                      <button type="button" class="qt-trade-detail-toggle" :aria-label="$t(isTradeDetailsExpanded(t.id) ? 'quickTrade.hideDetails' : 'quickTrade.details')" :aria-expanded="isTradeDetailsExpanded(t.id)" @click="toggleTradeDetails(t.id)"><a-icon :type="isTradeDetailsExpanded(t.id) ? 'up' : 'down'" /></button>
+                    </div>
                   </div>
-                  <div v-if="!floatingConsole || t.display_amount > 0">
-                    <span>{{ $t('quickTrade.executedValue') }}</span>
-                    <strong>{{ t.display_amount > 0 ? `$${formatPrice(t.display_amount)}` : '--' }}</strong>
+                  <div v-if="!floatingConsole" class="qt-trade-card-head">
+                    <div class="qt-trade-card-identity">
+                      <a-tag :color="tradeActionColor(t)" size="small">
+                        {{ tradeActionLabel(t) }}
+                      </a-tag>
+                      <span class="qt-trade-symbol">{{ t.symbol }}</span>
+                      <span class="qt-trade-order-type">{{ tradeOrderTypeLabel(t) }}</span>
+                      <span v-if="String(t.market_type || '').toLowerCase() === 'swap' && t.leverage" class="qt-trade-inline-meta">{{ t.leverage }}x</span>
+                      <span v-if="t.margin_mode" class="qt-trade-inline-meta">{{ tradeMarginModeLabel(t.margin_mode) }}</span>
+                    </div>
+                    <div class="qt-trade-card-state">
+                      <a-tag :color="tradeStatusColor(t.status)" size="small">{{ tradeStatusLabel(t.status) }}</a-tag>
+                      <span class="qt-trade-time" :title="formatFullTime(t.created_at)">{{ formatTime(t.created_at) }}</span>
+                      <a-button
+                        v-if="activeDockTab === 'openOrders' && canCancelTrade(t)"
+                        type="link"
+                        size="small"
+                        class="qt-cancel-order-btn"
+                        :loading="cancellingTradeId === t.id"
+                        @click="handleCancelTrade(t)"
+                      >{{ $t('brokerAccounts.cancelOrder') }}</a-button>
+                      <a-tooltip :title="$t(isTradeDetailsExpanded(t.id) ? 'quickTrade.hideDetails' : 'quickTrade.details')">
+                        <button type="button" class="qt-trade-detail-toggle" @click="toggleTradeDetails(t.id)">
+                          <a-icon :type="isTradeDetailsExpanded(t.id) ? 'up' : 'down'" />
+                        </button>
+                      </a-tooltip>
+                    </div>
                   </div>
-                  <div v-if="!floatingConsole">
-                    <span>{{ $t('quickTrade.sourceLabel') }}</span>
-                    <strong>{{ tradeSourceLabel(t.source) }}</strong>
+
+                  <div v-if="!floatingConsole" class="qt-trade-summary-grid">
+                    <div class="qt-trade-metric">
+                      <span>{{ $t(t.is_close && tradeEntryPrice(t) > 0 ? 'quickTrade.entryExitPrice' : 'quickTrade.averageFillPrice') }}</span>
+                      <strong class="qt-trade-price-flow">
+                        <template v-if="t.is_close && tradeEntryPrice(t) > 0 && tradeFillPrice(t) > 0">
+                          ${{ formatPrice(tradeEntryPrice(t)) }} → ${{ formatPrice(tradeFillPrice(t)) }}
+                        </template>
+                        <template v-else>{{ tradeFillPrice(t) > 0 ? `$${formatPrice(tradeFillPrice(t))}` : '--' }}</template>
+                      </strong>
+                    </div>
+                    <div class="qt-trade-metric">
+                      <span>{{ $t('quickTrade.filledAmount') }}</span>
+                      <strong>{{ t.filled_amount > 0 ? formatQuantity(t.filled_amount) : '--' }}</strong>
+                    </div>
+                    <div class="qt-trade-metric">
+                      <span>{{ $t('quickTrade.commission') }}</span>
+                      <strong>{{ formatTradeCommission(t) }}</strong>
+                    </div>
+                    <div class="qt-trade-metric qt-trade-metric--pnl" :class="tradePnlTone(t)">
+                      <span>{{ $t('quickTrade.realizedPnl') }}</span>
+                      <strong>{{ formatTradePnl(t) }}</strong>
+                    </div>
                   </div>
-                  <div v-if="!floatingConsole || !t.is_close">
-                    <span>{{ $t('quickTrade.inputAmount') }}</span>
-                    <strong>{{ formatPrice(t.amount) }} USDT</strong>
-                  </div>
-                  <div v-if="t.requested_base_qty">
-                    <span>{{ $t('quickTrade.requestedAmount') }}</span>
-                    <strong>{{ formatQuantity(t.requested_base_qty) }}</strong>
-                  </div>
-                  <div v-if="t.price && (!floatingConsole || t.order_type === 'limit')">
-                    <span>{{ $t('quickTrade.requestedPrice') }}</span>
-                    <strong>${{ formatPrice(t.price) }}</strong>
-                  </div>
-                  <div v-if="t.tp_price">
-                    <span>{{ $t('quickTrade.tp') }}</span>
-                    <strong>${{ formatPrice(t.tp_price) }}</strong>
-                  </div>
-                  <div v-if="t.sl_price">
-                    <span>{{ $t('quickTrade.sl') }}</span>
-                    <strong>${{ formatPrice(t.sl_price) }}</strong>
-                  </div>
-                  <div v-if="t.exchange_order_id" class="qt-trade-detail-wide">
-                    <span>{{ $t('quickTrade.exchangeOrderId') }}</span>
-                    <strong :title="t.client_order_id || t.exchange_order_id">{{ t.exchange_order_id }}</strong>
-                  </div>
-                  <div v-if="t.client_order_id && (!floatingConsole || !t.exchange_order_id)" class="qt-trade-detail-wide">
-                    <span>{{ $t('quickTrade.clientOrderId') }}</span>
-                    <strong :title="t.client_order_id">{{ t.client_order_id }}</strong>
-                  </div>
-                  <div v-if="t.error_msg" class="qt-trade-detail-wide qt-trade-detail-error">
-                    <span>{{ $t('quickTrade.failureReason') }}</span>
-                    <strong>{{ t.error_msg }}</strong>
+
+                  <div v-if="isTradeDetailsExpanded(t.id)" :class="floatingConsole ? 'qtc-record-details' : 'qt-trade-details'">
+                    <div v-if="floatingConsole" class="qt-trade-detail-wide qtc-record-context" :title="tradeSourceLabel(t.source)">
+                      <strong>{{ t.symbol }} · {{ tradeOrderTypeLabel(t) }}<template v-if="t.leverage && !t.is_close"> · {{ t.leverage }}x</template><template v-if="t.margin_mode"> · {{ tradeMarginModeLabel(t.margin_mode) }}</template></strong>
+                    </div>
+                    <div v-if="!floatingConsole || t.display_amount > 0">
+                      <span>{{ $t('quickTrade.executedValue') }}</span>
+                      <strong>{{ t.display_amount > 0 ? `$${formatPrice(t.display_amount)}` : '--' }}</strong>
+                    </div>
+                    <div v-if="!floatingConsole">
+                      <span>{{ $t('quickTrade.sourceLabel') }}</span>
+                      <strong>{{ tradeSourceLabel(t.source) }}</strong>
+                    </div>
+                    <div v-if="!floatingConsole || !t.is_close">
+                      <span>{{ $t('quickTrade.inputAmount') }}</span>
+                      <strong>{{ formatPrice(t.amount) }} USDT</strong>
+                    </div>
+                    <div v-if="t.requested_base_qty">
+                      <span>{{ $t('quickTrade.requestedAmount') }}</span>
+                      <strong>{{ formatQuantity(t.requested_base_qty) }}</strong>
+                    </div>
+                    <div v-if="t.price && (!floatingConsole || t.order_type === 'limit')">
+                      <span>{{ $t('quickTrade.requestedPrice') }}</span>
+                      <strong>${{ formatPrice(t.price) }}</strong>
+                    </div>
+                    <div v-if="t.tp_price">
+                      <span>{{ $t('quickTrade.tp') }}</span>
+                      <strong>${{ formatPrice(t.tp_price) }}</strong>
+                    </div>
+                    <div v-if="t.sl_price">
+                      <span>{{ $t('quickTrade.sl') }}</span>
+                      <strong>${{ formatPrice(t.sl_price) }}</strong>
+                    </div>
+                    <div v-if="t.exchange_order_id" class="qt-trade-detail-wide">
+                      <span>{{ $t('quickTrade.exchangeOrderId') }}</span>
+                      <strong :title="t.client_order_id || t.exchange_order_id">{{ t.exchange_order_id }}</strong>
+                    </div>
+                    <div v-if="t.client_order_id && (!floatingConsole || !t.exchange_order_id)" class="qt-trade-detail-wide">
+                      <span>{{ $t('quickTrade.clientOrderId') }}</span>
+                      <strong :title="t.client_order_id">{{ t.client_order_id }}</strong>
+                    </div>
+                    <div v-if="t.error_msg" class="qt-trade-detail-wide qt-trade-detail-error">
+                      <span>{{ $t('quickTrade.failureReason') }}</span>
+                      <strong>{{ t.error_msg }}</strong>
+                    </div>
                   </div>
                 </div>
               </div>
+              <div v-else-if="!showNativeOrderActivity" class="qt-position-empty">
+                <a-icon type="inbox" class="qt-empty-icon" />
+                <span class="qt-empty-desc">{{ dockEmptyText }}</span>
+              </div>
             </div>
-            <div v-else-if="!showNativeOrderActivity" class="qt-position-empty">
-              <a-icon type="inbox" class="qt-empty-icon" />
-              <span class="qt-empty-desc">{{ dockEmptyText }}</span>
+
+            <PositionActivity
+              v-if="floatingConsole && floatingActivityExpanded && selectedCredentialId && (activeDockTab === 'positionHistory' || showNativeOrderActivity)"
+              ref="positionActivity"
+              :credential-id="selectedCredentialId"
+              :symbol="currentSymbol"
+              :market-type="effectiveMarketType"
+              :history="activeDockTab === 'positionHistory'"
+              :show-empty="!dockTradeRows.length"
+            />
+
+            <div class="qt-history-section" v-if="!embeddedDock && recentTrades.length > 0">
+              <a-collapse :bordered="false" :activeKey="historyCollapsed ? [] : ['history']" @change="handleHistoryCollapse">
+                <a-collapse-panel key="history" :showArrow="false" :style="collapseStyle">
+                  <template slot="header">
+                    <div class="qt-section-header" style="margin: 0; padding: 0;">
+                      <a-icon type="history" /> {{ $t('quickTrade.recentTrades') }}
+                      <span class="qt-history-count">({{ recentTrades.length }})</span>
+                    </div>
+                  </template>
+                  <div v-if="historyRecordSource === 'local_fallback'" class="qt-history-source-warning">
+                    <a-icon type="exclamation-circle" />
+                    <span>{{ $t('quickTrade.historyLocalFallback') }}</span>
+                  </div>
+                  <div class="qt-trade-list">
+                    <div class="qt-trade-item" v-for="t in recentTrades" :key="t.id">
+                      <div class="qt-trade-main">
+                        <a-tag :color="t.side === 'buy' ? '#52c41a' : '#f5222d'" size="small">
+                          {{ t.side === 'buy' ? $t('quickTrade.long') : $t('quickTrade.short') }}
+                        </a-tag>
+                        <span class="qt-trade-symbol">{{ t.symbol }}</span>
+                        <span class="qt-trade-amount">${{ formatPrice(t.amount) }}</span>
+                      </div>
+                      <div class="qt-trade-meta">
+                        <a-tag :color="t.status === 'filled' ? '#52c41a' : ['failed', 'ai_rejected'].includes(t.status) ? '#f5222d' : '#faad14'" size="small">
+                          {{ t.status }}
+                        </a-tag>
+                        <span class="qt-trade-time">{{ formatTime(t.created_at) }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </a-collapse-panel>
+              </a-collapse>
             </div>
+
           </div>
-
-          <PositionActivity
-            v-if="floatingConsole && floatingActivityExpanded && selectedCredentialId && (activeDockTab === 'positionHistory' || showNativeOrderActivity)"
-            ref="positionActivity"
-            :credential-id="selectedCredentialId"
-            :symbol="currentSymbol"
-            :market-type="effectiveMarketType"
-            :history="activeDockTab === 'positionHistory'"
-            :show-empty="!dockTradeRows.length"
-          />
-
-          <div class="qt-history-section" v-if="!embeddedDock && recentTrades.length > 0">
-            <a-collapse :bordered="false" :activeKey="historyCollapsed ? [] : ['history']" @change="handleHistoryCollapse">
-              <a-collapse-panel key="history" :showArrow="false" :style="collapseStyle">
-                <template slot="header">
-                  <div class="qt-section-header" style="margin: 0; padding: 0;">
-                    <a-icon type="history" /> {{ $t('quickTrade.recentTrades') }}
-                    <span class="qt-history-count">({{ recentTrades.length }})</span>
-                  </div>
-                </template>
-                <div v-if="historyRecordSource === 'local_fallback'" class="qt-history-source-warning">
-                  <a-icon type="exclamation-circle" />
-                  <span>{{ $t('quickTrade.historyLocalFallback') }}</span>
-                </div>
-                <div class="qt-trade-list">
-                  <div class="qt-trade-item" v-for="t in recentTrades" :key="t.id">
-                    <div class="qt-trade-main">
-                      <a-tag :color="t.side === 'buy' ? '#52c41a' : '#f5222d'" size="small">
-                        {{ t.side === 'buy' ? $t('quickTrade.long') : $t('quickTrade.short') }}
-                      </a-tag>
-                      <span class="qt-trade-symbol">{{ t.symbol }}</span>
-                      <span class="qt-trade-amount">${{ formatPrice(t.amount) }}</span>
-                    </div>
-                    <div class="qt-trade-meta">
-                      <a-tag :color="t.status === 'filled' ? '#52c41a' : ['failed', 'ai_rejected'].includes(t.status) ? '#f5222d' : '#faad14'" size="small">
-                        {{ t.status }}
-                      </a-tag>
-                      <span class="qt-trade-time">{{ formatTime(t.created_at) }}</span>
-                    </div>
-                  </div>
-                </div>
-              </a-collapse-panel>
-            </a-collapse>
-          </div>
-
         </div>
-      </div>
 
       </div>
     </component>

@@ -219,12 +219,6 @@
             </a-form>
           </a-tab-pane>
 
-          <!-- My Agent Token -->
-          <a-tab-pane v-if="agentGatewayEnabled" key="agentTokens">
-            <span slot="tab"><a-icon type="api" />{{ $t('profile.agentTokens.tab') || '我的 Agent Token' }}</span>
-            <profile-agent-tokens :is-dark-theme="isDarkTheme" />
-          </a-tab-pane>
-
           <!-- Change Password Tab -->
           <a-tab-pane key="password">
             <span slot="tab"><a-icon type="key" />{{ $t('profile.changePassword') || 'Change Password' }}</span>
@@ -372,34 +366,40 @@
 
           <a-tab-pane v-if="billingEnabled" key="credits">
             <span slot="tab"><a-icon type="wallet" />{{ $t('profile.creditsLog') || '消费记录' }}</span>
-            <a-table
-              :columns="creditsLogColumns"
-              :dataSource="creditsLog"
-              :loading="creditsLogLoading"
-              :pagination="creditsLogPagination"
-              :rowKey="record => record.id"
-              size="small"
-              @change="handleCreditsLogChange"
-            >
-              <!-- Action Column -->
-              <template slot="action" slot-scope="text">
-                <a-tag :color="getActionColor(text)">
-                  {{ getActionLabel(text) }}
-                </a-tag>
-              </template>
+            <a-tabs :animated="false" default-active-key="credit-ledger">
+              <a-tab-pane key="credit-ledger" :tab="$t('aiToken.creditLedger')">
+                <a-table
+                  :columns="creditsLogColumns"
+                  :dataSource="creditsLog"
+                  :loading="creditsLogLoading"
+                  :pagination="creditsLogPagination"
+                  :rowKey="record => record.id"
+                  size="small"
+                  @change="handleCreditsLogChange"
+                >
+                  <!-- Action Column -->
+                  <template slot="action" slot-scope="text">
+                    <a-tag :color="getActionColor(text)">
+                      {{ getActionLabel(text) }}
+                    </a-tag>
+                  </template>
 
-              <!-- Amount Column -->
-              <template slot="amount" slot-scope="text">
-                <span :class="text >= 0 ? 'amount-positive' : 'amount-negative'">
-                  {{ text >= 0 ? '+' : '' }}{{ text }}
-                </span>
-              </template>
+                  <!-- Amount Column -->
+                  <template slot="amount" slot-scope="text, record">
+                    <span v-if="record.action === 'ai_pending'">{{ $t('aiToken.heldCredits', { amount: formatLedgerCredits(Math.abs(Number(text))) }) }}</span>
+                    <span v-else :class="text > 0 ? 'amount-positive' : text < 0 ? 'amount-negative' : ''">
+                      {{ text > 0 ? '+' : '' }}{{ formatLedgerCredits(text) }}
+                    </span>
+                  </template>
 
-              <!-- Time Column -->
-              <template slot="created_at" slot-scope="text">
-                {{ formatCreditsLogTime(text) }}
-              </template>
-            </a-table>
+                  <!-- Time Column -->
+                  <template slot="created_at" slot-scope="text">
+                    {{ formatCreditsLogTime(text) }}
+                  </template>
+                </a-table>
+              </a-tab-pane>
+              <a-tab-pane key="ai-usage" :tab="$t('aiToken.details')"><AiTokenUsage /></a-tab-pane>
+            </a-tabs>
           </a-tab-pane>
 
           <a-tab-pane key="notifications">
@@ -843,8 +843,8 @@
 import { getProfile, updateProfile, getLoginLogs, getMyCreditsLog, getMyReferrals, getNotificationSettings, updateNotificationSettings, testNotificationSettings, getMfaStatus, startMfaSetup, confirmMfaSetup, disableMfa } from '@/api/user'
 import { createReferralWithdrawal, getReferralRewards } from '@/api/billing'
 import { getSettingsValues } from '@/api/settings'
+import AiTokenUsage from '@/components/AiTokenUsage.vue'
 import { baseMixin } from '@/store/app-mixin'
-import ProfileAgentTokens from '@/views/profile/components/ProfileAgentTokens.vue'
 import { formatBrowserLocalDateTime } from '@/utils/userTime'
 
 const DEFAULT_NOTIFICATION_CHANNELS = ['browser', 'email']
@@ -854,7 +854,7 @@ const normalizeNotificationChannels = channels => (
 
 export default {
   name: 'Profile',
-  components: { ProfileAgentTokens },
+  components: { AiTokenUsage },
   mixins: [baseMixin],
   data () {
     return {
@@ -1062,11 +1062,6 @@ export default {
           scopedSlots: { customRender: 'amount' }
         },
         {
-          title: this.$t('profile.creditsLog.balance') || '余额',
-          dataIndex: 'balance_after',
-          width: 100
-        },
-        {
           title: this.$t('profile.creditsLog.remark') || '备注',
           dataIndex: 'remark',
           ellipsis: true
@@ -1255,8 +1250,11 @@ export default {
     // Whitelist of tabs we accept from ``?tab=xxx``. Anything else is a no-op
     // so a malformed link can't put the page in a weird state.
     applyTabFromQuery (rawTab) {
+      if (rawTab === 'agentTokens' && this.agentGatewayEnabled) {
+        this.$router.replace({ path: '/ai-asset-analysis', query: { connectAI: '1' } }).catch(() => {})
+        return
+      }
       const allowed = ['basic', 'password', 'security', 'notifications', 'loginLogs']
-      if (this.agentGatewayEnabled) allowed.push('agentTokens')
       if (this.billingEnabled) allowed.push('credits', 'referrals')
       if (rawTab && allowed.includes(rawTab) && this.activeTab !== rawTab) {
         this.activeTab = rawTab
@@ -1583,19 +1581,24 @@ export default {
     },
 
     // Credits log methods
+    formatLedgerCredits (value) {
+      if (value == null || !Number.isFinite(Number(value))) return '—'
+      return Number(value).toLocaleString(this.$i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+    },
     async loadCreditsLog () {
       this.creditsLogLoading = true
       try {
         const res = await getMyCreditsLog({
           page: this.creditsLogPagination.current,
-          page_size: this.creditsLogPagination.pageSize
+          page_size: this.creditsLogPagination.pageSize,
+          view: 'statement'
         })
-        if (res.code === 1) {
-          this.creditsLog = res.data.items || []
-          this.creditsLogPagination.total = res.data.total || 0
-        }
+        if (res.code !== 1 || !res.data || !Array.isArray(res.data.items)) throw new Error('credits_log_unavailable')
+        this.creditsLog = res.data.items
+        this.creditsLogPagination.total = res.data.total || 0
+        this.creditsLogPagination.current = res.data.page || 1
       } catch (e) {
-        this.$message.error('Failed to load credits log')
+        this.$message.error(this.$t('aiToken.failed'))
       } finally {
         this.creditsLogLoading = false
       }
@@ -1780,6 +1783,9 @@ export default {
       // so any new server-side action stays readable until we add a
       // proper mapping here.
       const colors = {
+        ai_charge: 'red',
+        ai_pending: 'gold',
+        ai_no_charge: 'blue',
         consume: 'red',
         recharge: 'green',
         admin_adjust: 'blue',
@@ -1800,6 +1806,11 @@ export default {
 
     getActionLabel (action) {
       const labels = {
+        ai_charge: this.$t('aiToken.ai_charge'),
+        ai_pending: this.$t('aiToken.ai_pending'),
+        ai_no_charge: this.$t('aiToken.ai_no_charge'),
+        ai_hold: this.$t('aiToken.ai_hold'),
+        ai_release: this.$t('aiToken.ai_release'),
         consume: this.$t('profile.creditsLog.actionConsume') || '消费',
         recharge: this.$t('profile.creditsLog.actionRecharge') || '充值',
         admin_adjust: this.$t('profile.creditsLog.actionAdjust') || '调整',

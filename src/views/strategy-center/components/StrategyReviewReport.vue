@@ -21,9 +21,12 @@
       </div>
     </header>
     <div class="ai-consent"><a-checkbox v-model="includeAi" :disabled="loading">{{ $t('strategyReviewV2.ai') }}</a-checkbox><span class="muted">{{ $t('strategyReviewV2.aiDisclosure') }}</span></div>
+    <AiModelSelect v-if="includeAi" v-model="aiSelectedModel" :disabled="loading" />
+    <AiUsageReceipt :usage="failedAiUsage" />
     <a-spin :spinning="loading">
       <a-empty v-if="!report" class="review-empty" :description="$t('strategyReviewV2.empty')" />
       <template v-else>
+        <AiUsageReceipt :usage="report.ai_usage" />
         <section class="review-verdict" :class="verdictTone" aria-live="polite">
           <div class="verdict-label">{{ $t('strategyReviewV2.reportConclusion') }}</div>
           <div class="verdict-content">
@@ -142,8 +145,9 @@ import { getStrategyReviewReport, getStrategyReviewReportHistory } from '@/api/s
 
 export default {
   name: 'StrategyReviewReport',
+  components: { AiModelSelect: () => import('@/components/AiModelSelect.vue'), AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
   props: { strategyId: { type: [Number, String], default: null }, isDark: { type: Boolean, default: false }, botType: { type: String, default: '' } },
-  data () { return { loading: false, historyLoading: false, report: null, history: [], selectedHistoryId: undefined, lookbackDays: 30, includeAi: true, showTrades: false, requestSequence: 0, historySequence: 0 } },
+  data () { return { aiSelectedModel: '', failedAiUsage: null, loading: false, historyLoading: false, report: null, history: [], selectedHistoryId: undefined, lookbackDays: 30, includeAi: true, showTrades: false, requestSequence: 0, historySequence: 0 } },
   computed: {
     isV2 () { return this.report && this.report.schema_version === 2 && !!this.report.evidence },
     evidence () { return (this.report && this.report.evidence) || {} },
@@ -295,7 +299,7 @@ export default {
     }
   },
   watch: {
-    strategyId () { this.requestSequence++; this.historySequence++; this.loading = false; this.report = null; this.history = []; this.showTrades = false; this.selectedHistoryId = undefined; this.loadHistory() }
+    strategyId () { this.requestSequence++; this.historySequence++; this.loading = false; this.report = null; this.failedAiUsage = null; this.history = []; this.showTrades = false; this.selectedHistoryId = undefined; this.loadHistory() }
   },
   mounted () { this.loadHistory() },
   beforeDestroy () { this.requestSequence++; this.historySequence++ },
@@ -304,17 +308,24 @@ export default {
       if (!this.strategyId || this.loading) return
       const seq = ++this.requestSequence
       this.loading = true
+      this.failedAiUsage = null
       try {
-        const res = await getStrategyReviewReport(this.strategyId, { lookback_days: this.lookbackDays, include_ai: this.includeAi, language: this.$i18n.locale })
+        const res = await getStrategyReviewReport(this.strategyId, { lookback_days: this.lookbackDays, include_ai: this.includeAi, language: this.$i18n.locale, ...(this.includeAi ? { model: this.aiSelectedModel } : {}) })
         if (res && res.data && res.data.billing && res.data.billing.remaining != null) this.$root.$emit('credits-updated', res.data.billing.remaining)
         if (seq !== this.requestSequence) return
-        if (!res || res.code !== 1 || !res.data) throw new Error('review_unavailable')
+        if (!res || res.code !== 1 || !res.data) {
+          this.failedAiUsage = res && (res.ai_usage || (res.data && res.data.ai_usage))
+          throw new Error('review_unavailable')
+        }
         this.report = res.data
         this.showTrades = false
         this.selectedHistoryId = res.data.history_id || undefined
         this.loadHistory()
       } catch (err) {
-        if (seq === this.requestSequence) this.$message.error(this.$t('strategyReview.loadFailed'))
+        if (seq === this.requestSequence) {
+          this.failedAiUsage = (err.response && err.response.data && err.response.data.ai_usage) || this.failedAiUsage
+          this.$message.error(this.$t('strategyReview.loadFailed'))
+        }
       } finally { if (seq === this.requestSequence) this.loading = false }
     },
     async loadHistory () {
@@ -331,6 +342,7 @@ export default {
     async selectHistory (id) {
       this.selectedHistoryId = id
       if (!id || this.loading) return
+      this.failedAiUsage = null
       const seq = ++this.requestSequence
       this.loading = true
       try {

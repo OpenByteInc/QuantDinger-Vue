@@ -29,6 +29,7 @@
             </div>
           </template>
           <div class="ai-decision-record">
+            <AiUsageReceipt :usage="row.billing_json && row.billing_json.ai_usage" />
             <div class="ai-decision-record__meta">
               <span>{{ $t('aiDecisionFilter.provider') }}: {{ row.provider || '-' }}</span>
               <span v-if="row.model">{{ $t('aiDecisionFilter.model') }}: {{ row.model }}</span>
@@ -78,6 +79,7 @@ import { getStrategyAiDecisions } from '@/api/strategy'
 
 export default {
   name: 'AiDecisionRecords',
+  components: { AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
   props: {
     strategyId: { type: [Number, String], default: 0 },
     sourceType: { type: String, default: 'strategy' },

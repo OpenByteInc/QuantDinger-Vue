@@ -4,6 +4,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import factorLibraryMessages from '../../src/locales/lang/factor-library-enhancements.js'
+import expansionMessages from '../../src/locales/lang/fundamental-expansion.js'
 import talibMessages from '../../src/locales/lang/talib-factors.js'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -29,11 +30,13 @@ test('every native factor has an English and Simplified Chinese name and descrip
     .map(match => match[1])
   const english = new Map([
     ...localeValues(englishSource),
-    ...localeValues(factorResearchSource, 'en-US')
+    ...localeValues(factorResearchSource, 'en-US'),
+    ...Object.entries(expansionMessages['en-US'])
   ])
   const chinese = new Map([
     ...localeValues(chineseSource),
-    ...localeValues(factorResearchSource, 'zh-CN')
+    ...localeValues(factorResearchSource, 'zh-CN'),
+    ...Object.entries(expansionMessages['zh-CN'])
   ])
 
   assert.equal(new Set(factorIds).size, factorIds.length)

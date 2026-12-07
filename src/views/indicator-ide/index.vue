@@ -269,6 +269,7 @@
                         show-search
                         :loading="loadingWatchlist"
                         :filter-option="filterWatchlistOption"
+                        option-filter-prop="children"
                         :dropdown-class-name="isDarkTheme ? 'ide-watchlist-dropdown ide-watchlist-dropdown--dark' : 'ide-watchlist-dropdown'"
                         :get-popup-container="chartToolbarGetPopupContainer"
                         @change="handleWatchlistChange"
@@ -437,15 +438,31 @@
                         </a-button>
                         <div slot="overlay" class="ide-indicator-overlay" @mousedown.stop @click.stop>
                           <div class="ide-indicator-overlay-hint">{{ $t('indicatorIde.chartPickHint') }}</div>
+                          <div class="ide-indicator-search-wrap">
+                            <a-input
+                              ref="indicatorSearchInput"
+                              v-model="indicatorSearchQuery"
+                              size="small"
+                              allow-clear
+                              :placeholder="$t('community.searchPlaceholder')"
+                              :aria-label="$t('community.searchPlaceholder')"
+                              @mousedown.stop
+                              @click.stop
+                              @keydown.stop
+                            >
+                              <a-icon slot="prefix" type="search" />
+                            </a-input>
+                          </div>
                           <button v-if="marketplaceEnabled" type="button" class="ide-indicator-market-entry" @click="openIndicatorMarketPicker">
                             <span><a-icon type="shop" /> {{ $t('indicatorIde.marketPicker.open') }}</span>
                             <a-icon type="right" />
                           </button>
                           <a-spin v-if="loadingIndicators" size="small" style="padding: 12px;" />
                           <div v-else-if="!indicators.length" class="ide-indicator-overlay-empty">{{ $t('indicatorIde.noIndicatorsYet') }}</div>
+                          <div v-else-if="!filteredIndicators.length" class="ide-indicator-overlay-empty">{{ $t('aiAssetAnalysis.search.noResults') }}</div>
                           <div v-else class="ide-indicator-overlay-list">
                             <div
-                              v-for="ind in indicators"
+                              v-for="ind in filteredIndicators"
                               :key="'ind-row-' + ind.id"
                               class="ide-indicator-row"
                             >
@@ -756,6 +773,7 @@
                       <span v-else-if="messageItem.role !== 'user' && messageItem.message_type === 'candidate'" class="ai-message__badge ai-message__badge--candidate">{{ $t('indicatorIde.aiCandidateBadge') }}</span>
                     </div>
                     <div class="ai-message__content" v-html="renderAiMessage(messageItem)" />
+                    <AiUsageReceipt :usage="messageItem.ai_usage" />
                     <div
                       v-if="isActiveAiCandidateMessage(messageItem)"
                       class="ai-message-candidate"
@@ -778,31 +796,16 @@
                   </div>
                 </div>
 
-                <div class="ai-composer">
-                  <a-textarea
-                    ref="indicatorAiPrompt"
-                    v-model="aiPrompt"
-                    class="ai-prompt-input"
-                    :placeholder="$t('indicatorIde.aiPromptPlaceholder')"
-                    :rows="3"
-                    :disabled="aiGenerating"
-                    @input="aiInteractionMode = 'auto'"
-                    @pressEnter="handleAIGenerateEnterKey"
-                  />
-                  <div class="ai-composer-toolbar">
-                    <span class="ai-composer-shortcut">{{ $t('indicatorIde.aiSendShortcut') }}</span>
-                    <a-button
-                      type="primary"
-                      class="ai-composer-send"
-                      :title="$t('indicatorIde.aiSend')"
-                      :loading="aiGenerating"
-                      :disabled="!aiPrompt.trim()"
-                      @click="handleAIGenerate"
-                    >
-                      <span v-if="!aiGenerating">{{ $t('indicatorIde.aiSend') }}</span>
-                    </a-button>
-                  </div>
-                </div>
+                <AiComposer
+                  ref="indicatorAiPrompt"
+                  v-model="aiPrompt"
+                  class="indicator-ai-composer"
+                  :placeholder="$t('indicatorIde.aiPromptPlaceholder')"
+                  :loading="aiGenerating"
+                  @input="aiInteractionMode = 'auto'"
+                  @submit="handleAIGenerate">
+                  <AiModelSelect slot="model" v-model="aiSelectedModel" :reasoning.sync="aiReasoning" allow-reasoning :disabled="aiGenerating" />
+                </AiComposer>
               </template>
             </div>
           </div>
@@ -982,6 +985,7 @@
                   size="small"
                   show-search
                   :filter-option="filterWatchlistOption"
+                  option-filter-prop="children"
                   :get-popup-container="ideModalGetContainer"
                   @change="onSignalAlertWatchlistChange"
                 >
@@ -1023,12 +1027,15 @@
                 <strong>{{ $t('indicatorIde.signalAlert.channels') }}</strong>
                 <span>{{ $t('indicatorIde.signalAlert.channelsHint') }}</span>
               </div>
-              <a-checkbox-group v-model="signalAlertForm.channels" class="signal-alert-channel-row">
-                <a-checkbox value="browser">{{ $t('indicatorIde.signalAlert.browser') }}</a-checkbox>
-                <a-checkbox value="email">{{ $t('indicatorIde.signalAlert.email') }}</a-checkbox>
-                <a-checkbox value="telegram">{{ $t('indicatorIde.signalAlert.telegram') }}</a-checkbox>
-                <a-checkbox value="webhook">{{ $t('indicatorIde.signalAlert.webhook') }}</a-checkbox>
-              </a-checkbox-group>
+              <div class="signal-alert-delivery-row">
+                <a-checkbox-group v-model="signalAlertForm.channels" class="signal-alert-channel-row">
+                  <a-checkbox value="browser">{{ $t('indicatorIde.signalAlert.browser') }}</a-checkbox>
+                  <a-checkbox value="email">{{ $t('indicatorIde.signalAlert.email') }}</a-checkbox>
+                  <a-checkbox value="telegram">{{ $t('indicatorIde.signalAlert.telegram') }}</a-checkbox>
+                  <a-checkbox value="webhook">{{ $t('indicatorIde.signalAlert.webhook') }}</a-checkbox>
+                </a-checkbox-group>
+                <IndicatorSignalSound v-if="signalAlertForm.channels.includes('browser')" compact />
+              </div>
               <div v-if="signalAlertForm.channels.includes('email')" class="signal-alert-target-row">
                 <a-input v-model="signalAlertForm.email" :placeholder="$t('indicatorIde.signalAlert.emailPlaceholder')" />
               </div>
@@ -1042,10 +1049,13 @@
             </div>
 
             <div class="signal-alert-actions">
-              <a-button size="small" @click="resetSignalAlertForm">{{ $t('indicatorIde.signalAlert.reset') }}</a-button>
-              <a-button size="small" type="primary" :loading="signalAlertSaving" @click="submitSignalAlertTask">
-                <a-icon type="check" />
-                {{ signalAlertEditingId ? $t('indicatorIde.signalAlert.saveChanges') : $t('indicatorIde.signalAlert.createTask') }}
+              <a-button :disabled="signalAlertSaving" @click="resetSignalAlertForm">
+                <a-icon type="reload" />
+                <span>{{ $t('indicatorIde.signalAlert.reset') }}</span>
+              </a-button>
+              <a-button type="primary" :loading="signalAlertSaving" @click="submitSignalAlertTask">
+                <a-icon v-if="!signalAlertSaving" :type="signalAlertEditingId ? 'save' : 'plus'" />
+                <span>{{ signalAlertEditingId ? $t('indicatorIde.signalAlert.saveChanges') : $t('indicatorIde.signalAlert.createTask') }}</span>
               </a-button>
             </div>
           </a-tab-pane>
@@ -1374,7 +1384,7 @@ const supportedChartTypes = new Set([
 export default {
   name: 'IndicatorIDE',
   mixins: [baseMixin],
-  components: { QuantCatIcon, KlineChart, QuickTradePanel, IndicatorMarketPicker, AddWatchlistModal },
+  components: { AiComposer: () => import('@/components/AiComposer.vue'), IndicatorSignalSound: () => import('@/components/IndicatorSignalSound.vue'), AiModelSelect: () => import('@/components/AiModelSelect.vue'), AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue'), QuantCatIcon, KlineChart, QuickTradePanel, IndicatorMarketPicker, AddWatchlistModal },
   data () {
     return {
       userId: null,
@@ -1383,6 +1393,7 @@ export default {
       selectedIndicatorId: undefined,
       chartVisibleIndicatorIds: [],
       indicatorDropdownVisible: false,
+      indicatorSearchQuery: '',
       indicatorMarketVisible: false,
       indicatorsLoadedAt: 0,
       editorFullscreen: false,
@@ -1474,6 +1485,8 @@ export default {
       aiPrompt: '',
       aiInteractionMode: 'auto',
       aiGenerating: false,
+      aiSelectedModel: '',
+      aiReasoning: '',
       aiWorkspaceLoading: false,
       aiMessages: [],
       aiThread: null,
@@ -1656,6 +1669,22 @@ export default {
       return this.selectedIndicatorId
         ? this.indicators.find(i => Number(i.id) === Number(this.selectedIndicatorId))
         : null
+    },
+    filteredIndicators () {
+      const query = String(this.indicatorSearchQuery || '').trim().toLowerCase()
+      if (!query) return this.indicators
+      return this.indicators.filter(indicator => {
+        const values = [
+          indicator && indicator.id,
+          indicator && indicator.name,
+          indicator && indicator.short_name,
+          indicator && indicator.shortName,
+          indicator && indicator.display_name,
+          indicator && indicator.description,
+          this.indicatorDisplayName(indicator)
+        ]
+        return values.some(value => String(value || '').toLowerCase().includes(query))
+      })
     },
     selectedIndicatorIsPurchased () {
       const o = this.selectedIndicatorObj
@@ -3164,7 +3193,15 @@ export default {
     },
     onIndicatorDropdownVisibleChange (visible) {
       this.indicatorDropdownVisible = visible
-      if (!visible || this.loadingIndicators) return
+      if (!visible) {
+        this.indicatorSearchQuery = ''
+        return
+      }
+      this.$nextTick(() => {
+        const input = this.$refs.indicatorSearchInput
+        if (input && typeof input.focus === 'function') input.focus()
+      })
+      if (this.loadingIndicators) return
       if (!this.indicators.length) {
         this.loadIndicators()
         return
@@ -3863,12 +3900,15 @@ export default {
       this.$nextTick(this.scrollAiConversationToBottom)
       let generatedCode = ''
       let workspaceMeta = null
+      let aiUsage = null
       try {
         const url = '/api/indicator/aiGenerate'
         const token = storage.get(ACCESS_TOKEN)
         const lang = (this.$i18n && this.$i18n.locale) || 'en-US'
         const paramDefaults = this.parseIndicatorParamRaw(existingCode || this.currentCode || '')
         const requestBody = {
+          model: this.aiSelectedModel,
+          reasoning_choice: this.aiReasoning || undefined,
           prompt: userPrompt,
           source: 'indicator_ide',
           interactionMode: requestMode,
@@ -3920,6 +3960,7 @@ export default {
             if (data === '[DONE]') break
             try {
               const json = JSON.parse(data)
+              if (json.ai_usage) aiUsage = json.ai_usage
               if (json.error) {
                 throw new Error(json.error)
               }
@@ -3986,6 +4027,8 @@ export default {
         this.$nextTick(this.scrollAiConversationToBottom)
       } finally {
         this.aiGenerating = false
+        const lastMessage = this.aiMessages[this.aiMessages.length - 1]
+        if (aiUsage && lastMessage && lastMessage.role === 'assistant') this.$set(lastMessage, 'ai_usage', aiUsage)
       }
     },
     renderAiMessage (messageItem) {
@@ -4668,9 +4711,32 @@ export default {
       return watchlistAssetKey(item)
     },
     filterWatchlistOption (input, option) {
-      const val = (option.componentOptions.propsData.value || '').toLowerCase()
-      if (val === '__add__') return true
-      return val.includes(input.toLowerCase())
+      const query = String(input || '').trim().toLowerCase()
+      if (!query) return true
+      const props = option && option.componentOptions && option.componentOptions.propsData
+        ? option.componentOptions.propsData
+        : {}
+      const attrs = option && option.data && option.data.attrs ? option.data.attrs : {}
+      const childText = []
+      const visit = node => {
+        if (!node) return
+        if (typeof node === 'string') {
+          childText.push(node)
+          return
+        }
+        if (node.text) childText.push(node.text)
+        if (node.componentOptions && node.componentOptions.children) node.componentOptions.children.forEach(visit)
+        if (node.children) node.children.forEach(visit)
+      }
+      if (option && option.componentOptions && option.componentOptions.children) {
+        option.componentOptions.children.forEach(visit)
+      }
+      const text = [props.value, props.label, props.title, attrs.title, ...childText]
+        .filter(value => value != null)
+        .join(' ')
+        .toLowerCase()
+      if (String(props.value || '').toLowerCase() === '__add__') return true
+      return text.includes(query)
     },
     watchlistContextLabel (item) {
       return watchlistContextLabel(item, key => this.$t(key))
@@ -5488,10 +5554,17 @@ export default {
     white-space: nowrap;
   }
 }
+.signal-alert-delivery-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
 .signal-alert-channel-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 18px;
+  gap: 12px 20px;
   .ant-checkbox-wrapper {
     margin: 0;
     color: #334155;
@@ -5513,9 +5586,24 @@ export default {
 }
 .signal-alert-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
-  padding-top: 2px;
+  gap: 12px;
+  padding-top: 8px;
+  .ant-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 96px;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: none;
+  }
+  .ant-btn-primary { min-width: 132px; }
+  .anticon { font-size: 16px; }
 }
 .signal-alert-task-list {
   display: flex;
@@ -6763,54 +6851,6 @@ body.dark .ide-signal-alert-modal-wrap {
 .ai-message-candidate--warning .ai-message-candidate__status { color: #d46b08; }
 .ai-candidate-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .ai-candidate-actions .ant-btn { font-size: 10px; padding: 0 7px; }
-.ai-composer {
-  flex: 0 0 auto;
-  margin: 0 10px 10px;
-  padding: 6px 7px 7px;
-  border: 1px solid #e0e5ec;
-  border-radius: 9px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-  transition: border-color 0.15s, box-shadow 0.15s;
-  &:focus-within {
-    border-color: color-mix(in srgb, var(--primary-color, #ff5b22) 48%, #dbe3ed);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color, #ff5b22) 8%, transparent);
-  }
-}
-.ai-composer ::v-deep .ai-prompt-input textarea {
-  min-height: 80px;
-  max-height: 168px;
-  padding: 8px 7px;
-  resize: vertical;
-  line-height: 1.45;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-}
-.ai-composer-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 1px;
-  padding: 0;
-}
-.ai-composer-shortcut {
-  min-width: 0;
-  color: #9aa4b3;
-  font-size: 9px;
-  line-height: 1.4;
-}
-.ai-composer-send {
-  width: auto;
-  min-width: 72px;
-  height: 28px;
-  padding: 0 13px;
-  border-radius: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  box-shadow: none;
-}
 .ai-preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; color: #718096; font-size: 12px; }
 .ai-candidate-code-preview {
   max-height: 62vh;
@@ -8312,8 +8352,6 @@ body.dark .ide-signal-alert-modal-wrap {
   .ai-message--user .ai-message__content { color: #b7eb8f; background: rgba(82,196,26,0.11); border-color: rgba(82,196,26,0.28); }
   .ai-message-candidate { background: rgba(82,196,26,0.09); border-color: rgba(82,196,26,0.34); }
   .ai-message-candidate--warning { background: rgba(250,140,22,0.09); border-color: rgba(250,140,22,0.34); }
-  .ai-composer { background: #1d1d1d; border-color: #363636; box-shadow: none; }
-  .ai-composer ::v-deep textarea { color: rgba(255,255,255,0.82); background: transparent; border-color: transparent; }
   .ide-chart-fs-root {
     background: #141414;
     border-bottom-color: #303030;
@@ -8802,7 +8840,6 @@ body.dark .ide-signal-alert-modal-wrap {
 
   .ide-toolbar-label,
   .ide-guide-bar,
-  .ai-composer-shortcut,
   .ai-helper-tip,
   .ide-quick-panel-head-meta {
     color: var(--ide-text-muted);
@@ -8817,7 +8854,6 @@ body.dark .ide-signal-alert-modal-wrap {
   .panel-title-actions ::v-deep .ide-save-button,
   .code-quality-top-button,
   .ide-guide-link,
-  .ai-composer-send,
   .ai-quick-prompts button {
     font-size: var(--ide-type-body) !important;
     font-weight: var(--ide-weight-semibold);
@@ -8843,8 +8879,7 @@ body.dark .ide-signal-alert-modal-wrap {
 
   .ai-conversation-empty,
   .ai-workspace-blocked,
-  .ai-message__content,
-  .ai-composer ::v-deep textarea {
+  .ai-message__content {
     font-size: var(--ide-type-body);
     font-weight: var(--ide-weight-regular);
     line-height: 1.55;
@@ -8938,7 +8973,6 @@ body.dark .ide-signal-alert-modal-wrap {
 
   .ide-toolbar-label,
   .ide-guide-bar,
-  .ai-composer-shortcut,
   .ai-helper-tip,
   .ide-quick-panel-head-meta {
     color: var(--ide-text-muted);
@@ -8979,21 +9013,14 @@ body.dark .ide-signal-alert-modal-wrap {
   border: 1px solid rgba(127, 127, 127, 0.28);
   &:hover { transform: none; border-color: rgba(127, 127, 127, 0.55); }
 }
-.indicator-ide .ai-composer {
-  border-radius: 6px;
-  box-shadow: none;
-  &:focus-within { box-shadow: none; }
-  ::v-deep textarea.ant-input { border: 0 !important; box-shadow: none !important; background: transparent !important; }
-}
-.indicator-ide .ai-gen-panel .ai-composer-send { font-weight: 500; border-radius: 6px; }
 
 .indicator-ide .indicator-ai-floating {
   position: absolute;
   left: 24px;
   bottom: 24px;
   z-index: 100;
-  width: min(460px, calc(100% - 48px));
-  height: min(680px, calc(100% - 48px));
+  width: ~"min(460px, calc(100% - 48px))";
+  height: ~"min(680px, calc(100% - 48px))";
   min-height: 0;
   border: 1px solid #e3e7ec;
   border-radius: 10px;
@@ -9010,42 +9037,13 @@ body.dark .ide-signal-alert-modal-wrap {
   .ai-quick-prompts button { min-height: 52px; padding: 12px; font-size: 13px !important; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; }
 }
 .indicator-ide.theme-dark .indicator-ai-floating { border-color: #2a2a2a; }
+@import "../../components/ai-assistant.less";
 .indicator-ide .indicator-ai-launcher {
+  .ai-assistant-launcher();
   position: absolute;
   left: 24px;
   bottom: 24px;
   z-index: 100;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 8px 14px;
-  border: 1px solid var(--primary-color, #3154e8);
-  border-radius: 21px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.05)), var(--primary-color, #3154e8);
-  color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.14),
-    0 3px 0 color-mix(in srgb, var(--primary-color, #3154e8) 75%, #000),
-    0 8px 18px rgba(0, 0, 0, 0.2);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  font: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 600;
-  > .anticon { font-size: 18px; }
-  cursor: pointer;
-  &:hover { transform: translateY(-1px); }
-  &:active {
-    transform: translateY(2px);
-    box-shadow:
-      inset 0 1px 3px rgba(0, 0, 0, 0.16),
-      0 1px 0 color-mix(in srgb, var(--primary-color, #3154e8) 75%, #000),
-      0 3px 8px rgba(0, 0, 0, 0.16);
-  }
-  @media (prefers-reduced-motion: reduce) { transition: none; }
-  &:focus-visible { outline: 2px solid var(--primary-color, #3154e8); outline-offset: 3px; }
 }
 
 @media (max-width: 480px) {
@@ -9847,6 +9845,15 @@ body.dark .ide-param-modal-wrap {
   color: #8c8c8c;
   line-height: 1.4;
 }
+.indicator-ai-composer { margin: 0 12px 12px; }
+.ide-indicator-search-wrap {
+  padding: 0 8px 8px;
+
+  ::v-deep .ant-input {
+    height: 30px;
+    border-radius: 6px;
+  }
+}
 .ide-indicator-market-entry {
   display: flex;
   width: calc(100% - 16px);
@@ -9926,6 +9933,15 @@ body.dark .ide-param-modal-wrap {
   .ide-indicator-overlay-hint,
   .ide-indicator-overlay-empty {
     color: rgba(255, 255, 255, 0.45);
+  }
+  .ide-indicator-search-wrap ::v-deep .ant-input {
+    color: rgba(255, 255, 255, 0.85);
+    background: #17191c;
+    border-color: #3a3f46;
+
+    &::placeholder {
+      color: rgba(255, 255, 255, 0.38);
+    }
   }
   .ide-indicator-market-entry {
     border-color: color-mix(in srgb, var(--primary-color, #1890ff) 34%, transparent);

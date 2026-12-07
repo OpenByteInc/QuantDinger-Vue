@@ -138,7 +138,8 @@
   .bubble { min-width: 0; overflow-wrap: anywhere; }
   .message-content { font-size: 14px; line-height: 1.75; }
   .message-content ::v-deep pre { max-width: 100%; overflow-x: auto; }
-  .message-content ::v-deep table { display: block; max-width: 100%; overflow-x: auto; }
+  .message-content ::v-deep table:not(.qd-md-table) { display: block; max-width: 100%; overflow-x: auto; }
+  .message-content ::v-deep .qd-md-table { display: table; }
   .message-content ::v-deep img { max-width: 100%; }
   .message-content ::v-deep h2,
   .message-content ::v-deep h3 { font-size: 16px; font-weight: 600; }
@@ -381,7 +382,7 @@
   .copilot-workbench.research-layout {
     grid-template-columns: minmax(0, 1fr) !important;
 
-    grid-template-rows: 208px minmax(0, 1fr);
+    grid-template-rows: 320px minmax(0, 1fr);
     > .research-tools-rail { min-height: 0; }
     .research-tools-panel { padding: 8px 12px; }
     .research-tools-tabs ::v-deep .ant-tabs-bar { margin-bottom: 6px; }

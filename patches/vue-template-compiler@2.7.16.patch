@@ -1,0 +1,62 @@
+diff --git a/browser.js b/browser.js
+index 503d8c76a01c8d33dacc56543bb4065a6272e380..4fb7585c7d7c70161c39eb9deeeff390310ecf84 100644
+--- a/browser.js
++++ b/browser.js
+@@ -466,7 +466,7 @@
+ 	            var endTagLength_1 = 0;
+ 	            var stackedTag_1 = lastTag.toLowerCase();
+ 	            var reStackedTag = reCache[stackedTag_1] ||
+-	                (reCache[stackedTag_1] = new RegExp('([\\s\\S]*?)(</' + stackedTag_1 + '[^>]*>)', 'i'));
++	                (reCache[stackedTag_1] = new RegExp('^([\\s\\S]*?)(</' + stackedTag_1 + '[^>]*>)', 'i'));
+ 	            var rest = html.replace(reStackedTag, function (all, text, endTag) {
+ 	                endTagLength_1 = endTag.length;
+ 	                if (!isPlainTextElement(stackedTag_1) && stackedTag_1 !== 'noscript') {
+@@ -3980,7 +3980,7 @@
+ 	}
+ 	function genData$2(el) {
+ 	    var data = '';
+-	    if (el.staticClass) {
++	    if (Object.prototype.hasOwnProperty.call(el, 'staticClass') && el.staticClass) {
+ 	        data += "staticClass:".concat(el.staticClass, ",");
+ 	    }
+ 	    if (el.classBinding) {
+@@ -4030,7 +4030,7 @@
+ 	}
+ 	function genData$1(el) {
+ 	    var data = '';
+-	    if (el.staticStyle) {
++	    if (Object.prototype.hasOwnProperty.call(el, 'staticStyle') && el.staticStyle) {
+ 	        data += "staticStyle:".concat(el.staticStyle, ",");
+ 	    }
+ 	    if (el.styleBinding) {
+diff --git a/build.js b/build.js
+index eaabc56a0a31f434a4c9ac3374a2f3a208d822e2..945ccad3392b83b076ab1d9e42443ea4ac8a45dc 100644
+--- a/build.js
++++ b/build.js
+@@ -422,7 +422,7 @@ function parseHTML(html, options) {
+             let endTagLength = 0;
+             const stackedTag = lastTag.toLowerCase();
+             const reStackedTag = reCache[stackedTag] ||
+-                (reCache[stackedTag] = new RegExp('([\\s\\S]*?)(</' + stackedTag + '[^>]*>)', 'i'));
++                (reCache[stackedTag] = new RegExp('^([\\s\\S]*?)(</' + stackedTag + '[^>]*>)', 'i'));
+             const rest = html.replace(reStackedTag, function (all, text, endTag) {
+                 endTagLength = endTag.length;
+                 if (!isPlainTextElement(stackedTag) && stackedTag !== 'noscript') {
+@@ -3875,7 +3875,7 @@ function transformNode$1(el, options) {
+ }
+ function genData$2(el) {
+     let data = '';
+-    if (el.staticClass) {
++    if (Object.prototype.hasOwnProperty.call(el, 'staticClass') && el.staticClass) {
+         data += `staticClass:${el.staticClass},`;
+     }
+     if (el.classBinding) {
+@@ -3925,7 +3925,7 @@ function transformNode(el, options) {
+ }
+ function genData$1(el) {
+     let data = '';
+-    if (el.staticStyle) {
++    if (Object.prototype.hasOwnProperty.call(el, 'staticStyle') && el.staticStyle) {
+         data += `staticStyle:${el.staticStyle},`;
+     }
+     if (el.styleBinding) {

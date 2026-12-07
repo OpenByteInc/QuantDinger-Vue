@@ -74,6 +74,21 @@
                   </a-button>
                   <div slot="overlay" class="strategy-source-overlay" @mousedown.stop @click.stop>
                     <div class="strategy-source-overlay-hint">{{ $t('strategyIde.marketPicker.selectorHint') }}</div>
+                    <div class="strategy-source-search-wrap">
+                      <a-input
+                        ref="strategySearchInput"
+                        v-model="strategySearchQuery"
+                        size="small"
+                        allow-clear
+                        :placeholder="$t('strategyCenter.console.searchPlaceholder')"
+                        :aria-label="$t('strategyCenter.console.searchPlaceholder')"
+                        @mousedown.stop
+                        @click.stop
+                        @keydown.stop
+                      >
+                        <a-icon slot="prefix" type="search" />
+                      </a-input>
+                    </div>
                     <button v-if="marketplaceEnabled" type="button" class="strategy-source-market-entry" @click="openStrategyMarketPicker">
                       <span><a-icon type="shop" /> {{ text.marketPickerOpen }}</span>
                       <a-icon type="right" />
@@ -82,9 +97,12 @@
                     <div v-else-if="!scriptOptions.length" class="strategy-source-overlay-empty">
                       {{ $t('strategyIde.marketPicker.noLocalStrategies') }}
                     </div>
+                    <div v-else-if="!filteredScriptOptions.length" class="strategy-source-overlay-empty">
+                      {{ $t('strategyIde.marketPicker.empty') }}
+                    </div>
                     <div v-else class="strategy-source-overlay-list">
                       <button
-                        v-for="item in scriptOptions"
+                        v-for="item in filteredScriptOptions"
                         :key="item.id"
                         type="button"
                         class="strategy-source-row"
@@ -193,6 +211,9 @@
                 <a-button class="script-backtest-button" @click="openBacktestCenter">
                   <a-icon type="bar-chart" />
                   {{ text.backtestTitle }}
+                </a-button>
+                <a-button class="script-backtest-button" :disabled="savingScript || deletingScript || scriptCodeHidden" @click="openBacktestCenter('evolution')">
+                  <a-icon type="experiment" />{{ $t('strategyEvolution.tab') }}
                 </a-button>
                 <a-button
                   class="script-live-button"
@@ -313,6 +334,7 @@
                 </span>
               </div>
               <div class="strategy-ai-message__content" v-html="renderStrategyAiMessage(messageItem)" />
+              <AiUsageReceipt :usage="messageItem.ai_usage" />
               <div
                 v-if="isActiveStrategyCandidateMessage(messageItem)"
                 class="strategy-ai-candidate"
@@ -336,27 +358,16 @@
             </div>
           </div>
 
-          <div class="strategy-ai-composer">
-            <a-textarea
-              ref="strategyAiPrompt"
-              v-model="aiStrategyPrompt"
-              :rows="2"
-              :placeholder="aiWorkspaceText.placeholder"
-              :disabled="aiStrategyGenerating || scriptCodeHidden"
-              @input="aiInteractionMode = 'auto'"
-              @pressEnter="handleStrategyAiEnter"
-            />
-            <div class="strategy-ai-composer__footer">
-              <span>{{ aiWorkspaceText.shortcut }}</span>
-              <a-button
-                type="primary"
-                class="strategy-ai-send"
-                :loading="aiStrategyGenerating"
-                :disabled="!String(aiStrategyPrompt || '').trim() || scriptCodeHidden"
-                @click="sendStrategyAiTurn"
-              >{{ aiWorkspaceText.send }}</a-button>
-            </div>
-          </div>
+          <AiComposer
+            ref="strategyAiPrompt"
+            v-model="aiStrategyPrompt"
+            :placeholder="aiWorkspaceText.placeholder"
+            :loading="aiStrategyGenerating"
+            :disabled="scriptCodeHidden"
+            @input="aiInteractionMode = 'auto'"
+            @submit="sendStrategyAiTurn">
+            <AiModelSelect slot="model" v-model="aiSelectedModel" :reasoning.sync="aiReasoning" allow-reasoning :disabled="aiStrategyGenerating || scriptCodeHidden" />
+          </AiComposer>
         </template>
       </div>
     </div>
@@ -550,6 +561,8 @@
         </div>
 
         <label class="field-label field-label--spaced">{{ text.indicatorConvertInstruction }}</label>
+        <AiModelSelect v-model="aiSelectedModel" :reasoning.sync="aiReasoning" allow-reasoning :disabled="indicatorConvertLoading" />
+        <AiUsageReceipt :usage="indicatorConvertUsage" />
         <a-textarea
           v-model="indicatorConvertInstruction"
           :auto-size="{ minRows: 3, maxRows: 5 }"
@@ -759,6 +772,9 @@ const createDefaultRunConfig = () => ({
 export default {
   name: 'StrategyIde',
   components: {
+    AiModelSelect: () => import('@/components/AiModelSelect.vue'),
+    AiComposer: () => import('@/components/AiComposer.vue'),
+    AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue'),
     StrategyEditor,
     QuantCatIcon,
     FactorLibraryModal,
@@ -773,6 +789,7 @@ export default {
       loadingScripts: false,
       selectedScriptId: undefined,
       strategySourceDropdownVisible: false,
+      strategySearchQuery: '',
       currentSourceId: null,
       currentSource: null,
       currentAssetType: 'script',
@@ -818,6 +835,8 @@ export default {
       aiPreviewVisible: false,
       aiStrategyPrompt: '',
       aiStrategyGenerating: false,
+      aiSelectedModel: '',
+      aiReasoning: '',
       aiInteractionMode: 'auto',
       aiRequestBaseCode: '',
       strategyValidation: null,
@@ -829,6 +848,7 @@ export default {
       indicatorConvertContext: null,
       indicatorConvertInstruction: '',
       indicatorConvertError: '',
+      indicatorConvertUsage: null,
       runConfig: createDefaultRunConfig(),
       strategySymbolOptions: [],
       strategyWatchlistOptions: [],
@@ -915,6 +935,22 @@ export default {
     },
     scriptOptions () {
       return this.allScriptOptions.filter(item => item.asset_type === this.currentAssetType)
+    },
+    filteredScriptOptions () {
+      const query = String(this.strategySearchQuery || '').trim().toLowerCase()
+      if (!query) return this.scriptOptions
+      return this.scriptOptions.filter(item => {
+        const values = [
+          item && item.id,
+          item && item.name,
+          item && item.strategy_name,
+          item && item.optionLabel,
+          item && item.description,
+          item && item.short_name,
+          item && item.symbol
+        ]
+        return values.some(value => String(value || '').toLowerCase().includes(query))
+      })
     },
     showStrategyOnboarding () {
       return !this.loadingScripts &&
@@ -1596,6 +1632,8 @@ export default {
       this.$nextTick(this.scrollStrategyAiConversation)
       try {
         const res = await runStrategyAiTurn({
+          model: this.aiSelectedModel,
+          reasoning_choice: this.aiReasoning || undefined,
           sourceId: Number(this.currentSourceId || 0),
           assetType: this.currentAssetType,
           prompt,
@@ -1613,6 +1651,7 @@ export default {
           content: data.reply_type === 'candidate' ? this.aiWorkspaceText.candidateReady : '',
           localId: `strategy-assistant-${Date.now()}`
         }, {
+          ai_usage: data.ai_usage || res.ai_usage,
           // Older or source-less backend responses may omit message_type even
           // though reply_type and code clearly identify a generated candidate.
           message_type: data.reply_type === 'candidate'
@@ -1636,7 +1675,7 @@ export default {
         this.$nextTick(this.scrollStrategyAiConversation)
       } catch (e) {
         const message = this.localizeStrategyAiError(e)
-        this.aiMessages.push({ role: 'assistant', content: message, message_type: 'error', localId: `strategy-error-${Date.now()}` })
+        this.aiMessages.push({ role: 'assistant', content: message, ai_usage: e.response && e.response.data && e.response.data.ai_usage, message_type: 'error', localId: `strategy-error-${Date.now()}` })
         this.$message.error(message)
         this.$nextTick(this.scrollStrategyAiConversation)
       } finally {
@@ -1811,6 +1850,14 @@ export default {
     },
     onScriptDropdownVisibleChange (visible) {
       this.strategySourceDropdownVisible = visible
+      if (!visible) {
+        this.strategySearchQuery = ''
+        return
+      }
+      this.$nextTick(() => {
+        const input = this.$refs.strategySearchInput
+        if (input && typeof input.focus === 'function') input.focus()
+      })
       if (visible && !this.loadingScripts) this.loadSources()
     },
     extractSources (res) {
@@ -2585,7 +2632,7 @@ export default {
         }
       })
     },
-    openBacktestCenter () {
+    openBacktestCenter (mode = 'portfolio') {
       const go = async () => {
         const sourceId = this.scriptCodeHidden && this.currentSourceId
           ? await this.saveHiddenScriptParams({ silent: true, loadingMode: 'backtest' })
@@ -2600,6 +2647,7 @@ export default {
           path: '/backtest-center',
           query: {
             assetType: this.currentAssetType,
+            mode: mode === 'evolution' ? 'evolution' : 'portfolio',
             sourceId: String(sourceId)
           }
         }).catch(() => {})
@@ -2736,6 +2784,7 @@ export default {
     },
     async openIndicatorConvertPicker () {
       this.indicatorConvertContext = null
+      this.indicatorConvertUsage = null
       this.selectedIndicatorConvertId = undefined
       this.indicatorConvertInstruction = ''
       this.indicatorConvertError = ''
@@ -2852,9 +2901,12 @@ export default {
       }
       this.indicatorConvertLoading = true
       this.indicatorConvertError = ''
+      this.indicatorConvertUsage = null
       try {
         const source = this.resolveIndicatorConversionContext(ctx)
         const res = await aiGenerateStrategy({
+          model: this.aiSelectedModel,
+          reasoning_choice: this.aiReasoning || undefined,
           prompt: this.buildIndicatorConversionPrompt(),
           assetType: 'script',
           generationMode: 'indicator_conversion',
@@ -2866,6 +2918,7 @@ export default {
             timeframe: source.timeframe
           }
         })
+        this.indicatorConvertUsage = res && (res.ai_usage || (res.data && res.data.ai_usage))
         const code = this.extractAiGeneratedCode(res)
         if (!code) throw new Error((res && res.msg) || this.text.indicatorConvertFailed)
         const created = await createScriptSource({
@@ -2878,9 +2931,14 @@ export default {
         await this.loadSources()
         const sourceId = this.getScriptSourceId(created.data)
         await this.openSource(sourceId, { updateRoute: false })
+        if (this.indicatorConvertUsage) {
+          this.aiMessages.push({ role: 'assistant', content: this.text.indicatorConvertSuccess, ai_usage: this.indicatorConvertUsage, localId: `conversion-${Date.now()}` })
+          this.aiPanelExpanded = true
+        }
         this.finishIndicatorConversion(sourceId)
         this.$message.success(this.text.indicatorConvertSuccess)
       } catch (e) {
+        this.indicatorConvertUsage = (e.response && e.response.data && e.response.data.ai_usage) || this.indicatorConvertUsage
         this.indicatorConvertError = this.localizeStrategyAiError(e)
       } finally {
         this.indicatorConvertLoading = false
@@ -3006,6 +3064,7 @@ export default {
 </script>
 
 <style lang="less" scoped>
+@import "../../components/ai-assistant.less";
 .strategy-ide-shell {
   --strategy-radius-icon: 4px;
   --strategy-radius-control: 6px;
@@ -3606,6 +3665,17 @@ export default {
     background: var(--ide-surface, #111111);
   }
 
+  .ai-composer-box ::v-deep textarea.ant-input {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--ac-text) !important;
+  }
+
+  .ai-composer-box ::v-deep textarea.ant-input::placeholder {
+    color: #89919c !important;
+  }
+
   .script-panel ::v-deep .strategy-ai-workspace-host--primary {
     border-color: var(--ide-border, #2a2a2a);
   }
@@ -4149,6 +4219,7 @@ export default {
 }
 
 .strategy-ide-shell .strategy-ai-header__title > .anticon { color: var(--ide-text-secondary, #7d899b); }
+.strategy-ide-shell .strategy-ai-conversation { border: 0; background: transparent; }
 .strategy-ide-shell .strategy-ai-empty > .anticon { font-size: 24px; color: var(--ide-text-muted, #7d899b); }
 .strategy-ide-shell .strategy-ai-empty strong { font-size: 14px; font-weight: 500; }
 .strategy-ide-shell .strategy-ai-empty > span { font-size: 12px; line-height: 1.65; }
@@ -4173,9 +4244,9 @@ export default {
   right: 24px;
   bottom: 24px;
   z-index: 100;
-  width: min(460px, calc(100vw - 32px));
-  height: min(680px, calc(100vh - 112px));
-  height: min(680px, calc(100dvh - 112px));
+  width: ~"min(460px, calc(100vw - 32px))";
+  height: ~"min(680px, calc(100vh - 112px))";
+  height: ~"min(680px, calc(100dvh - 112px))";
   min-height: 0;
   border: 1px solid var(--strategy-border, #dce3ec);
   border-radius: 10px;
@@ -4202,41 +4273,11 @@ export default {
   .strategy-ai-close { color: inherit; background: transparent; border: 0; box-shadow: none; }
 }
 .strategy-ide-shell .strategy-ai-launcher {
+  .ai-assistant-launcher();
   position: fixed;
   right: 24px;
   bottom: 24px;
   z-index: 100;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 8px 14px;
-  border: 1px solid var(--primary-color, #3154e8);
-  border-radius: 21px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.05)), var(--primary-color, #3154e8);
-  color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.14),
-    0 3px 0 color-mix(in srgb, var(--primary-color, #3154e8) 75%, #000),
-    0 8px 18px rgba(0, 0, 0, 0.2);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  font: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 600;
-  > .anticon { font-size: 18px; }
-  cursor: pointer;
-  &:hover { transform: translateY(-1px); }
-  &:active {
-    transform: translateY(2px);
-    box-shadow:
-      inset 0 1px 3px rgba(0, 0, 0, 0.16),
-      0 1px 0 color-mix(in srgb, var(--primary-color, #3154e8) 75%, #000),
-      0 3px 8px rgba(0, 0, 0, 0.16);
-  }
-  @media (prefers-reduced-motion: reduce) { transition: none; }
-  &:focus-visible { outline: 2px solid var(--primary-color, #3154e8); outline-offset: 3px; }
 }
 @media (max-width: 480px) {
   .strategy-ide-shell .strategy-ai-floating { right: 12px; bottom: 12px; width: calc(100vw - 24px); height: calc(100dvh - 88px); }
@@ -4295,6 +4336,15 @@ export default {
 
 .strategy-source-overlay-empty {
   padding-top: 8px;
+}
+
+.strategy-source-search-wrap {
+  padding: 0 8px 8px;
+
+  ::v-deep .ant-input {
+    height: 30px;
+    border-radius: 6px;
+  }
 }
 
 .strategy-source-market-entry {
@@ -4388,6 +4438,16 @@ export default {
   .strategy-source-overlay-hint,
   .strategy-source-overlay-empty {
     color: rgba(255, 255, 255, 0.45);
+  }
+
+  .strategy-source-search-wrap ::v-deep .ant-input {
+    color: rgba(255, 255, 255, 0.85);
+    background: #111315;
+    border-color: #3a3f46;
+
+    &::placeholder {
+      color: rgba(255, 255, 255, 0.38);
+    }
   }
 
   .strategy-source-market-entry {

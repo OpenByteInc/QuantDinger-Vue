@@ -39,7 +39,7 @@ test('all tabs share isolated theme-aware spacing and compact tables', () => {
 })
 
 test('failure details retain the full original error on demand', () => {
-  assert.match(settings, /<details class="catalog-error-detail">/)
+  assert.match(settings, /<details class="catalog-error-detail"/)
   assert.match(settings, /<p>\{\{ item.error \}\}<\/p>/)
 })
 

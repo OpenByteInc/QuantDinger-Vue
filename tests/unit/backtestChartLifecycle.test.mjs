@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const componentPath = fileURLToPath(
   new URL('../../src/views/backtest-center/index.vue', import.meta.url)
 )
-const source = fs.readFileSync(componentPath, 'utf8')
+const source = fs.readFileSync(componentPath, 'utf8').replace(/\r\n/g, '\n')
 const polishPath = fileURLToPath(
   new URL('../../src/views/backtest-center/backtest-polish.less', import.meta.url)
 )
@@ -129,7 +129,7 @@ test('backtest workbench keeps execution controls visible and moves history into
   assert.match(source, /class="run-action-bar"/)
   assert.match(source, /class="config-scroll"/)
   assert.match(source, /<a-drawer[\s\S]*?backtest-history-drawer/)
-  assert.match(source, /v-for="item in history"/)
+  assert.match(source, /v-for="item in filteredHistory"/)
   assert.doesNotMatch(source, /class="panel history-panel"/)
 })
 
@@ -148,7 +148,7 @@ test('backtest and factor workspaces open settings by default and align the rese
 
 test('backtest configuration steps share one heading system without squeezing factor titles', () => {
   assert.equal((source.match(/class="panel-heading config-section__heading config-step-heading"/g) || []).length, 4)
-  assert.match(source, /class="toolbar-icon-button(?: [^"]*)?"[\s\S]*?icon="control"/)
+  assert.match(source, /class="toolbar-theme-button"\s+icon="control"/)
   assert.match(source, /\.toolbar-icon-button \{[^}]*align-items: center;[^}]*justify-content: center;/)
   assert.match(source, /\.config-step-heading h2 \{[^}]*white-space: normal;/)
   assert.doesNotMatch(source, /<div class="subheading config-section__heading">/)

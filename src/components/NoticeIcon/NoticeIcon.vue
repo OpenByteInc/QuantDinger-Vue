@@ -18,6 +18,7 @@
             {{ $t('notice.markAllRead') }}
           </a>
         </div>
+        <IndicatorSignalSound />
         <a-spin :spinning="loading">
           <div class="notice-list" v-if="notifications.length > 0">
             <div
@@ -164,10 +165,13 @@ import {
   noticeTypeLabel
 } from '@/utils/noticeFormat'
 import { createVisibilityPolling } from '@/utils/visibilityPolling'
+import { getIndicatorSignalSound } from '@/utils/indicatorSignalSound'
+import IndicatorSignalSound from '@/components/IndicatorSignalSound.vue'
 
 export default {
   name: 'HeaderNotice',
   components: {
+    IndicatorSignalSound,
     ProfessionalAnalysisReport: () => import('@/views/ai-analysis/components/ProfessionalAnalysisReport.vue')
   },
   data () {
@@ -180,10 +184,13 @@ export default {
       unreadTotal: 0,
       lastFetchId: 0,
       pollingTimer: null,
-      noticePoller: null
+      noticePoller: null,
+      noticeSound: null,
+      unsubscribeSound: null
     }
   },
   computed: {
+    soundUserId () { return this.$store.state.user.info?.id },
     unreadCount () {
       return Number(this.unreadTotal || 0)
     },
@@ -216,22 +223,35 @@ export default {
       return ['ai_monitor', 'price_alert', 'signal', 'trade'].includes(this.detailNotice.signal_type)
     }
   },
+  watch: {
+    soundUserId () { this.bindSound() }
+  },
   mounted () {
-    this.fetchUnreadCount()
-    this.startPolling()
+    this.bindSound()
   },
   beforeDestroy () {
     this.stopPolling()
+    if (this.unsubscribeSound) this.unsubscribeSound()
+    if (this.noticeSound) this.noticeSound.stop()
   },
   methods: {
+    bindSound () {
+      if (this.unsubscribeSound) this.unsubscribeSound()
+      if (this.noticeSound) this.noticeSound.stop()
+      this.noticeSound = getIndicatorSignalSound(this.soundUserId)
+      this.noticeSound?.start()
+      const refresh = () => { this.startPolling(); this.fetchUnreadCount(true) }
+      this.unsubscribeSound = this.noticeSound?.subscribe(refresh)
+      if (!this.noticeSound) refresh()
+    },
     startPolling () {
       this.stopPolling()
-      this.noticePoller = createVisibilityPolling(() => {
-        this.fetchUnreadCount(true)
+      this.noticePoller = createVisibilityPolling(async () => {
+        await this.fetchUnreadCount(true)
         if (this.visible) {
-          this.fetchNotifications(true)
+          await this.fetchNotifications(true)
         }
-      }, 30000, { immediate: false })
+      }, 30000, { immediate: false, runWhenHidden: Boolean(this.noticeSound?.enabled) })
       this.noticePoller.start()
     },
     stopPolling () {
@@ -245,10 +265,14 @@ export default {
       }
     },
     async fetchUnreadCount (silent = false) {
+      const sound = this.noticeSound
+      const userId = this.soundUserId
       try {
         const res = await getUnreadNotificationCount()
+        if (userId !== this.soundUserId || sound !== this.noticeSound) return
         if (res && res.code === 1 && res.data && typeof res.data.unread !== 'undefined') {
           this.unreadTotal = Number(res.data.unread || 0)
+          await sound?.observe(res.data.latest_indicator_signal_id)
         }
       } catch (e) {
         if (!silent) {

@@ -17,6 +17,12 @@
       size="small"
       :scroll="{ x: compact ? 500 : 820 }"
     >
+      <template slot="symbol" slot-scope="text, record">
+        <div class="position-symbol">
+          <span>{{ record.symbol }}</span>
+          <small v-if="record.symbol_name" :title="record.symbol_name">{{ record.symbol_name }}</small>
+        </div>
+      </template>
       <template slot="action" slot-scope="text, record"><a-button v-if="brokerId === 'forthright' && record.market === 'Futures' && record.quantity" size="small" type="link" :disabled="closing || loading" @click="closePosition(record)">{{ $t('brokerAccounts.forthright.closePosition') }}</a-button></template>
       <template slot="pnl" slot-scope="text, record">
         <span :class="pnlClass(record)">{{ formatMoney(firstValue(record.unrealized_pnl, record.unrealizedPnl, record.unrealizedPnL, record.profit), rowCurrency(record)) }}</span>
@@ -59,7 +65,7 @@ export default {
   computed: {
     columns () {
       return [
-        { title: this.$t('brokerAccounts.col.symbol'), dataIndex: 'symbol', key: 'symbol', width: 120 },
+        { title: this.$t('brokerAccounts.col.symbol'), dataIndex: 'symbol', key: 'symbol', width: 160, scopedSlots: { customRender: 'symbol' } },
         { title: this.$t('brokerAccounts.col.side'), dataIndex: 'side', key: 'side', width: 80 },
         { title: this.$t('brokerAccounts.col.qty'), key: 'qty', width: 100, scopedSlots: { customRender: 'qty' }, align: 'right' },
         { title: this.$t('brokerAccounts.col.entryPrice'), key: 'avg', width: 110, scopedSlots: { customRender: 'avg' }, align: 'right' },
@@ -122,6 +128,8 @@ export default {
 
 <style lang="less" scoped>
 .bp-table-wrapper { display: flex; flex-direction: column; gap: 10px; }
+.position-symbol { display: flex; flex-direction: column; gap: 3px; }
+.position-symbol small { font-size: 12px; opacity: 0.7; overflow-wrap: anywhere; }
 .bp-table-toolbar {
   display: flex;
   align-items: center;

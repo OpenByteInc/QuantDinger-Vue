@@ -51,6 +51,34 @@
       </div>
     </div>
 
+    <div v-if="excludedMembers.length" class="coverage-notice">
+      <a-icon type="info-circle" />
+      <div class="coverage-notice-copy">
+        <strong>{{ $t('strategyV2.backtest.dataCoverage') }}</strong>
+        <span>{{ $t('strategyV2.backtest.excludedMembers', { count: excludedMembers.length }) }}</span>
+      </div>
+      <a-button type="link" size="small" @click="coverageDetailsVisible = true">
+        {{ $t('strategyV2.backtest.viewExclusions') }}<a-icon type="right" />
+      </a-button>
+    </div>
+    <a-modal
+      v-model="coverageDetailsVisible"
+      :title="$t('strategyV2.backtest.dataCoverage')"
+      :footer="null"
+      :width="800"
+      :destroy-on-close="true">
+      <div class="coverage-details">
+        <p>{{ $t('strategyV2.backtest.excludedMembers', { count: excludedMembers.length }) }}</p>
+        <a-table
+          :columns="excludedMemberColumns"
+          :data-source="excludedMembers"
+          :row-key="(record, index) => `${record.symbol}:${record.frequency}:${index}`"
+          size="small"
+          :pagination="{ pageSize: 10, showLessItems: true, hideOnSinglePage: true, size: 'small' }"
+          :scroll="{ y: 'min(50vh, 420px)' }" />
+      </div>
+    </a-modal>
+
     <div class="analysis-workspace">
       <div class="analysis-summary-column">
         <section v-if="hasDownsideRiskAnalysis" class="benchmark-analysis-card risk-analysis-card">
@@ -206,7 +234,12 @@
     </div>
 
     <div v-if="result.executionAssumptions" class="assumption-strip">
-      <div><span>{{ $t('strategyV2.backtest.engine') }}</span><strong>{{ $t('strategyV2.backtest.engineV2') }}</strong></div>
+      <div>
+        <span>{{ $t('strategyV2.backtest.engine') }}</span><strong>{{ $t('strategyV2.backtest.engineV2') }}</strong>
+        <button v-if="result.executionAssumptions.equityModel" type="button" class="model-help-button" @click="modelHelpVisible = true">
+          <a-icon type="info-circle" />{{ $t('strategyV2.backtest.modelHelp') }}
+        </button>
+      </div>
       <div><span>{{ $t('strategyV2.backtest.fillRule') }}</span><strong>{{ $t('strategyV2.backtest.fillRuleNextOpen') }}</strong></div>
       <div><span>{{ $t('strategyV2.backtest.dateRange') }}</span><strong>{{ formatDateRange(result.executionAssumptions) }}</strong></div>
       <div><span>{{ $t('backtest-center.initialCapital') }}</span><strong>{{ formatNumber(result.executionAssumptions.initialCapital) }}</strong></div>
@@ -215,6 +248,10 @@
       <div><span>{{ $t('backtest-center.slippage') }}</span><strong>{{ formatRate(result.executionAssumptions.slippage) }}</strong></div>
       <div><span>{{ $t('trading-assistant.costs.funding') }}</span><strong>{{ $t('backtest-center.fundingNotModeled') }}</strong></div>
     </div>
+
+    <a-modal v-model="modelHelpVisible" :title="$t('strategyV2.backtest.equityModelTitle')" :footer="null" :width="560">
+      <p class="model-help-copy">{{ $t('strategyV2.backtest.equityModelHint', { receivable: formatNumber(result.dividendReceivable || 0) }) }}</p>
+    </a-modal>
 
     <a-tabs class="result-tabs" default-active-key="overview">
       <a-tab-pane key="overview" :tab="$t('strategyV2.backtest.tabs.overview')">
@@ -356,7 +393,7 @@
           :data-source="attribution.symbols || []"
           row-key="symbol"
           size="small"
-          :pagination="false"
+          :pagination="{ pageSize: 10 }"
           :scroll="{ x: 900 }" />
       </a-tab-pane>
 
@@ -394,8 +431,8 @@
           v-model="activeReviewSymbol"
           size="small"
           class="review-symbol-select">
-          <a-select-option v-for="symbol in reviewSymbols" :key="symbol" :value="symbol">
-            {{ symbol }}
+          <a-select-option v-for="symbol in reviewSymbols" :key="symbol" :value="symbol" :title="instrumentLabel(symbol)">
+            {{ instrumentLabel(symbol) }}
           </a-select-option>
         </a-select>
       </div>
@@ -414,7 +451,10 @@
             @click="activeReviewSymbol = item.symbol"
           >
             <span class="contribution-symbol">
-              <span class="contribution-symbol-text">{{ item.symbol }}</span>
+              <span class="contribution-symbol-text" :title="instrumentLabel(item.symbol)">
+                {{ item.symbol }}
+                <small v-if="companyName(item.symbol)" class="instrument-company">{{ companyName(item.symbol) }}</small>
+              </span>
               <a-tag v-if="item.hasOpenPosition" class="open-position-tag">
                 {{ $t('strategyV2.backtest.status.open_position_only') }}
               </a-tag>
@@ -433,7 +473,7 @@
         </div>
       </div>
       <div class="review-facts">
-        <div><span>{{ $t('backtest-center.symbol') }}</span><strong>{{ effectiveReviewSymbol }}</strong></div>
+        <div :title="instrumentLabel(effectiveReviewSymbol)"><span>{{ $t('backtest-center.symbol') }}</span><strong>{{ effectiveReviewSymbol }}</strong><small v-if="companyName(effectiveReviewSymbol)" class="instrument-company">{{ companyName(effectiveReviewSymbol) }}</small></div>
         <div><span>{{ $t('strategyV2.backtest.closedTrades') }}</span><strong>{{ reviewTrades.length }}</strong></div>
         <div><span>{{ $t('strategyV2.backtest.tradeReviewTimeframe') }}</span><strong>{{ reviewTimeframe }}</strong></div>
         <div><span>{{ $t(activeContributionRow && activeContributionRow.hasOpenPosition && !reviewTrades.length ? 'strategyV2.backtest.unrealizedProfit' : 'strategyV2.backtest.tradeReviewProfit') }}</span><strong :class="profitTone(reviewProfit)">{{ formatSignedNumber(reviewProfit) }}</strong></div>
@@ -451,6 +491,7 @@
           :initial-before-time="reviewWindow.beforeTime"
           :initial-limit="reviewWindow.limit"
           :initial-rows="reviewRows"
+          :price-axis-width="80"
           :theme="isDark ? 'dark' : 'light'"
           :active-indicators="[]"
           :show-indicator-toolbar="false"
@@ -458,7 +499,19 @@
           :full-width="true"
           @load="renderReviewMarkers"
           @indicators-updated="renderReviewMarkers"
-        />
+          @crosshair-change="reviewCandleTimestamp = $event"
+        >
+          <template #candle-detail>
+            <span v-if="!activeReviewMarkers.length">{{ $t('strategyV2.backtest.hoverExecutionHint') }}</span>
+            <span v-for="marker in activeReviewMarkers" :key="reviewMarkerKey(marker)" class="review-candle-fill">
+              <strong :class="marker.kind === 'entry' ? 'positive' : 'negative'">{{ reviewMarkerLabel(marker) }}</strong>
+              {{ formatDate(marker.firstTime) }} ·
+              {{ $t(marker.count > 1 ? 'strategyV2.backtest.averageFillPrice' : (marker.kind === 'entry' ? 'backtest-center.tradeColumns.entryPrice' : 'backtest-center.tradeColumns.exitPrice')) }} {{ formatReviewPrice(marker.price) }} {{ marker.currency || reviewCurrency }} ·
+              {{ $t('backtest-center.quantity') }} {{ marker.quantity == null ? '—' : Number(marker.quantity).toLocaleString($i18n.locale, { maximumFractionDigits: 8 }) }} ·
+              {{ $t('strategyV2.backtest.filledNotional') }} {{ marker.notional == null ? '—' : formatNumber(marker.notional) }} {{ marker.notional == null ? '' : (marker.currency || reviewCurrency) }}
+            </span>
+          </template>
+        </kline-chart>
       </div>
       <a-empty
         v-else
@@ -484,6 +537,8 @@ import {
 import { timestampMillisecondsUtc } from '@/utils/utcInstant'
 import { formatVisibleWeights } from './portfolioResultFormatters'
 import { formatBacktestTime } from '@/utils/userTime'
+import { translateStrategyRuntimeError } from '@/utils/strategyRuntimeError'
+import { inferMarketPricePrecision } from '@/utils/marketPricePrecision.mjs'
 
 export default {
   name: 'PortfolioResult',
@@ -498,11 +553,37 @@ export default {
       resizeObserver: null,
       activeReviewSymbol: '',
       reviewMarkerTimer: null,
+      modelHelpVisible: false,
+      coverageDetailsVisible: false,
+      reviewCandleTimestamp: null,
       equityScale: 'value',
       orderStatuses: ['filled', 'partial', 'deferred', 'rejected']
     }
   },
   computed: {
+    reviewDetailMarkers () {
+      return buildTradeReviewMarkers({ executions: this.reviewExecutions, trades: this.reviewTrades, symbol: this.effectiveReviewSymbol, candleRows: this.reviewRows, maxMarkers: Number.MAX_SAFE_INTEGER })
+    },
+    activeReviewMarkers () {
+      return this.reviewDetailMarkers.filter(marker => marker.timestamp === this.reviewCandleTimestamp)
+    },
+    reviewCurrency () {
+      return { HKStock: 'HKD', USStock: 'USD', AShare: 'CNY', AStock: 'CNY', CNStock: 'CNY' }[this.reviewInstrument.market] || ''
+    },
+    excludedMembers () { return (this.result.diagnostics && this.result.diagnostics.symbolsSkipped) || [] },
+    excludedMemberColumns () {
+      return [
+        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 180, customRender: this.renderInstrument },
+        {
+          title: this.$t('strategyV2.backtest.exclusionReason'),
+          dataIndex: 'reason',
+          customRender: (reason, row) => {
+            const message = translateStrategyRuntimeError(reason, key => this.$t(key))
+            return row.requiredBars ? `${message} (${row.availableBars}/${row.requiredBars})` : message
+          }
+        }
+      ]
+    },
     auditPassed () { return Boolean(this.result.audit && this.result.audit.passed) },
     legacyBackfilled () { return Boolean(this.result.compatibility && this.result.compatibility.legacyBackfill) },
     initialCapital () {
@@ -1116,7 +1197,7 @@ export default {
     holdingColumns () {
       return [
         { title: this.$t('strategyV2.backtest.time'), dataIndex: 'time', width: 165, customRender: this.formatDate },
-        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 170 },
+        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 180, customRender: this.renderInstrument },
         { title: this.$t('backtest-center.quantity'), dataIndex: 'quantity', customRender: value => this.formatNumber(value, 4) },
         { title: this.$t('strategyV2.backtest.averageCost'), dataIndex: 'averageCost', customRender: value => this.formatNumber(value, 4) },
         { title: this.$t('strategyV2.backtest.marketValue'), dataIndex: 'marketValue', customRender: value => this.formatNumber(value) },
@@ -1126,7 +1207,7 @@ export default {
     },
     tradeColumns () {
       const columns = [
-        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 165 },
+        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 180, customRender: this.renderInstrument },
         { title: this.$t('backtest-center.tradeColumns.side'), dataIndex: 'side', width: 72 },
         { title: this.$t('backtest-center.tradeColumns.entryTime'), dataIndex: 'entry_time', width: 165, customRender: this.formatDate },
         { title: this.$t('backtest-center.tradeColumns.exitTime'), dataIndex: 'exit_time', width: 165, customRender: this.formatDate },
@@ -1160,7 +1241,7 @@ export default {
       return [
         { title: this.$t('strategyV2.backtest.signalTime'), dataIndex: 'signal_time', width: 165, customRender: this.formatDate },
         { title: this.$t('strategyV2.backtest.fillTime'), dataIndex: 'time', width: 165, customRender: this.formatDate },
-        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 165 },
+        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 180, customRender: this.renderInstrument },
         { title: this.$t('strategyV2.backtest.executionType'), dataIndex: 'type', width: 145, customRender: this.formatExecutionType },
         { title: this.$t('strategyV2.backtest.side'), dataIndex: 'side', width: 70 },
         { title: this.$t('backtest-center.quantity'), dataIndex: 'quantity', customRender: value => this.formatNumber(value, 6) },
@@ -1174,7 +1255,7 @@ export default {
     protectionColumns () {
       return [
         { title: this.$t('strategyV2.backtest.time'), dataIndex: 'time', width: 170, customRender: this.formatDate },
-        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 180 },
+        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 180, customRender: this.renderInstrument },
         { title: this.$t('strategyV2.backtest.side'), dataIndex: 'side', width: 90 },
         { title: this.$t('strategyV2.backtest.reason'), dataIndex: 'reason', width: 150, customRender: this.formatProtectionReason },
         { title: this.$t('strategyV2.backtest.protectionTriggerPrice'), dataIndex: 'triggerPrice', customRender: value => this.formatNumber(value, 6) },
@@ -1184,7 +1265,7 @@ export default {
     },
     attributionColumns () {
       return [
-        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 180 },
+        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 180, customRender: this.renderInstrument },
         { title: this.$t('strategyV2.backtest.industry'), dataIndex: 'industry' },
         { title: this.$t('strategyV2.backtest.realizedProfit'), dataIndex: 'realizedProfit', customRender: value => this.signedCell(value) },
         { title: this.$t('strategyV2.backtest.unrealizedProfit'), dataIndex: 'unrealizedProfit', customRender: value => this.signedCell(value) },
@@ -1195,7 +1276,7 @@ export default {
     ledgerColumns () {
       return [
         { title: this.$t('strategyV2.backtest.time'), dataIndex: 'eventTime', width: 165, customRender: this.formatDate },
-        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 165 },
+        { title: this.$t('backtest-center.symbol'), dataIndex: 'symbol', width: 180, customRender: this.renderInstrument },
         { title: this.$t('strategyV2.backtest.orderStatusLabel'), dataIndex: 'status', width: 90, customRender: value => this.$createElement('a-tag', { props: { color: this.statusColor(value) } }, this.$t(`strategyV2.backtest.orderStatus.${value}`)) },
         { title: this.$t('strategyV2.backtest.statusReason'), dataIndex: 'statusReason', width: 180, customRender: this.formatStatusReason },
         { title: this.$t('strategyV2.backtest.requestedQuantity'), dataIndex: 'requestedQuantity', customRender: value => this.formatNumber(value, 6) },
@@ -1208,7 +1289,7 @@ export default {
   },
   watch: {
     result: { deep: true, handler () { if (!this.logScaleAvailable) this.equityScale = 'value'; this.syncReviewSymbol(); this.$nextTick(this.renderChart) } },
-    effectiveReviewSymbol () { this.$nextTick(this.renderReviewMarkers) },
+    effectiveReviewSymbol () { this.reviewCandleTimestamp = null; this.$nextTick(this.renderReviewMarkers) },
     isDark () { this.$nextTick(this.renderChart) },
     equityScale () { this.$nextTick(this.renderChart) }
   },
@@ -1220,6 +1301,29 @@ export default {
     if (this.chart) this.chart.dispose()
   },
   methods: {
+    reviewMarkerKey (marker) { return `${marker.timestamp}:${marker.kind}:${marker.side}` },
+    reviewMarkerLabel (marker) {
+      return `${this.$t(marker.kind === 'entry' ? 'strategyV2.backtest.executionEntry' : 'strategyV2.backtest.executionExit')}${marker.count > 1 ? ` ×${marker.count}` : ''}`
+    },
+    formatReviewPrice (price) {
+      const digits = Math.max(4, inferMarketPricePrecision(this.reviewRows, this.reviewInstrument.market))
+      return Number(price).toLocaleString(this.$i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: digits })
+    },
+    companyName (symbol) {
+      const names = this.result.symbolNames || {}
+      return Object.prototype.hasOwnProperty.call(names, symbol) ? names[symbol] : ''
+    },
+    instrumentLabel (symbol) {
+      const name = this.companyName(symbol)
+      return name ? `${symbol} · ${name}` : symbol
+    },
+    renderInstrument (symbol) {
+      const name = this.companyName(symbol)
+      return this.$createElement('span', { class: 'table-instrument', attrs: { title: this.instrumentLabel(symbol) } }, [
+        this.$createElement('span', symbol),
+        name ? this.$createElement('small', { class: 'instrument-company' }, name) : null
+      ])
+    },
     joinHelpText (...items) {
       return items.filter(item => typeof item === 'string' && item.trim()).join(' · ')
     },
@@ -1435,8 +1539,8 @@ export default {
         component.clearBacktestOverlays()
         const candleRows = typeof chart.getDataList === 'function' ? chart.getDataList() : this.reviewRows
         buildTradeReviewMarkers({
-          executions: this.reviewMarkerExecutions,
-          trades: this.reviewMarkerTrades,
+          executions: this.reviewExecutions,
+          trades: this.reviewTrades,
           symbol: this.effectiveReviewSymbol,
           candleRows
         }).forEach(marker => {
@@ -1452,11 +1556,13 @@ export default {
         this.focusReviewRange(chart, entryTime, exitTime)
       }, 80)
     },
-    reviewMarkerConfig ({ timestamp, price, text, side, color, lane = 0 }) {
+    reviewMarkerConfig (marker) {
+      const { timestamp, price, text, side, color, lane = 0 } = marker
       return {
         name: 'signalTag',
         points: [{ timestamp, value: price }, { timestamp, value: price }],
-        extendData: { text, shortText: text, side, color, lane, source: 'backtest', labelMode: 'compact' },
+        extendData: { text, shortText: text, side, color, lane, source: 'backtest', labelMode: 'compact', interactive: true },
+        onClick: () => { this.reviewCandleTimestamp = marker.timestamp; return true },
         lock: true
       }
     },
@@ -1642,9 +1748,15 @@ export default {
 .benchmark-analysis-metric strong { grid-row: 1 / 3; grid-column: 2; align-self: center; color: #20324a; font-size: var(--type-metric); }
 .benchmark-analysis-meta /deep/ .analysis-accent-tag { border-color: color-mix(in srgb, var(--analysis-accent) 34%, transparent); color: var(--analysis-accent); background: color-mix(in srgb, var(--analysis-accent) 8%, transparent); }
 .chart-card { order: 5; }
-.trade-review-card { order: 6; }
-.assumption-strip { order: 7; }
-.result-tabs { order: 8; }
+.assumption-strip { order: 6; }
+.model-help-button { display: inline-flex; align-items: center; gap: 4px; padding: 0; margin-top: 6px; border: 0; background: transparent; box-shadow: none; color: var(--primary-color, #1890ff); font: inherit; cursor: pointer; text-align: left; }
+.model-help-button:hover { text-decoration: underline; }
+.model-help-button:focus-visible { outline: 2px solid var(--primary-color, #1890ff); outline-offset: 3px; }
+.model-help-copy { line-height: 1.9; margin: 0; }
+.review-candle-fill { display: block; }
+.review-candle-fill strong { margin-right: 4px; }
+.result-tabs { order: 7; }
+.trade-review-card { order: 8; }
 .chart-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 8px 12px; border-bottom: 1px solid #edf0f4; background: #fff; }
 .chart-title-group { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
 .chart-context { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: #718096; font-size: var(--type-caption); line-height: 1.25; }
@@ -1660,7 +1772,7 @@ export default {
 .section-help-icon { color: #8b99aa; font-size: 11px; font-weight: 400; cursor: help; transition: color .15s ease; }
 .section-help-icon:hover, .section-help-icon:focus { color: var(--section-accent); outline: none; }
 .trade-review-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.review-symbol-select { min-width: 230px; }
+.review-symbol-select { width: 340px; max-width: 100%; }
 .portfolio-contribution-panel { margin-top: 12px; padding: 10px; border: 1px solid #edf0f4; border-radius: 8px; background: #fbfcfe; }
 .contribution-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .contribution-heading strong { color: #334155; font-size: var(--type-metric); }
@@ -1674,6 +1786,9 @@ export default {
 .contribution-item b { display: block; overflow: hidden; color: #334155; font-size: var(--type-body); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .contribution-symbol { display: flex; align-items: center; gap: 6px; overflow: hidden; font-size: var(--type-body); font-weight: 600; white-space: nowrap; }
 .contribution-symbol-text { overflow: hidden; text-overflow: ellipsis; }
+.table-instrument { display: block; max-width: 180px; }
+.instrument-company { display: block; overflow: hidden; color: #64748b; font-size: 12px; font-weight: 400; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.portfolio-result.theme-dark .instrument-company { color: #9ca3af; }
 .open-position-tag { flex: none; margin: 0; padding: 0 5px; border-color: rgba(250, 173, 20, .32); border-radius: 999px; background: rgba(250, 173, 20, .08); color: #ad6800; font-size: var(--type-caption); font-weight: 500; line-height: 18px; }
 .contribution-item > .anticon { color: #52c41a; }
 .review-facts { display: grid; grid-template-columns: 1.25fr .7fr .7fr .8fr 1.8fr; gap: 8px; margin-top: 10px; }
@@ -1682,8 +1797,9 @@ export default {
 .review-facts strong { display: block; overflow: hidden; color: #334155; font-size: var(--type-metric); text-overflow: ellipsis; white-space: nowrap; }
 .inline-review-chart { width: 100%; height: 520px; margin-top: 10px; overflow: hidden; border-radius: 8px; }
 .review-snapshot-empty { margin: 16px 0 4px; padding: 28px 12px; border: 1px dashed #d9e2ec; border-radius: 8px; background: #fafcff; }
-.inline-review-chart /deep/ .chart-left { width: 100% !important; height: 100% !important; }
-.inline-review-chart /deep/ .kline-chart-container { height: auto !important; min-height: 0; }
+.inline-review-chart /deep/ .chart-left,
+.inline-review-chart /deep/ .chart-wrapper { width: 100% !important; height: 100% !important; min-height: 0 !important; max-height: none !important; }
+.inline-review-chart /deep/ .kline-chart-container { height: auto !important; min-height: 0 !important; max-height: none !important; }
 .portfolio-chart { width: 100%; height: 520px; background: #fbfcfd; }
 .assumption-strip, .overview-grid, .status-grid { display: grid; gap: 8px; margin-top: 12px; }
 .assumption-strip { grid-template-columns: repeat(8, minmax(104px, 1fr)); overflow: hidden; border: 1px solid #e5e9ee; border-radius: 8px; }
@@ -1718,6 +1834,22 @@ export default {
 .completed-trades-table /deep/ .ant-table-body::-webkit-scrollbar-thumb:hover {
   background: var(--qd-scrollbar-thumb-hover, var(--primary-color, #1890ff));
   background-clip: padding-box;
+}
+.coverage-notice { order: 0; display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid #e5e9ee; border-radius: 8px; background: #f8fafc; color: #64748b; }
+.coverage-notice > .anticon { color: var(--primary-color, #1890ff); }
+.coverage-notice-copy { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.coverage-notice-copy strong { color: #334155; }
+.coverage-notice > .ant-btn { flex: none; }
+.theme-dark .coverage-notice { border-color: #2d2d2d; background: #151515; color: #9ca3af; }
+.theme-dark .coverage-notice-copy strong { color: #e5e7eb; }
+.coverage-details > p { margin-bottom: 16px; line-height: 1.6; }
+.coverage-details /deep/ .ant-table { min-width: 0; }
+.coverage-details /deep/ .ant-table table { min-width: 0; width: 100%; table-layout: fixed; }
+.coverage-details /deep/ .ant-table-tbody > tr > td { white-space: normal; overflow-wrap: anywhere; }
+@container (max-width: 480px) {
+  .coverage-notice { flex-wrap: wrap; align-items: flex-start; }
+  .coverage-notice-copy { flex-basis: calc(100% - 28px); }
+  .coverage-notice > .ant-btn { margin-left: 20px; }
 }
 .audit-summary { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 12px; border-radius: 8px; }
 .audit-summary.passed { color: #52c41a; background: rgba(82, 196, 26, .08); }
@@ -1768,7 +1900,15 @@ export default {
 
 @container (max-width: 920px) {
   .analysis-workspace { grid-template-columns: 1fr; }
+  .contribution-list { grid-template-columns: 1fr; }
+  .review-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .review-facts > div:last-child { grid-column: ~"1 / -1"; }
   .analysis-workspace .portfolio-chart { height: 520px; }
+}
+@container (max-width: 540px) {
+  .contribution-item { grid-template-columns: repeat(3, minmax(0, 1fr)) 18px; }
+  .contribution-symbol { grid-column: ~"1 / -1"; }
+  .review-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @container (max-width: 860px) {
@@ -1782,4 +1922,11 @@ export default {
 @media (max-width: 900px) { .review-facts { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 1150px) { .contribution-list { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .result-trustbar { align-items: flex-start; flex-direction: column; }.result-trustbar > div { flex-wrap: wrap; } }
+@media (max-width: 720px) {
+  .trade-review-heading { flex-wrap: wrap; }
+  .review-symbol-select { width: 100%; min-width: 0; }
+  .contribution-item { grid-template-columns: repeat(3, minmax(0, 1fr)) 18px; }
+  .contribution-symbol { grid-column-start: 1; grid-column-end: -1; }
+  .contribution-heading { align-items: flex-start; flex-direction: column; gap: 4px; }
+}
 </style>

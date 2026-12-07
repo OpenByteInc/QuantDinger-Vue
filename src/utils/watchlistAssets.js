@@ -1,3 +1,17 @@
+export function watchlistMarketCounts (rows = []) {
+  const order = ['Crypto', 'USStock', 'HKStock', 'CNStock', 'Forex', 'Futures', 'MOEX']
+  const counts = new Map()
+  for (const item of rows) {
+    if (item && item.market) counts.set(item.market, (counts.get(item.market) || 0) + 1)
+  }
+  const markets = [...order.filter(market => counts.has(market)), ...[...counts.keys()].filter(market => !order.includes(market))]
+  return [{ market: 'all', count: rows.length }, ...markets.map(market => ({ market, count: counts.get(market) }))]
+}
+
+export function filterWatchlistMarket (rows = [], market = 'all') {
+  return market === 'all' ? rows : rows.filter(item => item.market === market)
+}
+
 export function watchlistAssetKey (item = {}) {
   const hk = String(item.symbol || '').trim().toUpperCase().match(/^(?:HKSTOCK:)?(?:HK\.?)?(\d{1,5})(?:\.HK)?$/)
   if (item.market === 'HKStock' && hk) return `HKStock:${hk[1].padStart(5, '0')}:${item.product_type || 'hkstock'}`

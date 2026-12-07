@@ -272,7 +272,7 @@ The `lint` and `lint:css` commands modify files. Use their non-fixing equivalent
 QuantDinger-Vue/
 ├── .github/workflows/       # Tagged release and GHCR image workflow
 ├── deploy/                  # Nginx and Caddy deployment configuration
-├── public/                  # Static assets, maps, robots.txt, and HTML shell
+├── public/                  # Static assets and robots.txt
 ├── scripts/                 # Locale generation, translation, and encoding audits
 ├── src/
 │   ├── api/                 # Backend request modules
@@ -292,6 +292,7 @@ QuantDinger-Vue/
 │   ├── utils/               # Formatting, runtime, market, and editor helpers
 │   └── views/               # Research, authoring, backtest, trading, and admin pages
 ├── tests/unit/              # Node test-runner regression tests
+├── index.html               # Vite application entry and loading shell
 ├── Dockerfile               # Multi-stage source build and Nginx runtime
 ├── Dockerfile.prebuilt      # Nginx image from an existing dist directory
 ├── vite.config.js           # Vite build, proxy, version, and chunk configuration
@@ -301,6 +302,9 @@ QuantDinger-Vue/
 ```
 
 ## Technology
+
+Dependency overrides and local security patches are documented in
+[Dependency patches and security rebuilds](docs/security/DEPENDENCY_PATCHES.md).
 
 | Layer | Technology |
 |-------|------------|

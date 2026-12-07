@@ -1,0 +1,59 @@
+.ai-assistant-launcher() {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid var(--primary-color, #3154e8);
+  border-radius: 21px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.05)), var(--primary-color, #3154e8);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.14),
+    0 3px 0 color-mix(in srgb, var(--primary-color, #3154e8) 75%, #000),
+    0 8px 18px rgba(0, 0, 0, 0.2);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  > .anticon { font-size: 18px; }
+  cursor: pointer;
+  &:hover { transform: translateY(-1px); }
+  &:active {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 1px 3px rgba(0, 0, 0, 0.16),
+      0 1px 0 color-mix(in srgb, var(--primary-color, #3154e8) 75%, #000),
+      0 3px 8px rgba(0, 0, 0, 0.16);
+  }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+  &:focus-visible { outline: 2px solid var(--primary-color, #3154e8); outline-offset: 3px; }
+
+}
+
+.ai-assistant-prompt-grid() {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+  button {
+    min-height: 52px;
+    padding: 12px;
+    border: 1px solid rgba(127, 127, 127, 0.28);
+    border-radius: 6px;
+    background: var(--assistant-prompt-bg, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.6;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    &:hover { border-color: rgba(127, 127, 127, 0.55); }
+    &:focus-visible { outline: 2px solid var(--primary-color, #52c41a); outline-offset: 3px; }
+  }
+}

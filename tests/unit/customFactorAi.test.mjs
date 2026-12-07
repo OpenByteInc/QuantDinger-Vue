@@ -34,11 +34,11 @@ test('all supported locales cover the full custom-factor contract, UI and AI err
   assert.notEqual(messages['zh-TW']['factorLibrary.custom.contractInput'], messages['zh-CN']['factorLibrary.custom.contractInput'])
 })
 
-test('pricing is the backend strategy code-generation price, not a fixed UI fee', async () => {
+test('pricing uses the measured-token mode, not the removed per-generation fee', async () => {
   const page = state()
   sandbox.getMembershipPlans = async () => ({ data: { billing: { billing_enabled: true, feature_costs: { ai_code_gen: 37 } } } })
   await page.loadCustomAiPricing()
-  assert.equal(page.customAiCost, 37)
+  assert.equal(page.customAiCost, 'tokens')
   sandbox.getMembershipPlans = async () => ({ data: { billing: { billing_enabled: false, feature_costs: { ai_code_gen: 37 } } } })
   await page.loadCustomAiPricing()
   assert.equal(page.customAiCost, 0)
@@ -54,10 +54,12 @@ test('duplicate generation clicks call API once and do not overwrite the editor'
   sandbox.generateCustomFactor = payload => {
     calls++
     assert.equal(payload.locale, 'zh-TW')
+    assert.equal(payload.model, 'test-model')
     return new Promise(resolve => { resolveRequest = resolve })
   }
   const page = state()
   page.customAiPrompt = 'idea'
+  page.customAiModel = 'test-model'
   page.customAiCost = 30
   page.$root.$emit = (event, value) => { assert.equal(event, 'credits-updated'); balance = value }
   const before = JSON.stringify(page.customForm)
@@ -116,10 +118,24 @@ test('AI and the editor share one pane with concise pricing and no promotional i
   const editor = source.match(/<a-tab-pane key="editor"[\s\S]*?<\/a-tab-pane>/)[0]
   assert.match(editor, /v-model="customForm.expression"/)
   assert.match(editor, /v-model="customAiPrompt"/)
+  assert.match(editor, /<AiModelSelect[^>]*v-model="customAiModel"[^>]*:disabled="customAiGenerating \|\| customSaving"/)
   assert.match(editor, /@click="applyCustomAiCandidate"/)
-  assert.match(editor, /<a-tooltip :title="\$t\('factorLibrary.custom.ai.billingHint'\)"/)
+  assert.match(editor, /<AiComposer/)
+  assert.match(editor, /:send-disabled="customAiCost === null"/)
+  assert.match(source, /reasoning_choice: this.customAiReasoning/)
   assert.doesNotMatch(source, /<a-tab-pane key="ai"/)
   assert.doesNotMatch(source, /class="custom-factor-intro"/)
   assert.doesNotMatch(editor, /customAiCandidate.explanation|factorLibrary.custom.ai.hint|factorLibrary.custom.ai.review/)
   assert.ok(editor.indexOf('class="custom-factor-form"') < editor.indexOf('class="custom-factor-ai"'))
+})
+
+test('a rejected factor result preserves its measured usage receipt', async () => {
+  const usage = { total_tokens: 18, charged_credits: '0.123456' }
+  sandbox.generateCustomFactor = async () => ({ code: 0, msg: 'factor.aiInvalid', ai_usage: usage })
+  const page = state()
+  page.customAiPrompt = 'idea'
+  page.customAiCost = 'tokens'
+  await page.generateCustomAiFactor()
+  assert.equal(page.customAiUsage, usage)
+  assert.equal(page.customAiError, 'factor.aiInvalid')
 })

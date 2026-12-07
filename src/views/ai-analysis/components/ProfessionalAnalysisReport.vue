@@ -63,6 +63,7 @@
     />
 
     <template v-else>
+      <AiUsageReceipt :usage="result && result.ai_usage" />
       <header class="report-header" :class="[decisionClass, biasClass]">
         <div class="report-identity">
           <span class="report-kicker">{{ $t('fastAnalysis.professionalReportTitle') }}</span>
@@ -313,6 +314,7 @@ import {
 
 export default {
   name: 'ProfessionalAnalysisReport',
+  components: { AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
   props: {
     result: { type: Object, default: null },
     loading: { type: Boolean, default: false },

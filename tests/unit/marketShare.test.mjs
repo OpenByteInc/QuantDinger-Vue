@@ -28,6 +28,8 @@ test('indicator and strategy detail share one localized share workflow', () => {
   assert.match(shareModalSource, /palette\.gain/)
   assert.match(shareModalSource, /palette\.loss/)
   assert.match(shareModalSource, /share-draft/)
+  assert.match(shareModalSource, /<AiModelSelect v-model="aiSelectedModel" :disabled="aiGenerating"/)
+  assert.match(shareModalSource, /model: this\.aiSelectedModel/)
   assert.match(shareModalSource, /requestedLocale = this\.\$i18n\.locale/)
   assert.match(shareModalSource, /result\.draft\.locale/)
   assert.match(shareModalSource, /shareAccentColor/)
@@ -42,6 +44,8 @@ test('share workflow copy is complete in every supported locale', () => {
   Object.entries(marketShareMessages).forEach(([locale, messages]) => {
     assert.deepEqual(Object.keys(messages).sort(), englishKeys, `${locale} should match English share keys`)
   })
+  assert.equal(marketShareMessages['zh-CN']['community.share.aiCostNote'], '按真实 Token 用量计费')
+  assert.doesNotMatch(marketShareMessages['en-US']['community.share.aiHint'], /failed generations are refunded/)
 })
 
 test('listing links preserve the current route and add a deep link', () => {

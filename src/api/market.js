@@ -1,4 +1,4 @@
-import request, { AI_CHAT_TIMEOUT } from '@/utils/request'
+import request, { AI_CHAT_TIMEOUT, AI_INTENT_TIMEOUT } from '@/utils/request'
 
 const marketApi = {
   // Watchlist
@@ -67,9 +67,10 @@ export function getWatchlistPrices () {
   })
 }
 
-export function chatMessage (parameter) {
+export function chatMessage (parameter, requestId) {
   return request({
     url: marketApi.ChatMessage,
+    headers: requestId ? { 'Idempotency-Key': requestId } : {},
     method: 'post',
     data: parameter,
     timeout: AI_CHAT_TIMEOUT
@@ -181,6 +182,7 @@ export function classifyAgentIntent (parameter) {
   return request({
     url: marketApi.AgentIntent,
     method: 'post',
+    timeout: AI_INTENT_TIMEOUT,
     data: parameter
   })
 }

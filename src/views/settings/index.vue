@@ -19,6 +19,11 @@
     <a-spin :spinning="loading" class="settings-content">
       <div class="settings-layout">
         <aside class="settings-nav">
+          <a-select class="settings-mobile-nav" :value="activeGroupKey" :aria-label="$t('settings.pleaseSelect')" @change="key => onMenuClick({ key })">
+            <a-select-opt-group v-for="section in navSections" :key="section.key" :label="section.title">
+              <a-select-option v-for="entry in section.groups" :key="entry.key" :value="entry.key">{{ getGroupTitle(entry.key, entry.group.title) }}</a-select-option>
+            </a-select-opt-group>
+          </a-select>
           <div class="settings-search">
             <a-input
               v-model="searchKeyword"
@@ -247,8 +252,9 @@
             </a-form>
           </div>
 
+          <ai-skills v-else-if="activeGroupKey === 'ai_skills'" class="embedded-skills-panel" />
           <div v-else-if="currentGroup" class="settings-detail-inner" :class="{ 'market-settings-panel': activeGroupKey === 'market_modules', 'data-sync-panel': activeGroupKey === 'market_catalog' }">
-            <div class="detail-header">
+            <div v-if="activeGroupKey !== 'ai'" class="detail-header">
               <a-icon :type="currentGroup.icon || getGroupIcon(activeGroupKey)" class="detail-icon" />
               <h3 class="detail-title">
                 {{ getGroupTitle(activeGroupKey, currentGroup.title) }}
@@ -364,6 +370,10 @@
                         <div>
                           <strong>{{ catalogStatusLabel }}</strong>
                           <p>{{ catalogStatusDescription || $t('settings.marketCatalog.neverDescription') }}</p>
+                          <details v-if="catalogLatest && catalogLatest.result && catalogLatest.result.error" class="catalog-error-detail">
+                            <summary>{{ cleanCatalogError(catalogLatest.result.error) }}</summary>
+                            <p>{{ catalogLatest.result.error }}</p>
+                          </details>
                         </div>
                       </div>
                       <div class="catalog-health-metrics">
@@ -381,8 +391,8 @@
                       <div class="catalog-failure-grid">
                         <div v-for="item in catalogFailures" :key="`${item.exchange}-${item.market_type}`" class="catalog-failure-item">
                           <strong>{{ item.exchange }} · {{ ['HKStock', 'Futures'].includes(item.market_type) ? catalogMarketLabel(item.market_type) : item.market_type === 'spot' ? $t('settings.marketCatalog.spot') : $t('settings.marketCatalog.swap') }}</strong>
-                          <details class="catalog-error-detail">
-                            <summary>{{ cleanCatalogError(item.error) }}</summary>
+                          <details class="catalog-error-detail" :class="{ 'catalog-error-explained': item.error_code }">
+                            <summary>{{ cleanCatalogError(item.error_code || item.error, item.error_params) }}</summary>
                             <p>{{ item.error }}</p>
                           </details>
                         </div>
@@ -539,66 +549,10 @@
               </a-tabs>
             </div>
 
-            <div v-if="activeGroupKey === 'ai' && currentLlmProvider === 'openrouter'" class="openrouter-balance-card">
-              <a-card size="small" :bordered="false">
-                <div class="balance-header">
-                  <span class="balance-title">
-                    <a-icon type="wallet" style="margin-right: 6px;" />
-                    {{ $t('settings.openrouterBalance') || 'OpenRouter 账户余额' }}
-                  </span>
-                  <a-button size="small" type="primary" ghost :loading="balanceLoading" @click="queryOpenRouterBalance">
-                    <a-icon type="sync" />
-                    {{ $t('settings.queryBalance') || '查询余额' }}
-                  </a-button>
-                </div>
-                <div v-if="openrouterBalance" class="balance-info">
-                  <a-row :gutter="16">
-                    <a-col :span="8">
-                      <a-statistic
-                        :title="$t('settings.balanceUsage') || '已使用'"
-                        :value="openrouterBalance.usage"
-                        prefix="$"
-                        :precision="4"
-                        :value-style="{ color: '#cf1322' }"
-                      />
-                    </a-col>
-                    <a-col :span="8">
-                      <a-statistic
-                        :title="$t('settings.balanceRemaining') || '剩余额度'"
-                        :value="openrouterBalance.limit_remaining !== null ? openrouterBalance.limit_remaining : '∞'"
-                        :prefix="openrouterBalance.limit_remaining !== null ? '$' : ''"
-                        :precision="openrouterBalance.limit_remaining !== null ? 4 : 0"
-                        :value-style="{ color: openrouterBalance.limit_remaining !== null && openrouterBalance.limit_remaining < 1 ? '#cf1322' : '#3f8600' }"
-                      />
-                    </a-col>
-                    <a-col :span="8">
-                      <a-statistic
-                        :title="$t('settings.balanceLimit') || '总限额'"
-                        :value="openrouterBalance.limit !== null ? openrouterBalance.limit : '∞'"
-                        :prefix="openrouterBalance.limit !== null ? '$' : ''"
-                        :precision="openrouterBalance.limit !== null ? 2 : 0"
-                      />
-                    </a-col>
-                  </a-row>
-                  <div v-if="openrouterBalance.is_free_tier" class="free-tier-badge">
-                    <a-tag color="blue">{{ $t('settings.freeTier') }}</a-tag>
-                  </div>
-                </div>
-                <div v-else class="balance-empty">
-                  <a-icon type="info-circle" style="margin-right: 6px;" />
-                  {{ $t('settings.balanceNotQueried') || '点击"查询余额"获取账户信息' }}
-                </div>
-              </a-card>
-            </div>
+            <AiTokenBillingPanel v-if="activeGroupKey === 'ai'" :billing-enabled="getBoolValue('features', 'BILLING_ENABLED', false)" @tab-change="aiSettingsTab = $event" />
 
-            <a-form v-if="activeGroupKey !== 'market_catalog'" :form="form" layout="vertical" class="settings-form" autocomplete="off">
+            <a-form v-if="activeGroupKey !== 'market_catalog' && (activeGroupKey !== 'ai' || aiSettingsTab === 'advanced')" :form="form" layout="vertical" class="settings-form" autocomplete="off">
               <div v-if="activeGroupKey === 'ai'" class="ai-settings-panel">
-                <div class="ai-provider-status" role="status">
-                  <span class="ai-provider-status-icon"><a-icon type="check" /></span>
-                  <strong>{{ $t('settings.llm.currentProviderLabel') }}</strong>
-                  <a-tag color="blue">{{ currentLlmProviderLabel }}</a-tag>
-                  <span class="ai-provider-status-copy">{{ aiProviderAlertDesc }}</span>
-                </div>
 
                 <section
                   v-for="section in aiSections"
@@ -1084,7 +1038,7 @@
       </div>
     </a-spin>
 
-    <div v-if="activeGroupKey !== 'market_catalog'" class="settings-footer">
+    <div v-if="!['market_catalog', 'ai_skills'].includes(activeGroupKey) && (activeGroupKey !== 'ai' || aiSettingsTab === 'advanced')" class="settings-footer">
       <a-button @click="handleReset" :disabled="saving">
         <a-icon type="undo" />
         {{ $t('settings.reset') }}
@@ -1173,6 +1127,7 @@ import {
 import { deleteAdminMembershipPlan, getAdminMembershipPlans, saveAdminMembershipPlans } from '@/api/billing'
 import { baseMixin } from '@/store/app-mixin'
 import FundamentalSyncPanel from './FundamentalSyncPanel.vue'
+import AiTokenBillingPanel from './AiTokenBillingPanel.vue'
 import InstrumentCatalog from './InstrumentCatalog.vue'
 import BillingPlanSheet from './BillingPlanSheet.vue'
 import ProviderLogo from '@/components/ProviderLogo/ProviderLogo.vue'
@@ -1181,7 +1136,7 @@ import moment from 'moment'
 
 export default {
   name: 'Settings',
-  components: { FundamentalSyncPanel, ProviderLogo, InstrumentCatalog, BillingPlanSheet, AdvertisementSettings },
+  components: { FundamentalSyncPanel, AiTokenBillingPanel, ProviderLogo, InstrumentCatalog, BillingPlanSheet, AdvertisementSettings, AiSkills: () => import('@/views/ai-skills') },
   mixins: [baseMixin],
   data () {
     return {
@@ -1237,6 +1192,7 @@ export default {
       billingPlansSaving: false,
       billingPlanDeletingCode: '',
       advancedExpanded: {},
+      aiSettingsTab: 'channels',
       settingsInputNonce: Math.random().toString(36).slice(2, 10)
     }
   },
@@ -1247,6 +1203,12 @@ export default {
     sortedSchema () {
       const entries = Object.entries({
         ...this.schema,
+        ai_skills: {
+          title: this.$t('menu.aiSkills'),
+          icon: 'experiment',
+          order: 5,
+          items: []
+        },
         market_catalog: {
           title: this.$t('settings.group.market_catalog'),
           icon: 'database',
@@ -1275,7 +1237,7 @@ export default {
         {
           key: 'research',
           title: this.tOr('settings.nav.research', 'AI research'),
-          keys: ['data_source', 'macro_tools', 'market_intelligence', 'search', 'agent']
+          keys: ['ai_skills', 'data_source', 'macro_tools', 'market_intelligence', 'search', 'agent']
         },
         {
           key: 'operations',
@@ -1559,35 +1521,18 @@ export default {
       return this.$t('settings.llm.currentProviderDesc')
     },
     aiSections () {
-      const providerSelection = this.aiItems.filter(item => item.key === 'LLM_PROVIDER')
-      const providerItems = this.aiItems.filter(item => item.group === this.currentLlmProvider)
       const jevSwitch = this.aiItems.find(item => item.key === 'JEV_ENABLED')
       const ensembleSwitch = this.aiItems.find(item => item.key === 'ENABLE_AI_ENSEMBLE')
       const decisionItems = this.aiItems.filter(item => (
         (String(item.key || '').startsWith('JEV_') && item.key !== 'JEV_ENABLED') ||
         item.key === 'AI_DECISION_TIMEOUT_SECONDS'
       ))
-      const codeItems = this.aiItems.filter(item => ['AI_CODE_GEN_MODEL', 'OPENROUTER_TEMPERATURE'].includes(item.key))
+      const codeItems = this.aiItems.filter(item => item.key === 'OPENROUTER_TEMPERATURE')
       const analysisItems = this.aiItems.filter(item => item.key === 'AI_ANALYSIS_CONSENSUS_TIMEFRAMES')
       const ensembleItems = this.ensembleEnabled
         ? this.aiItems.filter(item => item.key === 'AI_ENSEMBLE_MODELS')
         : []
-      const runtimeItems = this.aiItems.filter(item => item.key === 'LLM_MAX_TOKENS')
       return [
-        {
-          key: 'provider',
-          title: this.tOr('settings.llm.providerSection', 'Model provider'),
-          description: this.tOr('settings.llm.providerSectionDesc', 'Choose the LLM provider used by analysis, code generation, and strategy review.'),
-          items: providerSelection
-        },
-        {
-          key: 'activeProvider',
-          title: this.tOr('settings.llm.activeProviderSection', 'Provider credentials'),
-          description: this.tOr('settings.llm.activeProviderSectionDesc', 'Fill only the key, model, and endpoint for the selected provider.'),
-          badge: this.currentLlmProviderLabel,
-          badgeColor: 'geekblue',
-          items: providerItems
-        },
         {
           key: 'jev',
           title: this.$t('aiDecisionFilter.title'),
@@ -1602,7 +1547,7 @@ export default {
         {
           key: 'codeGeneration',
           title: this.$t('settings.llm.codeSection'),
-          description: this.$t('settings.llm.codeSectionDesc'),
+          description: this.$t('aiToken.samplingHelp'),
           items: codeItems
         },
         {
@@ -1614,17 +1559,11 @@ export default {
         {
           key: 'ensemble',
           title: this.$t('settings.agent.section.quality'),
-          description: this.$t('settings.agent.section.qualityDesc'),
+          description: this.$t('aiToken.ensembleHelp'),
           badge: this.$t('settings.research.badge.optional'),
           badgeColor: 'purple',
           switchItem: ensembleSwitch,
           items: ensembleItems
-        },
-        {
-          key: 'runtime',
-          title: this.$t('settings.llm.runtimeSection'),
-          description: this.$t('settings.llm.runtimeSectionDesc'),
-          items: runtimeItems
         }
       ]
         .filter(section => section.items.length > 0 || section.switchItem)
@@ -2044,8 +1983,9 @@ export default {
       const date = new Date(value)
       return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString()
     },
-    cleanCatalogError (value) {
+    cleanCatalogError (value, params) {
       const text = String(value || '').replace(/\s+/g, ' ').trim()
+      if (this.$te(text)) return this.$t(text, params || {})
       return text.length > 180 ? `${text.slice(0, 180)}…` : text
     },
     catalogMarketLabel (value) {
@@ -2263,12 +2203,6 @@ export default {
           tone: 'hk',
           keys: [
             'BILLING_COST_BACKTEST',
-            'BILLING_COST_AI_REVIEW',
-            'BILLING_COST_AI_ANALYSIS',
-            'BILLING_COST_AI_CODE_GEN',
-            'BILLING_COST_AI_COPILOT_CHAT',
-            'BILLING_COST_AI_COPILOT_IMAGE',
-            'BILLING_COST_AI_DECISION_FILTER',
             'MARKETPLACE_PLATFORM_FEE_RATE',
             'CREDITS_REGISTER_BONUS',
             'CREDITS_REFERRAL_BONUS',
@@ -2818,6 +2752,7 @@ export default {
       const map = {
         llm: 'ai',
         ai_llm: 'ai',
+        ai_billing: 'ai',
         ai: 'ai',
         data: 'data_source',
         datasource: 'data_source',
@@ -2953,6 +2888,7 @@ export default {
     },
 
     getGroupTitle (groupKey, defaultTitle) {
+      if (groupKey === 'ai') return this.$t('aiToken.title')
       const key = `settings.group.${groupKey}`
       const translated = this.$t(key)
       return translated !== key ? translated : defaultTitle
@@ -3244,6 +3180,12 @@ export default {
 @card-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 
 .settings-page {
+  .embedded-skills-panel {
+    min-height: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+
   display: flex;
   flex-direction: column;
   padding: var(--qd-page-gutter, 16px) !important;
@@ -4443,6 +4385,7 @@ export default {
   }
 }
 
+.settings-mobile-nav { display: none; }
 @media (max-width: 768px) {
   .settings-page {
     padding: 12px !important;
@@ -4459,7 +4402,11 @@ export default {
       position: static;
       width: 100%;
       max-height: 280px;
+      padding: 12px;
+      .settings-menu { display: none; }
+      .settings-search { padding: 12px 0 0; }
     }
+    .settings-mobile-nav { display: block; width: 100%; }
 
     .trading-venue-grid {
       grid-template-columns: 1fr;

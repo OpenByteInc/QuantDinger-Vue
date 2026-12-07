@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 
-const source = fs.readFileSync(new URL('../../src/views/backtest-center/index.vue', import.meta.url), 'utf8')
+const source = fs.readFileSync(new URL('../../src/views/backtest-center/index.vue', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
 test('factor research selects a universe and frequency instead of a strategy source', () => {
   assert.match(source, /v-model="factorForm\.universeId"/)

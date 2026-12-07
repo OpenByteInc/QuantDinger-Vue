@@ -56,6 +56,45 @@ test('normalizes minute periods without turning them into month periods', () => 
   assert.equal(normalizeReviewTimeframe('1d'), '1D')
 })
 
+test('review detail preserves total notional and quantity, weighted prices and fill times', () => {
+  const symbol = 'HKStock:06808.HK'
+  const rows = buildTradeReviewMarkers({ symbol,
+    candleRows: [{ time: '2026-04-16T00:00:00Z' }],
+    executions: [
+      { symbol, time: '2026-04-16T01:00:00Z', price: 1.4, quantity: 1000, notional: 1400, type: 'open_long' },
+      { symbol, time: '2026-04-16T02:00:00Z', price: 1.5, quantity: 2000, notional: 3000, type: 'add_long' },
+      { symbol, time: '2026-04-16T03:00:00Z', price: 1.6, quantity: 3000, type: 'close_long' }
+    ] })
+  assert.equal(rows[0].quantity, 3000)
+  assert.equal(rows[0].notional, 4400)
+  assert.equal(rows[0].price, 4400 / 3000)
+  assert.equal(rows[0].firstTime, Date.parse('2026-04-16T01:00:00Z'))
+  assert.equal(rows[0].lastTime, Date.parse('2026-04-16T02:00:00Z'))
+  assert.equal(rows[1].notional, 4800)
+  assert.equal(rows[1].kind, 'exit')
+})
+
+test('derivative details use reported notional and do not invent contract values or reversal allocations', () => {
+  const symbol = 'Crypto:BTC/USD@swap'
+  const fill = { symbol, time: '2026-04-16T01:00:00Z', price: 60000, quantity: 100, type: 'open_long' }
+  assert.equal(buildTradeReviewMarkers({ symbol, executions: [fill] })[0].notional, null)
+  assert.equal(buildTradeReviewMarkers({ symbol, executions: [{ ...fill, notional: 100 }] })[0].notional, 100)
+  const reversal = buildTradeReviewMarkers({ symbol, executions: [{ ...fill, type: 'reverse_to_short', notional: 100 }] })
+  assert.equal(reversal.length, 2)
+  for (const marker of reversal) {
+    assert.equal(marker.notional, null)
+    assert.equal(marker.quantity, null)
+  }
+})
+
+test('legacy stock records retain separate entry and exit amounts and ignore unavailable prices', () => {
+  const symbol = 'USStock:INTC'
+  const trade = { symbol, entry_time: '2026-04-16T00:00:00Z', exit_time: '2026-04-17T00:00:00Z', entry_price: 30, exit_price: 32, quantity: 10 }
+  const markers = buildTradeReviewMarkers({ symbol, trades: [trade] })
+  assert.deepEqual(markers.map(row => row.notional), [300, 320])
+  assert.equal(buildTradeReviewMarkers({ symbol, trades: [{ ...trade, entry_price: null }] }).length, 1)
+})
+
 test('calculates opening USD value from quantity and entry price', () => {
   const value = calculateTradeValueUsd({ quantity: 0.1485, entry_price: 63951.96 })
   assert.ok(Math.abs(value - 9496.86606) < 0.000001)

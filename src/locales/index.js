@@ -1,7 +1,10 @@
+import factorLabMessages from './lang/factor-lab'
 import forthrightMessages from './lang/forthright'
 import advertisementMessages from './lang/advertisements'
+import researchTaskMessages from './lang/research-tasks'
 import Vue from 'vue'
 import VueI18n from 'vue-i18n'
+import { guardLocaleMutations, normalizeLocale } from './localeSecurity.mjs'
 import storage from 'store'
 import moment from 'moment'
 import enUS from './lang/en-US'
@@ -11,6 +14,10 @@ import brokerAccountWorkspaceMessages from './lang/broker-account-workspace'
 import strategyV2Messages from './lang/strategy-v2'
 import strategyLaunchMessages from './lang/strategy-launch'
 import fundamentalSyncMessages from './lang/fundamental-sync'
+import fundamentalExpansionMessages from './lang/fundamental-expansion'
+import dataGovernanceMessages from './lang/data-governance'
+import agentConnectMessages from './lang/agent-connect'
+import aiTokenMessages from './lang/ai-token-billing'
 import strategyLiveRiskMessages, { gridOrderAuditMessages } from './lang/strategy-live-risk'
 import robotBuilderMessages from './lang/robot-builder-overrides'
 import billingPaymentMessages from './billing-payment-overrides'
@@ -31,6 +38,7 @@ import settingsRuntimeOverrides from './settings-runtime-overrides'
 import strategyBuilderOverrides from './strategy-builder-overrides'
 import currentFeatureOverrides from './lang/current-feature-overrides'
 import strategyEvolutionMessages from './lang/strategy-evolution'
+import evolutionAiMessages from './lang/evolution-ai'
 import quickTradeSpotSellMessages from './lang/quick-trade-spot-sell'
 import talibFactorMessages from './lang/talib-factors'
 import factorResearchMessages from './lang/factor-research-factors'
@@ -66,147 +74,16 @@ import reviewedRoundTwoOverrides from './reviewed-round-two-overrides'
 import reviewedStrategyReviewOverrides from './reviewed-strategy-review-overrides'
 import strategyEvolutionReportMessages from './lang/strategy-evolution-report'
 import watchlistAssetMessages from './lang/watchlist-assets'
+import notificationSoundMessages from './lang/notification-sound'
+import researchComposerMessages from './lang/research-composer'
 import strategyOnboardingMessages from './strategy-onboarding-overrides'
 
 Vue.use(VueI18n)
 
 export const defaultLang = 'en-US'
 
-const messages = {
-  [defaultLang]: {
-    ...enUS,
-    ...(copilotOverrides[defaultLang] || {}),
-    ...(profileSecurityMessages[defaultLang] || {}),
-    ...(brokerAccountWorkspaceMessages[defaultLang] || {}),
-    ...(forthrightMessages[defaultLang] || forthrightMessages['en-US']),
-    ...(strategyV2Messages[defaultLang] || {}),
-    ...(strategyLaunchMessages[defaultLang] || {}),
-    ...(fundamentalSyncMessages[defaultLang] || {}),
-    ...(strategyLiveRiskMessages[defaultLang] || {}),
-    ...(robotBuilderMessages[defaultLang] || {}),
-    ...(billingPaymentMessages[defaultLang] || {}),
-    ...(referralRewardMessages[defaultLang] || {}),
-    ...(adminOrderMessages[defaultLang] || {}),
-    ...(strategyTradeRecordMessages[defaultLang] || {}),
-    ...(quickTradeRecordMessages[defaultLang] || {}),
-    ...(chartTypeMessages[defaultLang] || {}),
-    ...(aiDecisionFilterMessages[defaultLang] || {}),
-    ...(uxOverrides[defaultLang] || {}),
-    ...(copilotCallsiteOverrides[defaultLang] || {}),
-    ...(reviewedUiOverrides[defaultLang] || {}),
-    ...(backtestRangeOverrides[defaultLang] || {}),
-    ...(settingsResearchOverrides[defaultLang] || {}),
-    ...(settingsRuntimeOverrides[defaultLang] || {}),
-    ...(strategyBuilderOverrides[defaultLang] || {}),
-    ...(currentFeatureOverrides[defaultLang] || {}),
-    ...(strategyEvolutionMessages[defaultLang] || {}),
-    ...(quickTradeSpotSellMessages[defaultLang] || {}),
-    ...(talibFactorMessages[defaultLang] || {}),
-    ...(factorResearchMessages[defaultLang] || {}),
-    ...(factorLibraryEnhancementMessages[defaultLang] || {}),
-    ...(factorLibraryCustomMessages[defaultLang] || {}),
-    ...(backtestWorkbenchMessages[defaultLang] || {}),
-    ...(strategyReviewMessages[defaultLang] || {}),
-    ...(quickTradeFloatingMessages[defaultLang] || {}),
-    ...(quickTradeLiquidityArenaMessages[defaultLang] || {}),
-    ...(quickTradeWorkflowMessages[defaultLang] || {}),
-    ...(quickTradeProtectionMessages[defaultLang] || {}),
-    ...(settingsFeatureMessages[defaultLang] || {}),
-    ...(zhTwProductMessages[defaultLang] || {}),
-    ...(navigationMessages[defaultLang] || {}),
-    ...(bitgetAccountModeMessages[defaultLang] || {}),
-    ...(binanceTradFiAgreementMessages[defaultLang] || {}),
-    ...(aiSkillsTaxonomyMessages[defaultLang] || {}),
-    ...(generatedLocaleOverrides[defaultLang] || {}),
-    ...(professionalReportOverrides[defaultLang] || {}),
-    ...(factorResearchUniverseMessages[defaultLang] || {}),
-    ...(aiAnalysisWorkbenchMessages[defaultLang] || {}),
-    ...(settingsUniverseManagementMessages[defaultLang] || {}),
-    ...(tradingVenueSettingsMessages[defaultLang] || {}),
-    ...(indicatorWorkspaceLayoutMessages[defaultLang] || {}),
-    ...(venueResearchCopyOverrides[defaultLang] || {}),
-    ...(marketCatalogMessages[defaultLang] || {}),
-    ...(marketShareMessages[defaultLang] || {}),
-    ...(settingsAiMessages[defaultLang] || {}),
-    ...(settingsTradingMessages[defaultLang] || {}),
-    ...(settingsSecurityMessages[defaultLang] || {}),
-    ...(humanCompletionOverrides[defaultLang] || {}),
-    ...(reviewedRoundTwoOverrides[defaultLang] || {}),
-    ...(reviewedStrategyReviewOverrides[defaultLang] || {}),
-    ...(strategyRunMessages[defaultLang] || {}),
-    ...(agentManagementMessages[defaultLang] || {}),
-    ...(strategyEvolutionReportMessages[defaultLang] || {}),
-    ...(watchlistAssetMessages[defaultLang] || {}),
-    ...(strategyOnboardingMessages[defaultLang] || {}),
-    ...(gridOrderAuditMessages[defaultLang] || {}),
-    ...advertisementMessages['en-US']
-  }
-}
-
-const localeLoaders = {
-  'ar-SA': () => import('./lang/ar-SA.js'),
-  'de-DE': () => import('./lang/de-DE.js'),
-  'fr-FR': () => import('./lang/fr-FR.js'),
-  'ja-JP': () => import('./lang/ja-JP.js'),
-  'ko-KR': () => import('./lang/ko-KR.js'),
-  'ru-RU': () => import('./lang/ru-RU.js'),
-  'th-TH': () => import('./lang/th-TH.js'),
-  'vi-VN': () => import('./lang/vi-VN.js'),
-  'zh-CN': () => import('./lang/zh-CN.js'),
-  'zh-TW': () => import('./lang/zh-TW.js')
-}
-
-const i18n = new VueI18n({
-  silentTranslationWarn: true,
-  silentFallbackWarn: true,
-  locale: defaultLang,
-  fallbackLocale: defaultLang,
-  messages
-})
-
-const loadedLanguages = [defaultLang]
-
-function sanitizeLocaleMessage (message) {
-  if (Array.isArray(message)) {
-    return message
-      .map(item => sanitizeLocaleMessage(item))
-      .filter(item => item !== undefined)
-  }
-
-  if (message && typeof message === 'object') {
-    return Object.keys(message).reduce((result, key) => {
-      const value = sanitizeLocaleMessage(message[key])
-      if (value !== undefined) {
-        result[key] = value
-      }
-      return result
-    }, {})
-  }
-
-  if (typeof message === 'string') {
-    return message.includes('\uFFFD') ? undefined : message
-  }
-
-  return message
-}
-
-function setI18nLanguage (lang) {
-  i18n.locale = lang
-  const html = document.documentElement
-  const isRtl = /^ar/i.test(lang)
-  if (html) {
-    html.setAttribute('lang', lang)
-    html.setAttribute('dir', isRtl ? 'rtl' : 'ltr')
-  }
-  if (document.body) {
-    document.body.setAttribute('dir', isRtl ? 'rtl' : 'ltr')
-    document.body.classList.toggle('rtl', isRtl)
-  }
-  return lang
-}
-
-function mergeLocaleOverrides (lang) {
-  const overrides = {
+function localeOverrides (lang) {
+  return {
     ...(copilotOverrides[lang] || {}),
     ...(profileSecurityMessages[lang] || {}),
     ...(brokerAccountWorkspaceMessages[lang] || {}),
@@ -214,6 +91,10 @@ function mergeLocaleOverrides (lang) {
     ...(strategyV2Messages[lang] || {}),
     ...(strategyLaunchMessages[lang] || {}),
     ...(fundamentalSyncMessages[lang] || {}),
+    ...(dataGovernanceMessages[lang] || dataGovernanceMessages['en-US']),
+    ...(fundamentalExpansionMessages[lang] || fundamentalExpansionMessages['en-US']),
+    ...(agentConnectMessages[lang] || agentConnectMessages['en-US']),
+    ...(aiTokenMessages[lang] || aiTokenMessages['en-US']),
     ...(strategyLiveRiskMessages[lang] || {}),
     ...(robotBuilderMessages[lang] || {}),
     ...(billingPaymentMessages[lang] || {}),
@@ -235,6 +116,7 @@ function mergeLocaleOverrides (lang) {
     ...(quickTradeSpotSellMessages[lang] || {}),
     ...(talibFactorMessages[lang] || {}),
     ...(factorResearchMessages[lang] || {}),
+    ...(factorLabMessages[lang] || {}),
     ...(factorLibraryEnhancementMessages[lang] || {}),
     ...(factorLibraryCustomMessages[lang] || {}),
     ...(backtestWorkbenchMessages[lang] || {}),
@@ -268,18 +150,94 @@ function mergeLocaleOverrides (lang) {
     ...(strategyRunMessages[lang] || {}),
     ...(agentManagementMessages[lang] || {}),
     ...(strategyEvolutionReportMessages[lang] || {}),
+    ...(evolutionAiMessages[lang] || {}),
     ...(watchlistAssetMessages[lang] || {}),
+    ...(notificationSoundMessages[lang] || {}),
+    ...(researchComposerMessages[lang] || researchComposerMessages['en-US']),
     ...(strategyOnboardingMessages[lang] || {}),
     ...(gridOrderAuditMessages[lang] || {}),
-    ...(advertisementMessages[lang] || advertisementMessages['en-US'])
+    ...(advertisementMessages[lang] || advertisementMessages['en-US']),
+    ...(researchTaskMessages[lang] || researchTaskMessages['en-US'])
   }
+}
+
+const messages = {
+  [defaultLang]: sanitizeLocaleMessage({ ...enUS, ...localeOverrides(defaultLang) })
+}
+
+const localeLoaders = {
+  'ar-SA': () => import('./lang/ar-SA.js'),
+  'de-DE': () => import('./lang/de-DE.js'),
+  'fr-FR': () => import('./lang/fr-FR.js'),
+  'ja-JP': () => import('./lang/ja-JP.js'),
+  'ko-KR': () => import('./lang/ko-KR.js'),
+  'ru-RU': () => import('./lang/ru-RU.js'),
+  'th-TH': () => import('./lang/th-TH.js'),
+  'vi-VN': () => import('./lang/vi-VN.js'),
+  'zh-CN': () => import('./lang/zh-CN.js'),
+  'zh-TW': () => import('./lang/zh-TW.js')
+}
+
+const supportedLanguages = [defaultLang, ...Object.keys(localeLoaders)]
+const i18n = guardLocaleMutations(new VueI18n({
+  silentTranslationWarn: true,
+  silentFallbackWarn: true,
+  locale: defaultLang,
+  fallbackLocale: defaultLang,
+  messages
+}), supportedLanguages)
+
+const loadedLanguages = [defaultLang]
+
+function sanitizeLocaleMessage (message) {
+  if (Array.isArray(message)) {
+    return message
+      .map(item => sanitizeLocaleMessage(item))
+      .filter(item => item !== undefined)
+  }
+
+  if (message && typeof message === 'object') {
+    return Object.keys(message).reduce((result, key) => {
+      if (['__proto__', 'constructor', 'prototype'].includes(key)) return result
+      const value = sanitizeLocaleMessage(message[key])
+      if (value !== undefined) {
+        result[key] = value
+      }
+      return result
+    }, {})
+  }
+
+  if (typeof message === 'string') {
+    return message.includes('\uFFFD') ? undefined : message
+  }
+
+  return message
+}
+
+function setI18nLanguage (lang) {
+  i18n.locale = lang
+  const html = document.documentElement
+  const isRtl = /^ar/i.test(lang)
+  if (html) {
+    html.setAttribute('lang', lang)
+    html.setAttribute('dir', isRtl ? 'rtl' : 'ltr')
+  }
+  if (document.body) {
+    document.body.setAttribute('dir', isRtl ? 'rtl' : 'ltr')
+    document.body.classList.toggle('rtl', isRtl)
+  }
+  return lang
+}
+
+function mergeLocaleOverrides (lang) {
   i18n.setLocaleMessage(lang, {
     ...(i18n.getLocaleMessage(lang) || {}),
-    ...overrides
+    ...sanitizeLocaleMessage(localeOverrides(lang))
   })
 }
 
 export async function loadLanguageAsync (lang = defaultLang) {
+  lang = normalizeLocale(lang, supportedLanguages, defaultLang)
   storage.set('lang', lang)
   if (i18n.locale === lang) {
     mergeLocaleOverrides(lang)
@@ -293,68 +251,7 @@ export async function loadLanguageAsync (lang = defaultLang) {
     const msg = await loadLocale()
     const locale = sanitizeLocaleMessage({
       ...msg.default,
-      ...(copilotOverrides[lang] || {}),
-      ...(profileSecurityMessages[lang] || {}),
-      ...(brokerAccountWorkspaceMessages[lang] || {}),
-    ...(forthrightMessages[lang] || forthrightMessages['en-US']),
-      ...(strategyV2Messages[lang] || {}),
-      ...(strategyLaunchMessages[lang] || {}),
-      ...(fundamentalSyncMessages[lang] || {}),
-      ...(strategyLiveRiskMessages[lang] || {}),
-      ...(robotBuilderMessages[lang] || {}),
-      ...(billingPaymentMessages[lang] || {}),
-      ...(referralRewardMessages[lang] || {}),
-      ...(adminOrderMessages[lang] || {}),
-      ...(strategyTradeRecordMessages[lang] || {}),
-      ...(quickTradeRecordMessages[lang] || {}),
-      ...(chartTypeMessages[lang] || {}),
-      ...(aiDecisionFilterMessages[lang] || {}),
-      ...(uxOverrides[lang] || {}),
-      ...(copilotCallsiteOverrides[lang] || {}),
-      ...(reviewedUiOverrides[lang] || {}),
-      ...(backtestRangeOverrides[lang] || {}),
-      ...(settingsResearchOverrides[lang] || {}),
-      ...(settingsRuntimeOverrides[lang] || {}),
-      ...(strategyBuilderOverrides[lang] || {}),
-      ...(currentFeatureOverrides[lang] || {}),
-      ...(quickTradeSpotSellMessages[lang] || {}),
-      ...(talibFactorMessages[lang] || {}),
-      ...(factorResearchMessages[lang] || {}),
-      ...(factorLibraryEnhancementMessages[lang] || {}),
-      ...(factorLibraryCustomMessages[lang] || {}),
-      ...(backtestWorkbenchMessages[lang] || {}),
-      ...(strategyReviewMessages[lang] || {}),
-      ...(quickTradeFloatingMessages[lang] || {}),
-      ...(quickTradeLiquidityArenaMessages[lang] || {}),
-      ...(quickTradeWorkflowMessages[lang] || {}),
-      ...(quickTradeProtectionMessages[lang] || {}),
-      ...(settingsFeatureMessages[lang] || {}),
-      ...(zhTwProductMessages[lang] || {}),
-      ...(navigationMessages[lang] || {}),
-      ...(binanceTradFiAgreementMessages[lang] || {}),
-      ...(generatedLocaleOverrides[lang] || {}),
-      ...(professionalReportOverrides[lang] || {}),
-      ...(settingsAiMessages[lang] || {}),
-      ...(settingsTradingMessages[lang] || {}),
-      ...(settingsSecurityMessages[lang] || {}),
-      ...(factorResearchUniverseMessages[lang] || {}),
-      ...(aiAnalysisWorkbenchMessages[lang] || {}),
-      ...(settingsUniverseManagementMessages[lang] || {}),
-      ...(tradingVenueSettingsMessages[lang] || {}),
-      ...(indicatorWorkspaceLayoutMessages[lang] || {}),
-      ...(venueResearchCopyOverrides[lang] || {}),
-      ...(marketCatalogMessages[lang] || {}),
-      ...(marketShareMessages[lang] || {}),
-      ...(humanCompletionOverrides[lang] || {}),
-      ...(reviewedRoundTwoOverrides[lang] || {}),
-      ...(reviewedStrategyReviewOverrides[lang] || {}),
-      ...(strategyRunMessages[lang] || {}),
-      ...(agentManagementMessages[lang] || {}),
-      ...(strategyEvolutionReportMessages[lang] || {}),
-      ...(watchlistAssetMessages[lang] || {}),
-      ...(strategyOnboardingMessages[lang] || {}),
-      ...(gridOrderAuditMessages[lang] || {}),
-      ...(advertisementMessages[lang] || advertisementMessages['en-US'])
+      ...localeOverrides(lang)
     })
     i18n.setLocaleMessage(lang, locale)
     loadedLanguages.push(lang)

@@ -103,6 +103,91 @@ supportedLocales.forEach(locale => {
   Object.assign(messages[locale], marketCatalogMessages)
 })
 
+const catalogSyncMessages = {
+  'en-US': {
+    description: 'Sync crypto, Hong Kong stocks, US stocks and futures catalogs together. Stock universes and fundamentals are managed in their own tabs.',
+    runningDescription: 'Syncing crypto, Hong Kong stocks, US stocks and futures catalogs. This page updates automatically.',
+    hkSourceFuture: 'The HKEX file is dated {sourceDate}, later than today in Hong Kong ({currentDate}). Existing data is retained. Use Sync now again on or after the file date.',
+    hkSourceStale: 'The HKEX file is dated {sourceDate}, more than 7 days before today in Hong Kong ({currentDate}). Existing data is retained. Retry when the source publishes a newer file.',
+    hkSourceDateInvalid: 'The HKEX file has no valid update date. Existing data is retained. Check the source file and retry.'
+  },
+  'zh-CN': {
+    description: '统一同步加密货币、港股、美股和期货标的目录。股票池与基本面在各自页签管理。',
+    runningDescription: '正在同步加密货币、港股、美股和期货标的目录，页面会自动更新。',
+    hkSourceFuture: '港交所文件日期为 {sourceDate}，晚于香港当前日期 {currentDate}。已保留原有数据，请到文件日期后再点“立即同步”。',
+    hkSourceStale: '港交所文件日期为 {sourceDate}，距香港当前日期 {currentDate} 已超过 7 天。已保留原有数据，请等待数据源发布新文件后重试。',
+    hkSourceDateInvalid: '港交所文件缺少有效的更新日期，已保留原有数据。请检查源文件后重试。'
+  },
+  'zh-TW': {
+    description: '統一同步加密貨幣、港股、美股和期貨標的目錄。股票池與基本面在各自頁籤管理。',
+    runningDescription: '正在同步加密貨幣、港股、美股和期貨標的目錄，頁面會自動更新。',
+    hkSourceFuture: '港交所檔案日期為 {sourceDate}，晚於香港目前日期 {currentDate}。已保留原有資料，請到檔案日期後再點「立即同步」。',
+    hkSourceStale: '港交所檔案日期為 {sourceDate}，距香港目前日期 {currentDate} 已超過 7 天。已保留原有資料，請等待資料來源發布新檔案後重試。',
+    hkSourceDateInvalid: '港交所檔案缺少有效的更新日期，已保留原有資料。請檢查來源檔案後重試。'
+  },
+  'ja-JP': {
+    description: '暗号資産・香港株・米国株・先物の銘柄一覧をまとめて同期します。銘柄ユニバースとファンダメンタルズは各タブで管理します。',
+    runningDescription: '暗号資産・香港株・米国株・先物の銘柄一覧を同期しています。ページは自動更新されます。',
+    hkSourceFuture: 'HKEX ファイルの日付 {sourceDate} は香港の本日の日付（{currentDate}）より後です。既存データを保持しています。ファイルの日付以降に「今すぐ同期」を再実行してください。',
+    hkSourceStale: 'HKEX ファイルの日付 {sourceDate} は香港の本日の日付（{currentDate}）より 7 日以上前です。既存データを保持しています。配信元の新しいファイル公開後に再試行してください。',
+    hkSourceDateInvalid: 'HKEX ファイルに有効な更新日がありません。既存データを保持しています。配信元のファイルを確認して再試行してください。'
+  },
+  'ko-KR': {
+    description: '암호화폐, 홍콩 주식, 미국 주식 및 선물 종목 목록을 함께 동기화합니다. 종목 유니버스와 펀더멘털은 각 탭에서 관리합니다.',
+    runningDescription: '암호화폐, 홍콩 주식, 미국 주식 및 선물 종목 목록을 동기화하는 중입니다. 페이지가 자동으로 갱신됩니다.',
+    hkSourceFuture: 'HKEX 파일 날짜 {sourceDate}은(는) 홍콩의 오늘 날짜({currentDate})보다 이후입니다. 기존 데이터를 유지합니다. 파일 날짜 이후에 지금 동기화를 다시 실행하세요.',
+    hkSourceStale: 'HKEX 파일 날짜 {sourceDate}은(는) 홍콩의 오늘 날짜({currentDate})보다 7일 넘게 이전입니다. 기존 데이터를 유지합니다. 소스가 새 파일을 게시하면 다시 시도하세요.',
+    hkSourceDateInvalid: 'HKEX 파일에 유효한 업데이트 날짜가 없습니다. 기존 데이터를 유지합니다. 원본 파일을 확인한 후 다시 시도하세요.'
+  },
+  'de-DE': {
+    description: 'Kataloge für Kryptowährungen, Hongkong-Aktien, US-Aktien und Futures gemeinsam synchronisieren. Aktienuniversen und Fundamentaldaten werden in eigenen Tabs verwaltet.',
+    runningDescription: 'Kataloge für Kryptowährungen, Hongkong-Aktien, US-Aktien und Futures werden synchronisiert. Die Seite aktualisiert sich automatisch.',
+    hkSourceFuture: 'Die HKEX-Datei ist auf {sourceDate} datiert, nach dem heutigen Datum in Hongkong ({currentDate}). Vorhandene Daten bleiben erhalten. Ab dem Dateidatum erneut synchronisieren.',
+    hkSourceStale: 'Die HKEX-Datei vom {sourceDate} ist gegenüber dem heutigen Datum in Hongkong ({currentDate}) über 7 Tage alt. Vorhandene Daten bleiben erhalten. Nach Veröffentlichung einer neueren Datei erneut versuchen.',
+    hkSourceDateInvalid: 'Die HKEX-Datei enthält kein gültiges Aktualisierungsdatum. Vorhandene Daten bleiben erhalten. Quelldatei prüfen und erneut versuchen.'
+  },
+  'fr-FR': {
+    description: 'Synchronisez ensemble les catalogues de cryptomonnaies, d’actions de Hong Kong, d’actions américaines et de contrats à terme. Les univers d’actions et les fondamentaux se gèrent dans leurs onglets.',
+    runningDescription: 'Synchronisation des catalogues de cryptomonnaies, d’actions de Hong Kong, d’actions américaines et de contrats à terme. La page s’actualise automatiquement.',
+    hkSourceFuture: 'Le fichier HKEX est daté du {sourceDate}, après la date actuelle à Hong Kong ({currentDate}). Les données existantes sont conservées. Relancez la synchronisation à partir de la date du fichier.',
+    hkSourceStale: 'Le fichier HKEX du {sourceDate} a plus de 7 jours par rapport à la date actuelle à Hong Kong ({currentDate}). Les données existantes sont conservées. Réessayez après la publication d’un fichier plus récent.',
+    hkSourceDateInvalid: 'Le fichier HKEX ne contient aucune date de mise à jour valide. Les données existantes sont conservées. Vérifiez le fichier source et réessayez.'
+  },
+  'ru-RU': {
+    description: 'Общая синхронизация каталогов криптовалют, акций Гонконга, акций США и фьючерсов. Наборы акций и фундаментальные данные управляются на отдельных вкладках.',
+    runningDescription: 'Синхронизация каталогов криптовалют, акций Гонконга, акций США и фьючерсов. Страница обновляется автоматически.',
+    hkSourceFuture: 'Дата файла HKEX — {sourceDate}, позже текущей даты в Гонконге ({currentDate}). Имеющиеся данные сохранены. Повторите синхронизацию начиная с даты файла.',
+    hkSourceStale: 'Файл HKEX от {sourceDate} старше 7 дней относительно текущей даты в Гонконге ({currentDate}). Имеющиеся данные сохранены. Повторите попытку после публикации нового файла.',
+    hkSourceDateInvalid: 'В файле HKEX нет корректной даты обновления. Имеющиеся данные сохранены. Проверьте исходный файл и повторите попытку.'
+  },
+  'ar-SA': {
+    description: 'مزامنة أدلة العملات المشفرة وأسهم هونغ كونغ والأسهم الأمريكية والعقود الآجلة معًا. تُدار مجموعات الأسهم والبيانات الأساسية في علامات التبويب الخاصة بها.',
+    runningDescription: 'جارٍ مزامنة أدلة العملات المشفرة وأسهم هونغ كونغ والأسهم الأمريكية والعقود الآجلة. يتم تحديث الصفحة تلقائيًا.',
+    hkSourceFuture: 'تاريخ ملف HKEX هو {sourceDate}، وهو بعد تاريخ اليوم في هونغ كونغ ({currentDate}). تم الاحتفاظ بالبيانات الحالية. أعد المزامنة بدءًا من تاريخ الملف.',
+    hkSourceStale: 'ملف HKEX بتاريخ {sourceDate} أقدم بأكثر من 7 أيام من تاريخ اليوم في هونغ كونغ ({currentDate}). تم الاحتفاظ بالبيانات الحالية. أعد المحاولة بعد نشر ملف أحدث.',
+    hkSourceDateInvalid: 'لا يحتوي ملف HKEX على تاريخ تحديث صالح. تم الاحتفاظ بالبيانات الحالية. تحقق من الملف المصدر وأعد المحاولة.'
+  },
+  'th-TH': {
+    description: 'ซิงค์รายชื่อคริปโต หุ้นฮ่องกง หุ้นสหรัฐฯ และฟิวเจอร์สพร้อมกัน จัดการกลุ่มหุ้นและข้อมูลพื้นฐานในแท็บแยกของแต่ละรายการ',
+    runningDescription: 'กำลังซิงค์รายชื่อคริปโต หุ้นฮ่องกง หุ้นสหรัฐฯ และฟิวเจอร์ส หน้าจะอัปเดตอัตโนมัติ',
+    hkSourceFuture: 'ไฟล์ HKEX ลงวันที่ {sourceDate} ซึ่งอยู่หลังวันที่ปัจจุบันในฮ่องกง ({currentDate}) ระบบเก็บข้อมูลเดิมไว้ โปรดซิงค์อีกครั้งตั้งแต่วันที่ระบุในไฟล์',
+    hkSourceStale: 'ไฟล์ HKEX ลงวันที่ {sourceDate} เก่ากว่าวันที่ปัจจุบันในฮ่องกง ({currentDate}) มากกว่า 7 วัน ระบบเก็บข้อมูลเดิมไว้ โปรดลองอีกครั้งเมื่อแหล่งข้อมูลเผยแพร่ไฟล์ใหม่',
+    hkSourceDateInvalid: 'ไฟล์ HKEX ไม่มีวันที่อัปเดตที่ถูกต้อง ระบบเก็บข้อมูลเดิมไว้ โปรดตรวจสอบไฟล์ต้นทางแล้วลองอีกครั้ง'
+  },
+  'vi-VN': {
+    description: 'Đồng bộ danh mục tiền mã hóa, cổ phiếu Hồng Kông, cổ phiếu Mỹ và hợp đồng tương lai cùng lúc. Các nhóm cổ phiếu và dữ liệu cơ bản được quản lý trong từng thẻ riêng.',
+    runningDescription: 'Đang đồng bộ danh mục tiền mã hóa, cổ phiếu Hồng Kông, cổ phiếu Mỹ và hợp đồng tương lai. Trang sẽ tự động cập nhật.',
+    hkSourceFuture: 'Tệp HKEX có ngày {sourceDate}, sau ngày hiện tại tại Hồng Kông ({currentDate}). Dữ liệu hiện có được giữ lại. Hãy đồng bộ lại từ ngày ghi trên tệp.',
+    hkSourceStale: 'Tệp HKEX ngày {sourceDate} đã quá 7 ngày so với ngày hiện tại tại Hồng Kông ({currentDate}). Dữ liệu hiện có được giữ lại. Thử lại khi nguồn phát hành tệp mới hơn.',
+    hkSourceDateInvalid: 'Tệp HKEX không có ngày cập nhật hợp lệ. Dữ liệu hiện có được giữ lại. Hãy kiểm tra tệp nguồn rồi thử lại.'
+  }
+}
+supportedLocales.forEach(locale => {
+  Object.entries(catalogSyncMessages[locale]).forEach(([key, value]) => {
+    messages[locale][`settings.marketCatalog.${key}`] = value
+  })
+})
+
 Object.assign(messages['en-US'], {
   'settings.nav.core': 'Core setup',
   'settings.nav.research': 'AI research',

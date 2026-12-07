@@ -2,3 +2,38 @@ allowBuilds:
   ant-design-vue: set this to true or false
   core-js: set this to true or false
   esbuild: false
+
+# Security floors for transitive dependencies; preserve compatible major lines.
+overrides:
+  '@babel/core@<7.29.6': 7.29.6
+  'baseline-browser-mapping@<2.11.0': 2.11.0
+  'brace-expansion@<1.1.21': 1.1.21
+  'browserslist@<4.28.7': 4.28.7
+  'colord@<2.9.4': 2.9.4
+  'cross-spawn@>=7 <7.1.1': 7.1.1
+  'esbuild@<=0.24.2': 0.25.0
+  # ExcelJS only calls the CJS v4 API, which uuid 11 still exports.
+  'exceljs>uuid': 11.1.1
+  'fast-uri@>=3 <3.1.9': 3.1.9
+  'follow-redirects@<1.16.2': 1.16.2
+  'form-data@>=4 <4.0.6': 4.0.6
+  'js-yaml@>=3 <3.15.2': 3.15.2
+  'nanoid@>=3 <3.3.18': 3.3.18
+  'postcss-selector-parser@>=6 <6.1.5': 6.1.5
+  'postcss-selector-parser@>=7 <7.1.6': 7.1.6
+  'postcss@>=8 <8.5.23': 8.5.23
+  'qs@<6.16.1': 6.16.1
+  'source-map-js@<1.2.2': 1.2.2
+  'svgo@>=3 <3.3.5': 3.3.5
+  'terser@>=5 <5.51.3': 5.51.3
+  # isomorphic-fetch 3 retains the fetch interface and uses maintained node-fetch 2.
+  'umi-request>isomorphic-fetch': 3.0.0
+  'ws@>=8 <8.23.0': 8.23.0
+patchedDependencies:
+  '@vue/compiler-sfc@2.7.16': patches/@vue__compiler-sfc@2.7.16.patch
+  glob@7.2.3: patches/glob@7.2.3.patch
+  mockjs2@1.0.8: patches/mockjs2@1.0.8.patch
+  mockjs@1.1.0: patches/mockjs@1.1.0.patch
+  vue-i18n@8.28.2: patches/vue-i18n@8.28.2.patch
+  vue-template-compiler@2.7.16: patches/vue-template-compiler@2.7.16.patch
+  vue@2.7.16: patches/vue@2.7.16.patch

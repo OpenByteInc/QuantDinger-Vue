@@ -56,7 +56,10 @@
         </div>
       </template>
       <template slot="instrument" slot-scope="text, record">
-        <span class="trade-instrument">{{ formatTradeInstrument(record) }}</span>
+        <span class="trade-instrument" :title="!isAccountAdjustment(record) ? record.symbol_name : undefined">
+          {{ formatTradeInstrument(record) }}
+          <small v-if="!isAccountAdjustment(record) && record.symbol_name" class="trade-company">{{ record.symbol_name }}</small>
+        </span>
       </template>
       <template slot="execution" slot-scope="text, record">
         <span v-if="isAccountAdjustment(record)">—</span>
@@ -286,7 +289,7 @@ export default {
           title: this.$t('trading-assistant.table.instrument'),
           dataIndex: 'symbol',
           key: 'symbol',
-          width: 110,
+          width: 160,
           scopedSlots: { customRender: 'instrument' }
         },
         {
@@ -932,11 +935,25 @@ export default {
   }
 
   .trade-instrument {
+    display: block;
+    max-width: 160px;
     color: #0f172a;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+
+  .trade-company {
+    display: block;
+    margin-top: 3px;
+    color: var(--sc-muted, #64748b);
+    font-size: 12px;
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &.theme-dark .trade-company { color: var(--sc-muted, #8f98a6); }
 
   .execution-cell,
   .execution-quality-cell {

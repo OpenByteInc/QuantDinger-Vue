@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
+import { researchRequest } from '../../src/views/ai-analysis/components/researchComposer.mjs'
+import { appendPastedText, splitPastedText, isLongPaste } from '../../src/views/ai-analysis/components/pastedText.mjs'
+import { documentPayloads, DOCUMENT_LIMITS, finishDocument } from '../../src/views/ai-analysis/components/documentChunks.mjs'
 
 const require = createRequire(import.meta.url)
 const compiler = require('vue/compiler-sfc')
@@ -22,15 +25,60 @@ function deferred () {
   return { promise, resolve }
 }
 
+test('document evidence cannot select symbols or trigger keyword searches', async () => {
+  const unexpected = () => { throw new Error('Attachment content must be classified semantically') }
+  const vm = {
+    ...loadMethods(['resolveMessageSymbol', 'buildChatContext'], { splitPastedText, researchResponseContract: () => '' }),
+    inferSymbolFromText: unexpected, findLocalSymbolMatch: unexpected, symbolSearchCandidates: unexpected,
+    normalizeSymbolOption: value => value || null, context: null,
+    priceFor: unexpected, macroContextForMessage: text => { assert.equal(text, 'Summarize attached data'); return { events: [], enabled: false } },
+    symbolContextMode: () => 'auto_infer', pendingAgentTaskContext: () => null,
+    i18nText: () => '', activeResearchMode: 'market'
+  }
+  const message = appendPastedText('Summarize attached data', [{ name: 'report.txt', text: 'page/paragraph BTC/USDT news macro' }])
+  assert.equal(await vm.resolveMessageSymbol(message), null)
+  const context = vm.buildChatContext(message)
+  assert.equal(context.symbol, '')
+  assert.equal(context.mentioned_symbol, '')
+})
+
+test('agent answer follows the latest message only when the reader is near the bottom', () => {
+  const message = { content: 'Checking', isThinking: true }
+  let scrolls = 0
+  const ctx = {
+    ...loadMethods(['updateAgentAnswer']), messages: [message],
+    $refs: { messages: { scrollHeight: 1000, clientHeight: 500, scrollTop: 500 } },
+    $set: (target, key, value) => { target[key] = value },
+    scrollToBottom: () => { scrolls++ }
+  }
+  ctx.updateAgentAnswer(message, 'Final answer')
+  assert.equal(scrolls, 1)
+  ctx.updateAgentAnswer(message, 'Final answer')
+  assert.equal(scrolls, 1)
+  ctx.$refs.messages.scrollTop = 0
+  ctx.updateAgentAnswer(message, 'Longer answer')
+  assert.equal(scrolls, 1)
+  ctx.$refs.messages.scrollTop = 500
+  ctx.messages.push({ role: 'user', content: 'Next question' })
+  ctx.updateAgentAnswer(message, '')
+  assert.equal(message.content, '')
+  assert.equal(scrolls, 1)
+})
+
 function workspace (classify = async () => ({ data: { intent: 'market_analysis', should_execute: false } })) {
   const calls = { resolve: 0, classify: 0, preflight: 0, stream: [] }
   const vm = {
     ...loadMethods(['sendMessage', 'classifyAgentPlan', 'handleBackendAgentIntent'], {
+      researchRequest,
+      appendPastedText,
+      documentPayloads,
+      DOCUMENT_LIMITS,
       classifyAgentIntent: (...args) => { calls.classify++; return classify(...args) }
     }),
-    canSend: true, draft: 'Analyze SPCX trend, momentum and liquidity.', attachments: [], messages: [], context: {},
+    canSend: true, draft: 'Analyze SPCX trend, momentum and liquidity.', researchReferences: [], pastedTexts: [], documentAttachments: [], attachments: [], messages: [], context: {},
     thinkingText: 'thinking', text: { chatUnavailable: 'unavailable' }, $i18n: { locale: 'en-US' },
     recordCopilotEvent () {}, $nextTick () {}, scrollToBottom () {},
+    $t: key => key, loadBilling () {},
     async handlePendingStrategyAgentMessage () { return false },
     async loadAgentPreflight () { calls.preflight++; this.agentPreflight = { blockers: [] } },
     async resolveMessageSymbol () { calls.resolve++; return { market: 'USStock', symbol: 'SPCX' } },
@@ -47,6 +95,68 @@ function workspace (classify = async () => ({ data: { intent: 'market_analysis',
   return { vm, calls }
 }
 
+test('long paste preserves the draft and short paste uses native input', () => {
+  const vm = { ...loadMethods(['handlePaste'], { isLongPaste }), pastedTexts: [], draft: 'Summarize this', $t: () => 'Pasted text 1.txt' }
+  let prevented = false
+  const text = 'Revenue, expenses and strategy notes.\n'.repeat(100)
+  vm.handlePaste({ clipboardData: { getData: () => text }, preventDefault: () => { prevented = true } })
+  assert.equal(prevented, true)
+  assert.equal(vm.draft, 'Summarize this')
+  assert.equal(vm.pastedTexts[0].text, text)
+  prevented = false
+  vm.handlePaste({ clipboardData: { getData: () => 'short', items: [] }, preventDefault: () => { prevented = true } })
+  assert.equal(prevented, false)
+  assert.equal(vm.pastedTexts.length, 1)
+})
+
+test('pasted text reaches routing and streaming intact without image attachments', async () => {
+  const { vm } = workspace()
+  const text = '财务数据\n'.repeat(500)
+  vm.pastedTexts = [{ name: 'text.txt', text }]
+  let routed
+  let sent
+  vm.handleBackendAgentIntent = async content => { routed = content; return {} }
+  vm.sendMessageStream = async (content, attachments) => { sent = content; assert.deepEqual(attachments, []) }
+  await vm.sendMessage()
+  assert.equal(routed, sent)
+  assert.equal(splitPastedText(sent).items[0].text, text)
+  assert.deepEqual(vm.pastedTexts, [])
+  assert.equal(splitPastedText(vm.messages[0].content).items[0].text, text)
+})
+
+test('document excerpts reach the real routing and streaming methods without unselected data', async () => {
+  const { vm } = workspace()
+  vm.documentAttachments = [{ status: 'ready', document: finishDocument('report.pdf', 'pdf', [
+    { kind: 'page', page: 1, text: 'Selected financial evidence' },
+    { kind: 'page', page: 2, text: 'Unselected confidential evidence' }
+  ]) }]
+  let routed; let sent
+  vm.handleBackendAgentIntent = async content => { routed = content; return {} }
+  vm.sendMessageStream = async (content, attachments) => { sent = content; assert.deepEqual(attachments, []) }
+  await vm.sendMessage()
+  assert.equal(routed, sent)
+  const attachment = splitPastedText(sent).items[0]
+  assert.equal(attachment.format, 'PDF')
+  assert.deepEqual(attachment.coverage, { selected: 1, total: 2 })
+  assert.match(attachment.text, /Selected financial evidence/)
+  assert.doesNotMatch(sent, /Unselected confidential evidence/)
+  assert.deepEqual(vm.documentAttachments, [])
+  assert.equal(vm.messages[0].content, sent)
+})
+
+test('document message budget includes the draft and envelope and retains attachments on rejection', async () => {
+  const { vm, calls } = workspace()
+  vm.draft = 'x'.repeat(DOCUMENT_LIMITS.messageCharacters)
+  vm.documentAttachments = [{ status: 'ready', document: finishDocument('data.csv', 'csv', [{ kind: 'grid', text: 'data' }]) }]
+  let warning
+  vm.$message = { warning: value => { warning = value } }
+  await vm.sendMessage()
+  assert.equal(warning, 'researchComposer.documentSelectionLimit')
+  assert.equal(vm.messages.length, 0)
+  assert.equal(calls.classify, 0)
+  assert.equal(vm.documentAttachments.length, 1)
+})
+
 test('thinking is visible while routing is pending and routing runs once per message', async () => {
   const gate = deferred()
   const { vm, calls } = workspace(() => gate.promise)
@@ -56,11 +166,12 @@ test('thinking is visible while routing is pending and routing runs once per mes
   assert.equal(vm.messages[1].isThinking, true)
   assert.equal(calls.preflight, 1)
   assert.equal(calls.classify, 1)
-  const plan = { intent: 'market_analysis', should_execute: false }
+  const plan = { intent: 'market_analysis', should_execute: false, routing_ticket: 'server-signed-route' }
   gate.resolve({ data: plan })
   await sending
   assert.equal(calls.resolve, 1)
-  assert.equal(calls.stream[0].agent_intent, plan)
+  assert.equal(calls.stream[0].routing_ticket, plan.routing_ticket)
+  assert.equal(calls.stream[0].agent_intent, undefined)
   assert.equal(calls.stream[0].symbol, 'SPCX')
   assert.equal(vm.sending, false)
 })
@@ -74,13 +185,82 @@ test('a locked target is preserved without symbol search', async () => {
   assert.equal(calls.stream[0].symbol, 'SPCX')
 })
 
-test('router failure keeps the resolved symbol without a second search', async () => {
+test('router failure stops without a second model request or search', async () => {
   const { vm, calls } = workspace(async () => { throw new Error('routing unavailable') })
   await vm.sendMessage()
   assert.equal(calls.resolve, 1)
   assert.equal(calls.classify, 1)
-  assert.equal(calls.stream[0].symbol, 'SPCX')
-  assert.equal(calls.stream[0].agent_intent, undefined)
+  assert.equal(calls.stream.length, 0)
+  assert.equal(vm.messages[1].content, 'researchTask.routingUnavailable')
+  assert.equal(vm.messages[1].isThinking, false)
+  assert.equal(vm.sending, false)
+})
+
+test('router failure preserves its usage receipt and refreshes the balance', async () => {
+  const receipt = { charged_credits: 2.5 }
+  const { vm, calls } = workspace(async () => {
+    throw Object.assign(new Error('private provider detail'), { response: { data: { ai_usage: receipt } } })
+  })
+  let refreshed = 0
+  vm.loadBilling = () => { refreshed++ }
+  await vm.sendMessage()
+  assert.equal(calls.stream.length, 0)
+  assert.deepEqual(vm.messages[1].ai_usage, receipt)
+  assert.equal(refreshed, 1)
+  assert.equal(vm.messages[1].content.includes('private'), false)
+})
+
+test('client routing timeout does not claim that no model request ran', async () => {
+  const { vm, calls } = workspace(async () => {
+    throw Object.assign(new Error('timeout of 90000ms exceeded'), { code: 'ECONNABORTED' })
+  })
+  await vm.sendMessage()
+  assert.equal(vm.messages[1].content, 'researchComposer.routingTimeout')
+  assert.equal(calls.classify, 1)
+  assert.equal(calls.stream.length, 0)
+  assert.equal(vm.sending, false)
+})
+
+test('failed JSON routing envelopes preserve settled usage', async () => {
+  const receipt = { charged_credits: 1.02 }
+  const { vm, calls } = workspace(async () => ({ code: 0, data: null, ai_usage: receipt }))
+  await vm.sendMessage()
+  assert.deepEqual(vm.messages[1].ai_usage, receipt)
+  assert.equal(calls.stream.length, 0)
+})
+
+test('professional analysis starts directly once and leaves the draft intact', async () => {
+  const gate = deferred()
+  const calls = []
+  const vm = {
+    ...loadMethods(['runProfessionalAnalysis']),
+    sending: false, generatingStrategy: false, messages: [], draft: 'Keep this question',
+    context: { symbol: '600498', market: 'CNStock' },
+    normalizeSymbolOption: value => value, i18nText: key => key,
+    executeProfessionalAnalysis: async (message, target) => {
+      vm.sending = true
+      calls.push(target)
+      await gate.promise
+    },
+    $confirm () { throw new Error('Unwanted confirmation dialog') }
+  }
+  const pending = vm.runProfessionalAnalysis()
+  await vm.runProfessionalAnalysis()
+  assert.equal(calls.length, 1)
+  assert.deepEqual(calls[0], vm.context)
+  assert.equal(vm.messages.length, 1)
+  assert.equal(vm.draft, 'Keep this question')
+  gate.resolve()
+  await pending
+})
+
+test('missing or legacy failed routing plans cannot trigger a generic answer', async () => {
+  for (const data of [null, { workflow: 'chat', error: 'provider failed' }]) {
+    const { vm, calls } = workspace(async () => ({ data }))
+    await vm.sendMessage()
+    assert.equal(calls.stream.length, 0)
+    assert.equal(vm.sending, false)
+  }
 })
 
 test('strategy workflows remove the chat placeholder and do not also submit chat', async () => {

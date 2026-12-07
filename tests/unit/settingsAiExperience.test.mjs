@@ -28,17 +28,17 @@ const requiredKeys = [
   'settings.field.AI_ANALYSIS_CONSENSUS_TIMEFRAMES'
 ]
 
-test('AI provider guidance uses the compact status treatment', () => {
-  assert.match(settingsSource, /class="ai-provider-status"/)
-  assert.doesNotMatch(settingsSource, /class="ai-provider-alert"/)
+test('AI settings have one model and billing destination', () => {
+  assert.match(settingsSource, /AiTokenBillingPanel v-if="activeGroupKey === 'ai'"/)
+  assert.doesNotMatch(settingsSource, /class="ai-provider-status"/)
 })
 
 test('AI settings group active parameters by their actual scope', () => {
   assert.match(settingsSource, /item\.key === 'JEV_ENABLED'/)
   assert.match(settingsSource, /item\.key === 'AI_DECISION_TIMEOUT_SECONDS'/)
-  assert.match(settingsSource, /\['AI_CODE_GEN_MODEL', 'OPENROUTER_TEMPERATURE'\]/)
+  assert.match(settingsSource, /item\.key === 'OPENROUTER_TEMPERATURE'/)
   assert.match(settingsSource, /item\.key === 'AI_ANALYSIS_CONSENSUS_TIMEFRAMES'/)
-  assert.match(settingsSource, /item\.key === 'LLM_MAX_TOKENS'/)
+  assert.doesNotMatch(settingsSource, /item\.key === 'LLM_MAX_TOKENS'/)
   assert.doesNotMatch(settingsSource, /item\.key === 'SEC_EDGAR_USER_AGENT'/)
 })
 

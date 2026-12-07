@@ -121,6 +121,34 @@ test('provider and API brands keep canonical names in every locale', () => {
   }
 })
 
+test('HKEX date diagnostics retain both dates in every supported locale', () => {
+  for (const locale of locales) {
+    const messages = settingsResearchOverrides[locale]
+    for (const reason of ['Future', 'Stale']) {
+      const text = messages[`settings.marketCatalog.hkSource${reason}`]
+      assert.ok(text.includes('{sourceDate}'), locale)
+      assert.ok(text.includes('{currentDate}'), locale)
+    }
+    assert.ok(messages['settings.marketCatalog.hkSourceDateInvalid'], locale)
+  }
+})
+
+test('catalog errors interpolate source diagnostics and preserve ordinary errors', () => {
+  const source = readFileSync(new URL('../../src/views/settings/index.vue', import.meta.url), 'utf8')
+  const method = source.match(/cleanCatalogError \(value, params\) \{([\s\S]*?)\n    \},/)[1]
+  const format = new Function('value', 'params', method)
+  const context = {
+    $te: key => key === 'settings.marketCatalog.hkSourceFuture',
+    $t: (key, params) => settingsResearchOverrides['zh-CN'][key].replace(/\{(\w+)\}/g, (_, name) => params[name])
+  }
+  const result = format.call(context, 'settings.marketCatalog.hkSourceFuture', { sourceDate: '2026-12-07', currentDate: '2026-12-06' })
+  assert.ok(result.includes('2026-12-07'))
+  assert.ok(result.includes('2026-12-06'))
+  assert.ok(!result.includes('{sourceDate}'))
+  assert.equal(format.call(context, 'HTTP 403\n unavailable'), 'HTTP 403 unavailable')
+  assert.match(source, /cleanCatalogError\(item.error_code \|\| item.error, item.error_params\)/)
+})
+
 test('research settings have complete copy in every supported locale', () => {
   assert.deepEqual(locales.sort(), [
     'ar-SA', 'de-DE', 'en-US', 'fr-FR', 'ja-JP', 'ko-KR',

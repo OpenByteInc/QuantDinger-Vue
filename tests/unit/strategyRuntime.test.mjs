@@ -7,6 +7,7 @@ import {
   strategyExchangeId,
   strategyCapital,
   strategyExecutionMode,
+  strategyIsStopping,
   strategyLeverage,
   strategyLastActivityTimestamp,
   strategyQuoteCurrency,
@@ -160,6 +161,7 @@ test('keeps warning logs visible and filterable before errors', () => {
 
 test('translates strategy log controls in every supported locale', () => {
   const requiredKeys = [
+    'liveMonitor.stopping',
     'trading-assistant.logs.level.warning',
     'trading-assistant.logs.level.error',
     'trading-assistant.logs.autoRefresh',
@@ -172,4 +174,22 @@ test('translates strategy log controls in every supported locale', () => {
   Object.values(strategyLiveRiskMessages).forEach(messages => {
     requiredKeys.forEach(key => assert.ok(messages[key], `missing ${key}`))
   })
+})
+
+test('stopped intent stays busy until runtime and stop command finish', () => {
+  assert.equal(strategyIsStopping(null), false)
+  assert.equal(strategyIsStopping({ status: 'stopped' }), false)
+  assert.equal(strategyIsStopping({ status: 'running', runtime_health: { runtime_lease_active: true } }), false)
+  for (const health of [
+    { health: 'stopping' },
+    { stop_pending: true },
+    { runtime_lease_active: true },
+    { runtime_command_active: true }
+  ]) {
+    assert.equal(strategyIsStopping({ status: 'stopped', runtime_health: health }), true)
+  }
+  assert.equal(strategyIsStopping({ status: 'running', runtime_health: { stop_pending: true } }), true)
+  assert.equal(strategyIsStopping({ status: 'stopped', runtime_health: {
+    health: 'inactive', stop_pending: false, runtime_lease_active: false, runtime_command_active: false
+  } }), false)
 })

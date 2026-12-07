@@ -1083,6 +1083,23 @@ Object.entries(brokerSubmittedLocales).forEach(([localeKey, message]) => {
   healthReasonTargets[localeKey]['trading-assistant.logs.message.brokerOrderSubmitted'] = message
 })
 
+const stoppingLocales = {
+  'en-US': 'Stopping',
+  'zh-CN': '停止处理中',
+  'zh-TW': '停止處理中',
+  'ja-JP': '停止処理中',
+  'ko-KR': '중지 처리 중',
+  'de-DE': 'Wird gestoppt',
+  'fr-FR': 'Arrêt en cours',
+  'ru-RU': 'Остановка',
+  'vi-VN': 'Đang dừng',
+  'th-TH': 'กำลังหยุด',
+  'ar-SA': 'جارٍ الإيقاف'
+}
+Object.entries(stoppingLocales).forEach(([localeKey, message]) => {
+  healthReasonTargets[localeKey]['liveMonitor.stopping'] = message
+})
+
 export default {
   'en-US': locale,
   'zh-CN': zhCN,

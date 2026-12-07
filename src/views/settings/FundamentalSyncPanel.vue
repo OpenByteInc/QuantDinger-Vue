@@ -4,14 +4,14 @@
       <header class="fundamental-heading">
         <h4>{{ $t('fundamentalSync.title') }}</h4>
         <a-popover :trigger="['hover', 'focus', 'click']" placement="bottomLeft">
-          <template slot="content"><div class="fundamental-tip">{{ $t('fundamentalSync.description') }}</div></template>
-          <button type="button" class="fundamental-info" :aria-label="$t('fundamentalSync.description')"><a-icon type="info-circle" /></button>
+          <template slot="content"><div class="fundamental-tip">{{ $t('dataGovernance.fundamentalNotice') }}</div></template>
+          <button type="button" class="fundamental-info" :aria-label="$t('dataGovernance.fundamentalNotice')"><a-icon type="info-circle" /></button>
         </a-popover>
       </header>
       <div class="fundamental-controls">
-        <label>{{ $t('fundamentalSync.universe') }}
-          <a-select :get-popup-container="popupContainer" v-model="universeId" @change="universeChanged">
-            <a-select-option v-for="item in supportedUniverses" :key="item.id" :value="item.id">{{ item.code }} ({{ item.member_count }})</a-select-option>
+        <label>{{ $t('dataGovernance.market') }}
+          <a-select :get-popup-container="popupContainer" v-model="market" @change="marketChanged">
+            <a-select-option v-for="item in markets" :key="item" :value="item">{{ $t('dataGovernance.' + item) }}</a-select-option>
           </a-select>
         </label>
         <div class="fundamental-control">
@@ -25,7 +25,7 @@
         </div>
         <label>{{ $t('fundamentalSync.mode') }}
           <a-select :get-popup-container="popupContainer" v-model="mode" @change="modeChanged">
-            <a-select-option value="history">{{ $t('fundamentalSync.history') }}</a-select-option>
+            <a-select-option value="history" :disabled="market === 'CNStock'">{{ $t('fundamentalSync.history') }}</a-select-option>
             <a-select-option value="current">{{ $t('fundamentalSync.current') }}</a-select-option>
           </a-select>
         </label>
@@ -55,7 +55,8 @@
           <span class="fundamental-label">{{ $t('fundamentalSync.executionOptions') }}</span>
           <div class="fundamental-options">
             <a-checkbox v-model="forceFull" :disabled="saving || running">{{ $t('fundamentalSync.forceFull') }}</a-checkbox>
-            <a-checkbox :checked="scheduled" :disabled="!universeId || saving || !fields.length" @change="scheduleChanged">{{ $t('fundamentalSync.daily') }}</a-checkbox>
+            <a-checkbox :checked="scheduled" :disabled="!market || saving || !fields.length" @change="scheduleChanged">{{ $t('fundamentalSync.daily') }}</a-checkbox>
+            <a-checkbox :checked="includeNew" :disabled="saving" @change="inclusionChanged">{{ $t('dataGovernance.includeNew') }}</a-checkbox>
           </div>
         </div>
       </div>
@@ -65,9 +66,10 @@
           <button type="button" class="fundamental-help"><a-icon type="question-circle" />{{ $t('fundamentalSync.help') }}</button>
         </a-popover>
         <div class="fundamental-actions">
-          <a-button :disabled="!universeId" :loading="loading" @click="load">{{ $t('fundamentalSync.refresh') }}</a-button>
+          <a-button v-if="running" :loading="saving" @click="cancel">{{ $t('common.cancel') }}</a-button>
+          <a-button :disabled="!market" :loading="loading" @click="load">{{ $t('fundamentalSync.refresh') }}</a-button>
           <a-button :disabled="!job || running || !failures.length" :loading="saving" @click="start(true)">{{ $t('fundamentalSync.retry') }}</a-button>
-          <a-button type="primary" :disabled="!universeId || running || !fields.length" :loading="saving" @click="start(false)">{{ $t('fundamentalSync.start') }}</a-button>
+          <a-button type="primary" :disabled="!market || running || !fields.length" :loading="saving" @click="start(false)">{{ $t('dataGovernance.syncMarket') }}</a-button>
         </div>
       </div>
     </div>
@@ -79,7 +81,7 @@
       </div>
       <p>{{ $t('fundamentalSync.policy.' + (job.refresh_policy || 'full')) }} · {{ $t('fundamentalSync.skipped') }} {{ job.skipped_count || 0 }}</p>
       <a-progress :percent="progress" :status="job.status === 'failed' ? 'exception' : running ? 'active' : 'normal'" />
-      <span class="fundamental-progress-count">{{ completed }}/{{ job.items.length }} · {{ $t('fundamentalSync.failed') }} {{ failures.length }}</span>
+      <span class="fundamental-progress-count">{{ completed }}/{{ job.total }} · {{ $t('fundamentalSync.failed') }} {{ (job.counts || {}).failed || 0 }}</span>
       <a-collapse v-if="failures.length">
         <a-collapse-panel key="failures" :header="$t('fundamentalSync.failures')">
           <div v-for="item in failures" :key="item.market + item.symbol" class="fundamental-failure">
@@ -100,14 +102,15 @@
         </div>
         <a-checkbox v-model="onlyMissing">{{ $t('fundamentalSync.onlyMissing') }}</a-checkbox>
       </div>
-      <p>{{ $t('fundamentalSync.coverageNotice', { days: coverage.stale_after_days || 200 }) }}</p>
+      <p>{{ $t('dataGovernance.coverageNotice', { days: coverage.stale_after_days || 200 }) }}</p>
       <a-table
         :columns="columns"
         :data-source="coverageRows"
         :row-key="row => row.market + ':' + row.symbol"
-        :pagination="{ pageSize: 10 }"
+        :pagination="{ current: page, pageSize: 20, total: coverage.filtered_total, onChange: changePage }"
         :scroll="{ x: 1000 }"
         size="small">
+        <template slot="symbol" slot-scope="value, row"><strong>{{ value }}</strong><small v-if="row.name && row.name !== value" class="fundamental-company">{{ row.name }}</small></template>
         <template slot="state" slot-scope="_, row">
           <a-tooltip :title="$t('fundamentalSync.' + rowState(row)) + (row.stale ? ' · ' + $t('fundamentalSync.ageDays', { count: row.age_days }) : '')"><a-tag tabindex="0" :class="['fundamental-state-tag', 'state-tag-' + rowState(row)]">{{ $t('fundamentalSync.' + rowState(row)) }}</a-tag></a-tooltip>
         </template>
@@ -133,12 +136,13 @@
 
 <script>
 import moment from 'moment'
-import { getUniverseFundamentals, syncUniverseFundamentals, scheduleUniverseFundamentals } from '@/api/factor'
+import { getMarketFundamentals, syncMarketFundamentals, scheduleMarketFundamentals, cancelMarketFundamentals } from '@/api/factor'
 
 const ALL_FUNDAMENTAL_FIELDS = [
   'revenue', 'net_income', 'net_income_ttm', 'book_value', 'shareholder_equity',
   'total_debt', 'free_cash_flow', 'shares_outstanding', 'market_cap', 'pe_ratio',
-  'pb_ratio', 'return_on_equity', 'revenue_growth', 'debt_to_equity'
+  'pb_ratio', 'return_on_equity', 'revenue_growth', 'debt_to_equity',
+  'total_assets', 'total_liabilities', 'current_assets', 'current_liabilities', 'cash_and_equivalents', 'inventory', 'gross_profit', 'operating_income', 'operating_cash_flow', 'capital_expenditure', 'ebitda', 'earnings_per_share'
 ]
 
 function defaultAsOf (mode) {
@@ -153,7 +157,9 @@ export default {
   props: { dark: { type: Boolean, default: false }, universes: { type: Array, default: () => [] } },
   data () {
     return {
-      universeId: null,
+      market: 'HKStock',
+      markets: ['HKStock', 'USStock', 'CNStock'],
+      page: 1,
       asOf: defaultAsOf('history'),
       mode: 'history',
       fields: [...ALL_FUNDAMENTAL_FIELDS],
@@ -168,28 +174,24 @@ export default {
     }
   },
   computed: {
-    supportedUniverses () { return this.universes.filter(item => ['USStock', 'CNStock', 'HKStock'].includes(item.market)) },
     job () { return this.result && this.result.job },
     coverage () { return this.result && this.result.coverage },
     availableFields () { return (this.coverage && (this.coverage.collected_fields || this.coverage.available_fields)) || ALL_FUNDAMENTAL_FIELDS },
+    includeNew () { return this.result && this.result.schedule ? Boolean(this.result.schedule.include_new) : true },
     scheduled () { return Boolean(this.result && this.result.schedule && this.result.schedule.enabled) },
     running () { return this.job && ['queued', 'running'].includes(this.job.status) },
     failures () { return this.job ? this.job.items.filter(item => item.status === 'failed') : [] },
-    completed () { return this.job ? this.job.items.filter(item => ['success', 'failed'].includes(item.status)).length : 0 },
-    progress () { return this.job && this.job.items.length ? Math.floor(this.completed * 100 / this.job.items.length) : this.job && this.job.status === 'complete' ? 100 : 0 },
+    completed () { return this.job ? (this.job.counts.success || 0) + (this.job.counts.failed || 0) : 0 },
+    progress () { return this.job && this.job.total ? Math.floor(this.completed * 100 / this.job.total) : this.job && this.job.status === 'complete' ? 100 : 0 },
     coverageRows () { return this.coverage ? this.coverage.items.filter(item => !this.onlyMissing || !item.ready) : [] },
     coverageSummary () {
       if (!this.coverage) return []
-      const counts = this.coverage.items.reduce((result, row) => {
-        const state = this.rowState(row)
-        result[state] = (result[state] || 0) + 1
-        return result
-      }, {})
+      const counts = this.coverage.counts || {}
       return ['ready', 'partial', 'stale', 'no_data'].filter(state => counts[state]).map(state => ({ state, count: counts[state] }))
     },
     columns () {
       return [
-        { title: this.$t('fundamentalSync.symbol'), dataIndex: 'symbol', width: 100, ellipsis: true },
+        { title: this.$t('fundamentalSync.symbol'), dataIndex: 'symbol', scopedSlots: { customRender: 'symbol' }, width: 100, ellipsis: true },
         { title: this.$t('fundamentalSync.state'), key: 'state', width: 180, scopedSlots: { customRender: 'state' } },
         { title: this.$t('fundamentalSync.missingFields'), dataIndex: 'missing', width: 220, scopedSlots: { customRender: 'missing' } },
         { title: this.$t('fundamentalSync.period'), dataIndex: 'period_end', width: 120, ellipsis: true },
@@ -199,19 +201,11 @@ export default {
       ]
     }
   },
-  watch: {
-    supportedUniverses: {
-      immediate: true,
-      handler (rows) {
-        if (!this.universeId && rows.length) {
-          this.universeId = (rows.find(item => item.code === 'sp500') || rows[0]).id
-          this.universeChanged()
-        }
-      }
-    }
-  },
+  watch: { onlyMissing () { this.selectionChanged() } },
+  mounted () { this.load() },
   beforeDestroy () { clearTimeout(this.timer); this.requestVersion++ },
   methods: {
+    changePage (page) { this.page = page; this.load() },
     popupContainer (trigger) { return trigger.parentNode },
     fieldLabel (field) { return this.$t('fundamentalField.' + field) },
     hiddenFieldLabel () { return this.$t('fundamentalSync.moreFields', { count: Math.max(0, this.fields.length - 2) }) },
@@ -224,9 +218,8 @@ export default {
       if (row.state) return row.state
       return row.ready ? 'ready' : row.stale ? 'stale' : row.period_end ? 'partial' : 'no_data'
     },
-    universeChanged () {
-      const universe = this.supportedUniverses.find(item => item.id === this.universeId)
-      this.mode = universe && universe.market === 'USStock' ? 'history' : 'current'
+    marketChanged () {
+      this.mode = this.market === 'CNStock' ? 'current' : 'history'
       this.asOf = defaultAsOf(this.mode)
       this.forceFull = false
       this.selectionChanged()
@@ -235,14 +228,14 @@ export default {
       this.asOf = defaultAsOf(this.mode)
       this.selectionChanged()
     },
-    selectionChanged () { this.result = null; this.loading = false; this.error = ''; this.requestVersion++; this.load() },
+    selectionChanged () { this.page = 1; this.result = null; this.loading = false; this.error = ''; this.requestVersion++; this.load() },
     async load () {
       clearTimeout(this.timer)
-      if (!this.universeId || !this.fields.length) return
+      if (!this.market || !this.fields.length) return
       const version = ++this.requestVersion
       this.loading = true
       try {
-        const response = await getUniverseFundamentals(this.universeId, { as_of: this.asOf.format('YYYY-MM-DD'), mode: this.mode, fields: this.fields.join(',') })
+        const response = await getMarketFundamentals(this.market, { as_of: this.asOf.format('YYYY-MM-DD'), mode: this.mode, fields: this.fields.join(','), page: this.page, page_size: 20, only_missing: this.onlyMissing })
         if (version !== this.requestVersion) return
         if (response.code !== 1) throw new Error(response.msg)
         this.result = response.data
@@ -256,18 +249,29 @@ export default {
         }
       }
     },
-    async start (retry) {
+    async cancel () {
       this.saving = true
       try {
-        const response = await syncUniverseFundamentals(this.universeId, { mode: this.mode, fields: this.fields, retry_job: retry ? this.job.id : undefined, incremental: !this.forceFull })
+        const response = await cancelMarketFundamentals(this.market)
         if (response.code !== 1) throw new Error(response.msg)
         await this.load()
       } catch (err) { this.error = this.$t((err.response && err.response.data && err.response.data.msg) || err.message || 'fundamentalSync.loadFailed') } finally { this.saving = false }
     },
-    async scheduleChanged (event) {
+    async start (retry) {
       this.saving = true
       try {
-        const response = await scheduleUniverseFundamentals(this.universeId, { enabled: event.target.checked, mode: this.mode, fields: this.fields })
+        const response = await syncMarketFundamentals(this.market, { auto_update: false, include_new: this.includeNew, mode: this.mode, fields: this.fields, retry_job: retry ? this.job.id : undefined, incremental: !this.forceFull })
+        if (response.code !== 1) throw new Error(response.msg)
+        await this.load()
+      } catch (err) { this.error = this.$t((err.response && err.response.data && err.response.data.msg) || err.message || 'fundamentalSync.loadFailed') } finally { this.saving = false }
+    },
+    async inclusionChanged (event) {
+      return this.scheduleChanged({ target: { checked: this.scheduled } }, event.target.checked)
+    },
+    async scheduleChanged (event, includeNew = this.includeNew) {
+      this.saving = true
+      try {
+        const response = await scheduleMarketFundamentals(this.market, { include_new: includeNew, enabled: event.target.checked, mode: this.mode, fields: this.fields })
         if (response.code !== 1) throw new Error(response.msg)
         await this.load()
       } catch (err) { this.error = this.$t((err.response && err.response.data && err.response.data.msg) || err.message || 'fundamentalSync.loadFailed') } finally { this.saving = false }
@@ -277,6 +281,7 @@ export default {
 </script>
 
 <style scoped lang="less">
+.fundamental-company { display: block; max-width: 180px; white-space: normal; opacity: .7; }
 .fundamental-panel {
   --sync-bg: #fff;
   --sync-surface: #f7f9fb;

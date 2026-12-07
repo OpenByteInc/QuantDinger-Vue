@@ -1,0 +1,101 @@
+const en = {
+  'dataGovernance.symbolCount': 'Instruments',
+  'dataGovernance.raw_actions_v1': 'Raw prices with corporate actions',
+  'dataGovernance.provider_adjusted_v1': 'Provider-adjusted prices',
+  'dataGovernance.coverageNotice': 'Check supported fields across the selected market as of this date. Reports older than {days} days are flagged for review. This is not validation of historical membership, currency consistency or candle completeness.',
+  'fundamentalSync.status.cancelled': 'Cancelled',
+  'dataGovernance.title': 'Stored market data',
+  'dataGovernance.market': 'Market',
+  'dataGovernance.HKStock': 'Hong Kong stocks',
+  'dataGovernance.USStock': 'US stocks',
+  'dataGovernance.CNStock': 'China A shares',
+  'dataGovernance.fundamentalNotice': 'Sync listed companies in the selected market, excluding ETFs. A manual sync runs once; enable the separate daily update switch only when needed. Tasks resume in the background; missing fields remain visible.',
+  'dataGovernance.syncMarket': 'Sync now',
+  'dataGovernance.notice': 'Store closed hourly and daily candles for stocks and ETFs. A manual sync runs once by default and does not create a recurring job. Enable the after-close switch only for markets you want to maintain; missing coverage uses the original provider path and stored history cannot replace a fresh execution quote.',
+  'dataGovernance.database': 'Database used',
+  'dataGovernance.candles': 'Candle storage used',
+  'dataGovernance.estimate': 'Estimated full-market storage',
+  'dataGovernance.estimateNotice': 'Estimate: 2 years of hourly bars and 10 years of daily bars, regular sessions, 180–320 bytes per row including indexes. Allow 3× the upper estimate for growth, WAL and a backup. Provider history may be shorter. Sync does not delete older data.',
+  'dataGovernance.timeframe': 'Interval',
+  'dataGovernance.hourly': 'Hourly',
+  'dataGovernance.daily': 'Daily',
+  'dataGovernance.range': 'History range',
+  'dataGovernance.refreshAfterClose': 'Update stored instruments one hour after each market close',
+  'dataGovernance.identity': 'Instrument identity links',
+  'dataGovernance.universe': 'Stock pool records',
+  'dataGovernance.fundamentals': 'Financial observations',
+  'dataGovernance.unresolved': 'Unresolved',
+  'dataGovernance.basis': 'Price basis',
+  'dataGovernance.bars': 'Stored bars',
+  'dataGovernance.lastBar': 'Latest stored bar (UTC)',
+  'marketData.unsupportedScope': 'Select a supported stock market and hourly or daily bars.',
+  'marketData.invalidRange': 'Select a valid historical date range of up to 30 years.',
+  'marketData.hourlyRetention': 'The current hourly provider supports only the most recent 729 days. Choose a newer start date; previously stored history is retained.',
+  'marketData.noCatalog': 'No eligible instruments in the catalog. Sync the market catalog first.'
+}
+const zh = {
+  'dataGovernance.symbolCount': '标的数量',
+  'dataGovernance.raw_actions_v1': '原始价格与公司行动',
+  'dataGovernance.provider_adjusted_v1': '数据源复权价格',
+  'dataGovernance.coverageNotice': '按指定日期检查整个市场的验收字段，财报超过 {days} 天会提示复核。此处不代表历史成分股、整个回测区间、币种一致性及行情完整性均已验收。',
+  'fundamentalSync.status.cancelled': '已取消',
+  'dataGovernance.title': '行情存储', 'dataGovernance.market': '市场',
+  'dataGovernance.HKStock': '港股', 'dataGovernance.USStock': '美股', 'dataGovernance.CNStock': 'A 股',
+  'dataGovernance.fundamentalNotice': '同步所选市场的上市公司，不包含 ETF。手动同步默认只执行一次；只有需要长期维护时再单独开启每日更新。任务在后台断点续跑，缺失字段会单独显示。',
+  'dataGovernance.syncMarket': '立即同步',
+  'dataGovernance.notice': '存储股票及 ETF 已收盘的小时线、日线。手动同步默认只执行一次，不会自动建立长期任务；需要持续维护时再开启盘后更新。覆盖不足时沿用原数据源取数，历史行情不能代替下单所需的最新报价。',
+  'dataGovernance.database': '数据库已用', 'dataGovernance.candles': 'K 线已用空间', 'dataGovernance.estimate': '全市场容量估算',
+  'dataGovernance.estimateNotice': '按小时线 2 年、日线 10 年和常规交易时段估算，每行含索引约 180–320 字节。建议以上限的 3 倍预留增长、WAL 和一份备份空间。数据源实际可提供的历史可能更短；同步不会删除旧数据。',
+  'dataGovernance.timeframe': '周期', 'dataGovernance.hourly': '小时线', 'dataGovernance.daily': '日线', 'dataGovernance.range': '历史区间',
+  'dataGovernance.refreshAfterClose': '每个交易日收盘后一小时，增量更新已存标的',
+  'dataGovernance.identity': '统一标的关联',
+  'dataGovernance.universe': '股票池记录', 'dataGovernance.fundamentals': '基本面记录', 'dataGovernance.unresolved': '待关联',
+  'dataGovernance.basis': '价格口径', 'dataGovernance.bars': 'K 线条数', 'dataGovernance.lastBar': '最新已存 K 线（UTC）',
+  'marketData.unsupportedScope': '请选择支持的股票市场及小时线或日线。', 'marketData.invalidRange': '请选择有效的历史日期区间，最长 30 年。',
+  'marketData.hourlyRetention': '当前小时线数据源仅支持回补最近 729 天，请调整开始日期；已存更早的历史仍保留。',
+  'marketData.noCatalog': '标的库没有符合条件的股票，请先同步市场标的库。'
+}
+const tw = {
+  'dataGovernance.symbolCount': '標的數量',
+  'dataGovernance.raw_actions_v1': '原始價格與公司行動',
+  'dataGovernance.provider_adjusted_v1': '資料源復權價格',
+  'dataGovernance.coverageNotice': '按指定日期檢查整個市場的驗收欄位，財報超過 {days} 天會提示複核。此處不代表歷史成分股、整個回測區間、幣種一致性及行情完整性均已驗收。',
+  'fundamentalSync.status.cancelled': '已取消',
+  'dataGovernance.title': '行情儲存', 'dataGovernance.market': '市場',
+  'dataGovernance.HKStock': '港股', 'dataGovernance.USStock': '美股', 'dataGovernance.CNStock': 'A 股',
+  'dataGovernance.fundamentalNotice': '同步所選市場的上市公司，不包含 ETF。手動同步預設只執行一次；只有需要長期維護時再單獨開啟每日更新。任務在背景斷點續跑，缺失欄位會單獨顯示。',
+  'dataGovernance.syncMarket': '立即同步',
+  'dataGovernance.notice': '儲存股票及 ETF 已收盤的小時線、日線。手動同步預設只執行一次，不會自動建立長期任務；需要持續維護時再開啟盤後更新。涵蓋不足時沿用原資料源取數，歷史行情不能代替下單所需的最新報價。',
+  'dataGovernance.database': '資料庫已用', 'dataGovernance.candles': 'K 線已用空間', 'dataGovernance.estimate': '全市場容量估算',
+  'dataGovernance.estimateNotice': '按小時線 2 年、日線 10 年及常規交易時段估算，每行含索引約 180–320 位元組。建議以上限的 3 倍預留增長、WAL 及一份備份空間。資料源可提供的歷史可能更短；同步不會刪除舊資料。',
+  'dataGovernance.timeframe': '週期', 'dataGovernance.hourly': '小時線', 'dataGovernance.daily': '日線', 'dataGovernance.range': '歷史區間',
+  'dataGovernance.refreshAfterClose': '每個交易日收盤後一小時，增量更新已存標的',
+  'dataGovernance.identity': '統一標的關聯',
+  'dataGovernance.universe': '股票池記錄', 'dataGovernance.fundamentals': '基本面記錄', 'dataGovernance.unresolved': '待關聯',
+  'dataGovernance.basis': '價格口徑', 'dataGovernance.bars': 'K 線筆數', 'dataGovernance.lastBar': '最新已存 K 線（UTC）',
+  'marketData.unsupportedScope': '請選擇支援的股票市場及小時線或日線。', 'marketData.invalidRange': '請選擇有效的歷史日期區間，最長 30 年。',
+  'marketData.hourlyRetention': '目前小時線資料源僅支援回補最近 729 天，請調整開始日期；已存更早的歷史仍保留。',
+  'marketData.noCatalog': '標的庫沒有符合條件的股票，請先同步市場標的庫。'
+}
+Object.assign(en, {
+  'dataGovernance.rejectedBars': '{count} inconsistent candles quarantined. Valid candles are saved; affected intervals remain incomplete until the provider corrects the data.',
+  'dataGovernance.includeNew': 'Include new catalog instruments in this market',
+  'dataGovernance.refreshAfterClose': 'Incremental updates one hour after market close',
+  'dataGovernance.fundamentalNotice': 'Sync companies in the selected market. A manual sync runs once; enable the separate daily update switch to refresh stored companies. Enable new catalog instruments only when needed; other markets remain unchanged.',
+  'dataGovernance.notice': 'Store closed hourly and daily candles. Manual sync runs once by default; recurring updates are opt-in per market and interval. Missing coverage uses the original provider path; execution quotes remain live.'
+})
+Object.assign(zh, {
+  'dataGovernance.rejectedBars': '已隔离 {count} 条价格不一致的 K 线。正常数据已保存；受影响区间仍有缺口，需等待数据源修正后重试。',
+  'dataGovernance.includeNew': '自动纳入本市场目录新增标的',
+  'dataGovernance.refreshAfterClose': '每个交易日收盘后一小时增量更新',
+  'dataGovernance.fundamentalNotice': '同步所选市场的公司。手动同步默认只执行一次；需要长期维护时再开启每日更新，并可选择纳入目录新增公司。不会自动开启其他市场。',
+  'dataGovernance.notice': '保存已收盘的小时线和日线，手动同步默认只执行一次；持续更新按市场和周期单独开启。覆盖不足时仍走原行情链路，交易报价保持实时。'
+})
+Object.assign(tw, {
+  'dataGovernance.rejectedBars': '已隔離 {count} 筆價格不一致的 K 線。正常資料已儲存；受影響區間仍有缺口，需等待資料源修正後重試。',
+  'dataGovernance.includeNew': '自動納入本市場目錄新增標的',
+  'dataGovernance.refreshAfterClose': '每個交易日收盤後一小時增量更新',
+  'dataGovernance.fundamentalNotice': '同步所選市場的公司。手動同步預設只執行一次；需要長期維護時再開啟每日更新，並可選擇納入目錄新增公司。不會自動開啟其他市場。',
+  'dataGovernance.notice': '儲存已收盤的小時線和日線，手動同步預設只執行一次；持續更新按市場和週期單獨開啟。涵蓋不足時仍走原行情鏈路，交易報價保持即時。'
+})
+export default { 'en-US': en, 'zh-CN': zh, 'zh-TW': tw }

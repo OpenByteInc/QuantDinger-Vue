@@ -43,8 +43,9 @@ test('deployment capabilities control navigation and monetization surfaces', () 
   assert.match(indicatorIde, /if \(!this\.liveTradingEnabled\) \{[\s\S]*?this\.closeQuickTradeFloat\(\)[\s\S]*?strategyV2\.liveTradingDisabled[\s\S]*?return/)
   assert.match(indicatorIde, /liveTradingEnabled \(enabled\) \{[\s\S]*?if \(!enabled && this\.quickTradeDrawerVisible\)[\s\S]*?this\.closeQuickTradeFloat\(\)/)
   assert.match(indicatorIde, /this\.quickTradeDrawerVisible = this\.liveTradingEnabled && s\.quickTradeDrawerVisible/)
-  assert.match(profile, /v-if="agentGatewayEnabled" key="agentTokens"/)
-  assert.match(profile, /if \(this\.agentGatewayEnabled\) allowed\.push\('agentTokens'\)/)
+  assert.match(profile, /rawTab === 'agentTokens' && this.agentGatewayEnabled/)
+  const copilot = read('src/views/ai-analysis/components/CopilotWorkbench.vue')
+  assert.match(copilot, /v-if="agentConnectVisible && agentGatewayEnabled"/)
 })
 
 test('settings feature switch copy is available in every supported locale', () => {

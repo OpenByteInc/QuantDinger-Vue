@@ -58,7 +58,7 @@ Thumbs.db
 docs/design-references/
 public/**/*.prompt.txt
 audits/
-design-qa*/
+design-qa*
 screenshots/
 playwright-report/
 test-results/

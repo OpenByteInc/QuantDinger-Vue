@@ -24,14 +24,15 @@ export function archiveCustomFactor (id) {
   return request({ url: `/api/factors/custom/${id}`, method: 'delete' })
 }
 
-export function getUniverseFundamentals (id, params) {
-  return request({ url: `/api/factors/fundamentals/universe/${id}`, method: 'get', params })
+export function getMarketFundamentals (market, params) {
+  return request({ url: `/api/factors/fundamentals/market/${market}`, method: 'get', params })
 }
-
-export function syncUniverseFundamentals (id, data) {
-  return request({ url: `/api/factors/fundamentals/universe/${id}/sync`, method: 'post', data })
+export function syncMarketFundamentals (market, data) {
+  return request({ url: `/api/factors/fundamentals/market/${market}/sync`, method: 'post', data })
 }
-
-export function scheduleUniverseFundamentals (id, data) {
-  return request({ url: `/api/factors/fundamentals/universe/${id}/schedule`, method: 'post', data })
+export function scheduleMarketFundamentals (market, data) {
+  return request({ url: `/api/factors/fundamentals/market/${market}/schedule`, method: 'post', data })
+}
+export function cancelMarketFundamentals (market) {
+  return request({ url: `/api/factors/fundamentals/market/${market}/cancel`, method: 'post' })
 }

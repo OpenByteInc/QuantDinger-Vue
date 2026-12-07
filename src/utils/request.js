@@ -50,6 +50,9 @@ export const AI_GENERATE_TIMEOUT = 180000 // 3 minutes for AI generation
 // minutes before returning a full non-streaming response.
 export const AI_CHAT_TIMEOUT = 600000 // 10 minutes for AI chat fallback
 
+// Intent classification includes provider latency, not just ordinary API work.
+export const AI_INTENT_TIMEOUT = 90000
+
 // Extended timeout for backtest APIs (can take several minutes)
 export const BACKTEST_TIMEOUT = 600000 // 10 minutes for backtest
 

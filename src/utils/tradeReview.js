@@ -95,6 +95,14 @@ const markerSide = (kind, positionSide) => {
   return positionSide === 'short' ? 'buy' : 'sell'
 }
 
+const reviewNotional = (value, quantity, price, symbol) => {
+  if (value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value))) return Math.abs(Number(value))
+  // Do not assume derivatives quantities are shares or base-currency units.
+  return /^(HKStock|USStock|AShare|AStock|CNStock):/i.test(symbol) && quantity > 0
+    ? quantity * price
+    : null
+}
+
 const evenlySampleMarkers = (markers, limit) => {
   if (markers.length <= limit) return markers
   const sampled = []
@@ -127,13 +135,16 @@ export const buildTradeReviewMarkers = ({
     if (normalizeTradeReviewSymbol(execution && execution.symbol) !== normalizedSymbol) return
     const timestamp = timestampMillisecondsUtc(execution && execution.time)
     const price = Number(execution && execution.price)
-    if (!Number.isFinite(timestamp) || !Number.isFinite(price)) return
-    executionMarkerLegs(execution).forEach(leg => {
+    if (!Number.isFinite(timestamp) || !Number.isFinite(price) || price <= 0) return
+    const legs = executionMarkerLegs(execution)
+    legs.forEach(leg => {
       events.push({
         ...leg,
         timestamp,
         price,
-        quantity: Math.abs(Number(execution.quantity) || 0)
+        quantity: legs.length === 1 ? Math.abs(Number(execution.quantity) || 0) : 0,
+        notional: legs.length === 1 ? reviewNotional(execution.notional, Math.abs(Number(execution.quantity) || 0), price, normalizedSymbol) : null,
+        currency: execution.currency || ''
       })
     })
   })
@@ -147,11 +158,11 @@ export const buildTradeReviewMarkers = ({
       const exitTimestamp = timestampMillisecondsUtc(trade.exit_time)
       const entryPrice = Number(trade.entry_price)
       const exitPrice = Number(trade.exit_price)
-      if (Number.isFinite(entryTimestamp) && Number.isFinite(entryPrice)) {
-        events.push({ kind: 'entry', positionSide, timestamp: entryTimestamp, price: entryPrice, quantity })
+      if (Number.isFinite(entryTimestamp) && Number.isFinite(entryPrice) && entryPrice > 0) {
+        events.push({ kind: 'entry', positionSide, timestamp: entryTimestamp, price: entryPrice, quantity, notional: reviewNotional(trade.entry_notional, quantity, entryPrice, normalizedSymbol), currency: trade.currency || '' })
       }
-      if (Number.isFinite(exitTimestamp) && Number.isFinite(exitPrice)) {
-        events.push({ kind: 'exit', positionSide, timestamp: exitTimestamp, price: exitPrice, quantity })
+      if (Number.isFinite(exitTimestamp) && Number.isFinite(exitPrice) && exitPrice > 0) {
+        events.push({ kind: 'exit', positionSide, timestamp: exitTimestamp, price: exitPrice, quantity, notional: reviewNotional(trade.exit_notional, quantity, exitPrice, normalizedSymbol), currency: trade.currency || '' })
       }
     })
   }
@@ -167,11 +178,20 @@ export const buildTradeReviewMarkers = ({
       side,
       count: 0,
       quantity: 0,
+      quantityKnown: true,
+      notional: 0,
+      firstTime: event.timestamp,
+      lastTime: event.timestamp,
+      currency: event.currency,
       weightedPrice: 0,
       plainPriceTotal: 0
     }
     current.count += 1
     current.quantity += event.quantity
+    current.quantityKnown = current.quantityKnown && event.quantity > 0
+    current.notional = current.notional === null || event.notional === null || current.currency !== event.currency ? null : current.notional + event.notional
+    current.firstTime = Math.min(current.firstTime, event.timestamp)
+    current.lastTime = Math.max(current.lastTime, event.timestamp)
     current.weightedPrice += event.price * event.quantity
     current.plainPriceTotal += event.price
     grouped.set(key, current)
@@ -189,6 +209,11 @@ export const buildTradeReviewMarkers = ({
         kind: group.kind,
         side: group.side,
         count: group.count,
+        quantity: group.quantityKnown ? group.quantity : null,
+        notional: group.notional,
+        currency: group.currency,
+        firstTime: group.firstTime,
+        lastTime: group.lastTime,
         lane: Math.min(3, lane),
         price: group.quantity > 0
           ? group.weightedPrice / group.quantity

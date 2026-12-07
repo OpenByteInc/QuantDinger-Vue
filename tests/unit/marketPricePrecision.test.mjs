@@ -15,6 +15,13 @@ test('sub-dollar US equities retain four display decimals', () => {
   assert.equal(inferMarketPricePrecision(bars, 'USStock'), 4)
 })
 
+test('Hong Kong and mainland stock charts remove provider float tails while retaining mill precision', () => {
+  const bars = [{ open: 1.0499999523, high: 1.0900000334, low: 1.0350000858, close: 1.0750000477 }]
+  for (const market of ['HKStock', 'hkstock', 'HShare', 'AShare', 'CNStock']) {
+    assert.equal(inferMarketPricePrecision(bars, market), 3)
+  }
+})
+
 test('non-US markets keep adaptive precision', () => {
   const bars = [{ open: 0.123456, high: 0.12349, low: 0.1234, close: 0.12345 }]
   assert.equal(inferMarketPricePrecision(bars, 'Crypto'), 7)

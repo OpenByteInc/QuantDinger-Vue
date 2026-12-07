@@ -1,0 +1,24 @@
+diff --git a/dist/mock.js b/dist/mock.js
+index 35d5b9af3eff34324656879705dcb81470fc9697..12922a9b314a2de3da956f0dc4438de09285006a 100644
+--- a/dist/mock.js
++++ b/dist/mock.js
+@@ -734,6 +734,7 @@ return /******/ (function(modules) { // webpackBootstrap
+ 	        if (!options) continue
+ 
+ 	        for (name in options) {
++	            if (!Object.prototype.hasOwnProperty.call(options, name) || name === '__proto__' || name === 'constructor' || name === 'prototype') continue
+ 	            src = target[name]
+ 	            copy = options[name]
+ 
+diff --git a/src/mock/util.js b/src/mock/util.js
+index bd36d50b25a6321242a16aed0bfc8000fc86ab6e..6a51105e6acc9e5c8fe48cb0a606ae34b5dfb702 100644
+--- a/src/mock/util.js
++++ b/src/mock/util.js
+@@ -19,6 +19,7 @@ Util.extend = function extend() {
+         if (!options) continue
+ 
+         for (name in options) {
++            if (!Object.prototype.hasOwnProperty.call(options, name) || name === '__proto__' || name === 'constructor' || name === 'prototype') continue
+             src = target[name]
+             copy = options[name]
+ 

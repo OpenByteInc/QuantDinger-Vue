@@ -5,7 +5,7 @@
       <a-button icon="history" data-testid="evolution-history-toggle" @click="historyVisible = true">{{ $t('strategyEvolution.historyTitle') }}</a-button>
     </header>
     <aside class="evolution-rail evolution-config">
-      <div class="evolution-scroll">
+      <div class="evolution-scroll" :inert="running ? '' : null">
         <section class="evolution-section">
           <div class="evolution-section__heading">
             <div><span class="step-badge">1</span><h3>{{ $t('strategyEvolution.strategySetup') }}</h3></div>
@@ -16,13 +16,50 @@
             option-filter-prop="children"
             class="full-width"
             :loading="loadingSources"
+            :disabled="running"
             @change="selectSource">
             <a-select-option v-for="item in sources" :key="item.id" :value="item.id">{{ item.name }}</a-select-option>
           </a-select>
         </section>
+        <section class="evolution-section evolution-ai-setup">
+          <div class="evolution-section__heading">
+            <div><span class="step-badge">2</span><h3>{{ $t('evolutionAi.searchAndGoal') }}</h3></div>
+          </div>
+          <label class="field-label">{{ $t('strategyEvolution.searchMethod') }}</label>
+          <div class="method-grid">
+            <button
+              v-for="method in searchMethods"
+              :key="method.value"
+              type="button"
+              class="method-card"
+              :class="{ 'method-card--active': form.method === method.value }"
+              :aria-pressed="form.method === method.value"
+              :disabled="running"
+              @click="selectSearchMethod(method.value)">
+              <a-icon :type="method.icon" />
+              <span><strong>{{ $t(`strategyEvolution.method.${method.value}`) }}</strong><small>{{ $t(`strategyEvolution.methodHint.${method.value}`) }}</small></span>
+            </button>
+          </div>
+          <label class="field-label objective-label">{{ $t('evolutionAi.optimizationGoal') }}</label>
+          <a-select v-model="form.objective" class="full-width" :disabled="running" :aria-label="$t('evolutionAi.optimizationGoal')">
+            <a-select-option v-for="objective in ['balanced', 'return', 'drawdown']" :key="objective" :value="objective">{{ $t('evolutionAi.objective.' + objective) }}</a-select-option>
+          </a-select>
+          <div v-if="form.method === 'ai'" class="ai-instructions">
+            <label class="field-label" for="evolution-ai-goal">{{ $t('evolutionAi.aiInstructions') }}</label>
+            <a-textarea
+              id="evolution-ai-goal"
+              v-model="form.goal"
+              :disabled="running"
+              :max-length="2000"
+              :auto-size="{ minRows: 2, maxRows: 5 }"
+              :placeholder="$t('evolutionAi.goalPlaceholder')" />
+            <p class="evolution-muted">{{ $t('evolutionAi.hint') }}</p>
+          </div>
+          <p v-else class="evolution-muted">{{ $t('evolutionAi.nonAiBilling') }}</p>
+        </section>
         <section class="evolution-section">
           <div class="evolution-section__heading">
-            <div><span class="step-badge">2</span><h3>{{ $t('strategyEvolution.parameterSpace') }}</h3></div>
+            <div><span class="step-badge">3</span><h3>{{ $t('strategyEvolution.parameterSpace') }}</h3></div>
             <span>{{ selectedParameterCount }}/{{ searchableParameterCount }}</span>
           </div>
           <div v-if="parameterDefinitions.length" class="parameter-space-hint">
@@ -35,10 +72,11 @@
             type="info"
             show-icon
             :message="$t('strategyEvolution.robotScopeHint')" />
+          <p v-if="searchableParameterCount > parameterSelectionLimit" class="parameter-limit-hint">{{ $t('evolutionAi.parameterSelectionHelp', { limit: parameterSelectionLimit }) }}</p>
           <div v-if="!parameterDefinitions.length" class="evolution-muted">{{ $t('strategyEvolution.noParameters') }}</div>
           <div v-for="item in parameterDefinitions" :key="item.name" class="parameter-row" :class="{ 'parameter-row--disabled': !searchableParameter(item) }">
             <div class="parameter-row__title">
-              <a-checkbox :checked="parameterEnabled[item.name]" :disabled="!searchableParameter(item)" @change="toggleParameter(item.name, $event.target.checked)">{{ parameterLabel(item) }}</a-checkbox>
+              <a-checkbox :checked="parameterEnabled[item.name]" :disabled="!searchableParameter(item) || (!parameterEnabled[item.name] && selectedParameterCount >= parameterSelectionLimit)" @change="toggleParameter(item.name, $event.target.checked)">{{ parameterLabel(item) }}</a-checkbox>
               <code>{{ item.name }}</code>
             </div>
             <div v-if="parameterEnabled[item.name]" class="parameter-domain">
@@ -86,38 +124,29 @@
         </section>
         <section class="evolution-section">
           <div class="evolution-section__heading">
-            <div><span class="step-badge">3</span><h3>{{ $t('strategyEvolution.searchSetup') }}</h3></div>
+            <div><span class="step-badge">4</span><h3>{{ $t('evolutionAi.budgetAndValidation') }}</h3></div>
           </div>
-          <label class="field-label">{{ $t('strategyEvolution.searchMethod') }}</label>
-          <div class="method-grid">
-            <button
-              v-for="method in searchMethods"
-              :key="method.value"
-              type="button"
-              class="method-card"
-              :class="{ 'method-card--active': form.method === method.value }"
-              @click="selectSearchMethod(method.value)">
-              <a-icon :type="method.icon" />
-              <span><strong>{{ $t(`strategyEvolution.method.${method.value}`) }}</strong><small>{{ $t(`strategyEvolution.methodHint.${method.value}`) }}</small></span>
-            </button>
+          <div class="budget-setting">
+            <label for="evolution-trials">{{ $t('strategyEvolution.trials') }}</label>
+            <a-input-number id="evolution-trials" v-model="form.trials" :min="trialMinimum" :max="trialMaximum" />
           </div>
-          <a-form-item :label="$t('strategyEvolution.trials')"><a-input-number v-model="form.trials" :min="trialMinimum" :max="trialMaximum" /></a-form-item>
-          <p class="effective-budget">{{ $t('strategyEvolution.effectiveBudget', { effective: estimatedTrials, requested: form.trials }) }}</p>
-          <a-alert
-            v-if="estimate && !estimate.sampleSufficient"
-            class="sample-alert"
-            type="warning"
-            show-icon
-            :message="$t('strategyEvolution.sampleInsufficient', { trials: estimate.trials, minimum: estimate.minimumRecommendedTrials })" />
-          <div class="two-col">
-            <a-form-item :label="$t('strategyEvolution.trainRatio')"><a-input-number v-model="form.trainRatio" :min="0.55" :max="0.85" :step="0.05" /></a-form-item>
+          <p class="effective-budget">
+            <span>{{ $t('evolutionAi.budgetSummary', { effective: estimatedTrials }) }}</span>
+            <evolution-info :label="$t('evolutionAi.budgetAndValidation')" :text="$t('evolutionAi.budgetHelp')" />
+          </p>
+          <div class="switch-setting">
+            <span>{{ $t('evolutionAi.segmentedOption') }} <evolution-info :label="$t('evolutionAi.segmentedOption')" :text="$t('evolutionAi.modeHelp')" /></span>
+            <a-switch :checked="form.evaluationMode === 'segmented'" @change="form.evaluationMode = $event ? 'segmented' : 'full'" />
+          </div>
+          <div v-if="form.evaluationMode === 'segmented'" class="two-col">
+            <a-form-item :label="$t('strategyEvolution.trainRatio')"><a-input-number v-model="form.trainRatio" :min="0.4" :max="0.65" :step="0.05" /></a-form-item>
             <a-form-item :label="$t('strategyEvolution.blindRatio')"><a-input-number v-model="form.blindRatio" :min="0" :max="0.3" :step="0.05" /></a-form-item>
           </div>
-          <div class="switch-setting"><span>{{ $t('strategyEvolution.autoPrune') }}</span><a-switch v-model="form.autoPrune" /></div>
+          <div v-if="form.evaluationMode === 'segmented'" class="switch-setting"><span>{{ $t('strategyEvolution.autoPrune') }}</span><a-switch v-model="form.autoPrune" /></div>
         </section>
         <section class="evolution-section">
           <div class="evolution-section__heading">
-            <div><span class="step-badge">4</span><h3>{{ $t('strategyEvolution.dateRange') }}</h3></div>
+            <div><span class="step-badge">5</span><h3>{{ $t('strategyEvolution.dateRange') }}</h3></div>
           </div>
           <div class="date-presets">
             <a-button
@@ -158,7 +187,7 @@
             <template v-else-if="preflight && preflight.sufficient">
               <a-icon type="check-circle" />
               <div>
-                <strong>{{ $t('strategyEvolution.preflightReady', { actual: formatInteger(preflight.sampleCount), train: formatInteger(preflightSplit.train), validation: formatInteger(preflightSplit.validation), blind: formatInteger(preflightSplit.blind) }) }}</strong>
+                <strong>{{ $t(form.evaluationMode === 'full' ? 'evolutionAi.fullPreflight' : 'strategyEvolution.preflightReady', { actual: formatInteger(preflight.sampleCount), train: formatInteger(preflightSplit.train), validation: formatInteger(preflightSplit.validation), blind: formatInteger(preflightSplit.blind) }) }}</strong>
                 <small>{{ $t('strategyEvolution.preflightReadyHint', { frequency: preflight.frequency, range: preflightObservedRange }) }}</small>
                 <small v-if="preflight.strategyType === 'portfolio' && preflight.symbolCoverageEstimated">{{ $t('strategyEvolution.portfolioCoverageEstimated', { used: formatInteger(preflight.symbolsUsed), checked: formatInteger(preflight.symbolsChecked), total: formatInteger(preflight.universeSize), coverage: formatPercentValue(preflight.symbolCoveragePercent) }) }}</small>
                 <small v-else-if="preflight.strategyType === 'portfolio'">{{ $t('strategyEvolution.portfolioCoverageReady', { used: formatInteger(preflight.symbolsUsed), total: formatInteger(preflight.universeSize), coverage: formatPercentValue(preflight.symbolCoveragePercent) }) }}</small>
@@ -215,7 +244,8 @@
       </div>
     </aside>
 
-    <main class="evolution-main">
+    <main ref="resultPanel" class="evolution-main">
+      <evolution-research v-if="!result && (running || (progress.advice && progress.advice.length))" :study="liveStudy" :running="running" :dark="isDarkTheme" :accent="primaryColor" />
       <div v-if="!result && !running && progress.phase === 'failed'" class="evolution-empty evolution-failure">
         <span class="empty-icon"><a-icon type="warning" /></span>
         <h2>{{ $t('strategyEvolution.failureTitle') }}</h2>
@@ -229,143 +259,200 @@
       </div>
       <div v-else-if="!result && !running" class="evolution-empty evolution-empty--setup">
         <span class="empty-icon"><a-icon type="experiment" /></span>
-        <h2>{{ $t('strategyEvolution.emptyTitle') }}</h2>
-        <p>{{ $t('strategyEvolution.emptyHint') }}</p>
+        <h2>{{ $t(form.evaluationMode === 'full' ? 'evolutionAi.fullEmptyTitle' : 'strategyEvolution.emptyTitle') }}</h2>
+        <p>{{ $t(form.evaluationMode === 'full' ? 'evolutionAi.fullEmptyHint' : 'strategyEvolution.emptyHint') }}</p>
         <div class="empty-flow">
           <span>{{ $t('strategyEvolution.flow.search') }}</span><a-icon type="arrow-right" />
-          <span>{{ $t('strategyEvolution.flow.walkForward') }}</span><a-icon type="arrow-right" />
+          <span>{{ $t(form.evaluationMode === 'full' ? 'evolutionAi.fullPeriod' : 'strategyEvolution.flow.walkForward') }}</span><a-icon type="arrow-right" />
           <span>{{ $t('strategyEvolution.flow.robustness') }}</span>
         </div>
       </div>
-      <div v-else-if="running" class="evolution-empty">
+      <div v-else-if="running" class="evolution-empty evolution-live-progress">
         <a-icon type="loading" class="running-spinner" />
-        <h2>{{ $t('strategyEvolution.runningTitle') }}</h2>
+        <h2>{{ $t('evolutionAi.phase.' + (progress.phase || 'queued')) }}</h2>
         <p>{{ $t('strategyEvolution.runningHint', { trials: estimatedTrials, runs: estimatedRuns }) }}</p>
         <a-progress :percent="progressPercent" class="evolution-progress" />
       </div>
       <template v-else>
         <header class="result-header">
           <div><span class="eyebrow">{{ $t('strategyEvolution.completed') }}</span><h2>{{ result.source.name }}</h2></div>
-          <a-button :type="recommendBest ? 'primary' : 'default'" :icon="recommendBest ? 'check' : 'experiment'" :disabled="!bestCandidateValid" @click="applyBestParams">{{ $t(recommendBest ? 'strategyEvolution.applyBest' : 'strategyEvolution.applyForReview') }}</a-button>
         </header>
-        <a-alert
-          v-if="isLegacyResult"
-          class="legacy-result-alert"
-          type="warning"
-          show-icon
-          :message="$t('strategyEvolution.legacyResultTitle')"
-          :description="$t('strategyEvolution.legacyResultDescription')" />
-        <a-alert
-          v-else-if="result.summary.validationDiscriminationSufficient === false"
-          class="legacy-result-alert"
-          type="warning"
-          show-icon
-          :message="$t(validationActivityInsufficient ? 'strategyEvolution.validationActivityInsufficientTitle' : 'strategyEvolution.validationDiscriminationTitle')"
-          :description="$t(validationActivityInsufficient ? 'strategyEvolution.validationActivityInsufficientDescription' : 'strategyEvolution.validationDiscriminationDescription', { shortlist: result.summary.validationShortlistTrials || 0, behaviors: result.summary.distinctValidationBehaviors || 0, returns: result.summary.distinctValidationReturns || 0, activity: formatNumber(candidateValidationActivity(bestCandidate)) })" />
-        <section class="research-verdict" :class="{ 'research-verdict--review': !recommendBest }">
-          <div class="research-verdict__icon"><a-icon :type="recommendBest ? 'check' : 'warning'" /></div>
-          <div class="research-verdict__copy">
-            <span>{{ $t('strategyEvolution.verdictLabel') }}</span>
-            <strong>{{ $t(recommendBest ? 'strategyEvolution.decision.readyTitle' : 'strategyEvolution.decision.reviewTitle') }}</strong>
-            <p>{{ $t(deploymentReasonKey, deploymentReasonValues) }}</p>
-          </div>
-          <div class="research-verdict__chips">
-            <span class="verdict-chip verdict-chip--status"><i />{{ $t(recommendBest ? 'strategyEvolution.decision.ready' : 'strategyEvolution.decision.review') }}</span>
-            <span
-              v-if="boundaryConvergence.length"
-              class="verdict-chip verdict-chip--boundary"
-              :title="$t('strategyEvolution.boundaryHint', { parameters: boundaryConvergence.join(' · ') })">
-              <a-icon type="vertical-align-middle" />{{ $t('strategyEvolution.boundaryTag', { parameters: boundaryConvergence.join(' · ') }) }}
-            </span>
-          </div>
-        </section>
-        <div class="study-facts">
-          <span v-if="result.plan && result.plan.sampleCount"><b>{{ result.plan.sampleCount }}</b>{{ $t('strategyEvolution.marketBars') }}</span>
-          <span v-if="result.plan && result.plan.strategyType === 'portfolio'"><b>{{ result.plan.symbolsUsed }}/{{ result.plan.universeSize }}</b>{{ $t('strategyEvolution.portfolioSymbols') }}</span>
-          <span v-if="result.plan && result.plan.blindBars"><b>{{ result.plan.blindBars }}</b>{{ $t('strategyEvolution.blindBars') }}</span>
-          <span><b>{{ result.summary.evaluatedTrials || result.summary.completedTrials }}</b>{{ $t('strategyEvolution.evaluatedTrials') }}</span>
-          <span v-if="result.summary.validationShortlistTrials"><b>{{ result.summary.validationShortlistTrials }}</b>{{ $t('strategyEvolution.validationShortlistTrials') }}</span>
-          <span v-if="result.summary.distinctValidationBehaviors"><b>{{ result.summary.distinctValidationBehaviors }}</b>{{ $t('strategyEvolution.distinctValidationBehaviors') }}</span>
-          <span v-if="resultCandidateAttempts"><b>{{ resultCandidateAttempts }}</b>{{ $t('strategyEvolution.candidateAttempts') }}</span>
-          <span v-if="result.summary.constraintRejectedTrials"><b>{{ result.summary.constraintRejectedTrials }}</b>{{ $t('strategyEvolution.constraintRejectedTrials') }}</span>
-          <span v-if="result.summary.overfitRejectedTrials"><b>{{ result.summary.overfitRejectedTrials }}</b>{{ $t('strategyEvolution.overfitRejectedTrials') }}</span>
-          <span v-if="result.summary.duplicateTrials"><b>{{ result.summary.duplicateTrials }}</b>{{ $t('strategyEvolution.duplicateTrials') }}</span>
-          <span v-if="result.summary.actualBacktestRuns !== null && result.summary.actualBacktestRuns !== undefined"><b>{{ result.summary.actualBacktestRuns }}</b>{{ $t('strategyEvolution.actualRuns') }}</span>
-          <span v-if="result.summary.elapsedSeconds !== null && result.summary.elapsedSeconds !== undefined"><b>{{ formatDuration(result.summary.elapsedSeconds) }}</b>{{ $t('strategyEvolution.elapsed') }}</span>
-        </div>
-        <div class="metric-grid">
-          <article><span>{{ $t('strategyEvolution.robustnessScore') }}</span><strong>{{ result.summary.robustnessScore }}</strong><em>{{ result.summary.robustnessGrade }}</em></article>
-          <article><span>{{ $t('strategyEvolution.oosReturn') }}</span><strong>{{ formatPercent(result.summary.oosReturn) }}</strong></article>
-          <article><span>{{ $t('strategyEvolution.oosSharpe') }}</span><strong>{{ formatNumber(result.summary.oosSharpe) }}</strong></article>
-          <article><span>{{ $t('strategyEvolution.maxDrawdown') }}</span><strong class="negative">-{{ formatPercent(result.summary.maxDrawdown) }}</strong></article>
-          <article><span>{{ $t('strategyEvolution.decay') }}</span><strong>{{ decayDirectionReversed ? $t('strategyEvolution.decayDirectionReversed') : formatPercent(result.summary.decayRate) }}</strong><em v-if="decayDirectionReversed">{{ formatNumber(bestCandidate.components.trainSharpe) }} → {{ formatNumber(bestCandidate.components.oosSharpe) }}</em></article>
-          <article><span>{{ $t('strategyEvolution.blindReturn') }}</span><strong :class="{ negative: Number(result.summary.blindReturn) < 0 }">{{ result.summary.blindReturn === null || result.summary.blindReturn === undefined ? '—' : formatPercent(result.summary.blindReturn) }}</strong><em>{{ $t(result.summary.blindPassed ? 'strategyEvolution.blindPassed' : 'strategyEvolution.blindFailed') }}</em></article>
-        </div>
-        <div class="chart-grid chart-grid--hero">
-          <section class="chart-card chart-card--wide"><div class="chart-title"><strong>{{ $t('strategyEvolution.chart.equity') }}</strong><span>{{ $t('strategyEvolution.chart.blindHint') }}</span></div><div ref="equityChart" class="chart chart--hero" /></section>
-          <section class="chart-card"><div class="chart-title"><strong>{{ $t('strategyEvolution.chart.drawdown') }}</strong></div><div ref="drawdownChart" class="chart chart--hero" /></section>
-        </div>
-        <div class="chart-grid">
-          <section class="chart-card"><div class="chart-title"><strong>{{ $t(result.method === 'random' ? 'strategyEvolution.chart.searchProgress' : 'strategyEvolution.chart.convergence') }}</strong><span>{{ $t('strategyEvolution.chart.trainingScoreHint') }}</span></div><div ref="convergenceChart" class="chart chart--analysis" /></section>
-          <section class="chart-card">
-            <div class="chart-title chart-title--surface">
-              <strong>{{ $t('strategyEvolution.chart.heatmap') }}</strong>
-              <div class="surface-axis-controls">
-                <label><span>{{ $t('strategyEvolution.chart.axisX') }}</span><a-select :value="surfaceXAxis" size="small" @change="selectSurfaceAxis('x', $event)"><a-select-option v-for="name in surfaceParameterNames" :key="`x-${name}`" :value="name" :disabled="name === surfaceYAxis">{{ surfaceParameterLabel(name) }}</a-select-option></a-select></label>
-                <label><span>{{ $t('strategyEvolution.chart.axisY') }}</span><a-select :value="surfaceYAxis" size="small" @change="selectSurfaceAxis('y', $event)"><a-select-option v-for="name in surfaceParameterNames" :key="`y-${name}`" :value="name" :disabled="name === surfaceXAxis">{{ surfaceParameterLabel(name) }}</a-select-option></a-select></label>
+        <a-tabs :active-key="resultTab" :animated="false" class="evolution-result-tabs" @change="changeResultTab">
+          <a-tab-pane key="overview" :tab="$t('evolutionAi.tab.overview')">
+            <div v-if="resultTab === 'overview'" class="result-tab-content" data-result-tab="overview">
+              <div class="result-basis">
+                <strong>{{ $t(fullPeriodResult ? 'evolutionAi.fullPeriod' : 'evolutionAi.segmented') }}</strong>
+                <span>{{ resultDateRange }}</span>
+                <evolution-info :label="$t('evolutionAi.resultBasis')" :text="resultBasisHelp" />
+              </div>
+              <a-alert
+                v-if="isLegacyResult"
+                class="legacy-result-alert"
+                type="warning"
+                show-icon
+                :message="$t('strategyEvolution.legacyResultTitle')"
+                :description="$t('strategyEvolution.legacyResultDescription')" />
+              <a-alert
+                v-else-if="result.summary.validationDiscriminationSufficient === false"
+                class="legacy-result-alert"
+                type="warning"
+                show-icon
+                :message="$t(validationActivityInsufficient ? 'strategyEvolution.validationActivityInsufficientTitle' : 'strategyEvolution.validationDiscriminationTitle')"
+                :description="$t(validationActivityInsufficient ? 'strategyEvolution.validationActivityInsufficientDescription' : 'strategyEvolution.validationDiscriminationDescription', { shortlist: result.summary.validationShortlistTrials || 0, behaviors: result.summary.distinctValidationBehaviors || 0, returns: result.summary.distinctValidationReturns || 0, activity: formatNumber(candidateValidationActivity(bestCandidate)) })" />
+              <div v-if="fullPeriodResult" class="metric-grid">
+                <article><span>{{ $t('evolutionAi.backtestReturn') }}</span><strong :class="valueTone(result.summary.backtestReturn)">{{ formatPercent(result.summary.backtestReturn) }}</strong></article>
+                <article><span>{{ $t('evolutionAi.sharpe') }}</span><strong :class="valueTone(result.summary.backtestSharpe)">{{ formatNumber(result.summary.backtestSharpe) }}</strong></article>
+                <article><span>{{ $t('strategyEvolution.maxDrawdown') }}</span><strong class="metric-negative">{{ formatPercent(-Math.abs(result.summary.maxDrawdown)) }}</strong></article>
+                <article><span>{{ $t('evolutionAi.activity') }}</span><strong>{{ candidateMetric(result.summary.backtestActivity, 0) }}</strong></article>
+                <article><span>{{ $t('evolutionAi.winRate') }}</span><strong>{{ formatPercent(result.summary.winRate) }}</strong></article>
+                <article><span>{{ $t('strategyEvolution.robustnessScore') }}</span><strong :class="gradeTone">{{ result.summary.robustnessScore }}</strong><em :class="gradeTone">{{ result.summary.robustnessGrade }}</em></article>
+              </div>
+              <div v-else class="metric-grid">
+                <article><span>{{ $t('strategyEvolution.robustnessScore') }}</span><strong :class="gradeTone">{{ result.summary.robustnessScore }}</strong><em :class="gradeTone">{{ result.summary.robustnessGrade }}</em></article>
+                <article><span>{{ $t('evolutionAi.validationReturn') }}</span><strong :class="valueTone(result.summary.oosReturn)">{{ formatPercent(result.summary.oosReturn) }}</strong></article>
+                <article><span>{{ $t('strategyEvolution.oosSharpe') }}</span><strong :class="valueTone(result.summary.oosSharpe)">{{ formatNumber(result.summary.oosSharpe) }}</strong></article>
+                <article><span>{{ $t('strategyEvolution.maxDrawdown') }}</span><strong :class="valueTone(-Math.abs(result.summary.maxDrawdown))">{{ formatPercent(-Math.abs(result.summary.maxDrawdown)) }}</strong></article>
+                <article><span>{{ $t('strategyEvolution.decay') }}</span><strong>{{ decayDirectionReversed ? $t('strategyEvolution.decayDirectionReversed') : formatPercent(result.summary.decayRate) }}</strong><em v-if="decayDirectionReversed">{{ formatNumber(bestCandidate.components.trainSharpe) }} → {{ formatNumber(bestCandidate.components.oosSharpe) }}</em></article>
+                <article><span>{{ $t('strategyEvolution.blindReturn') }}</span><strong :class="valueTone(result.summary.blindReturn)">{{ result.summary.blindReturn === null || result.summary.blindReturn === undefined ? '—' : formatPercent(result.summary.blindReturn) }}</strong></article>
+              </div>
+              <evolution-research :study="result" view="comparison" :dark="isDarkTheme" :accent="primaryColor" />
+              <section ref="candidateCard" class="candidate-card">
+                <div class="chart-title"><strong>{{ $t('evolutionAi.candidateRanking') }}</strong><span>{{ $t('evolutionAi.candidateScope', { count: rankedCandidates.length, objective: $t(`evolutionAi.objective.${rankingObjective}`) }) }}</span></div>
+                <div class="candidate-table">
+                  <div class="candidate-table__head"><span>#</span><span>{{ $t(returnLabel) }}</span><span>{{ $t('strategyEvolution.parameters') }}</span><span>{{ $t(fullPeriodResult ? 'evolutionAi.sharpe' : 'evolutionAi.trainingReturn') }}</span><span>{{ $t(activityLabel) }}</span><span>{{ $t(fullPeriodResult ? 'evolutionAi.winRate' : 'strategyEvolution.profitableFolds') }}</span><span>{{ $t('strategyEvolution.maxDrawdown') }}</span><span>{{ $t('strategyEvolution.actions') }}</span></div>
+                  <div v-if="result.baseline" class="candidate-table__row candidate-table__row--baseline">
+                    <span>{{ $t('evolutionAi.baseline') }}</span><strong :class="valueTone(candidateValidationReturn(result.baseline))">{{ formatPrecisePercent(candidateValidationReturn(result.baseline)) }}</strong><code>{{ formatParams(result.baseline.params) }}</code><span>{{ fullPeriodResult ? candidateMetric(candidateMetrics(result.baseline).sharpe) : candidateMetric(result.baseline.components.trainReturn, 2, '%') }}</span><span>{{ candidateMetric(candidateValidationActivity(result.baseline), 0) }}</span><span>{{ fullPeriodResult ? candidateMetric(candidateMetrics(result.baseline).winRate, 2, '%') : `${result.baseline.components.positiveValidationFolds}/${result.baseline.components.validationFolds}` }}</span><span>{{ formatPercent(result.baseline.components.maxDrawdown) }}</span><span>—</span>
+                  </div>
+                  <div
+                    v-for="(item, index) in pagedCandidates"
+                    :key="item.number"
+                    class="candidate-table__row candidate-table__row--interactive"
+                    role="button"
+                    tabindex="0"
+                    @click="openCandidate(item, index)"
+                    @keydown.enter.prevent="openCandidate(item, index)"
+                    @keydown.space.prevent="openCandidate(item, index)">
+                    <span class="candidate-rank">
+                      {{ item.rank || '—' }}<small>#{{ item.number }}</small>
+                      <small v-if="item.validationTieCount > 1">{{ $t('strategyEvolution.validationTie', { count: item.validationTieCount }) }}</small>
+                      <small v-if="bestCandidate && item.number === bestCandidate.number" class="candidate-selected">{{ $t('evolutionAi.candidateSelected') }}</small>
+                      <small v-if="item.validationState !== 'complete'">{{ $t(candidateStateKey(item)) }}</small>
+                    </span>
+                    <strong :class="valueTone(item.metrics.return)">{{ candidateMetric(item.metrics.return, 4, '%') }}</strong>
+                    <code>{{ formatParams(item.params) }}</code>
+                    <span>{{ fullPeriodResult ? candidateMetric(item.metrics.sharpe) : candidateMetric(item.components.trainReturn, 2, '%') }}</span>
+                    <span>{{ candidateMetric(item.metrics.activity, 0) }}</span>
+                    <span>{{ fullPeriodResult ? candidateMetric(item.metrics.winRate, 2, '%') : `${candidateMetric(item.components.positiveValidationFolds, 0)}/${candidateMetric(item.components.validationFolds, 0)}` }}</span>
+                    <span>{{ candidateMetric(item.components.maxDrawdown, 2, '%') }}</span>
+                    <span class="candidate-open">{{ $t('strategyEvolution.viewCandidate') }} <a-icon type="right" /></span>
+                  </div>
+                </div>
+                <footer class="candidate-pagination">
+                  <span>{{ $t('evolutionAi.pageRange', { start: rankedCandidates.length ? (candidatePage - 1) * candidatePageSize + 1 : 0, end: Math.min(candidatePage * candidatePageSize, rankedCandidates.length), total: rankedCandidates.length }) }}</span>
+                  <a-pagination
+                    :current="candidatePage"
+                    :page-size="candidatePageSize"
+                    :total="rankedCandidates.length"
+                    :page-size-options="['10', '20', '50']"
+                    show-size-changer
+                    @change="changeCandidatePage"
+                    @showSizeChange="changeCandidatePageSize" />
+                </footer>
+              </section>
+            </div>
+          </a-tab-pane>
+          <a-tab-pane key="robustness" :tab="$t('evolutionAi.tab.robustness')">
+            <div v-if="resultTab === 'robustness'" class="result-tab-content" data-result-tab="robustness">
+              <section class="evolution-validation">
+                <div class="validation-divider"><a-icon type="safety-certificate" /><strong>{{ $t('evolutionAi.diagnosticTitle') }}</strong></div>
+                <div class="validation-scroll">
+                  <div class="validation-score" :class="`validation-score--${String(result.summary.robustnessGrade || 'D').toLowerCase()}`">
+                    <span>{{ result.summary.robustnessGrade }}</span>
+                    <div><strong :class="gradeTone">{{ result.summary.robustnessScore }}<small>/100</small></strong><p>{{ $t('strategyEvolution.robustnessCoverage', { available: robustnessAvailableChecks, total: robustnessTotalChecks }) }}</p></div>
+                  </div>
+                  <article v-for="card in diagnosticCards" :key="card.key" class="validation-card">
+                    <div><a-icon :type="card.icon" /><strong>{{ card.label }}</strong><evolution-info :label="card.label" :text="card.detail" /></div>
+                    <b :class="card.tone">{{ card.value }}</b>
+                  </article>
+                  <section class="best-params"><strong>{{ $t('strategyEvolution.bestParams') }}</strong><div v-for="(value, key) in result.bestParams" :key="key"><code>{{ key }}</code><b>{{ value }}</b></div></section>
+                </div>
+              </section>
+              <div class="chart-grid chart-grid--hero">
+                <section class="chart-card chart-card--wide"><div class="chart-title"><strong>{{ $t(fullPeriodResult ? 'evolutionAi.equity' : 'strategyEvolution.chart.equity') }} <evolution-info :label="$t('evolutionAi.resultBasis')" :text="fullPeriodResult ? $t('evolutionAi.fullResultHelp') : $t('strategyEvolution.chart.blindHint')" /></strong></div><div ref="equityChart" class="chart chart--hero" /></section>
+                <section class="chart-card"><div class="chart-title"><strong>{{ $t('strategyEvolution.chart.drawdown') }}</strong></div><div ref="drawdownChart" class="chart chart--hero" /></section>
+              </div>
+              <div class="chart-grid">
+                <section class="chart-card"><div class="chart-title"><strong>{{ $t('strategyEvolution.chart.monteCarlo') }} <evolution-info :label="$t('strategyEvolution.chart.monteCarlo')" :text="fullPeriodResult ? diagnosticCards[2].detail : $t('strategyEvolution.chart.monteCarloHint')" /></strong></div><div ref="monteCarloChart" class="chart" /></section>
+                <section class="chart-card"><div class="chart-title"><strong>{{ $t('strategyEvolution.chart.costStress') }} <evolution-info :label="$t('strategyEvolution.chart.costStress')" :text="$t(fullPeriodResult ? 'strategyEvolution.costStressHint' : 'strategyEvolution.chart.costStressHint')" /></strong></div><div ref="costChart" class="chart" /></section>
+              </div>
+              <section v-if="bestCandidate && bestCandidate.folds && bestCandidate.folds.length" class="candidate-card fold-card">
+                <div class="chart-title"><strong>{{ $t('strategyEvolution.segmentValidation') }} <evolution-info :label="$t('strategyEvolution.segmentValidation')" :text="$t('strategyEvolution.segmentValidationHint')" /></strong></div>
+                <div class="fold-table">
+                  <div class="fold-table__head"><span>{{ $t('strategyEvolution.fold') }}</span><span>{{ $t('strategyEvolution.trainingRange') }}</span><span>{{ $t('strategyEvolution.validationRange') }}</span><span>{{ $t('strategyEvolution.trainingReturn') }}</span><span>{{ $t('strategyEvolution.validationReturn') }}</span><span>{{ $t('strategyEvolution.validationActivity') }}</span></div>
+                  <div v-for="fold in bestCandidate.folds" :key="fold.index" class="fold-table__row">
+                    <strong>#{{ fold.index }}</strong><span>{{ formatFoldRange(fold.trainStart, fold.trainEnd) }}</span><span>{{ formatFoldRange(fold.validationStart, fold.validationEnd) }}</span><span>{{ formatPercent(fold.train.return) }}</span><span :class="{ negative: Number(fold.validation.return) < 0 }">{{ formatPercent(fold.validation.return) }}</span><span>{{ formatNumber(fold.validation.activity) }}</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </a-tab-pane>
+          <a-tab-pane key="process" :tab="$t('evolutionAi.tab.process')">
+            <div v-if="resultTab === 'process'" class="result-tab-content" data-result-tab="process">
+              <div v-if="boundaryConvergence.length" class="boundary-fact">{{ $t('strategyEvolution.boundaryTag', { parameters: boundaryConvergence.join(' · ') }) }} <evolution-info :label="$t('strategyEvolution.chart.convergence')" :text="$t('strategyEvolution.boundaryHint', { parameters: boundaryConvergence.join(' · ') })" /></div>
+              <div class="process-summary">
+                <section class="process-summary__group">
+                  <h3>{{ $t('evolutionAi.dataSamples') }}</h3>
+                  <div class="process-summary__metric"><strong>{{ result.plan && result.plan.sampleCount || '—' }}</strong><span>{{ $t('strategyEvolution.marketBars') }}</span></div>
+                  <div class="process-summary__details">
+                    <span v-if="result.plan && result.plan.blindBars"><b>{{ result.plan.blindBars }}</b>{{ $t('strategyEvolution.blindBars') }}</span>
+                    <span v-if="result.plan && result.plan.strategyType === 'portfolio'"><b>{{ result.plan.symbolsUsed }}/{{ result.plan.universeSize }}</b>{{ $t('strategyEvolution.portfolioSymbols') }}</span>
+                  </div>
+                </section>
+                <section class="process-summary__group">
+                  <h3>{{ $t('evolutionAi.candidateSearch') }}</h3>
+                  <div class="process-summary__metric"><strong>{{ result.summary.evaluatedTrials ?? result.summary.completedTrials ?? '—' }}</strong><span>{{ $t(fullPeriodResult ? 'evolutionAi.completedBacktests' : 'strategyEvolution.evaluatedTrials') }}</span></div>
+                  <div class="process-summary__details">
+                    <span v-if="result.summary.validationShortlistTrials"><b>{{ result.summary.validationShortlistTrials }}</b>{{ $t('strategyEvolution.validationShortlistTrials') }}</span>
+                    <span v-if="result.summary.distinctValidationBehaviors"><b>{{ result.summary.distinctValidationBehaviors }}</b>{{ $t('strategyEvolution.distinctValidationBehaviors') }}</span>
+                  </div>
+                </section>
+                <section class="process-summary__group">
+                  <h3>{{ $t('evolutionAi.executionStats') }}</h3>
+                  <div class="process-summary__metric"><strong>{{ result.summary.elapsedSeconds == null ? '—' : formatDuration(result.summary.elapsedSeconds) }}</strong><span>{{ $t('strategyEvolution.elapsed') }}</span></div>
+                  <div class="process-summary__details">
+                    <span v-if="result.summary.actualBacktestRuns !== null && result.summary.actualBacktestRuns !== undefined"><b>{{ result.summary.actualBacktestRuns }}</b>{{ $t('strategyEvolution.actualRuns') }}</span>
+                    <span v-if="resultCandidateAttempts"><b>{{ resultCandidateAttempts }}</b>{{ $t('strategyEvolution.candidateAttempts') }}</span>
+                  </div>
+                </section>
+                <div v-if="result.summary.constraintRejectedTrials || result.summary.overfitRejectedTrials || result.summary.duplicateTrials" class="process-summary__exclusions">
+                  <span v-if="result.summary.constraintRejectedTrials"><b>{{ result.summary.constraintRejectedTrials }}</b>{{ $t('strategyEvolution.constraintRejectedTrials') }}</span>
+                  <span v-if="result.summary.overfitRejectedTrials"><b>{{ result.summary.overfitRejectedTrials }}</b>{{ $t('strategyEvolution.overfitRejectedTrials') }}</span>
+                  <span v-if="result.summary.duplicateTrials"><b>{{ result.summary.duplicateTrials }}</b>{{ $t('strategyEvolution.duplicateTrials') }}</span>
+                </div>
+              </div>
+              <evolution-research :study="result" view="process" :dark="isDarkTheme" :accent="primaryColor" />
+              <div class="chart-grid">
+                <section class="chart-card"><div class="chart-title"><strong>{{ $t(result.method === 'random' ? 'strategyEvolution.chart.searchProgress' : 'strategyEvolution.chart.convergence') }}</strong><evolution-info :label="$t('strategyEvolution.chart.convergence')" :text="$t(fullPeriodResult ? 'evolutionAi.fullScoreHelp' : 'strategyEvolution.chart.trainingScoreHint')" /></div><div ref="convergenceChart" class="chart chart--analysis" /></section>
+                <section class="chart-card">
+                  <div class="chart-title chart-title--surface">
+                    <strong>{{ $t('strategyEvolution.chart.heatmap') }}</strong>
+                    <div class="surface-axis-controls">
+                      <label><span>{{ $t('strategyEvolution.chart.axisX') }}</span><a-select :value="surfaceXAxis" size="small" @change="selectSurfaceAxis('x', $event)"><a-select-option v-for="name in surfaceParameterNames" :key="`x-${name}`" :value="name" :disabled="name === surfaceYAxis">{{ surfaceParameterLabel(name) }}</a-select-option></a-select></label>
+                      <label><span>{{ $t('strategyEvolution.chart.axisY') }}</span><a-select :value="surfaceYAxis" size="small" @change="selectSurfaceAxis('y', $event)"><a-select-option v-for="name in surfaceParameterNames" :key="`y-${name}`" :value="name" :disabled="name === surfaceXAxis">{{ surfaceParameterLabel(name) }}</a-select-option></a-select></label>
+                    </div>
+                  </div>
+                  <div v-if="surfaceFixedParameters.length" class="surface-fixed-bar">
+                    <span>{{ $t('strategyEvolution.chart.fixedAtBest') }}</span>
+                    <code v-for="item in surfaceFixedParameters" :key="item.name">{{ surfaceParameterLabel(item.name) }}={{ formatParameterValue(item.value) }}</code>
+                    <small>{{ $t('strategyEvolution.chart.surfaceInteractionHint') }}</small>
+                  </div>
+                  <div ref="heatmapChart" class="chart chart--analysis" />
+                </section>
               </div>
             </div>
-            <div v-if="surfaceFixedParameters.length" class="surface-fixed-bar">
-              <span>{{ $t('strategyEvolution.chart.fixedAtBest') }}</span>
-              <code v-for="item in surfaceFixedParameters" :key="item.name">{{ surfaceParameterLabel(item.name) }}={{ formatParameterValue(item.value) }}</code>
-              <small>{{ $t('strategyEvolution.chart.surfaceInteractionHint') }}</small>
-            </div>
-            <div ref="heatmapChart" class="chart chart--analysis" />
-          </section>
-          <section class="chart-card"><div class="chart-title"><strong>{{ $t('strategyEvolution.chart.monteCarlo') }}</strong><span>{{ $t('strategyEvolution.chart.monteCarloHint') }}</span></div><div ref="monteCarloChart" class="chart" /></section>
-          <section class="chart-card"><div class="chart-title"><strong>{{ $t('strategyEvolution.chart.costStress') }}</strong><span>{{ $t('strategyEvolution.chart.costStressHint') }}</span></div><div ref="costChart" class="chart" /></section>
-        </div>
-        <section v-if="bestCandidate && bestCandidate.folds && bestCandidate.folds.length" class="candidate-card fold-card">
-          <div class="chart-title"><strong>{{ $t('strategyEvolution.segmentValidation') }}</strong><span>{{ $t('strategyEvolution.segmentValidationHint') }}</span></div>
-          <div class="fold-table">
-            <div class="fold-table__head"><span>{{ $t('strategyEvolution.fold') }}</span><span>{{ $t('strategyEvolution.trainingRange') }}</span><span>{{ $t('strategyEvolution.validationRange') }}</span><span>{{ $t('strategyEvolution.trainingReturn') }}</span><span>{{ $t('strategyEvolution.validationReturn') }}</span><span>{{ $t('strategyEvolution.validationActivity') }}</span></div>
-            <div v-for="fold in bestCandidate.folds" :key="fold.index" class="fold-table__row">
-              <strong>#{{ fold.index }}</strong><span>{{ formatFoldRange(fold.trainStart, fold.trainEnd) }}</span><span>{{ formatFoldRange(fold.validationStart, fold.validationEnd) }}</span><span>{{ formatPercent(fold.train.return) }}</span><span :class="{ negative: Number(fold.validation.return) < 0 }">{{ formatPercent(fold.validation.return) }}</span><span>{{ formatNumber(fold.validation.activity) }}</span>
-            </div>
-          </div>
-        </section>
-        <section class="candidate-card">
-          <div class="chart-title"><strong>{{ $t('strategyEvolution.topCandidates') }}</strong><span>{{ $t('strategyEvolution.rankingScope', { displayed: (result.topCandidates || []).length, shortlist: result.summary.validationShortlistTrials || (result.topCandidates || []).length, searched: result.summary.evaluatedTrials || result.summary.completedTrials || 0 }) }}</span></div>
-          <div class="candidate-table">
-            <div class="candidate-table__head"><span>#</span><span>{{ $t('strategyEvolution.rankingReturn') }}</span><span>{{ $t('strategyEvolution.parameters') }}</span><span>{{ $t('strategyEvolution.validationActivity') }}</span><span>{{ $t('strategyEvolution.profitableFolds') }}</span><span>{{ $t('strategyEvolution.maxDrawdown') }}</span><span>{{ $t('strategyEvolution.actions') }}</span></div>
-            <div
-              v-for="(item, index) in result.topCandidates"
-              :key="item.number"
-              class="candidate-table__row candidate-table__row--interactive"
-              role="button"
-              tabindex="0"
-              @click="openCandidate(item, index)"
-              @keydown.enter.prevent="openCandidate(item, index)"
-              @keydown.space.prevent="openCandidate(item, index)">
-              <span class="candidate-rank">{{ item.rank || index + 1 }}<small v-if="Number(item.validationTieCount || 0) > 1">{{ $t('strategyEvolution.validationTie', { count: item.validationTieCount }) }}</small></span><strong :class="{ negative: candidateValidationReturn(item) < 0 }">{{ formatPrecisePercent(candidateValidationReturn(item)) }}</strong><code>{{ formatParams(item.params) }}</code><span>{{ formatNumber(candidateValidationActivity(item)) }}</span><span>{{ item.components.positiveValidationFolds }}/{{ item.components.validationFolds }}</span><span>{{ formatPercent(item.components.maxDrawdown) }}</span><span class="candidate-open">{{ $t('strategyEvolution.viewCandidate') }} <a-icon type="right" /></span>
-            </div>
-          </div>
-        </section>
+          </a-tab-pane>
+        </a-tabs>
       </template>
-      <section v-if="result" class="evolution-validation">
-        <div class="validation-divider"><a-icon type="safety-certificate" /><strong>{{ $t('strategyEvolution.validationTitle') }}</strong></div>
-        <div class="validation-scroll">
-          <div class="validation-score" :class="`validation-score--${String(result.summary.robustnessGrade || 'D').toLowerCase()}`">
-            <span>{{ result.summary.robustnessGrade }}</span>
-            <div><strong>{{ result.summary.robustnessScore }}<small>/100</small></strong><p>{{ $t('strategyEvolution.robustnessCoverage', { available: robustnessAvailableChecks, total: robustnessTotalChecks }) }}</p></div>
-          </div>
-          <article class="validation-card"><div><a-icon type="experiment" /><strong>{{ $t('strategyEvolution.pbo') }}</strong></div><b>{{ result.validation.pbo.available ? formatPercent(result.validation.pbo.probability * 100) : '—' }}</b><p v-if="result.validation.pbo.available">{{ $t('strategyEvolution.pboDetail', { reversals: pboReversals, samples: result.validation.pbo.samples }) }}</p><p v-else>{{ $t('strategyEvolution.validationInsufficient') }}</p></article>
-          <article class="validation-card"><div><a-icon type="rise" /><strong>{{ $t('strategyEvolution.dsr') }}</strong></div><b>{{ result.validation.deflatedSharpe.available ? formatPercent(result.validation.deflatedSharpe.probability * 100) : '—' }}</b><p v-if="deflatedSharpeHasDetails">{{ $t('strategyEvolution.dsrDetail', { observed: formatNumber(result.validation.deflatedSharpe.observedSharpe), benchmark: formatNumber(result.validation.deflatedSharpe.benchmarkSharpe), observations: result.validation.deflatedSharpe.observations }) }}</p><p v-else>{{ $t(result.validation.deflatedSharpe.available ? 'strategyEvolution.dsrHint' : 'strategyEvolution.validationInsufficient') }}</p></article>
-          <article class="validation-card"><div><a-icon type="cluster" /><strong>{{ $t('strategyEvolution.monteCarlo') }}</strong></div><b>{{ monteCarloAvailable ? formatPercent(monteCarloMedian) : '—' }}</b><p v-if="monteCarloHasDetails">{{ $t('strategyEvolution.monteCarloDetail', { loss: formatPercent(result.validation.monteCarlo.lossProbability * 100), paths: result.validation.monteCarlo.paths, observations: result.validation.monteCarlo.observations }) }}</p><p v-else>{{ $t(monteCarloAvailable ? 'strategyEvolution.monteCarloHint' : 'strategyEvolution.validationInsufficient') }}</p></article>
-          <article class="validation-card"><div><a-icon type="dollar" /><strong>{{ $t('strategyEvolution.costStress') }}</strong></div><b>{{ worstCostStress ? formatPercent(worstCostStress.return) : '—' }}</b><p v-if="worstCostStress">{{ $t('strategyEvolution.costStressDetail', { multiplier: worstCostStress.multiplier, delta: formatPercent(worstCostStressDelta) }) }}</p><p v-else>{{ $t('strategyEvolution.validationInsufficient') }}</p></article>
-          <section class="best-params"><strong>{{ $t('strategyEvolution.bestParams') }}</strong><div v-for="(value, key) in result.bestParams" :key="key"><code>{{ key }}</code><b>{{ value }}</b></div></section>
-        </div>
-      </section>
     </main>
 
     <a-drawer
@@ -398,19 +485,20 @@
 
     <a-modal
       v-model="candidateDetailVisible"
-      :title="$t('strategyEvolution.candidateDetailTitle', { rank: selectedCandidateRank })"
+      :title="selectedCandidateRank ? $t('strategyEvolution.candidateDetailTitle', { rank: selectedCandidateRank }) : $t('strategyEvolution.candidateTrialNumber', { number: selectedCandidate && selectedCandidate.number })"
       :width="680"
       :mask-closable="!savingCandidate"
       :closable="!savingCandidate"
       :footer="null"
       :wrap-class-name="isDarkTheme ? 'candidate-detail-modal candidate-detail-modal--dark' : 'candidate-detail-modal'">
       <template v-if="selectedCandidate">
+        <div class="result-basis candidate-detail-basis"><strong>{{ $t(fullPeriodResult ? 'evolutionAi.fullPeriod' : 'evolutionAi.segmented') }}</strong><span>{{ resultDateRange }}</span><evolution-info :label="$t('evolutionAi.resultBasis')" :text="resultBasisHelp" /></div>
         <div class="candidate-detail-summary">
-          <div><span>{{ $t('strategyEvolution.trainingReturn') }}</span><strong :class="{ negative: candidateTrainingReturn(selectedCandidate) < 0 }">{{ formatPercent(candidateTrainingReturn(selectedCandidate)) }}</strong></div>
-          <div><span>{{ $t('strategyEvolution.rankingReturn') }}</span><strong :class="{ negative: candidateValidationReturn(selectedCandidate) < 0 }">{{ formatPercent(candidateValidationReturn(selectedCandidate)) }}</strong></div>
-          <div><span>{{ $t('strategyEvolution.validationActivity') }}</span><strong>{{ formatNumber(candidateValidationActivity(selectedCandidate)) }}</strong></div>
-          <div><span>{{ $t('strategyEvolution.profitableFolds') }}</span><strong>{{ selectedCandidate.components.positiveValidationFolds }}/{{ selectedCandidate.components.validationFolds }}</strong></div>
-          <div><span>{{ $t('strategyEvolution.maxDrawdown') }}</span><strong class="negative">{{ formatPercent(selectedCandidate.components.maxDrawdown) }}</strong></div>
+          <div><span>{{ $t(returnLabel) }}</span><strong :class="valueTone(candidateValidationReturn(selectedCandidate))">{{ candidateMetric(candidateValidationReturn(selectedCandidate), 2, '%') }}</strong></div>
+          <div><span>{{ $t(fullPeriodResult ? 'evolutionAi.sharpe' : 'evolutionAi.trainingReturn') }}</span><strong :class="valueTone(fullPeriodResult ? candidateMetrics(selectedCandidate).sharpe : selectedCandidate.components.trainReturn)">{{ fullPeriodResult ? candidateMetric(candidateMetrics(selectedCandidate).sharpe) : candidateMetric(selectedCandidate.components.trainReturn, 2, '%') }}</strong></div>
+          <div><span>{{ $t(activityLabel) }}</span><strong>{{ candidateMetric(candidateValidationActivity(selectedCandidate), 0) }}</strong></div>
+          <div><span>{{ $t(fullPeriodResult ? 'evolutionAi.winRate' : 'strategyEvolution.profitableFolds') }}</span><strong>{{ fullPeriodResult ? candidateMetric(candidateMetrics(selectedCandidate).winRate, 2, '%') : `${candidateMetric(selectedCandidate.components.positiveValidationFolds, 0)}/${candidateMetric(selectedCandidate.components.validationFolds, 0)}` }}</strong></div>
+          <div><span>{{ $t('strategyEvolution.maxDrawdown') }}</span><strong class="negative">{{ candidateMetric(selectedCandidate.components.maxDrawdown, 2, '%') }}</strong></div>
         </div>
         <section class="candidate-detail-params">
           <div class="candidate-detail-heading">
@@ -429,7 +517,7 @@
           class="candidate-save-alert"
           type="error"
           show-icon
-          :message="$t('strategyEvolution.candidateNoValidationActivity')" />
+          :message="$t(selectedCandidate.validationState && selectedCandidate.validationState !== 'complete' ? candidateStateKey(selectedCandidate) : 'strategyEvolution.candidateNoValidationActivity')" />
         <a-alert
           v-else-if="!candidateSourceCanSave"
           class="candidate-save-alert"
@@ -437,9 +525,9 @@
           show-icon
           :message="$t('strategyEvolution.candidateSaveUnavailable')" />
         <div class="candidate-detail-actions">
-          <a-button @click="candidateDetailVisible = false">{{ $t('strategyEvolution.closeCandidate') }}</a-button>
-          <div>
-            <a-button icon="experiment" :disabled="!selectedCandidateValid" @click="applyCandidateToBacktest(selectedCandidate)">{{ $t('strategyEvolution.applyCandidateToBacktest') }}</a-button>
+          <a-button class="candidate-action candidate-action--close" @click="candidateDetailVisible = false">{{ $t('strategyEvolution.closeCandidate') }}</a-button>
+          <div class="candidate-detail-actions__primary">
+            <a-button class="candidate-action candidate-action--backtest" icon="experiment" :loading="applying" :disabled="!selectedCandidateValid" @click="applyCandidateToBacktest(selectedCandidate)">{{ $t('strategyEvolution.applyCandidateToBacktest') }}</a-button>
             <a-popconfirm
               :title="$t('strategyEvolution.saveCandidateConfirm')"
               :ok-text="$t('strategyEvolution.saveCandidateConfirmAction')"
@@ -447,7 +535,7 @@
               placement="topRight"
               :disabled="!candidateCanSave || savingCandidate"
               @confirm="saveCandidateToStrategy(selectedCandidate)">
-              <a-button type="primary" icon="save" :disabled="!candidateCanSave" :loading="savingCandidate">{{ $t('strategyEvolution.saveCandidateToStrategy') }}</a-button>
+              <a-button class="candidate-action candidate-action--save" type="primary" icon="save" :disabled="!candidateCanSave" :loading="savingCandidate">{{ $t('strategyEvolution.saveCandidateToStrategy') }}</a-button>
             </a-popconfirm>
           </div>
         </div>
@@ -461,18 +549,25 @@ import * as echarts from 'echarts'
 import 'echarts-gl'
 import moment from 'moment'
 import { mapState } from 'vuex'
+import sha256 from 'crypto-js/sha256'
+import EvolutionResearch from './EvolutionResearch.vue'
+import EvolutionInfo from './EvolutionInfo.vue'
+import { evolutionObjective, rankEvolutionCandidates, evolutionIsFullPeriod, evolutionCandidateMetrics } from '@/utils/evolutionCandidates.mjs'
 import { cancelStrategyEvolutionJob, compileScriptSource, estimateStrategyEvolution, getScriptSourceList, getScriptSourceDetail, getStrategyEvolutionJob, getStrategyEvolutionJobs, getStrategyEvolutionParameterSpace, preflightStrategyEvolution, runStrategyEvolution, updateScriptSource } from '@/api/strategy'
 import { strategyParameterLabel } from '@/utils/strategyParameterPresentation'
 import { buildScriptCodeWithParamValues } from '@/views/strategy-ide/components/scriptTemplateCatalog'
 
 export default {
   name: 'StrategyEvolution',
+  components: { EvolutionResearch, EvolutionInfo },
+  props: { initialSourceId: { type: [Number, String], default: null }, applying: { type: Boolean, default: false } },
   data () {
     const end = moment().subtract(1, 'day').startOf('day')
     return {
       sources: [],
       loadingSources: false,
       loadingSource: false,
+      sourceRequestId: 0,
       source: null,
       manifest: null,
       backtestRangePolicy: null,
@@ -482,9 +577,13 @@ export default {
       parameterSpace: {},
       running: false,
       jobId: '',
+      studyRequest: null,
       progress: {},
       pollTimer: null,
       result: null,
+      candidatePage: 1,
+      candidatePageSize: 10,
+      resultTab: 'overview',
       charts: [],
       estimate: null,
       estimateLoading: false,
@@ -506,11 +605,12 @@ export default {
       surfaceXAxis: '',
       surfaceYAxis: '',
       searchMethods: [
+        { value: 'ai', icon: 'robot' },
         { value: 'random', icon: 'swap' },
         { value: 'grid', icon: 'appstore' },
         { value: 'tpe', icon: 'deployment-unit' }
       ],
-      form: { sourceId: null, method: 'tpe', trials: 64, trainRatio: 0.7, blindRatio: 0.15, autoPrune: false, startDate: end.clone().subtract(6, 'months'), endDate: end, commission: 0.0005, slippage: 0.0005 }
+      form: { sourceId: null, method: 'ai', evaluationMode: 'full', trials: 24, objective: 'balanced', goal: '', trainRatio: 0.55, blindRatio: 0.2, autoPrune: false, startDate: end.clone().subtract(2, 'years'), endDate: end, commission: 0.0005, slippage: 0.0005 }
     }
   },
   computed: {
@@ -520,10 +620,11 @@ export default {
     }),
     isDarkTheme () { return this.navTheme === 'dark' || this.navTheme === 'realdark' },
     selectedParameterCount () { return Object.values(this.parameterEnabled).filter(Boolean).length },
+    parameterSelectionLimit () { return Number(this.parameterContract && this.parameterContract.maxSelectedParameters) || 8 },
     searchableParameterCount () { return this.parameterDefinitions.filter(this.searchableParameter).length },
     estimatedRuns () { return this.estimate && Number.isFinite(Number(this.estimate.backtestRuns)) ? Number(this.estimate.backtestRuns) : this.estimatedTrials + 4 },
     estimatedTrials () { return this.effectiveTrialCount },
-    trialMinimum () { return this.form.method === 'tpe' ? 32 : 1 },
+    trialMinimum () { return this.form.method === 'ai' ? 16 : this.form.method === 'tpe' ? 24 : 1 },
     trialMaximum () { return this.form.method === 'grid' ? 5000 : 500 },
     localSearchSpaceSize () {
       if (!this.selectedParameterCount || !this.parameterRangesValid) return 0
@@ -546,7 +647,7 @@ export default {
       if (value > 0 && value < 0.01) return '<0.01%'
       return `${value.toFixed(value >= 10 ? 1 : 2)}%`
     },
-    estimateIsUpperBound () { return Boolean(this.form.autoPrune || (this.estimate && this.estimate.isUpperBound)) },
+    estimateIsUpperBound () { return Boolean((this.form.evaluationMode === 'segmented' && this.form.autoPrune) || (this.estimate && this.estimate.isUpperBound)) },
     progressPercent () { return this.progress.total ? Math.round((Number(this.progress.completed || 0) / Number(this.progress.total)) * 100) : 0 },
     progressLabel () { return this.progress.total ? `${this.progress.completed || 0}/${this.progress.total}` : this.$t('strategyEvolution.running') },
     manifestFrequency () {
@@ -591,11 +692,13 @@ export default {
         startDate: this.form.startDate && this.form.startDate.format('YYYY-MM-DD'),
         endDate: this.form.endDate && this.form.endDate.format('YYYY-MM-DD'),
         trainRatio: this.form.trainRatio,
+        evaluationMode: this.form.evaluationMode,
         blindRatio: this.form.blindRatio,
         parameters: this.parameterPayload().map(item => ({ name: item.name, min: item.min, max: item.max, step: item.step }))
       })
     },
     parameterRangesValid () {
+      if (this.selectedParameterCount > this.parameterSelectionLimit) return false
       return this.parameterDefinitions.every(item => {
         if (!this.parameterEnabled[item.name] || !this.numericParameter(item)) return true
         const range = this.parameterSpace[item.name] || {}
@@ -627,6 +730,23 @@ export default {
       return worst.returnDelta !== undefined ? Number(worst.returnDelta) : Number(worst.return || 0) - Number(rows[0].return || 0)
     },
     bestCandidate () { return this.result && this.result.topCandidates && this.result.topCandidates[0] },
+    rankedCandidates () { return rankEvolutionCandidates(this.result) },
+    pagedCandidates () { return this.rankedCandidates.slice((this.candidatePage - 1) * this.candidatePageSize, this.candidatePage * this.candidatePageSize) },
+    fullPeriodResult () { return evolutionIsFullPeriod(this.result) },
+    liveStudy () { return { evaluationMode: this.studyRequest?.config?.evaluationMode || 'segmented', ...this.progress } },
+    returnLabel () { return this.fullPeriodResult ? 'evolutionAi.backtestReturn' : 'evolutionAi.validationReturn' },
+    activityLabel () { return this.fullPeriodResult ? 'evolutionAi.activity' : 'strategyEvolution.validationActivity' },
+    resultDateRange () {
+      const plan = (this.result && this.result.plan) || {}
+      const folds = plan.folds || []
+      return this.fullPeriodResult ? this.formatFoldRange(plan.startDate, plan.endDate) : this.formatFoldRange(folds[0]?.validationStart, folds[folds.length - 1]?.validationEnd)
+    },
+    resultBasisHelp () {
+      if (this.fullPeriodResult) return this.$t('evolutionAi.fullResultHelp')
+      const folds = (this.result && this.result.plan && this.result.plan.folds) || []
+      return this.$t('evolutionAi.segmentedResultHelp', { training: this.formatFoldRange(folds[0]?.trainStart, folds[folds.length - 1]?.trainEnd), validation: this.resultDateRange })
+    },
+    rankingObjective () { return evolutionObjective(this.result) },
     surfaceParameterNames () {
       const trials = ((this.result && this.result.trials) || []).filter(row => !row.pruned && row.params)
       const names = new Set()
@@ -655,8 +775,7 @@ export default {
     },
     isLegacyResult () { return Boolean(this.result && Number(this.result.resultVersion || 0) < 3) },
     candidateSourceCanSave () { return Boolean(this.source && String(this.source.code || '').trim()) },
-    bestCandidateValid () { return this.candidateValidationActivity(this.bestCandidate) > 0 },
-    selectedCandidateValid () { return this.candidateValidationActivity(this.selectedCandidate) > 0 },
+    selectedCandidateValid () { return Boolean(this.selectedCandidate && !this.selectedCandidate.pruned && (!this.selectedCandidate.validationState || this.selectedCandidate.validationState === 'complete') && this.candidateValidationActivity(this.selectedCandidate) > 0) },
     candidateCanSave () { return this.candidateSourceCanSave && this.selectedCandidateValid },
     resultCandidateAttempts () {
       const summary = (this.result && this.result.summary) || {}
@@ -685,6 +804,7 @@ export default {
     resultSampleSufficient () {
       if (!this.result || !this.result.summary) return false
       const summary = this.result.summary
+      if (Number(this.result.resultVersion) >= 4) return Boolean(summary.sampleSufficient)
       const evaluated = Number(summary.evaluatedTrials || summary.completedTrials || 0)
       const space = Number(summary.searchSpaceSize || 0)
       const parameterCount = Object.keys(this.result.bestParams || {}).length
@@ -698,6 +818,7 @@ export default {
     },
     recommendBest () {
       if (!this.result || !this.result.summary) return false
+      if (Number(this.result.resultVersion) >= 4) return Boolean(this.result.selection && this.result.selection.recommended)
       if (!this.resultSampleSufficient) return false
       if (Number(this.result.resultVersion || 0) >= 3) {
         if (this.result.summary.validationDiscriminationSufficient === false) return false
@@ -708,54 +829,63 @@ export default {
       const blindReturn = this.result.summary.blindReturn
       return Number(this.result.summary.oosReturn) > 0 && (blindReturn === null || blindReturn === undefined || Boolean(this.result.summary.blindPassed))
     },
-    deploymentReasonKey () {
-      if (!this.result || !this.result.summary) return 'strategyEvolution.decision.reviewGeneric'
-      const summary = this.result.summary
-      if (!this.resultSampleSufficient) return 'strategyEvolution.decision.insufficientSample'
-      if (summary.validationDiscriminationSufficient === false) return 'strategyEvolution.decision.insufficientDiscrimination'
-      if (Number(summary.oosReturn) <= 0) return 'strategyEvolution.decision.negativeValidation'
-      if (summary.blindReturn !== null && summary.blindReturn !== undefined && !summary.blindPassed) return 'strategyEvolution.decision.blindFailed'
-      if (Number(summary.positiveValidationFolds || 0) < Math.ceil(Number(summary.validationFolds || 0) / 2)) return 'strategyEvolution.decision.unstableSegments'
-      return this.recommendBest ? 'strategyEvolution.decision.readyReason' : 'strategyEvolution.decision.reviewGeneric'
+    gradeTone () {
+      const grade = String((this.result && this.result.summary.robustnessGrade) || '')
+      return grade === 'D' ? 'metric-negative' : grade === 'C' ? 'metric-warning' : ['A', 'B'].includes(grade) ? 'metric-positive' : 'metric-muted'
     },
-    deploymentReasonValues () {
-      const summary = (this.result && this.result.summary) || {}
-      const estimate = this.estimate || {}
-      const evaluated = Number(summary.evaluatedTrials || summary.completedTrials || 0)
-      const space = Number(summary.searchSpaceSize || estimate.searchSpaceSize || 0)
-      const parameterCount = Object.keys((this.result && this.result.bestParams) || {}).length
-      const method = String((this.result && this.result.method) || this.form.method || '')
-      const currentMinimum = method === 'grid' ? Math.min(space || 300, 300) : method === 'random' ? Math.min(space || Math.max(64, parameterCount * 16), Math.max(64, parameterCount * 16)) : Math.min(space || Math.max(32, parameterCount * 16), Math.max(32, parameterCount * 16))
-      const minimum = Number(currentMinimum || summary.minimumRecommendedTrials || estimate.minimumRecommendedTrials || 32)
-      const coverage = summary.coveragePercent !== undefined
-        ? Number(summary.coveragePercent)
-        : (space > 0 ? (evaluated / space) * 100 : 0)
-      return {
-        positive: Number(summary.positiveValidationFolds || 0),
-        total: Number(summary.validationFolds || 0),
-        validation: this.formatPercent(summary.oosReturn),
-        blind: this.formatPercent(summary.blindReturn),
-        evaluated,
-        minimum,
-        space: space.toLocaleString(),
-        shortlist: Number(summary.validationShortlistTrials || 0),
-        behaviors: Number(summary.distinctValidationBehaviors || 0),
-        returns: Number(summary.distinctValidationReturns || 0),
-        coverage: coverage > 0 && coverage < 0.01 ? '<0.01%' : `${coverage.toFixed(2)}%`
-      }
+    diagnosticCards () {
+      if (!this.result) return []
+      const { pbo, deflatedSharpe: dsr, monteCarlo: mc } = this.result.validation
+      const unavailable = this.$t('strategyEvolution.validationInsufficient')
+      return [
+        {
+ key: 'pbo',
+icon: 'experiment',
+label: this.$t('strategyEvolution.pbo'),
+          value: pbo.available ? this.formatPercent(pbo.probability * 100) : '—',
+tone: pbo.available ? 'metric-warning' : 'metric-muted',
+          detail: pbo.available ? this.$t(this.fullPeriodResult ? 'evolutionAi.fullPboDetail' : pbo.basis === 'fourTrainingReturnBlocks' ? 'evolutionAi.trainingBlockDetail' : 'strategyEvolution.pboDetail', { reversals: this.pboReversals, samples: pbo.samples }) : unavailable
+},
+        {
+ key: 'dsr',
+icon: 'rise',
+label: this.$t('strategyEvolution.dsr'),
+          value: dsr.available ? this.formatPercent(dsr.probability * 100) : '—',
+tone: dsr.available ? 'metric-info' : 'metric-muted',
+          detail: this.deflatedSharpeHasDetails ? this.$t(this.fullPeriodResult ? 'evolutionAi.fullDsrDetail' : 'strategyEvolution.dsrDetail', { observed: this.formatNumber(dsr.observedSharpe), benchmark: this.formatNumber(dsr.benchmarkSharpe), observations: dsr.observations }) : this.$t(dsr.available ? 'strategyEvolution.dsrHint' : 'strategyEvolution.validationInsufficient')
+},
+        {
+ key: 'mc',
+icon: 'cluster',
+label: this.$t('strategyEvolution.monteCarlo'),
+          value: this.monteCarloAvailable ? this.formatPercent(this.monteCarloMedian) : '—',
+tone: this.valueTone(this.monteCarloAvailable ? this.monteCarloMedian : null),
+          detail: this.monteCarloHasDetails ? this.$t(this.fullPeriodResult ? 'evolutionAi.fullMcDetail' : 'strategyEvolution.monteCarloDetail', { loss: this.formatPercent(mc.lossProbability * 100), paths: mc.paths, observations: mc.observations }) : this.$t(this.monteCarloAvailable ? 'strategyEvolution.monteCarloHint' : 'strategyEvolution.validationInsufficient')
+},
+        {
+ key: 'cost',
+icon: 'dollar',
+label: this.$t('strategyEvolution.costStress'),
+          value: this.worstCostStress ? this.formatPercent(this.worstCostStress.return) : '—',
+tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
+          detail: this.worstCostStress ? this.$t('strategyEvolution.costStressDetail', { multiplier: this.worstCostStress.multiplier, delta: this.formatPercent(this.worstCostStressDelta) }) : unavailable
+}
+      ]
     },
     datePresets () {
       const end = (this.form.endDate || moment().subtract(1, 'day')).clone().startOf('day')
       const rows = [
         { key: '1m', startDate: end.clone().subtract(1, 'month') },
         { key: '3m', startDate: end.clone().subtract(3, 'months') },
-        { key: '6m', startDate: end.clone().subtract(6, 'months') }
+        { key: '6m', startDate: end.clone().subtract(6, 'months') },
+        { key: '1y', startDate: end.clone().subtract(1, 'year') },
+        { key: '2y', startDate: end.clone().subtract(2, 'years') }
       ]
       return rows.map(row => {
         const rangeDays = end.diff(row.startDate, 'days')
         return {
           ...row,
-          label: this.$t(`strategyEvolution.quickRange.${row.key}`),
+          label: this.$t(`${row.key.endsWith('y') ? 'backtest-center' : 'strategyEvolution'}.quickRange.${row.key}`),
           disabled: this.backtestRangeLimitDays !== null && rangeDays > this.backtestRangeLimitDays,
           active: this.selectedRangeDays === rangeDays
         }
@@ -764,6 +894,14 @@ export default {
     canRun () { return Boolean(!this.loadingSource && !this.preflightLoading && !this.preflightError && this.preflight && this.preflight.sufficient && this.form.sourceId && this.selectedParameterCount && this.parameterRangesValid && this.form.startDate && this.form.endDate && !this.backtestRangeExceeded) }
   },
   watch: {
+    result () { this.candidatePage = 1 },
+    '$i18n.locale' () { this.refreshChartsForTheme() },
+    initialSourceId (value) {
+      if (value && !this.running && Number(value) !== Number(this.form.sourceId)) {
+        this.form.sourceId = Number(value)
+        this.selectSource(this.form.sourceId)
+      }
+    },
     form: { handler: 'scheduleEstimate', deep: true },
     parameterSpace: { handler: 'scheduleEstimate', deep: true },
     parameterEnabled: { handler: 'scheduleEstimate', deep: true },
@@ -773,12 +911,28 @@ export default {
     primaryColor () { this.refreshChartsForTheme() }
   },
   mounted () { this.initializeWorkspace(); window.addEventListener('resize', this.resizeCharts) },
-  beforeDestroy () { window.removeEventListener('resize', this.resizeCharts); this.disposeCharts(); this.stopPolling(); this.estimateRequestId += 1; this.preflightRequestId += 1; if (this.estimateTimer) window.clearTimeout(this.estimateTimer); if (this.preflightTimer) window.clearTimeout(this.preflightTimer) },
+  beforeDestroy () { window.removeEventListener('resize', this.resizeCharts); this.disposeCharts(); this.stopPolling(); this.running = false; this.sourceRequestId += 1; this.estimateRequestId += 1; this.preflightRequestId += 1; if (this.estimateTimer) window.clearTimeout(this.estimateTimer); if (this.preflightTimer) window.clearTimeout(this.preflightTimer) },
   methods: {
+    candidateMetrics: evolutionCandidateMetrics,
+    candidateStateKey (item) { return `evolutionAi.${this.fullPeriodResult && ['unavailable', 'inactive'].includes(item.validationState) ? 'backtestState' : 'candidateState'}.${item.validationState}` },
+    async changeCandidatePage (page) {
+      this.candidatePage = Math.max(1, Math.min(page, Math.ceil(this.rankedCandidates.length / this.candidatePageSize) || 1))
+      await this.$nextTick()
+      this.$refs.candidateCard?.scrollIntoView({ block: 'start' })
+    },
+    changeCandidatePageSize (page, size) {
+      this.candidatePageSize = size
+      this.changeCandidatePage(1)
+    },
+    valueTone (value) {
+      if (value === null || value === undefined || !Number.isFinite(Number(value)) || Number(value) === 0) return 'metric-muted'
+      return Number(value) > 0 ? 'metric-positive' : 'metric-negative'
+    },
     async initializeWorkspace () {
       const allHistory = await this.fetchHistory()
       const active = allHistory.find(job => ['queued', 'running'].includes(job.status))
-      if (active && active.request) this.form.sourceId = active.request.sourceId
+      if (this.initialSourceId) this.form.sourceId = Number(this.initialSourceId)
+      else if (active && active.request) this.form.sourceId = active.request.sourceId
       await this.loadSources()
       this.scheduleEstimate()
     },
@@ -787,7 +941,7 @@ export default {
       try {
         const response = await getScriptSourceList()
         this.sources = (response.data && response.data.items) || []
-        if (!this.form.sourceId && this.sources.length) this.form.sourceId = this.sources[0].id
+        if (!this.sources.some(item => Number(item.id) === Number(this.form.sourceId))) this.form.sourceId = this.sources.length ? this.sources[0].id : null
         if (this.form.sourceId) await this.selectSource(this.form.sourceId)
       } finally { this.loadingSources = false }
     },
@@ -796,19 +950,25 @@ export default {
       this.disposeCharts()
       this.running = false
       this.jobId = ''
+      this.studyRequest = null
       this.progress = {}
       this.result = null
       await this.loadSource(sourceId)
+      if (Number(this.form.sourceId) !== Number(sourceId)) return
       await this.loadHistory(sourceId)
+      const restored = this.history.find(job => job.jobId === this.$route.query.study)
+      if (restored) { await this.openHistory(restored); return }
       const active = this.history.find(job => ['queued', 'running'].includes(job.status))
       if (!active) return
       this.applyHistoryRequest(active.request)
       this.jobId = active.jobId
+      this.rememberStudy()
       this.progress = active.progress || {}
       this.running = true
       await this.pollStudy()
     },
     async loadSource (sourceId) {
+      const requestId = ++this.sourceRequestId
       this.loadingSource = true
       try {
         const [response, compiled, parameterSpaceResponse] = await Promise.all([
@@ -816,6 +976,7 @@ export default {
           compileScriptSource({ sourceId }),
           getStrategyEvolutionParameterSpace(sourceId)
         ])
+        if (requestId !== this.sourceRequestId) return
         this.source = response.data || null
         this.manifest = compiled.data && compiled.data.manifest
         this.backtestRangePolicy = compiled.data && compiled.data.backtestRangePolicy
@@ -823,7 +984,7 @@ export default {
         this.parameterDefinitions = (this.parameterContract && this.parameterContract.parameters) || []
         const enabled = {}; const space = {}
         this.parameterDefinitions.forEach(item => {
-          enabled[item.name] = this.searchableParameter(item) && item.defaultSelected !== false
+          enabled[item.name] = this.searchableParameter(item) && item.defaultSelected !== false && Object.values(enabled).filter(Boolean).length < this.parameterSelectionLimit
           space[item.name] = {
             min: item.recommendedMin !== undefined ? item.recommendedMin : item.min,
             max: item.recommendedMax !== undefined ? item.recommendedMax : item.max,
@@ -833,6 +994,7 @@ export default {
         this.parameterEnabled = enabled; this.parameterSpace = space; this.result = null
         this.applyBacktestRangePolicy()
       } catch (error) {
+        if (requestId !== this.sourceRequestId) return
         this.manifest = null
         this.backtestRangePolicy = null
         this.parameterContract = null
@@ -841,7 +1003,7 @@ export default {
         this.parameterSpace = {}
         this.$message.error((error && error.backendMessage) || this.$t('strategyEvolution.sourceLoadFailed'))
       } finally {
-        this.loadingSource = false
+        if (requestId === this.sourceRequestId) this.loadingSource = false
       }
     },
     applyBacktestRangePolicy () {
@@ -857,8 +1019,9 @@ export default {
     numericParameter (item) { return ['int', 'integer', 'float', 'number', 'percent'].includes(item.type) },
     booleanParameter (item) { return ['bool', 'boolean'].includes(item.type) },
     selectSearchMethod (method) {
+      if (this.running) return
       this.form.method = method
-      if (method === 'tpe' && Number(this.form.trials) < this.trialMinimum) this.form.trials = 64
+      if (Number(this.form.trials) < this.trialMinimum) this.form.trials = this.trialMinimum
       if (Number(this.form.trials) > this.trialMaximum) this.form.trials = this.trialMaximum
     },
     parameterChoices (item) {
@@ -871,7 +1034,10 @@ export default {
       return boundedNumeric || ['bool', 'boolean'].includes(item.type) || Boolean(choices.length)
     },
     parameterLabel (item) { return strategyParameterLabel(item, key => this.$t(key)) },
-    toggleParameter (name, enabled) { this.parameterEnabled = { ...this.parameterEnabled, [name]: enabled } },
+    toggleParameter (name, enabled) {
+      if (enabled && !this.parameterEnabled[name] && this.selectedParameterCount >= this.parameterSelectionLimit) return
+      this.parameterEnabled = { ...this.parameterEnabled, [name]: enabled }
+    },
     parameterStepMinimum (item) {
       if (['int', 'integer'].includes(item.type)) return 1
       return Math.max(Math.abs(Number(item.step || 0.0001)) / 10, 0.00000001)
@@ -915,7 +1081,7 @@ export default {
       return {
         parameterSpace: this.parameterPayload(),
         universeSize: Math.max(1, Number(this.preflight && this.preflight.universeSize) || 1),
-        config: { method: this.form.method, trials: this.form.trials, trainRatio: this.form.trainRatio, blindRatio: this.form.blindRatio, autoPrune: this.form.autoPrune, monteCarloPaths: 1000 }
+        config: { method: this.form.method, evaluationMode: this.form.evaluationMode, trials: this.form.trials, trainRatio: this.form.trainRatio, blindRatio: this.form.blindRatio, autoPrune: this.form.evaluationMode === 'segmented' && this.form.autoPrune, monteCarloPaths: 1000 }
       }
     },
     preflightPayload () {
@@ -1006,14 +1172,17 @@ export default {
       }
     },
     applyHistoryRequest (request = {}) {
+      this.studyRequest = request
       const config = request.config || {}
+      this.form.evaluationMode = config.evaluationMode || 'segmented'
       if (request.sourceId) this.form.sourceId = request.sourceId
       if (request.startDate) this.form.startDate = moment(request.startDate)
       if (request.endDate) this.form.endDate = moment(request.endDate)
-      ;['method', 'trials', 'trainRatio', 'blindRatio', 'autoPrune'].forEach(key => {
+      ;['method', 'trials', 'trainRatio', 'blindRatio', 'autoPrune', 'objective'].forEach(key => {
         if (config[key] !== undefined) this.form[key] = config[key]
       })
-      if (this.form.method === 'tpe' && Number(this.form.trials) < 32) this.form.trials = 32
+      this.form.goal = request.goal || ''
+      if (Number(this.form.trials) < this.trialMinimum) this.form.trials = this.trialMinimum
       if (request.commission !== undefined) this.form.commission = request.commission
       if (request.slippage !== undefined) this.form.slippage = request.slippage
       const requested = new Map((request.parameterSpace || []).map(item => [item.name, item]))
@@ -1046,8 +1215,10 @@ export default {
         await this.loadSource(selected.request.sourceId)
       }
       this.applyHistoryRequest(selected.request)
+      this.rememberStudy()
       this.progress = selected.progress || {}
       this.running = ['queued', 'running'].includes(selected.status)
+      this.resultTab = 'overview'
       this.result = selected.status === 'succeeded' ? selected.result : null
       if (this.running) await this.pollStudy()
       if (this.result) { await this.$nextTick(); this.renderCharts() }
@@ -1062,12 +1233,9 @@ export default {
     historyDateRange (job) { const request = job.request || {}; return request.startDate && request.endDate ? `${request.startDate} – ${request.endDate}` : '—' },
     formatDateTime (value) { return value ? moment(value).format('YYYY-MM-DD HH:mm') : '—' },
     formatFoldRange (start, end) { return start && end ? `${moment(start).format('YYYY-MM-DD')} – ${moment(end).format('YYYY-MM-DD')}` : '—' },
-    applyBestParams () {
-      this.applyCandidateToBacktest(this.bestCandidate || { params: this.result.bestParams })
-    },
     openCandidate (candidate, index) {
       this.selectedCandidate = candidate || null
-      this.selectedCandidateRank = Number(candidate && candidate.rank) || Number(index) + 1
+      this.selectedCandidateRank = candidate && candidate.validationState && candidate.validationState !== 'complete' ? null : Number(candidate && candidate.rank) || Number(index) + 1
       this.candidateDetailVisible = Boolean(candidate)
     },
     formatCandidateParam (value) {
@@ -1075,35 +1243,42 @@ export default {
       if (value === null || value === undefined || value === '') return '—'
       return String(value)
     },
+    candidateMetric (value, digits = 2, suffix = '') {
+      return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value).toFixed(digits) + suffix : '—'
+    },
     candidateTrainingReturn (candidate) {
       return Number((((candidate || {}).components || {}).trainReturn) || 0)
     },
     candidateValidationReturn (candidate) {
+      if (candidate && candidate.evaluationMode === 'full') return candidate.backtestMetrics?.return
       const components = ((candidate || {}).components || {})
       if (components.oosReturn !== undefined && components.oosReturn !== null) return Number(components.oosReturn || 0)
       return this.isLegacyResult ? 0 : Number((candidate || {}).score || 0)
     },
     candidateValidationActivity (candidate) {
-      return Number((((candidate || {}).components || {}).validationActivity) || 0)
+      return Number(evolutionCandidateMetrics(candidate).activity || 0)
     },
     applyCandidateToBacktest (candidate) {
-      if (this.candidateValidationActivity(candidate) <= 0) return
+      if (!candidate || candidate.pruned || this.candidateValidationActivity(candidate) <= 0) return
       const params = { ...((candidate && candidate.params) || {}) }
       this.candidateDetailVisible = false
       this.$emit('apply', {
         sourceId: this.form.sourceId,
+        sourceHash: this.result && this.result.source && this.result.source.codeHash,
+        context: this.studyRequest,
         params,
         parameterDefinitions: this.parameterDefinitions,
-        recommended: candidate === this.bestCandidate && this.recommendBest
+        recommended: Boolean(this.bestCandidate && candidate.number === this.bestCandidate.number && this.recommendBest)
       })
     },
     async saveCandidateToStrategy (candidate) {
-      if (!candidate || !this.candidateCanSave || this.candidateValidationActivity(candidate) <= 0 || this.savingCandidate) return
+      if (!candidate || candidate.pruned || !this.candidateCanSave || this.candidateValidationActivity(candidate) <= 0 || this.savingCandidate) return
       this.savingCandidate = true
       try {
         const sourceResponse = await getScriptSourceDetail(this.form.sourceId)
         const source = sourceResponse.data || this.source
         const code = String((source && source.code) || '')
+        if (this.result && this.result.source && this.result.source.codeHash && sha256(code).toString() !== this.result.source.codeHash) throw new Error(this.$t('evolutionAi.sourceChanged'))
         if (!code.trim()) throw new Error(this.$t('strategyEvolution.candidateSaveUnavailable'))
         const candidateParams = candidate.params || {}
         const candidateDefinitions = this.parameterDefinitions.filter(item => Object.prototype.hasOwnProperty.call(candidateParams, item.name))
@@ -1132,15 +1307,19 @@ export default {
       }
     },
     async runStudy () {
+      if (this.running || !this.canRun) return
       if (Number(this.form.trials) < this.trialMinimum) {
         this.form.trials = this.trialMinimum
         this.$message.info(this.$t('strategyEvolution.budgetRaised', { trials: this.trialMinimum }))
       }
       this.running = true; this.result = null; this.progress = {}; this.disposeCharts()
       try {
-        const response = await runStrategyEvolution({ sourceId: this.form.sourceId, startDate: this.form.startDate.format('YYYY-MM-DD'), endDate: this.form.endDate.format('YYYY-MM-DD'), initialCapital: 10000, commission: this.form.commission, slippage: this.form.slippage, parameterSpace: this.parameterPayload(), config: { method: this.form.method, trials: this.form.trials, trainRatio: this.form.trainRatio, blindRatio: this.form.blindRatio, autoPrune: this.form.autoPrune, monteCarloPaths: 1000 } })
+        const request = { sourceId: this.form.sourceId, sourceHash: sha256(String(this.source.code || '')).toString(), goal: this.form.method === 'ai' ? this.form.goal : '', locale: this.$i18n.locale, startDate: this.form.startDate.format('YYYY-MM-DD'), endDate: this.form.endDate.format('YYYY-MM-DD'), initialCapital: 10000, commission: this.form.commission, slippage: this.form.slippage, parameterSpace: this.parameterPayload(), config: { method: this.form.method, evaluationMode: this.form.evaluationMode, objective: this.form.objective, trials: this.form.trials, trainRatio: this.form.trainRatio, blindRatio: this.form.blindRatio, autoPrune: this.form.evaluationMode === 'segmented' && this.form.autoPrune, monteCarloPaths: 1000 } }
+        this.studyRequest = request
+        const response = await runStrategyEvolution(request)
         this.jobId = String((response.data && response.data.jobId) || '')
         if (!this.jobId) throw new Error('strategyEvolution.jobNotCreated')
+        this.rememberStudy()
         await this.loadHistory()
         await this.pollStudy()
       } catch (error) {
@@ -1148,13 +1327,19 @@ export default {
         this.running = false
       }
     },
+    rememberStudy () {
+      this.$router.replace({ query: { ...this.$route.query, mode: 'evolution', sourceId: this.form.sourceId, study: this.jobId || undefined } }).catch(() => {})
+    },
     async pollStudy () {
       if (!this.running || !this.jobId) return
+      const jobId = this.jobId
       try {
-        const response = await getStrategyEvolutionJob(this.jobId)
+        const response = await getStrategyEvolutionJob(jobId)
+        if (jobId !== this.jobId || !this.running) return
         const job = response.data || {}
         this.progress = job.progress || {}
         if (job.status === 'succeeded') {
+          this.resultTab = 'overview'
           this.result = job.result
           this.running = false
           this.stopPolling()
@@ -1172,7 +1357,7 @@ export default {
         }
         this.pollTimer = window.setTimeout(this.pollStudy, 1500)
       } catch (error) {
-        this.pollTimer = window.setTimeout(this.pollStudy, 2500)
+        if (this.running && jobId === this.jobId) this.pollTimer = window.setTimeout(this.pollStudy, 2500)
       }
     },
     async cancelStudy () {
@@ -1200,13 +1385,23 @@ export default {
       if (!raw) return this.$t('strategyEvolution.runFailed')
       return this.$te(raw) ? this.$t(raw) : raw
     },
+    async changeResultTab (key) {
+      if (key === this.resultTab) return
+      this.disposeCharts()
+      this.resultTab = key
+      await this.$nextTick()
+      if (this.resultTab !== key) return
+      if (this.$refs.resultPanel) this.$refs.resultPanel.scrollTop = 0
+      if (this.result) this.renderCharts()
+    },
     renderCharts () {
+      if (!this.result) return
       const palette = this.chartPalette()
       const { text, grid, accent, accentArea, cyan, red, redArea, chartBackground, tooltipBackground, tooltipText } = palette
       const tooltip = { trigger: 'axis', backgroundColor: tooltipBackground, borderColor: grid, textStyle: { color: tooltipText }, valueFormatter: value => this.chartNumber(value) }
       const curve = this.result.equityCurve || []
-      this.makeChart(this.$refs.equityChart, { tooltip, grid: { left: 62, right: 18, top: 30, bottom: 42 }, xAxis: { type: 'category', data: curve.map(row => row.time), axisLabel: { color: text, hideOverlap: true }, axisLine: { lineStyle: { color: grid } } }, yAxis: { type: 'value', scale: true, axisLabel: { color: text, formatter: value => this.chartNumber(value) }, splitLine: { lineStyle: { color: grid } } }, dataZoom: [{ type: 'inside' }], series: [{ type: 'line', data: curve.map(row => row.value), symbol: 'none', lineStyle: { color: accent, width: 2 }, areaStyle: { color: accentArea } }] })
-      this.makeChart(this.$refs.drawdownChart, { tooltip, grid: { left: 50, right: 15, top: 22, bottom: 35 }, xAxis: { type: 'category', data: curve.map(row => row.time), axisLabel: { color: text, hideOverlap: true }, axisLine: { lineStyle: { color: grid } } }, yAxis: { type: 'value', axisLabel: { color: text, formatter: '{value}%' }, splitLine: { lineStyle: { color: grid } } }, series: [{ type: 'line', data: curve.map(row => row.drawdown || 0), symbol: 'none', lineStyle: { color: red }, areaStyle: { color: redArea } }] })
+      this.makeChart(this.$refs.equityChart, { tooltip, grid: { left: 62, right: 18, top: 30, bottom: 42 }, xAxis: { type: 'category', data: curve.map(row => row.time), axisLabel: { color: text, hideOverlap: true, formatter: value => this.chartDate(value) }, axisLine: { lineStyle: { color: grid } } }, yAxis: { type: 'value', scale: true, axisLabel: { color: text, formatter: value => this.chartNumber(value) }, splitLine: { lineStyle: { color: grid } } }, dataZoom: [{ type: 'inside' }], series: [{ type: 'line', data: curve.map(row => row.value), symbol: 'none', lineStyle: { color: accent, width: 2 }, areaStyle: { color: accentArea } }] })
+      this.makeChart(this.$refs.drawdownChart, { tooltip, grid: { left: 50, right: 15, top: 22, bottom: 35 }, xAxis: { type: 'category', data: curve.map(row => row.time), axisLabel: { color: text, hideOverlap: true, formatter: value => this.chartDate(value) }, axisLine: { lineStyle: { color: grid } } }, yAxis: { type: 'value', axisLabel: { color: text, formatter: '{value}%' }, splitLine: { lineStyle: { color: grid } } }, series: [{ type: 'line', data: curve.map(row => row.drawdown || 0), symbol: 'none', lineStyle: { color: red }, areaStyle: { color: redArea } }] })
       const convergence = this.result.convergence || []
       this.makeChart(this.$refs.convergenceChart, { tooltip, grid: { left: 45, right: 15, top: 20, bottom: 35 }, xAxis: { type: 'category', data: convergence.map(row => row.trial), axisLabel: { color: text } }, yAxis: { type: 'value', axisLabel: { color: text }, splitLine: { lineStyle: { color: grid } } }, series: [{ type: 'scatter', data: convergence.map(row => row.score), itemStyle: { color: cyan } }, { type: 'line', data: convergence.map(row => row.best), symbol: 'none', lineStyle: { color: accent } }] })
       const heat = this.result.heatmap || { points: [] }
@@ -1215,11 +1410,15 @@ export default {
       const heatMaximum = Number.isFinite(Number(heat.scoreMax)) ? Number(heat.scoreMax) : Math.max(...heatScores, 0)
       const heatRange = Math.max(1e-6, heatMaximum - heatMinimum)
       const heatColors = heatRange <= 1e-6 ? [accent, accent] : [red, '#c9951a', accent]
-      this.renderParameterSurface(heat, { text, grid, accent, heatMinimum, heatRange, heatColors, chartBackground, tooltipBackground, tooltipText })
+      if (this.$refs.heatmapChart) this.renderParameterSurface(heat, { text, grid, accent, heatMinimum, heatRange, heatColors, chartBackground, tooltipBackground, tooltipText })
       const histogram = (((this.result.validation || {}).monteCarlo || {}).terminalReturns) || []
       this.makeChart(this.$refs.monteCarloChart, { title: histogram.length ? undefined : this.emptyChartTitle(text), tooltip, grid: { left: 54, right: 18, top: 30, bottom: 42 }, xAxis: { type: 'category', data: histogram.map(row => row.value), axisLabel: { color: text, interval: 4, formatter: value => this.chartNumber(value) }, axisLine: { lineStyle: { color: grid } } }, yAxis: { type: 'value', axisLabel: { color: text }, splitLine: { lineStyle: { color: grid } } }, series: [{ type: 'bar', data: histogram.map(row => row.count), itemStyle: { color: cyan } }] })
       const costs = ((this.result.validation || {}).costStress) || []
       this.makeChart(this.$refs.costChart, { title: costs.some(row => Number(row.activity || 0) > 0) ? undefined : this.emptyChartTitle(text), tooltip, grid: { left: 54, right: 18, top: 30, bottom: 42 }, xAxis: { type: 'category', data: costs.map(row => `${row.multiplier}×`), axisLabel: { color: text }, axisLine: { lineStyle: { color: grid } } }, yAxis: { type: 'value', axisLabel: { color: text, formatter: value => `${this.chartNumber(value)}%` }, splitLine: { lineStyle: { color: grid } } }, series: [{ type: 'bar', data: costs.map(row => row.return), itemStyle: { color: params => params.value >= 0 ? accent : red } }] })
+    },
+    chartDate (value) {
+      const date = moment(value)
+      return date.isValid() ? new Intl.DateTimeFormat(this.$i18n.locale, { year: '2-digit', month: '2-digit', day: '2-digit' }).format(date.toDate()) : String(value)
     },
     chartPalette () {
       const styles = this.$el && window.getComputedStyle(this.$el)
@@ -1327,7 +1526,7 @@ export default {
         visualMap: { min: palette.heatMinimum, max: palette.heatMinimum + palette.heatRange, show: false, dimension: 2, seriesIndex: [0, 1], inRange: { color: palette.heatColors } },
         xAxis3D: axis(axes.x),
         yAxis3D: axis(axes.y),
-        zAxis3D: axis(this.$t('strategyEvolution.chart.trainingScore')),
+        zAxis3D: axis(this.$t(this.fullPeriodResult ? 'evolutionAi.searchScore' : 'strategyEvolution.chart.trainingScore')),
         grid3D: {
           left: 6,
           right: 6,
@@ -1403,7 +1602,7 @@ export default {
       return [
         `${this.surfaceParameterLabel(axes.x)}: ${this.chartNumber(value[0])}`,
         `${this.surfaceParameterLabel(axes.y)}: ${this.chartNumber(value[1])}`,
-        `${this.$t('strategyEvolution.chart.trainingScore')}: ${this.chartNumber(value[2])}`
+        `${this.$t(this.fullPeriodResult ? 'evolutionAi.searchScore' : 'strategyEvolution.chart.trainingScore')}: ${this.chartNumber(value[2])}`
       ].join('<br>')
     },
     renderParameterScatter (axes, points, palette) {
@@ -1465,7 +1664,9 @@ export default {
   --evo-muted: #718096;
   --evo-faint: #7c8ca1;
   --evo-disabled: #a9b1b7;
-  --evo-danger: #e5484d;
+  --evo-danger: #cf3543;
+  --evo-success: #16845e;
+  --evo-info: #3268bd;
   --evo-warning: #c58b14;
   --evo-shadow: rgba(35, 49, 60, .09);
   --evo-chart-text: #667085;
@@ -1503,6 +1704,8 @@ export default {
   --evo-faint: #737d82;
   --evo-disabled: #596368;
   --evo-danger: #ff6d72;
+  --evo-success: #56c99b;
+  --evo-info: #7ba9ed;
   --evo-warning: #d7aa2b;
   --evo-shadow: rgba(0, 0, 0, .24);
   --evo-chart-text: #8b949e;
@@ -1537,10 +1740,8 @@ export default {
 .parameter-space-hint { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 7px; align-items: start; margin-bottom: 10px; padding: 9px 0 10px; border-bottom: 1px solid var(--evo-border); border-radius: 0; color: var(--evo-muted); background: transparent; font-size: 11px; line-height: 1.5; }
 .parameter-space-hint > i { margin-top: 2px; color: var(--evo-accent); }
 .parameter-scope-alert { margin-bottom: 8px; }
-.parameter-scope-alert,
-.sample-alert { border-color: var(--evo-border); border-left-width: 3px; border-radius: 8px; background: var(--evo-surface-strong); }
-.parameter-scope-alert /deep/ .ant-alert-message,
-.sample-alert /deep/ .ant-alert-message { color: var(--evo-text); }
+.parameter-scope-alert { border-color: var(--evo-border); border-left-width: 3px; border-radius: 8px; background: var(--evo-surface-strong); }
+.parameter-scope-alert /deep/ .ant-alert-message { color: var(--evo-text); }
 .parameter-row { margin-top: 8px; padding: 10px; border: 1px solid var(--evo-border-soft); border-radius: 8px; background: var(--evo-panel); }
 .parameter-row__title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .parameter-row__title /deep/ .ant-checkbox-wrapper { color: var(--evo-text); }
@@ -1571,18 +1772,20 @@ export default {
 .evolution-section /deep/ .ant-select-selection, .evolution-section /deep/ .ant-calendar-picker-input { height: 34px; border-radius: 7px; }
 .evolution-section /deep/ .ant-select-selection__rendered { line-height: 32px; }
 .evolution-section /deep/ .ant-select-selection__rendered, .evolution-section /deep/ .ant-calendar-picker-icon, .evolution-section /deep/ .ant-select-arrow { color: var(--evo-muted); }
-.method-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.method-card { min-width: 0; min-height: 58px; padding: 9px 5px; border: 1px solid var(--evo-border); border-radius: 8px; color: var(--evo-muted); background: var(--evo-panel); cursor: pointer; }
+.method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.method-card { min-width: 0; min-height: 82px; padding: 10px 8px; border: 1px solid var(--evo-border); border-radius: 8px; color: var(--evo-muted); background: var(--evo-panel); cursor: pointer; }
 .method-card > i { display: block; margin-bottom: 5px; font-size: 15px; }
 .method-card span, .method-card strong, .method-card small { display: block; }
-.method-card strong { overflow: hidden; color: var(--evo-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.method-card small { margin-top: 2px; overflow: hidden; color: var(--evo-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.method-card strong { overflow-wrap: anywhere; color: var(--evo-text); font-size: 12px; white-space: normal; }
+.method-card small { margin-top: 4px; overflow-wrap: anywhere; color: var(--evo-muted); font-size: 11px; line-height: 1.5; white-space: normal; }
 .method-card--active { border-color: var(--evo-accent); color: var(--evo-accent); background: color-mix(in srgb, var(--evo-accent) 9%, var(--evo-panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--evo-accent) 14%, transparent); }
 .method-card--active strong { color: var(--evo-heading); }
 .method-card--active small { color: color-mix(in srgb, var(--evo-accent) 74%, var(--evo-muted)); }
-.effective-budget { margin: 5px 0 0; color: var(--evo-muted); font-size: 10px; line-height: 1.45; }
-.sample-alert { margin-top: 8px; }
-.sample-alert /deep/ .ant-alert-message { font-size: 11px; line-height: 1.45; }
+.effective-budget { display: flex; align-items: center; gap: 4px; margin: 5px 0 0; color: var(--evo-muted); font-size: 11px; line-height: 1.45; }
+.budget-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.budget-setting label { min-width: 0; color: var(--evo-text); font-size: 12px; font-weight: 600; }
+.budget-setting /deep/ .ant-input-number { flex: 0 0 90px; width: 90px; }
+.parameter-limit-hint { margin: 0 0 10px; color: var(--evo-muted); font-size: 11px; line-height: 1.5; }
 .date-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
 .date-presets /deep/ .ant-btn { min-width: 0; padding: 0 4px; border-color: var(--evo-border); border-radius: 7px; color: var(--evo-muted); background: var(--evo-panel); font-size: 11px; }
 .date-presets /deep/ .ant-btn:hover:not([disabled]) { border-color: var(--evo-accent); color: var(--evo-accent); }
@@ -1611,6 +1814,13 @@ export default {
 .run-actions { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
 .evolution-main { overflow: auto; padding: 16px; background: var(--evo-panel); }
 .evolution-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--evo-muted); text-align: center; }
+.evolution-live-progress { height: auto; padding: 20px 0; }
+.evolution-live-progress .running-spinner { font-size: 24px; }
+.evolution-ai-setup .objective-label { margin-top: 16px; }
+.ai-instructions { margin-top: 4px; }
+.method-card:focus-visible { outline: 2px solid var(--evo-accent); outline-offset: 2px; }
+.evolution-ai-setup /deep/ .ant-select { width: 100%; margin-bottom: 10px; }
+.evolution-ai-setup p { margin: 8px 0 0; color: var(--evo-muted); font-size: 12px; line-height: 1.6; }
 .evolution-empty--setup { height: auto; min-height: 0; align-items: stretch; justify-content: flex-start; padding: 18px; border: 1px solid var(--evo-border); border-radius: 10px; background: var(--evo-surface); text-align: left; }
 .empty-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--evo-border); border-radius: 8px; background: var(--evo-panel); color: var(--evo-accent); font-size: 18px; box-shadow: none; }
 .evolution-empty h2 { margin: 14px 0 4px; color: var(--evo-heading); font-size: 15px; line-height: 1.45; }
@@ -1631,24 +1841,32 @@ export default {
 .metric-grid span { display: block; min-width: 0; color: var(--evo-faint); font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
 .metric-grid strong { display: block; min-width: 0; margin-top: 5px; color: var(--evo-heading); font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
 .metric-grid em { align-self: end; min-width: 0; margin-top: 7px; color: var(--evo-accent); font-size: 10px; font-style: normal; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.evolution-shell .metric-negative { color: var(--evo-danger) !important; }
+.evolution-shell .metric-positive { color: var(--evo-success) !important; }
+.evolution-shell .metric-warning { color: var(--evo-warning) !important; }
+.evolution-shell .metric-info { color: var(--evo-info) !important; }
+.evolution-shell .metric-muted { color: var(--evo-muted) !important; }
+.boundary-fact { display: flex; align-items: center; color: var(--evo-warning); }
 .negative { color: var(--evo-danger) !important; }
-.research-verdict { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 76px; margin-bottom: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--evo-accent) 34%, var(--evo-border)); border-left: 3px solid var(--evo-accent); border-radius: 9px; background: linear-gradient(100deg, color-mix(in srgb, var(--evo-accent) 8%, var(--evo-panel)), var(--evo-surface-strong) 62%); box-shadow: 0 4px 16px var(--evo-shadow); }
-.research-verdict--review { border-color: color-mix(in srgb, var(--evo-warning) 30%, var(--evo-border)); border-left-color: var(--evo-warning); background: linear-gradient(100deg, color-mix(in srgb, var(--evo-warning) 7%, var(--evo-panel)), var(--evo-surface-strong) 62%); }
-.research-verdict__icon { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid color-mix(in srgb, var(--evo-accent) 48%, var(--evo-border)); border-radius: 50%; color: var(--evo-accent); background: color-mix(in srgb, var(--evo-accent) 10%, var(--evo-panel)); }
-.research-verdict--review .research-verdict__icon { border-color: color-mix(in srgb, var(--evo-warning) 48%, var(--evo-border)); color: var(--evo-warning); background: color-mix(in srgb, var(--evo-warning) 9%, var(--evo-panel)); }
-.research-verdict__copy { min-width: 0; }
-.research-verdict__copy > span { display: block; margin-bottom: 2px; color: var(--evo-faint); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.research-verdict__copy strong { color: var(--evo-heading); font-size: 13px; }
-.research-verdict__copy p { margin: 3px 0 0; color: var(--evo-muted); font-size: 10px; line-height: 1.45; }
-.research-verdict__chips { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 250px; }
-.verdict-chip { display: inline-flex; max-width: 100%; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--evo-border); border-radius: 999px; color: var(--evo-muted); background: var(--evo-surface); font-size: 9px; line-height: 1.25; white-space: nowrap; }
-.verdict-chip--status { color: var(--evo-accent); border-color: color-mix(in srgb, var(--evo-accent) 38%, var(--evo-border)); }
-.research-verdict--review .verdict-chip--status { color: var(--evo-warning); border-color: color-mix(in srgb, var(--evo-warning) 42%, var(--evo-border)); }
-.verdict-chip--status i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
-.verdict-chip--boundary { overflow: hidden; color: var(--evo-warning); border-color: color-mix(in srgb, var(--evo-warning) 32%, var(--evo-border)); text-overflow: ellipsis; }
-.study-facts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 10px; padding: 9px 12px; border: 1px solid var(--evo-border-soft); border-radius: 8px; color: var(--evo-faint); background: var(--evo-surface-strong); font-size: 10px; }
-.study-facts span { display: flex; gap: 5px; align-items: center; }
-.study-facts b { color: var(--evo-accent); font-size: 12px; }
+.process-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 24px; border: 1px solid var(--evo-border); border-radius: 8px; background: var(--evo-surface); }
+.process-summary__group { min-width: 0; padding: 16px; }
+.process-summary__group + .process-summary__group { border-inline-start: 1px solid var(--evo-border); }
+.process-summary__group h3 { margin: 0 0 12px; color: var(--evo-muted); font-size: 12px; font-weight: 500; }
+.process-summary__metric { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 12px; }
+.process-summary__metric strong { color: var(--evo-heading); font-size: 24px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.process-summary__metric span { color: var(--evo-muted); font-size: 12px; }
+.process-summary__details { display: grid; gap: 6px; }
+.process-summary__details > span, .process-summary__exclusions > span { display: flex; gap: 6px; align-items: baseline; color: var(--evo-muted); font-size: 12px; line-height: 1.5; }
+.process-summary__details b, .process-summary__exclusions b { flex: 0 0 auto; color: var(--evo-text); font-variant-numeric: tabular-nums; font-weight: 600; }
+.process-summary__exclusions { grid-column-start: 1; grid-column-end: -1; display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 12px 16px; border-top: 1px solid var(--evo-border); }
+@media (max-width: 1100px) {
+  .process-summary { grid-template-columns: 1fr; }
+  .process-summary__group + .process-summary__group { border-inline-start: 0; border-top: 1px solid var(--evo-border); }
+  .process-summary__group { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .process-summary__group h3 { grid-column-start: 1; grid-column-end: -1; margin-bottom: 8px; }
+  .process-summary__metric { margin-bottom: 0; }
+}
+@media (max-width: 480px) { .process-summary__group { grid-template-columns: 1fr; gap: 8px; } }
 .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .chart-grid--hero { grid-template-columns: 1.65fr 1fr; }
 .chart-card, .candidate-card { overflow: hidden; border: 1px solid var(--evo-border); border-radius: 9px; background: var(--evo-panel); box-shadow: 0 1px 2px var(--evo-shadow); }
@@ -1675,14 +1893,23 @@ export default {
 }
 .candidate-card { margin-top: 10px; }
 .candidate-table { overflow-x: auto; }
-.candidate-table__head, .candidate-table__row { display: grid; grid-template-columns: 64px 82px minmax(220px, 1fr) 85px 100px 100px 72px; align-items: center; gap: 12px; min-width: 866px; min-height: 38px; padding: 0 13px; border-bottom: 1px solid var(--evo-border-soft); color: var(--evo-muted); font-size: 11px; }
+.result-basis { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 16px; color: var(--evo-muted, #697386); font-size: 12px; }
+.result-basis strong { color: var(--evo-text, #262626); }
+.candidate-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; color: var(--evo-muted); font-size: 12px; }
+.candidate-card { scroll-margin-top: 12px; }
+.candidate-pagination /deep/ .ant-pagination-item, .candidate-pagination /deep/ .ant-pagination-item-link { background: var(--evo-panel); border-color: var(--evo-border); color: var(--evo-text); }
+.candidate-pagination /deep/ .ant-pagination-item a { color: var(--evo-text); }
+.candidate-pagination /deep/ .ant-pagination-item-active { border-color: var(--evo-accent); }
+.candidate-pagination /deep/ .ant-pagination-item-active a { color: var(--evo-accent); }
+.candidate-table__head, .candidate-table__row { display: grid; grid-template-columns: 80px 82px minmax(220px, 1fr) 70px 85px 90px 90px 72px; align-items: center; gap: 12px; min-width: 932px; min-height: 38px; padding: 8px 13px; border-bottom: 1px solid var(--evo-border-soft); color: var(--evo-muted); font-size: 11px; }
 .candidate-table__head { color: var(--evo-faint); background: var(--evo-surface-strong); }
 .candidate-table__row strong { color: var(--evo-accent); }
-.candidate-table__row code { overflow: hidden; color: var(--evo-muted); text-overflow: ellipsis; white-space: nowrap; }
+.candidate-table__row code { color: var(--evo-muted); white-space: normal; overflow-wrap: anywhere; }
 .candidate-table__row--interactive { cursor: pointer; transition: background-color .18s ease; }
 .candidate-table__row--interactive:hover, .candidate-table__row--interactive:focus { outline: none; background: color-mix(in srgb, var(--evo-accent) 7%, var(--evo-panel)); }
-.candidate-rank { display: flex; gap: 4px; align-items: center; }
-.candidate-rank small { color: var(--evo-warning); font-size: 9px; white-space: nowrap; }
+.candidate-rank { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.candidate-rank small { color: var(--evo-muted); font-size: 9px; white-space: nowrap; }
+.candidate-rank .candidate-selected { color: var(--evo-accent); }
 .candidate-open { color: var(--evo-accent); font-weight: 600; white-space: nowrap; }
 .candidate-open .anticon { margin-left: 3px; font-size: 9px; }
 .legacy-result-alert { margin: 0 0 10px; border: 1px solid color-mix(in srgb, var(--evo-warning) 34%, var(--evo-border)); border-left: 3px solid var(--evo-warning); border-radius: 10px; background: linear-gradient(100deg, color-mix(in srgb, var(--evo-warning) 7%, var(--evo-panel)), var(--evo-surface-strong) 68%); box-shadow: 0 4px 14px var(--evo-shadow); }
@@ -1695,6 +1922,9 @@ export default {
 .candidate-detail-summary span, .candidate-detail-heading span { display: block; color: #8c8c8c; font-size: 12px; }
 .candidate-detail-summary strong { display: block; margin-top: 6px; color: #52c41a; font-size: 20px; font-variant-numeric: tabular-nums; }
 .candidate-detail-summary strong.negative { color: #ff4d4f; }
+.candidate-detail-summary strong.metric-negative { color: #e13246; }
+.candidate-detail-summary strong.metric-positive { color: #13855e; }
+.candidate-detail-summary strong.metric-muted { color: #697386; }
 .candidate-detail-params { margin-top: 18px; }
 .candidate-detail-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .candidate-detail-heading strong { color: #262626; font-size: 15px; }
@@ -1705,15 +1935,68 @@ export default {
 .candidate-param-grid code { color: #697386; }
 .candidate-param-grid b { color: #262626; font-variant-numeric: tabular-nums; }
 .candidate-save-alert { margin-top: 14px; }
-.candidate-detail-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; padding-top: 16px; border-top: 1px solid #e8eaed; }
-.candidate-detail-actions > div { display: flex; gap: 8px; }
+.candidate-detail-actions {
+  --candidate-action-surface: #fff;
+  --candidate-action-text: #697386;
+  --candidate-action-border: #e8eaed;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--candidate-action-border);
+}
+.candidate-detail-actions__primary { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-left: auto; }
+.candidate-action.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  height: auto;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: normal;
+  text-shadow: none;
+  box-shadow: none;
+  transition: background-color .16s, border-color .16s, color .16s;
+}
+.candidate-action.ant-btn /deep/ .anticon + span { margin-left: 0; }
+.candidate-action.ant-btn /deep/ .anticon { flex-shrink: 0; font-size: 15px; }
+.candidate-action--close.ant-btn:not([disabled]) { border-color: transparent; color: var(--candidate-action-text); background: transparent; }
+.candidate-action--close.ant-btn:not([disabled]):hover { background: color-mix(in srgb, var(--candidate-action-text) 8%, var(--candidate-action-surface)); }
+.candidate-action--backtest.ant-btn:not([disabled]) {
+  border-color: color-mix(in srgb, var(--primary-color, #1890ff) 30%, var(--candidate-action-border));
+  color: color-mix(in srgb, var(--primary-color, #1890ff) 75%, var(--candidate-action-text));
+  background: color-mix(in srgb, var(--primary-color, #1890ff) 7%, var(--candidate-action-surface));
+}
+.candidate-action--backtest.ant-btn:not([disabled]):hover { border-color: var(--primary-color, #1890ff); background: color-mix(in srgb, var(--primary-color, #1890ff) 12%, var(--candidate-action-surface)); }
+.candidate-action--save.ant-btn:not([disabled]) { border-color: var(--primary-color, #1890ff); color: #fff; background: var(--primary-color, #1890ff); box-shadow: 0 2px 4px color-mix(in srgb, var(--primary-color, #1890ff) 18%, transparent); }
+.candidate-action--save.ant-btn:not([disabled]):hover { border-color: var(--primary-color-hover, #40a9ff); background: var(--primary-color-hover, #40a9ff); }
+.candidate-action.ant-btn:focus-visible { outline: 2px solid var(--primary-color, #1890ff); outline-offset: 3px; }
+.candidate-action.ant-btn[disabled] { border-color: var(--candidate-action-border); color: color-mix(in srgb, var(--candidate-action-text) 65%, var(--candidate-action-surface)); background: color-mix(in srgb, var(--candidate-action-text) 6%, var(--candidate-action-surface)); box-shadow: none; }
 /deep/ .candidate-detail-modal--dark .ant-modal-content, /deep/ .candidate-detail-modal--dark .ant-modal-header { color: #e8e8e8; border-color: #343434; background: #181818; }
 /deep/ .candidate-detail-modal--dark .ant-modal-title, /deep/ .candidate-detail-modal--dark .candidate-detail-heading strong, /deep/ .candidate-detail-modal--dark .candidate-param-grid b { color: #f0f0f0; }
 /deep/ .candidate-detail-modal--dark .candidate-detail-summary > div { border-color: #343434; background: #202020; }
 /deep/ .candidate-detail-modal--dark .candidate-param-grid { border-color: #343434; }
 /deep/ .candidate-detail-modal--dark .candidate-param-grid > div, /deep/ .candidate-detail-modal--dark .candidate-detail-actions { border-color: #343434; }
 /deep/ .candidate-detail-modal--dark .candidate-param-grid code { color: #a6a6a6; }
+/deep/ .candidate-detail-modal--dark .candidate-detail-actions { --candidate-action-surface: #181818; --candidate-action-text: #a6a6a6; --candidate-action-border: #343434; }
+/deep/ .candidate-detail-modal--dark .candidate-action--backtest.ant-btn:not([disabled]) { color: color-mix(in srgb, var(--primary-color, #1890ff) 45%, #e8e8e8); }
+/deep/ .candidate-detail-modal--dark .result-basis { --evo-muted: #a6a6a6; --evo-text: #f0f0f0; }
+/deep/ .candidate-detail-modal--dark .candidate-detail-summary strong.metric-positive { color: #52c99c; }
+/deep/ .candidate-detail-modal--dark .candidate-detail-summary strong.metric-negative { color: #ff6672; }
 @media (max-width: 720px) { .candidate-detail-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 540px) {
+  .candidate-detail-actions__primary { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .candidate-action.ant-btn { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .candidate-action.ant-btn { transition: none; } }
 .fold-table { overflow-x: auto; }
 .fold-table__head, .fold-table__row { display: grid; grid-template-columns: 45px 1.25fr 1.25fr 95px 105px 85px; align-items: center; gap: 12px; min-width: 780px; min-height: 38px; padding: 0 13px; border-bottom: 1px solid var(--evo-border-soft); color: var(--evo-muted); font-size: 11px; }
 .fold-table__head { color: var(--evo-faint); background: var(--evo-surface-strong); }
@@ -1737,12 +2020,6 @@ export default {
 .validation-divider { display: flex; flex: 0 0 auto; gap: 8px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--evo-border); color: var(--evo-accent); font-size: 11px; }
 .validation-divider strong { color: var(--evo-text); }
 .validation-scroll { min-height: 0; overflow: auto; flex: 1; }
-.deployment-decision { margin: 14px; padding: 13px; border: 1px solid color-mix(in srgb, var(--evo-accent) 42%, var(--evo-border)); border-radius: 9px; background: color-mix(in srgb, var(--evo-accent) 8%, var(--evo-panel)); }
-.deployment-decision > span { display: flex; gap: 6px; align-items: center; color: var(--evo-accent); font-size: 10px; font-weight: 700; }
-.deployment-decision strong { display: block; margin-top: 7px; color: var(--evo-heading); font-size: 14px; }
-.deployment-decision p { margin: 6px 0 0; color: var(--evo-muted); font-size: 10px; line-height: 1.5; }
-.deployment-decision--review { border-color: color-mix(in srgb, var(--evo-warning) 50%, var(--evo-border)); background: color-mix(in srgb, var(--evo-warning) 7%, var(--evo-panel)); }
-.deployment-decision--review > span { color: var(--evo-warning); }
 .validation-score { display: grid; grid-template-columns: 58px 1fr; gap: 12px; align-items: center; margin: 14px; padding: 14px; border: 1px solid color-mix(in srgb, var(--evo-accent) 42%, var(--evo-border)); border-radius: 9px; background: linear-gradient(135deg, color-mix(in srgb, var(--evo-accent) 11%, var(--evo-panel)), var(--evo-surface)); box-shadow: inset 3px 0 0 var(--evo-accent); }
 .validation-score > span { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid currentColor; border-radius: 50%; color: var(--evo-accent); font-size: 27px; font-weight: 800; }
 .validation-score > div { min-width: 0; }
@@ -1753,11 +2030,12 @@ export default {
 .validation-score--c > span { color: var(--evo-warning); }
 .validation-score--d { border-color: color-mix(in srgb, var(--evo-danger) 48%, var(--evo-border)); background: linear-gradient(135deg, color-mix(in srgb, var(--evo-danger) 9%, var(--evo-panel)), var(--evo-surface)); box-shadow: inset 3px 0 0 var(--evo-danger); }
 .validation-score--d > span { color: var(--evo-danger); }
-.validation-card { margin: 0 14px 9px; padding: 12px; border: 1px solid var(--evo-border); border-radius: 9px; background: var(--evo-surface); }
-.validation-card > div { display: flex; gap: 8px; align-items: center; color: var(--evo-muted); }
-.validation-card > div i { color: var(--evo-accent); }
-.validation-card b { display: block; margin-top: 9px; color: var(--evo-heading); font-size: 20px; font-variant-numeric: tabular-nums; }
-.validation-card p { margin: 4px 0 0; color: var(--evo-faint); font-size: 10px; line-height: 1.5; }
+.evolution-result-tabs .evolution-validation .validation-scroll { gap: 8px 24px; }
+.evolution-result-tabs .evolution-validation .validation-card { min-width: 0; margin: 0; padding: 16px 0; border-bottom: 1px solid var(--evo-border-soft); }
+.evolution-result-tabs .evolution-validation .validation-card > div { display: flex; gap: 8px; align-items: baseline; color: var(--evo-text); font-size: 14px; line-height: 1.6; }
+.evolution-result-tabs .evolution-validation .validation-card > div > i { flex: 0 0 auto; color: var(--evo-accent); }
+.evolution-result-tabs .evolution-validation .validation-card b { display: block; margin-top: 12px; color: var(--evo-heading); font-size: 24px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+
 .best-params { margin: 14px; padding-top: 12px; border-top: 1px solid var(--evo-border); }
 .best-params > strong { display: block; margin-bottom: 8px; color: var(--evo-text); }
 .best-params div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--evo-border-soft); }
@@ -1770,6 +2048,26 @@ export default {
 .failure-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .failure-facts span { padding: 7px 10px; border: 1px solid var(--evo-border); border-radius: 3px; color: var(--evo-muted); background: var(--evo-surface); font-size: 10px; }
 .failure-facts b { margin-right: 4px; color: var(--evo-heading); font-size: 13px; }
-@media (max-width: 1500px) { .evolution-shell { grid-template-columns: 310px minmax(620px, 1fr) 240px; }.metric-grid { grid-template-columns: repeat(3, 1fr); }.research-verdict { grid-template-columns: 36px minmax(0, 1fr); }.research-verdict__chips { grid-column: 2; max-width: none; flex-direction: row; align-items: center; } }
+@media (max-width: 1500px) { .evolution-shell { grid-template-columns: 310px minmax(620px, 1fr) 240px; }.metric-grid { grid-template-columns: repeat(3, 1fr); }}
 @media (max-width: 1280px) { .evolution-shell { grid-template-columns: 310px minmax(0, 1fr); }.evolution-validation { display: none; }.chart-grid, .chart-grid--hero { grid-template-columns: 1fr; } }
+@media (max-width: 800px) {
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .empty-flow { display: flex; flex-wrap: wrap; }
+}
+
+.evolution-result-tabs /deep/ .ant-tabs-bar { position: sticky; top: -20px; z-index: 3; margin-bottom: 12px; background: var(--evo-panel); border-color: var(--evo-border); }
+.evolution-result-tabs /deep/ .ant-tabs-tab { margin-right: 24px; padding: 12px 0; color: var(--evo-muted); background: transparent !important; }
+.evolution-result-tabs /deep/ .ant-tabs-tab-active { color: var(--evo-accent); font-weight: 600; }
+.evolution-result-tabs /deep/ .ant-tabs-ink-bar { background: var(--evo-accent); }
+.evolution-result-tabs /deep/ .ant-tabs-content { color: var(--evo-text); }
+.evolution-result-tabs .result-tab-content { min-width: 0; }
+.evolution-shell .evolution-result-tabs .evolution-validation { display: block; margin-top: 0; border-top: 0; }
+.evolution-shell .evolution-result-tabs .validation-divider { padding: 0 0 12px; border-bottom: 0; }
+.evolution-result-tabs .candidate-card { margin-top: 0; }
+.evolution-result-tabs .candidate-table__row--baseline { color: var(--evo-muted); background: var(--evo-surface); }
+.result-header { gap: 12px; flex-wrap: wrap; }
+@media (max-width: 800px) {
+  .evolution-result-tabs /deep/ .ant-tabs-bar { top: -16px; }
+  .evolution-result-tabs /deep/ .ant-tabs-tab { margin-right: 16px; font-size: 13px; }
+}
 </style>

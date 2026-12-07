@@ -17,103 +17,103 @@
       </template>
     </a-alert>
 
-    <a-alert
-      type="info"
-      show-icon
-      class="risk-banner"
-      :message="$t('profile.agentTokens.intro') || '签发 Agent Token 后，Cursor / Claude Code / MCP 等客户端可通过 /api/agent/v1 访问您的账户数据。Token 仅显示一次，请妥善保存。'"
-    />
+    <agent-usage-guide :is-dark-theme="isDarkTheme" />
 
-    <a-tabs v-model="activeTab" class="manage-tabs">
-      <a-tab-pane key="tokens" :tab="$t('agentTokens.tabTokens') || 'Tokens'">
-        <div class="toolbar">
-          <a-button type="primary" @click="openIssueModal">
-            <a-icon type="plus" />
-            {{ $t('agentTokens.issueToken') || 'Issue Token' }}
-          </a-button>
-          <a-button :loading="loadingTokens" @click="loadTokens">
-            <a-icon type="reload" />
-            {{ $t('common.refresh') || 'Refresh' }}
-          </a-button>
-          <a-button @click="openMcpDocs">
-            <a-icon type="book" />
-            {{ $t('agentTokens.docs') || 'Quickstart' }}
-          </a-button>
+    <section class="manage-section" :aria-label="$t('agentConnect.manageLabel')">
+      <div class="manage-section-head">
+        <div>
+          <span class="manage-eyebrow">{{ $t('agentConnect.manageEyebrow') }}</span>
+          <h3>{{ $t('agentConnect.manageTitle') }}</h3>
         </div>
-
-        <a-table
-          :columns="tokenColumns"
-          :dataSource="tokens"
-          :loading="loadingTokens"
-          :pagination="{ pageSize: 10, showSizeChanger: false }"
-          :rowKey="r => r.id"
-          :rowClassName="tokenRowClassName"
-          size="middle"
-        >
-          <template slot="scopes" slot-scope="text">
-            <a-tag
-              v-for="s in (text || '').split(',').filter(Boolean)"
-              :key="s"
-              :color="scopeColor(s)"
-              style="margin-right: 4px"
-            >
-              {{ s }}
-            </a-tag>
-          </template>
-          <template slot="paper" slot-scope="text">
-            <a-tag :color="text ? 'green' : 'red'">
-              {{ text ? ($t('agentTokens.paperOnly') || 'paper-only') : ($t('agentTokens.live') || 'live-eligible') }}
-            </a-tag>
-          </template>
-          <template slot="status" slot-scope="text">
-            <a-tag :color="tokenStatusTagColor(text)">{{ text }}</a-tag>
-          </template>
-          <template slot="ts" slot-scope="text">
-            <span v-if="text">{{ formatTs(text) }}</span>
-            <span v-else class="text-muted">-</span>
-          </template>
-          <template slot="actions" slot-scope="text, record">
-            <a-popconfirm
-              v-if="record.status === 'active'"
-              :title="$t('agentTokens.revokeConfirm') || 'Revoke this token?'"
-              @confirm="confirmRevoke(record.id)"
-            >
-              <a-button type="link" size="small" style="color: #ff4d4f">
-                {{ $t('agentTokens.revoke') || 'Revoke' }}
-              </a-button>
-            </a-popconfirm>
-            <span v-else class="text-muted">-</span>
-          </template>
-        </a-table>
-      </a-tab-pane>
-
-      <a-tab-pane key="audit" :tab="$t('agentTokens.tabAudit') || 'Audit log'">
-        <div class="toolbar">
-          <a-button :loading="loadingAudit" @click="loadAudit">
-            <a-icon type="reload" />
-            {{ $t('common.refresh') || 'Refresh' }}
-          </a-button>
+        <div class="manage-section-actions">
+          <span class="manage-caption">
+            {{ loadingTokens ? ($t('common.loading') || 'Loading...') : $t('agentConnect.tokenCount', { count: tokens.length }) }}
+          </span>
+          <div class="toolbar">
+            <a-button v-if="activeTab === 'tokens'" type="primary" @click="openIssueModal">
+              <a-icon type="plus" />
+              {{ $t('agentTokens.issueToken') || 'Issue Token' }}
+            </a-button>
+            <a-button :loading="activeTab === 'tokens' ? loadingTokens : loadingAudit" @click="refreshActiveTab">
+              <a-icon type="reload" />
+              {{ $t('common.refresh') || 'Refresh' }}
+            </a-button>
+          </div>
         </div>
-        <a-table
-          :columns="auditColumns"
-          :dataSource="audit"
-          :loading="loadingAudit"
-          :pagination="{ pageSize: 15 }"
-          :rowKey="r => r.id"
-          size="small"
-        >
-          <template slot="scope" slot-scope="text">
-            <a-tag :color="scopeColor(text)">{{ text }}</a-tag>
-          </template>
-          <template slot="status" slot-scope="text">
-            <a-tag :color="statusColor(text)">{{ text }}</a-tag>
-          </template>
-          <template slot="ts" slot-scope="text">
-            <span v-if="text">{{ formatTs(text) }}</span>
-          </template>
-        </a-table>
-      </a-tab-pane>
-    </a-tabs>
+      </div>
+      <a-tabs v-model="activeTab" class="manage-tabs">
+        <a-tab-pane key="tokens" :tab="$t('agentTokens.tabTokens') || 'Tokens'">
+          <a-table
+            :columns="tokenColumns"
+            :dataSource="tokens"
+            :loading="loadingTokens"
+            :pagination="{ pageSize: 10, showSizeChanger: false }"
+            :rowKey="r => r.id"
+            :rowClassName="tokenRowClassName"
+            size="middle"
+            :scroll="{ x: 900 }"
+          >
+            <template slot="scopes" slot-scope="text">
+              <span class="scope-list">
+                <a-tooltip
+                  v-for="s in (text || '').split(',').filter(Boolean)"
+                  :key="s"
+                  :title="scopeHint(s)"
+                >
+                  <a-tag class="scope-tag" :color="scopeColor(s)">{{ $t('agentTokens.scopeLabel.' + s) }}</a-tag>
+                </a-tooltip>
+              </span>
+            </template>
+            <template slot="paper" slot-scope="text">
+              <a-tag :color="text ? 'green' : 'red'">
+                {{ text ? ($t('agentTokens.paperOnly') || 'paper-only') : ($t('agentTokens.live') || 'live-eligible') }}
+              </a-tag>
+            </template>
+            <template slot="status" slot-scope="text">
+              <a-tag :color="tokenStatusTagColor(text)">{{ tokenStatusLabel(text) }}</a-tag>
+            </template>
+            <template slot="ts" slot-scope="text">
+              <span v-if="text">{{ formatTs(text) }}</span>
+              <span v-else class="text-muted">-</span>
+            </template>
+            <template slot="actions" slot-scope="text, record">
+              <a-popconfirm
+                v-if="record.status === 'active'"
+                :title="$t('agentTokens.revokeConfirm') || 'Revoke this token?'"
+                @confirm="confirmRevoke(record.id)"
+              >
+                <a-button type="link" size="small" style="color: #ff4d4f">
+                  {{ $t('agentTokens.revoke') || 'Revoke' }}
+                </a-button>
+              </a-popconfirm>
+              <span v-else class="text-muted">-</span>
+            </template>
+          </a-table>
+        </a-tab-pane>
+
+        <a-tab-pane key="audit" :tab="$t('agentTokens.tabAudit') || 'Audit log'">
+          <a-table
+            :columns="auditColumns"
+            :dataSource="audit"
+            :loading="loadingAudit"
+            :pagination="{ pageSize: 15 }"
+            :rowKey="r => r.id"
+            size="small"
+            :scroll="{ x: 720 }"
+          >
+            <template slot="scope" slot-scope="text">
+              <a-tag :color="scopeColor(text)">{{ text }}</a-tag>
+            </template>
+            <template slot="status" slot-scope="text">
+              <a-tag :color="statusColor(text)">{{ text }}</a-tag>
+            </template>
+            <template slot="ts" slot-scope="text">
+              <span v-if="text">{{ formatTs(text) }}</span>
+            </template>
+          </a-table>
+        </a-tab-pane>
+      </a-tabs>
+    </section>
 
     <a-modal
       :visible="issueModalVisible"
@@ -205,6 +205,7 @@
 </template>
 
 <script>
+import AgentUsageGuide from './AgentUsageGuide.vue'
 import {
   getMyAgentTokenPolicy,
   issueMyAgentToken,
@@ -215,6 +216,7 @@ import {
 
 export default {
   name: 'ProfileAgentTokens',
+  components: { AgentUsageGuide },
   props: {
     isDarkTheme: {
       type: Boolean,
@@ -344,6 +346,10 @@ export default {
       if (s === 'revoked') return 'red'
       return 'default'
     },
+    tokenStatusLabel (status) {
+      const value = String(status || '').toLowerCase()
+      return ['active', 'expired', 'revoked'].includes(value) ? this.$t('agentConnect.status.' + value) : status
+    },
     scopeColor (s) {
       return ({ R: 'blue', W: 'cyan', B: 'geekblue', N: 'gold', T: 'red' })[s] || 'default'
     },
@@ -396,6 +402,9 @@ export default {
         this.loadingAudit = false
       }
     },
+    refreshActiveTab () {
+      return this.activeTab === 'audit' ? this.loadAudit() : this.loadTokens()
+    },
     openIssueModal () {
       this.issueForm = this.freshIssueForm()
       this.issueModalVisible = true
@@ -446,25 +455,25 @@ export default {
         this.$message.error(e.message || String(e))
       }
     },
-    copyToken (token) {
+    async copyToken (token) {
       try {
-        if (navigator && navigator.clipboard) {
-          navigator.clipboard.writeText(token)
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(token)
         } else {
           const ta = document.createElement('textarea')
           ta.value = token
           document.body.appendChild(ta)
-          ta.select()
-          document.execCommand('copy')
-          document.body.removeChild(ta)
+          try {
+            ta.select()
+            if (!document.execCommand('copy')) throw new Error('Clipboard unavailable')
+          } finally {
+            document.body.removeChild(ta)
+          }
         }
         this.$message.success(this.$t('agentTokens.copied') || 'Copied')
       } catch (e) {
-        this.$message.warning('Copy failed')
+        this.$message.warning(this.$t('common.copyFailed'))
       }
-    },
-    openMcpDocs () {
-      window.open('https://github.com/OpenByteInc/QuantDinger/blob/main/docs/agent/MCP_SETUP.md', '_blank')
     }
   },
   watch: {
@@ -477,6 +486,46 @@ export default {
 
 <style lang="less" scoped>
 .profile-agent-tokens {
+  .scope-list { display: flex; flex-wrap: wrap; gap: 4px; }
+  .scope-tag { margin: 0; border-radius: 4px; font-size: 12px; line-height: 20px; padding: 0 6px; }
+  .manage-section {
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px solid #edf0f4;
+    border-radius: 10px;
+    background: #fbfcfe;
+  }
+
+  .manage-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 6px;
+
+    h3 { margin: 2px 0 0; color: inherit; font-size: 16px; font-weight: 600; line-height: 24px; }
+  }
+
+  .manage-section-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+
+  .manage-eyebrow {
+    color: var(--primary-color, #3151ed);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    line-height: 16px;
+  }
+
+  .manage-caption { color: rgba(0, 0, 0, 0.4); font-size: 12px; line-height: 20px; }
+  .manage-tabs { padding-top: 0; }
+  .manage-tabs ::v-deep .ant-tabs-bar { margin-bottom: 10px; }
+  .manage-tabs ::v-deep .ant-tabs-tab { padding: 8px 2px 10px; margin-right: 24px; }
+  .manage-tabs ::v-deep .ant-tabs-nav .ant-tabs-ink-bar { height: 2px; }
   .risk-banner {
     margin-bottom: 16px;
   }
@@ -492,9 +541,13 @@ export default {
 
   .toolbar {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 12px;
+    margin: 0;
   }
+
+  .toolbar ::v-deep .ant-btn { border-radius: 7px; }
+  .toolbar ::v-deep .ant-btn-primary { box-shadow: 0 3px 8px rgba(49, 81, 237, 0.18); }
 
   .hint {
     margin-top: 4px;
@@ -514,6 +567,38 @@ export default {
     background: #fff2f0 !important;
   }
 
+  ::v-deep .ant-table-wrapper {
+    border: 1px solid #edf0f4;
+    border-radius: 9px;
+    overflow: hidden;
+  }
+
+  ::v-deep .ant-table {
+    background: transparent;
+  }
+
+  ::v-deep .ant-table-thead > tr > th {
+    background: #f7f9fc;
+    border-bottom-color: #edf0f4;
+    color: #667085;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 10px 14px;
+  }
+
+  ::v-deep .ant-table-tbody > tr > td {
+    border-bottom-color: #f0f2f5;
+    color: #344054;
+    padding: 12px 14px;
+  }
+
+  ::v-deep .ant-table-tbody > tr:hover:not(.ant-table-expanded-row) > td { background: #f8faff; }
+
+  @media (max-width: 700px) {
+    .manage-section-head { align-items: flex-start; flex-direction: column; gap: 8px; }
+    .manage-section-actions { width: 100%; justify-content: space-between; }
+  }
+
   &.theme-dark {
     .hint {
       color: rgba(255, 255, 255, 0.45);
@@ -521,6 +606,14 @@ export default {
 
     .text-muted {
       color: rgba(255, 255, 255, 0.35);
+    }
+
+    .manage-caption { color: rgba(255, 255, 255, 0.42); }
+
+    .manage-section { border-color: rgba(255, 255, 255, 0.1); background: #17191c; }
+
+    .manage-section-actions .toolbar ::v-deep .ant-btn-primary {
+      box-shadow: 0 3px 10px rgba(82, 196, 26, 0.18);
     }
 
     ::v-deep .ant-alert {
@@ -548,7 +641,7 @@ export default {
 
     ::v-deep .ant-tabs-tab-active {
       color: var(--primary-color-hover, #40a9ff);
-      background: color-mix(in srgb, var(--primary-color, #1890ff) 12%, transparent);
+      background: transparent;
     }
 
     ::v-deep .ant-btn:not(.ant-btn-primary):not(.ant-btn-link) {
@@ -565,19 +658,52 @@ export default {
 
     ::v-deep .ant-table {
       color: rgba(255, 255, 255, 0.82);
+      background: #1b1e23;
     }
 
+    ::v-deep .ant-table-wrapper { border-color: rgba(255, 255, 255, 0.1); background: #1b1e23; }
+
+    ::v-deep .ant-table-container,
+    ::v-deep .ant-table-content,
+    ::v-deep .ant-table-body { background: #1b1e23; }
+
     ::v-deep .ant-table-thead > tr > th {
-      background: #101010;
+      background: #24282e;
       border-bottom-color: rgba(255, 255, 255, 0.12);
-      color: rgba(255, 255, 255, 0.9);
+      color: rgba(255, 255, 255, 0.68);
+      padding: 10px 14px;
     }
 
     ::v-deep .ant-table-tbody > tr > td {
-      background: #161616;
+      background: #1b1e23;
       border-bottom-color: rgba(255, 255, 255, 0.08);
       color: rgba(255, 255, 255, 0.78);
+      padding: 12px 14px;
     }
+
+    ::v-deep .ant-table-tbody > tr:nth-child(even) > td { background: #1b1e23; }
+
+    ::v-deep .ant-tag:not(.ant-tag-has-color) {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    ::v-deep .ant-tag-blue,
+    ::v-deep .ant-tag-geekblue,
+    ::v-deep .ant-tag-cyan,
+    ::v-deep .ant-tag-gold,
+    ::v-deep .ant-tag-green,
+    ::v-deep .ant-tag-red {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    ::v-deep .ant-tag-blue { border-color: rgba(105, 192, 255, 0.45); color: #69c0ff; }
+    ::v-deep .ant-tag-geekblue { border-color: rgba(133, 165, 255, 0.45); color: #adc6ff; }
+    ::v-deep .ant-tag-cyan { border-color: rgba(54, 207, 201, 0.45); color: #5cdbd3; }
+    ::v-deep .ant-tag-gold { border-color: rgba(255, 214, 102, 0.45); color: #ffd666; }
+    ::v-deep .ant-tag-green { border-color: rgba(149, 222, 100, 0.45); color: #b7eb8f; }
+    ::v-deep .ant-tag-red { border-color: rgba(255, 120, 117, 0.45); color: #ff9c99; }
 
     ::v-deep .ant-table-tbody > tr:hover:not(.ant-table-expanded-row) > td {
       background: #1f2630;
@@ -623,6 +749,16 @@ export default {
 </style>
 
 <style lang="less">
+.agent-settings-dialog {
+  .ant-modal { top: 32px; max-width: calc(100vw - 32px); padding-bottom: 32px; }
+  .ant-modal-content { border-radius: 12px; overflow: hidden; }
+  .ant-modal-header { padding: 20px 24px; }
+  .ant-modal-body { max-height: calc(100vh - 144px); overflow-y: auto; padding: 18px 20px; }
+  @media (max-width: 700px) {
+    .ant-modal { top: 16px; max-width: calc(100vw - 24px); }
+    .ant-modal-body { padding: 14px; max-height: calc(100vh - 112px); }
+  }
+}
 .profile-agent-tokens-modal.theme-dark {
   .ant-modal-content,
   .ant-modal-header,

@@ -12,7 +12,7 @@
 # arm64 manifest entry is cheap.
 
 ARG NODE_IMAGE=node:22.23.4-alpine3.24
-ARG NGINX_IMAGE=nginx:1.30.6-alpine3.24-slim
+ARG NGINX_IMAGE=nginx:1.30.8-alpine3.24-slim
 
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS builder
 ARG APP_VERSION=""
@@ -27,6 +27,7 @@ RUN apk add --no-cache git && corepack enable
 
 # Copy lockfile + manifest + workspace config first so the install layer caches.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 
 COPY . .
@@ -38,7 +39,11 @@ RUN if [ -n "$APP_VERSION" ] || [ -n "$GIT_TAG" ]; then \
 
 FROM ${NGINX_IMAGE}
 
-RUN apk upgrade --no-cache \
+# Bump this value (or override the build arg) for security rebuilds so cached
+# package indexes cannot silently retain vulnerable runtime packages.
+ARG OS_PATCH_LEVEL=2026-12-07
+RUN echo "OS patch level: ${OS_PATCH_LEVEL}" \
+    && apk upgrade --no-cache \
     && apk add --no-cache curl
 
 # Pin the envsubst filter so only ${BACKEND_URL} is substituted — otherwise

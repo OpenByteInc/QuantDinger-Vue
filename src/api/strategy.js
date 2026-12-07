@@ -414,6 +414,22 @@ export function getStrategyBacktestRun (runId) {
   })
 }
 
+export function reviewBacktest (data) {
+  return request({ url: '/api/backtest/review', method: 'post', data, timeout: 180000 })
+}
+
+export function getBacktestReviewHistory (params) {
+  return request({ url: '/api/backtest/review/history', method: 'get', params })
+}
+
+export function startBacktestExperiment (data) {
+  return request({ url: '/api/backtest/review/experiment', method: 'post', data })
+}
+
+export function findBacktestExperiment (params) {
+  return request({ url: '/api/backtest/review/experiment', method: 'get', params })
+}
+
 export function runStrategyEvolution (data) {
   return request({
     url: api.strategyEvolutionRun,

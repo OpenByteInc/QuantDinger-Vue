@@ -56,6 +56,7 @@ const buildDate = new Date().toLocaleString()
 
 const resolveManualChunk = (id) => {
   if (!id.includes('node_modules')) return undefined
+  if (id.includes('pdfjs-dist')) return 'document-pdf'
   if (id.includes('@ant-design-vue/pro-layout')) return 'ant-pro-layout'
   if (id.includes('ant-design-vue')) return 'ant-design-vue'
   if (id.includes('@ant-design') || id.includes('@antv')) return 'ant-ecosystem'

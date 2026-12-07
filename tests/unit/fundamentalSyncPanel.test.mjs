@@ -7,20 +7,21 @@ import moment from 'moment'
 function harness (fetch, sync = async () => ({ code: 1 })) {
   const source = fs.readFileSync(new URL('../../src/views/settings/FundamentalSyncPanel.vue', import.meta.url), 'utf8')
   const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'component =')
-  const context = { moment, getUniverseFundamentals: fetch, syncUniverseFundamentals: sync, clearTimeout, setTimeout }
+  const context = { moment, getMarketFundamentals: fetch, syncMarketFundamentals: sync, clearTimeout, setTimeout }
   vm.runInNewContext(script, context)
   const options = context.component
-  const state = { ...options.data(), $t: key => key, supportedUniverses: [], running: false }
+  const state = { ...options.data(), $t: key => key, running: false }
   Object.entries(options.methods).forEach(([key, method]) => { state[key] = method.bind(state) })
+  Object.defineProperty(state, 'includeNew', { get: () => options.computed.includeNew.call(state) })
   return state
 }
 
-test('changing the universe prevents a slow old response from replacing current coverage', async () => {
+test('changing the market prevents a slow old response from replacing current coverage', async () => {
   const responses = []
   const state = harness(() => new Promise(resolve => responses.push(resolve)))
-  state.universeId = 1
+  state.market = 'USStock'
   const first = state.load()
-  state.universeId = 2
+  state.market = 'HKStock'
   const second = state.load()
   responses[1]({ code: 1, data: { universe: 2 } })
   await second
@@ -33,7 +34,7 @@ test('changing the universe prevents a slow old response from replacing current 
 test('clearing fields while a request runs clears the spinner and ignores that response', async () => {
   let resolve
   const state = harness(() => new Promise(done => { resolve = done }))
-  state.universeId = 1
+  state.market = 'USStock'
   const pending = state.load()
   state.fields = []
   state.selectionChanged()
@@ -43,13 +44,15 @@ test('clearing fields while a request runs clears the spinner and ignores that r
   assert.equal(state.result, null)
 })
 
-test('non-US universes use the supported snapshot mode', () => {
+test('A shares use snapshot mode while Hong Kong supports history', () => {
   const state = harness(async () => ({ code: 1, data: {} }))
-  state.universeId = 2
-  state.supportedUniverses = [{ id: 2, market: 'HKStock' }]
-  state.universeChanged()
+  state.market = 'CNStock'
+  state.marketChanged()
   assert.equal(state.mode, 'current')
   assert.equal(state.asOf.format('YYYY-MM-DD'), moment().format('YYYY-MM-DD'))
+  state.market = 'HKStock'
+  state.marketChanged()
+  assert.equal(state.mode, 'history')
 })
 
 test('switching synchronization mode resets the coverage date safely', () => {
@@ -70,19 +73,19 @@ test('manual sync defaults to incremental and full refresh is explicit', async (
     requests.push(data)
     return { code: 1 }
   })
-  state.universeId = 1
+  state.market = 'USStock'
   await state.start(false)
   state.forceFull = true
   await state.start(false)
   assert.equal(requests[0].incremental, true)
   assert.equal(requests[1].incremental, false)
-  state.universeChanged()
+  state.marketChanged()
   assert.equal(state.forceFull, false)
 })
 
 test('all supported fields are acceptance defaults', () => {
   const state = harness(async () => ({ code: 1, data: {} }))
-  assert.equal(state.fields.length, 14)
+  assert.equal(state.fields.length, 26)
   assert.ok(state.fields.includes('market_cap'))
   assert.ok(state.fields.includes('net_income_ttm'))
   assert.ok(state.fields.includes('debt_to_equity'))
@@ -94,7 +97,7 @@ test('coverage requests preserve the selected synchronization mode', async () =>
     params = values
     return { code: 1, data: {} }
   })
-  state.universeId = 1
+  state.market = 'USStock'
   state.mode = 'history'
   await state.load()
   assert.equal(params.mode, 'history')
@@ -112,4 +115,13 @@ test('coverage status and field tags define readable dark-theme colors', () => {
   assert.match(source, /state-tag-' \+ rowState\(row\)/)
   assert.match(source, /class="fundamental-field-tag"/)
   assert.match(source, /\.fundamental-dark[\s\S]*\.fundamental-state-tag, \.fundamental-field-tag \{ background: #25292d; border-color: #46505b; color: #d2d9e2; \}/)
+})
+
+test('new schedules include new members while legacy schedules preserve their scope', () => {
+  const state = harness(async () => ({ code: 1, data: {} }))
+  assert.equal(state.includeNew, true)
+  state.result = { schedule: { enabled: true, include_new: false } }
+  assert.equal(state.includeNew, false)
+  state.result.schedule.include_new = true
+  assert.equal(state.includeNew, true)
 })

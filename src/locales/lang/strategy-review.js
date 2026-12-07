@@ -1,3 +1,5 @@
+import chatTranslations from './strategy-review-chat.js'
+
 const en = {
   'strategyReviewV2.title': 'Strategy review',
   'strategyReviewV2.subtitle': 'Evidence first. One hypothesis at a time. No live changes.',
@@ -488,14 +490,82 @@ const qaZh = {
   "strategyReviewV2.action.risk_unknown": "不要根据本报告直接指定新的杠杆倍数。先确定可承受的亏损金额，核对实际名义仓位是否超预算；超出时调整仓位，而不只是修改杠杆。"
 }
 
+const chatEn = {
+  'reviewChat.title': 'Strategy review',
+  'reviewChat.new': 'New conversation',
+  'reviewChat.minimize': 'Minimize assistant',
+  'reviewChat.strategy': 'Strategy',
+  'reviewChat.scope': 'Review window',
+  'reviewChat.days': 'Last {days} days',
+  'reviewChat.history': 'Review history',
+  'reviewChat.historyEmpty': 'No reviews yet',
+  'reviewChat.readOnly': 'Analysis only · no live changes',
+  'reviewChat.contextHelp': 'Sending a question shares sanitized deployed code, numeric settings, risk logic, trades, fees, positions and logs with the selected model. Each turn refreshes the evidence. Current settings may differ from historical settings. Billed by actual Token usage.',
+  'reviewChat.welcome': 'What should this strategy change?',
+  'reviewChat.welcomeHint': 'Understand the results, inspect the rules, then decide what to test. Ask about a specific trade or the strategy as a whole.',
+  'reviewChat.prompt.why': 'Why did this strategy make or lose money? Show the trade evidence.',
+  'reviewChat.prompt.adjust': 'What should I adjust first? Explain the rule, the tradeoff and how to validate it.',
+  'reviewChat.prompt.risk': 'Check the code, position sizing and protective exits for risk problems.',
+  'reviewChat.prompt.validate': 'Plan a backtest to validate the adjustments and check for overfitting.',
+  'reviewChat.placeholder': 'Ask about profits, losses or a specific adjustment…',
+  'reviewChat.draft': 'Untested draft',
+  'reviewChat.reason': 'Basis for the change',
+  'reviewChat.risk': 'Risk and safeguards',
+  'reviewChat.validation': 'How to validate',
+  'reviewChat.rollback': 'When to reject or revert',
+  'reviewChat.version': 'Version',
+  'reviewChat.evidence': 'Evidence scope',
+  'reviewChat.coverage': 'Trades supplied: {included}/{total} · Log entries: {logs}',
+  'reviewChat.gaps': 'Missing or partial evidence',
+  'reviewChat.working': 'Reviewing strategy rules and trade evidence…',
+  'reviewChat.unavailable': 'AI did not return a usable answer. You can ask again; any billed usage is shown below.',
+  'reviewChat.failed': 'Review failed. Your question is restored. Check history before retrying if the request timed out.',
+  'reviewChat.historyFailed': 'Could not load review history. Close and reopen the assistant to retry.',
+  'reviewChat.saveFailed': 'This answer was not saved. Start a new conversation before continuing; no strategy settings were changed.',
+  'reviewChat.limit': 'This conversation has reached 20 turns. Start a new conversation to continue.'
+}
+const chatZh = {
+  'reviewChat.title': 'AI 复盘',
+  'reviewChat.new': '新对话',
+  'reviewChat.minimize': '收起助手',
+  'reviewChat.strategy': '复盘策略',
+  'reviewChat.scope': '分析范围',
+  'reviewChat.days': '近 {days} 天',
+  'reviewChat.history': '复盘记录',
+  'reviewChat.historyEmpty': '暂无复盘记录',
+  'reviewChat.readOnly': '只分析，不改实盘',
+  'reviewChat.contextHelp': '发送问题时，会将脱敏后的部署代码、数值配置、风控逻辑、成交、费用、持仓及日志交给所选模型。每轮更新证据，当前配置不代表历史配置。按真实 Token 用量计费。',
+  'reviewChat.welcome': '这个策略，下一步怎么调整？',
+  'reviewChat.welcomeHint': '先弄清盈亏原因，再讨论具体改法。可以问整体表现，也可以追问某笔交易。',
+  'reviewChat.prompt.why': '为什么赚、为什么亏？结合具体交易解释一下',
+  'reviewChat.prompt.adjust': '优先调整哪里？说清改法、代价和验证方式',
+  'reviewChat.prompt.risk': '检查代码、仓位和止盈止损，有哪些风控问题',
+  'reviewChat.prompt.validate': '制定调整后的回测验证计划，检查是否过拟合',
+  'reviewChat.placeholder': '问问盈亏原因，或继续讨论具体改法…',
+  'reviewChat.draft': '未验证草案',
+  'reviewChat.reason': '调整依据',
+  'reviewChat.risk': '风险与保护措施',
+  'reviewChat.validation': '如何验证',
+  'reviewChat.rollback': '何时放弃或回退',
+  'reviewChat.version': '版本',
+  'reviewChat.evidence': '本轮证据范围',
+  'reviewChat.coverage': '已提供成交 {included}/{total} 条 · 日志 {logs} 条',
+  'reviewChat.gaps': '缺失或不完整的证据',
+  'reviewChat.working': '正在核对策略逻辑与交易证据…',
+  'reviewChat.unavailable': 'AI 未返回有效回答，可以继续提问；如已产生费用，会显示在下方。',
+  'reviewChat.failed': '复盘失败，问题已恢复。如请求超时，请先查看复盘记录再重试。',
+  'reviewChat.historyFailed': '复盘记录加载失败，请收起后重新打开助手重试。',
+  'reviewChat.saveFailed': '本次回答未保存，继续前请新建对话；策略参数没有改动。',
+  'reviewChat.limit': '本次对话已达 20 轮，请新建对话继续。'
+}
 const messages = {
-  'en-US': { ...en, ...checksEn, ...qaEn },
-  'zh-CN': { ...zh, ...checksZh, ...qaZh },
-  'zh-TW': { ...zh, ...checksZh, ...qaZh }
+  'en-US': { ...en, ...checksEn, ...qaEn, ...chatEn },
+  'zh-CN': { ...zh, ...checksZh, ...qaZh, ...chatZh },
+  'zh-TW': { ...zh, ...checksZh, ...qaZh, ...chatTranslations['zh-TW'] }
 }
 
 ;['ar-SA', 'de-DE', 'fr-FR', 'ja-JP', 'ko-KR', 'ru-RU', 'th-TH', 'vi-VN'].forEach(code => {
-  messages[code] = { ...en, ...checksEn, ...qaEn }
+  messages[code] = { ...en, ...checksEn, ...qaEn, ...chatTranslations[code] }
 })
 
 export default messages

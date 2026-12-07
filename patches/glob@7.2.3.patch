@@ -1,0 +1,19 @@
+diff --git a/common.js b/common.js
+index 424c46e1dab1be6b6e357b0620d3efbc059ee0b8..81b809ed624680a056fea8e0ccf4f63120f7f2c0 100644
+--- a/common.js
++++ b/common.js
+@@ -99,6 +99,14 @@ function setopts (self, pattern, options) {
+   if (process.platform === "win32")
+     self.root = self.root.replace(/\\/g, "/")
+ 
++  // Legacy glob cannot safely compose absolute exclusions with magical roots.
++  // Fail closed rather than returning files the caller asked to exclude.
++  if (/[{}\[\]*?()!]/.test(self.root + self.cwd) && self.ignore.some(function (item) {
++    return isAbsolute(item.matcher.pattern)
++  })) {
++    throw new Error('Absolute ignore patterns require a root/cwd without glob metacharacters')
++  }
++
+   // TODO: is an absolute `cwd` supposed to be resolved against `root`?
+   // e.g. { cwd: '/test', root: __dirname } === path.join(__dirname, '/test')
+   self.cwdAbs = isAbsolute(self.cwd) ? self.cwd : makeAbs(self, self.cwd)

@@ -22,6 +22,13 @@ export const normalizeTimestampMilliseconds = value => {
 
 export const strategyTradingConfig = strategy => asObject(strategy && strategy.trading_config)
 
+export const strategyIsStopping = strategy => {
+  const health = asObject(strategy && strategy.runtime_health)
+  if (health.health === 'stopping' || health.stop_pending === true) return true
+  return String(strategy && strategy.status || '').toLowerCase() === 'stopped' &&
+    (health.runtime_lease_active === true || health.runtime_command_active === true)
+}
+
 export const strategyExchangeId = strategy => {
   const exchange = asObject(strategy && strategy.exchange_config)
   const trading = strategyTradingConfig(strategy)

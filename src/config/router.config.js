@@ -125,13 +125,15 @@ export const asyncRouterMap = [
       {
         path: '/agent-tokens',
         name: 'AgentTokens',
-        component: () => import('@/views/agent-tokens'),
+        hidden: true,
+        redirect: to => ({ path: '/user-manage', query: { ...to.query, tab: 'agents' } }),
         meta: { title: 'menu.agentTokens', keepAlive: false, icon: 'api', permission: ['admin'], capability: 'agent_gateway_enabled' }
       },
       {
         path: '/ai-skills',
         name: 'AiSkills',
-        component: () => import('@/views/ai-skills'),
+        hidden: true,
+        redirect: to => ({ path: '/settings', query: { ...to.query, section: 'ai_skills' } }),
         meta: { title: 'menu.aiSkills', keepAlive: false, icon: 'experiment', permission: ['admin'] }
       },
       // System settings. Keep it last in the admin menu.

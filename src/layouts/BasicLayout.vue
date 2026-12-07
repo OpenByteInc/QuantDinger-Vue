@@ -579,10 +579,13 @@ export default {
   methods: {
     renderSponsoredMenu (h, props) {
       const show = !this.collapsed && !this.isMobile && showSidebarAdvertisement(this.brandConfig.advertisements)
+      const listeners = Object.fromEntries(Object.entries({
+        openChange: props.openChange, select: props.select, click: props.menuClick
+      }).filter(([, handler]) => typeof handler === 'function'))
       return h('div', { class: 'workspace-menu' }, [
         h('div', { class: 'workspace-menu__navigation' }, [h(BaseMenu, {
           props,
-          on: { openChange: props.openChange, select: props.select, click: props.menuClick }
+          on: listeners
         })]),
         show ? h('div', { class: 'workspace-menu__banner' }, [h(AdvertisementSlot, { props: { position: 'sidebar' } })]) : null
       ])

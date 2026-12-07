@@ -146,7 +146,7 @@
           </div>
           <div class="detail-actions">
             <a-button
-              v-if="!isRunning(selectedStrategy)"
+              v-if="!isRunning(selectedStrategy) && !isStopping(selectedStrategy)"
               type="primary"
               icon="caret-right"
               :loading="controlLoadingId === selectedStrategy.id"
@@ -165,7 +165,7 @@
                 {{ $t('strategyCenter.console.settleVirtualPositions') }}
               </a-button>
             </a-popconfirm>
-            <div v-if="isRunning(selectedStrategy)" class="pause-actions">
+            <div v-if="isRunning(selectedStrategy) || isStopping(selectedStrategy)" class="pause-actions">
               <a-popconfirm
                 :title="$t('strategyCenter.console.pauseConfirm')"
                 :ok-text="$t('strategyCenter.console.pauseOnly')"
@@ -190,20 +190,20 @@
                 </a-button>
               </a-popconfirm>
             </div>
-            <a-button icon="edit" :disabled="isRunning(selectedStrategy)" @click="$emit('edit', selectedStrategy)">{{ $t('trading-assistant.editStrategy') }}</a-button>
+            <a-button icon="edit" :disabled="isRunning(selectedStrategy) || isStopping(selectedStrategy)" @click="$emit('edit', selectedStrategy)">{{ $t('trading-assistant.editStrategy') }}</a-button>
             <a-popconfirm
               :title="$t('trading-assistant.messages.deleteConfirmWithName', { name: selectedStrategy.strategy_name || '-' })"
               :ok-text="$t('trading-assistant.deleteStrategy')"
               :cancel-text="$t('common.cancel')"
               :overlay-class-name="popconfirmClass"
               ok-type="danger"
-              :disabled="isRunning(selectedStrategy)"
+              :disabled="isRunning(selectedStrategy) || isStopping(selectedStrategy)"
               @confirm="$emit('delete', selectedStrategy)"
             >
               <a-button
                 class="delete-strategy-button"
                 icon="delete"
-                :disabled="isRunning(selectedStrategy)"
+                :disabled="isRunning(selectedStrategy) || isStopping(selectedStrategy)"
                 :loading="controlLoadingId === selectedStrategy.id"
               >{{ $t('trading-assistant.deleteStrategy') }}</a-button>
             </a-popconfirm>
@@ -363,14 +363,6 @@
               :is-dark="dark"
             />
           </a-tab-pane>
-          <a-tab-pane key="review" :tab="$t('trading-assistant.tabs.aiReview')">
-            <strategy-review-report
-              v-if="detailTab === 'review'"
-              :strategy-id="Number(selectedStrategy.id)"
-              :is-dark="dark"
-              :bot-type="selectedStrategy.bot_type || ''"
-            />
-          </a-tab-pane>
           <a-tab-pane key="logs" :tab="$t('trading-assistant.tabs.logs')">
             <strategy-logs v-if="detailTab === 'logs'" :strategy-id="Number(selectedStrategy.id)" :is-dark="dark" />
           </a-tab-pane>
@@ -379,6 +371,13 @@
 
       <main v-else class="strategy-detail detail-empty"><a-spin :spinning="loading" /></main>
     </template>
+    <strategy-review-assistant
+      v-if="selectedStrategy"
+      :strategy-id="Number(selectedStrategy.id)"
+      :strategies="strategies"
+      :is-dark="dark"
+      @select-strategy="selectedId = $event"
+    />
   </section>
 </template>
 
@@ -387,7 +386,7 @@ import * as echarts from 'echarts'
 import { getStrategyEquityCurve } from '@/api/strategy'
 import PositionRecords from './PositionRecords.vue'
 import TradingRecords from './TradingRecords.vue'
-import StrategyReviewReport from './StrategyReviewReport.vue'
+import StrategyReviewAssistant from './StrategyReviewAssistant.vue'
 import StrategyLogs from './StrategyLogs.vue'
 import GridRestingOrders from './GridRestingOrders.vue'
 import AiDecisionRecords from './AiDecisionRecords.vue'
@@ -397,6 +396,7 @@ import {
   strategyCapital,
   strategyExchangeId,
   strategyExecutionMode,
+  strategyIsStopping,
   strategyLeverage,
   strategyLastActivity,
   strategyQuoteCurrency,
@@ -407,7 +407,7 @@ import {
 
 export default {
   name: 'LiveOperationsTable',
-  components: { PositionRecords, TradingRecords, StrategyReviewReport, StrategyLogs, GridRestingOrders, AiDecisionRecords },
+  components: { PositionRecords, TradingRecords, StrategyReviewAssistant, StrategyLogs, GridRestingOrders, AiDecisionRecords },
   props: {
     strategies: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
@@ -516,6 +516,7 @@ export default {
       return Boolean(
         this.selectedStrategy &&
         !this.isRunning(this.selectedStrategy) &&
+        !this.isStopping(this.selectedStrategy) &&
         this.executionMode(this.selectedStrategy) === 'signal' &&
         Math.abs(this.performanceSummary.grossExposure) > 1e-8
       )
@@ -635,6 +636,7 @@ export default {
     },
     resizeChart () { if (this.chart) this.chart.resize() },
     isRunning (strategy) { return String(strategy && strategy.status || '').toLowerCase() === 'running' },
+    isStopping (strategy) { return strategyIsStopping(strategy) },
     executionMode (strategy) { return strategyExecutionMode(strategy) },
     pendingWorkLabel (strategy) {
       return this.executionMode(strategy) === 'live'
@@ -688,6 +690,7 @@ export default {
     },
     health (strategy) { return strategy && strategy.runtime_health || {} },
     healthState (strategy) {
+      if (this.isStopping(strategy)) return 'stopping'
       if (!this.isRunning(strategy)) return 'inactive'
       const health = this.health(strategy)
       if (health.position_drift_blocked || Number(health.position_drift_count || 0) > 0) return 'degraded'
@@ -734,11 +737,13 @@ export default {
       return suffix ? this.$t(`strategyCenter.console.stopReason.${suffix}`) : ''
     },
     statusClass (strategy) {
+      if (this.isStopping(strategy)) return 'starting'
       if (this.needsAttention(strategy)) return 'warning'
       if (this.healthState(strategy) === 'starting') return 'starting'
       return this.isRunning(strategy) ? 'running' : 'stopped'
     },
     statusLabel (strategy) {
+      if (this.isStopping(strategy)) return this.$t('liveMonitor.stopping')
       if (this.needsAttention(strategy) || this.healthState(strategy) === 'starting') return this.healthLabel(strategy)
       return this.isRunning(strategy) ? this.$t('systemOverview.running') : this.$t('systemOverview.stopped')
     },
@@ -863,7 +868,7 @@ export default {
 .runtime-status-bar strong { color: #202a37; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .runtime-status-bar .runtime-attention-reason { flex: 1 1 260px; color: #b76b18; white-space: normal; }
 .runtime-status-bar .runtime-stop-reason { flex: 1 1 260px; color: var(--sc-negative, #d14f5a); white-space: normal; }
-.health-healthy { color: #25a25a !important; }.health-starting { color: #b77b10 !important; }.health-degraded,.health-stale { color: #d18425 !important; }.health-offline { color: #d95656 !important; }
+.health-healthy { color: #25a25a !important; }.health-starting,.health-stopping { color: #b77b10 !important; }.health-degraded,.health-stale { color: #d18425 !important; }.health-offline { color: #d95656 !important; }
 .metric-section { margin-bottom: 12px; }
 .metric-section-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; padding: 0 2px 6px; }
 .metric-section-head h3 { margin: 0; color: #353f4c; font-size: 13px; font-weight: 650; }

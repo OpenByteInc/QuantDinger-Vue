@@ -1,5 +1,5 @@
 <template>
-  <div class="copilot-workbench research-layout">
+  <div class="copilot-workbench research-layout" :class="{ 'research-layout--watchlist-open': researchWatchlistOpen }">
     <aside class="left-rail research-tools-rail">
       <section class="rail-panel research-tools-panel">
         <a-tabs v-model="rightRailTab" class="research-tools-tabs" :animated="false">
@@ -18,8 +18,30 @@
               <div class="add-watch">
                 <a-button block icon="plus" @click="openAddWatchModal">{{ $t('aiAssetAnalysis.copilot.researchAddAsset') }}</a-button>
               </div>
+              <div class="watch-market-tabs" role="tablist" :aria-label="$t('watchlistAssets.marketFilter')">
+                <button
+                  v-for="tab in watchlistMarkets"
+                  :key="tab.market"
+                  type="button"
+                  role="tab"
+                  :aria-selected="watchlistMarket === tab.market"
+                  :tabindex="watchlistMarket === tab.market ? 0 : -1"
+                  aria-controls="research-watchlist-items"
+                  @click="watchlistMarket = tab.market"
+                  @keydown="navigateWatchlistMarkets($event, tab.market)"
+                >
+                  {{ tab.market === 'all' ? $t('watchlistAssets.allMarkets') : watchMarketLabel(tab.market) }}
+                  <span>{{ tab.count }}</span>
+                </button>
+              </div>
               <div v-if="watchlist.length === 0" class="empty-mini">{{ loadingWatchlist ? $t('common.loading') : text.noWatchlist }}</div>
-              <div v-else class="watch-list" tabindex="0" :aria-label="$t('aiAssetAnalysis.copilot.researchWatchlist')">
+              <div
+                v-else
+                id="research-watchlist-items"
+                class="watch-list"
+                role="tabpanel"
+                tabindex="0"
+                :aria-label="$t('aiAssetAnalysis.copilot.researchWatchlist')">
                 <div
                   v-for="item in groupedWatchlist"
                   :key="watchKey(item)"
@@ -83,47 +105,21 @@
       </section>
     </aside>
 
-    <main class="chat-panel">
+    <main class="chat-panel" :class="{ 'chat-panel--empty': !messages.length }">
       <header class="research-toolbar">
+        <a-button class="research-rail-toggle" icon="star" :aria-expanded="researchWatchlistOpen" @click="researchWatchlistOpen = !researchWatchlistOpen">{{ $t('researchComposer.watchlist') }}</a-button>
+        <a-button v-if="agentGatewayEnabled" icon="api" @click="agentConnectVisible = true">{{ $t('agentConnect.title') }}</a-button>
         <a-button icon="plus" @click="newSession">{{ text.newChat }}</a-button>
         <a-button icon="history" :aria-expanded="historyVisible" @click="historyVisible = !historyVisible">{{ text.sessions }}</a-button>
       </header>
 
-      <div ref="messages" class="messages" tabindex="0" :class="{ 'messages--welcome': messages.length === 0 }">
-        <div v-if="messages.length === 0" class="welcome">
-          <div class="research-welcome-heading">
-            <ResearchCat ref="researchCat" :typing="composerFocused" />
-            <h3>{{ text.researchWelcomeTitle }}</h3>
-          </div>
-          <div class="research-mode-bar" role="tablist" :aria-label="text.researchMode">
-            <button
-              v-for="mode in researchModeOptions"
-              :key="mode.key"
-              type="button"
-              role="tab"
-              :aria-selected="activeResearchMode === mode.key ? 'true' : 'false'"
-              :class="{ active: activeResearchMode === mode.key }"
-              @click="selectResearchMode(mode.key)"
-            >
-              <a-icon :type="mode.icon" />
-              {{ mode.label }}
-            </button>
-          </div>
-          <div class="welcome-prompts">
-            <button
-              v-for="item in starterPrompts"
-              :key="'welcome-' + item.key"
-              type="button"
-              class="research-prompt-pill"
-              @click="useStarterPrompt(item)"
-            >
-              <span>{{ item.label }}</span>
-              <a-icon type="arrow-right" />
-            </button>
-          </div>
-
+      <div v-if="!messages.length" class="research-intro">
+        <div class="research-welcome-heading">
+          <ResearchCat ref="researchCat" :typing="composerFocused" />
+          <div><h3>{{ $t('researchComposer.title') }}</h3><p>{{ $t('researchComposer.subtitle') }}</p></div>
         </div>
-
+      </div>
+      <div v-show="messages.length" ref="messages" class="messages" tabindex="0">
         <article
           v-for="msg in messages"
           :key="msg.localId || msg.id"
@@ -138,7 +134,8 @@
           ]"
         >
           <div class="avatar">
-            <a-icon :type="msg.role === 'assistant' ? 'thunderbolt' : 'smile'" />
+            <img v-if="msg.role === 'assistant'" class="message-brand-logo" src="@/assets/slogo.png" alt="QuantDinger">
+            <a-avatar v-else :size="32" :src="$store.getters.avatar" :alt="$store.getters.nickname" icon="user" />
           </div>
           <div class="bubble">
             <div v-if="msg.attachments && msg.attachments.length" class="attachment-row">
@@ -147,7 +144,8 @@
                 <span v-else class="thumb-missing">{{ att.name || text.imageAttachment }}</span>
               </div>
             </div>
-            <div class="message-content" v-html="renderMarkdown(displayDiagnoseText(msg.content))" @click="handleMessageContentClick" />
+            <PastedTextCards v-if="msg.role === 'user' && splitPastedText(msg.content).items.length" :items="splitPastedText(msg.content).items" />
+            <div v-if="msg.content" class="message-content" v-html="renderMarkdown(displayDiagnoseText(msg.role === 'user' ? splitPastedText(msg.content).content : msg.content))" @click="handleMessageContentClick" />
             <div
               v-if="msg.report || msg.reportLoading || msg.reportError"
               :data-report-id="reportId(msg)"
@@ -155,7 +153,7 @@
             >
               <div v-if="msg.report && !isReportExpanded(msg)" class="report-artifact-summary">
                 <div class="report-artifact-summary__top">
-                  <span class="report-artifact-summary__icon"><a-icon type="thunderbolt" /></span>
+                  <span class="report-artifact-summary__icon"><img src="@/assets/slogo.png" alt="QuantDinger"></span>
                   <div>
                     <span>{{ text.professionalReport }}</span>
                     <strong>{{ reportTargetLabel(msg) }}</strong>
@@ -188,11 +186,19 @@
                 <a-icon type="up" /> {{ text.collapseReport }}
               </button>
             </div>
+            <AgentTaskCard
+              v-for="action in (msg.actions || []).filter(item => item.type === 'agent_task')"
+              :key="action.payload.task_id"
+              :task-id="action.payload.task_id"
+              @answer="updateAgentAnswer(msg, $event)"
+              @usage="$set(msg, 'taskAiUsage', $event)"
+              @settled="loadBilling"
+            />
             <div v-if="msg.streamWarning" class="stream-warning">
               <a-icon type="warning" />
               <span>{{ msg.streamWarning }}</span>
             </div>
-            <div v-if="msg.meta" class="message-meta">{{ msg.meta }}</div>
+            <div v-if="msg.meta && msg.meta !== 'platform_agent'" class="message-meta">{{ msg.meta }}</div>
             <details v-if="agentUsageItems(msg).length" class="agent-usage">
               <summary>
                 <a-icon type="database" />
@@ -209,21 +215,33 @@
                 </span>
               </div>
             </details>
-            <div v-if="msg.role === 'assistant' && !msg.isThinking" class="message-actions">
-              <button type="button" @click="copyMessageContent(msg)">
-                <a-icon type="copy" /> {{ text.copyAnswer }}
-              </button>
-              <button v-if="promptForMessage(msg)" type="button" @click="savePromptForMessage(msg)">
-                <a-icon type="book" /> {{ text.savePrompt }}
-              </button>
-              <button v-for="action in visibleMessageActions(msg)" :key="action.key || action.label" type="button" @click="runMessageAction(action, msg)">
-                <a-icon :type="action.icon || 'arrow-right'" /> {{ messageActionLabel(action) }}
-              </button>
-              <button v-if="strategyCodeForMessage(msg)" type="button" @click="copyStrategyCode(msg)">
-                <a-icon type="copy" /> {{ text.copyCode }}
-              </button>
+            <div class="message-footer" :class="{ 'message-footer--assistant': msg.role === 'assistant' }">
+              <AiUsageReceipt v-if="msg.role !== 'user'" compact :usage="messageAiUsage(msg)" />
+              <div v-if="msg.role === 'assistant' && !msg.isThinking" class="message-actions">
+                <a-tooltip v-if="msg.content" :title="text.copyAnswer">
+                  <button class="message-action--icon" type="button" :aria-label="text.copyAnswer" @click="copyMessageContent(msg)">
+                    <a-icon type="copy" />
+                  </button>
+                </a-tooltip>
+                <a-tooltip v-if="promptForMessage(msg)" :title="text.savePrompt">
+                  <button class="message-action--icon" type="button" :aria-label="text.savePrompt" @click="savePromptForMessage(msg)">
+                    <a-icon type="book" />
+                  </button>
+                </a-tooltip>
+                <a-tooltip v-for="action in visibleMessageActions(msg)" :key="action.key || action.label" :title="messageActionLabel(action)">
+                  <button :class="{ 'message-action--icon': isCompactMessageAction(action) }" type="button" :aria-label="messageActionLabel(action)" @click="runMessageAction(action, msg)">
+                    <a-icon :type="action.icon || 'arrow-right'" />
+                    <span v-if="!isCompactMessageAction(action)">{{ messageActionLabel(action) }}</span>
+                  </button>
+                </a-tooltip>
+                <a-tooltip v-if="strategyCodeForMessage(msg)" :title="text.copyCode">
+                  <button class="message-action--icon" type="button" :aria-label="text.copyCode" @click="copyStrategyCode(msg)">
+                    <a-icon type="code" />
+                  </button>
+                </a-tooltip>
+              </div>
+              <div v-if="formatMessageTime(msg)" class="message-time">{{ formatMessageTime(msg) }}</div>
             </div>
-            <div v-if="formatMessageTime(msg)" class="message-time">{{ formatMessageTime(msg) }}</div>
           </div>
         </article>
       </div>
@@ -249,48 +267,17 @@
 
       <footer class="composer">
         <div class="composer-box">
-          <div class="context-bar composer-context-bar">
-            <div class="context-status">
-              <a-icon type="search" />
-              <span>{{ text.focusSymbol }}</span>
-            </div>
-            <div class="symbol-picker hero-symbol-picker">
-              <a-select
-                ref="contextSymbolSelect"
-                v-model="selectedSymbolValue"
-                option-label-prop="children"
-                show-search
-                allow-clear
-                size="large"
-                dropdown-class-name="copilot-symbol-dropdown"
-                :placeholder="text.symbolPlaceholder"
-                :filter-option="false"
-                :not-found-content="symbolSearching ? undefined : text.noSymbol"
-                @focus="seedSymbolOptions"
-                @search="handleSymbolSearch"
-                @change="handleSymbolChange"
-              >
-                <a-spin v-if="symbolSearching" slot="notFoundContent" size="small" />
-                <a-select-option
-                  v-for="item in selectableSymbols"
-                  :key="symbolOptionValue(item)"
-                  :value="symbolOptionValue(item)"
-                >
-                  <div class="symbol-option">
-                    <em :class="['watch-market-tag', marketPillClass(item.market)]" :title="marketLabel(item.market)">{{ watchMarketLabel(item.market) }}</em>
-                    <strong>{{ item.symbol }}</strong>
-                    <span class="symbol-option-description">{{ watchlistContextLabel(item) }}</span>
-                  </div>
-                </a-select-option>
-              </a-select>
-            </div>
-            <a-button type="primary" class="professional-report-button" :disabled="!context.symbol || sending" @click="confirmProfessionalAnalysis">
-              <a-icon type="file-text" /> {{ text.professionalReport }}
-            </a-button>
-            <button type="button" class="session-memory-status" @click="openMemoryManager">
-              <a-icon type="bulb" />
-              <span>{{ sessionMemoryLabel }}</span>
-            </button>
+          <PastedTextCards v-if="pastedTexts.length" class="composer-pasted-text" :items="pastedTexts" removable @remove="pastedTexts.splice($event, 1)" />
+          <DocumentAttachments ref="documents" :items="documentAttachments" :class="{ 'composer-pasted-text': documentAttachments.length }" @change="documentAttachments = $event" />
+          <div v-if="context.symbol || researchReferences.length" class="research-context-chips">
+            <span v-if="context.symbol" class="research-context-chip">
+              <a-icon type="stock" /><span :title="marketLabel(context.market)">{{ context.symbol }}<template v-if="context.name && context.name !== context.symbol"> · {{ context.name }}</template></span>
+              <button type="button" :aria-label="$t('researchComposer.remove', { name: context.symbol })" @click="clearResearchSymbol"><a-icon type="close" /></button>
+            </span>
+            <span v-for="item in researchReferences" :key="item.kind + ':' + item.id" class="research-context-chip">
+              <a-icon :type="item.kind === 'strategy' ? 'code' : 'experiment'" /><span :title="item.label">{{ item.label }}</span>
+              <button type="button" :aria-label="$t('researchComposer.remove', { name: item.label })" @click="removeResearchReference(item)"><a-icon type="close" /></button>
+            </span>
           </div>
           <div v-if="draftReferencedReportId" class="referenced-report-chip">
             <a-icon type="link" />
@@ -321,37 +308,59 @@
           <textarea
             ref="composerInput"
             v-model="draft"
-            :placeholder="text.placeholder"
+            :placeholder="$t('researchComposer.placeholder')"
+            :aria-label="$t('researchComposer.placeholder')"
             :style="{ height: composerHeight + 'px' }"
-            @input="resizeComposer"
+            @input="onResearchInput"
             @focus="composerFocused = true"
             @blur="composerFocused = false"
-            @keydown.enter.exact.prevent="sendMessage"
+            @keydown.enter.exact.prevent="sendResearchMessage"
             @keydown.ctrl.enter.prevent="sendMessage"
             @keydown.meta.enter.prevent="sendMessage"
             @paste="handlePaste"
           />
           <div class="composer-foot">
-            <p class="risk-disclaimer">
-              <a-icon type="safety-certificate" />
-              <span>{{ text.riskDisclaimer }}</span>
-            </p>
-            <div class="composer-actions">
-              <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp" multiple @change="handleFiles">
-              <a-button @click="savedPromptsVisible = true">
-                <a-icon type="book" /> {{ text.savedPrompts }}
-              </a-button>
-              <a-button @click="$refs.fileInput.click()">
-                <a-icon type="picture" /> {{ uploadImageLabel }}
-              </a-button>
-              <a-button type="primary" :loading="sending" :disabled="!canSend" @click="sendMessage">
-                <a-icon type="arrow-up" /> {{ text.send }}
-              </a-button>
+            <div class="research-input-tools">
+              <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp,.pdf,.docx,.csv,.xlsx" multiple @change="handleFiles">
+              <a-tooltip :title="$t('researchComposer.documentUpload')"><button type="button" class="research-icon-button" :aria-label="$t('researchComposer.documentUpload')" @click="$refs.fileInput.click()"><a-icon type="paper-clip" /></button></a-tooltip>
+              <a-tooltip :title="$t('researchComposer.add')"><button type="button" class="research-icon-button" :aria-label="$t('researchComposer.add')" @click="objectPickerVisible = true"><a-icon type="plus" /></button></a-tooltip>
+              <AiModelSelect v-model="aiSelectedModel" :disabled="sending || generatingStrategy || messages.some(item => item.reportLoading)" />
+              <a-tooltip :title="context.symbol ? text.professionalReportHint : text.selectSymbolFirst">
+                <span class="research-report-trigger"><button type="button" class="research-report-button" :disabled="!context.symbol || sending || generatingStrategy || messages.some(item => item.reportLoading)" @click="runProfessionalAnalysis"><a-icon type="file-text" /><span>{{ $t('researchComposer.report') }}</span></button></span>
+              </a-tooltip>
+              <a-dropdown :trigger="['click']" placement="topRight">
+                <button type="button" class="research-icon-button" :aria-label="$t('researchComposer.more')"><a-icon type="ellipsis" /></button>
+                <a-menu slot="overlay" @click="handleResearchTool">
+                  <a-menu-item key="memory"><a-icon type="bulb" />{{ text.manageMemory }}</a-menu-item>
+                  <a-menu-item key="prompts"><a-icon type="book" />{{ text.savedPrompts }}</a-menu-item>
+                </a-menu>
+              </a-dropdown>
             </div>
+            <a-button
+              class="research-send"
+              type="primary"
+              shape="circle"
+              :aria-label="text.send"
+              :loading="sending"
+              :disabled="!canSend"
+              @click="sendMessage"><a-icon type="arrow-up" /></a-button>
           </div>
         </div>
+        <p v-if="messages.length" class="research-composer-note">{{ text.riskDisclaimer }}</p>
       </footer>
+      <div v-if="!messages.length" class="research-starters">
+        <button v-for="item in researchTaskStarters" :key="item.key" type="button" @click="usePrompt($t('researchComposer.' + item.key + 'Prompt'))"><a-icon :type="item.icon" />{{ $t('researchComposer.' + item.key) }}</button>
+        <p>{{ $t('researchComposer.hint') }}</p>
+      </div>
     </main>
+    <ResearchObjectPicker
+      :visible="objectPickerVisible"
+      :watchlist="watchlist"
+      :markets="markets"
+      :selected="researchReferences"
+      :selected-symbol="context"
+      @close="objectPickerVisible = false"
+      @select="selectResearchObject" />
 
     <a-drawer
       :visible="historyVisible"
@@ -621,6 +630,18 @@
         </div>
       </div>
     </a-modal>
+    <a-modal
+      v-if="agentConnectVisible && agentGatewayEnabled"
+      :visible="true"
+      :title="$t('agentConnect.title')"
+      :wrapClassName="['dark', 'realdark'].includes($store.state.app.theme) ? 'agent-settings-dialog profile-agent-tokens-modal theme-dark' : 'agent-settings-dialog'"
+      :width="1100"
+      :footer="null"
+      :maskClosable="false"
+      @cancel="agentConnectVisible = false"
+    >
+      <profile-agent-tokens :is-dark-theme="['dark', 'realdark'].includes($store.state.app.theme)" />
+    </a-modal>
   </div>
 </template>
 
@@ -656,20 +677,27 @@ import {
 import { aiGenerateStrategy } from '@/api/strategy'
 import { getEconomicCalendar } from '@/api/global-market'
 import { getMembershipPlans } from '@/api/billing'
+import { messageAiUsage } from '@/utils/aiUsageDisplay'
 import { getMonitors, addMonitor, updateMonitor, deleteMonitor } from '@/api/portfolio'
 import { fastAnalyze } from '@/api/fast-analysis'
 import { formatUserDateTime } from '@/utils/userTime'
 import storage from 'store'
 import { ACCESS_TOKEN } from '@/store/mutation-types'
-import { loadEnabledMarketOptions, firstMarketValue } from '@/utils/marketModules'
+import { loadEnabledMarketOptions } from '@/utils/marketModules'
 import { resolveMarketBiasLabelKey, resolveTradeActionLabelKey } from '@/utils/fastAnalysisPresentation'
 import * as echarts from 'echarts'
 import { buildResearchChartOption, parseResearchChartBlock } from '@/utils/researchCharts.mjs'
 import ProfessionalAnalysisReport from './ProfessionalAnalysisReport.vue'
 import ResearchCat from './ResearchCat.vue'
+import ResearchObjectPicker from './ResearchObjectPicker.vue'
+import { researchRequest, mergeResearchReference } from './researchComposer.mjs'
+import PastedTextCards from './PastedTextCards.vue'
+import DocumentAttachments from './DocumentAttachments.vue'
+import { documentPayloads, DOCUMENT_LIMITS } from './documentChunks.mjs'
+import { isLongPaste, appendPastedText, splitPastedText } from './pastedText.mjs'
 import { sortCopilotMarkets } from './copilotWatchlistPresets.mjs'
 import AddWatchlistModal from '@/components/Watchlist/AddWatchlistModal.vue'
-import { groupWatchlistAssets, watchlistContextLabel, watchlistDisplayName, watchlistPayload } from '@/utils/watchlistAssets'
+import { groupWatchlistAssets, watchlistContextLabel, watchlistDisplayName, watchlistPayload, watchlistMarketCounts, filterWatchlistMarket } from '@/utils/watchlistAssets'
 import { formatMarketPrice } from '@/utils/marketPricePrecision.mjs'
 import {
   buildContextualFollowups,
@@ -684,15 +712,30 @@ let localId = 1
 export default {
   name: 'CopilotWorkbench',
   components: {
+    PastedTextCards,
+    DocumentAttachments,
+    AgentTaskCard: () => import('./AgentTaskCard.vue'),
+    AiModelSelect: () => import('@/components/AiModelSelect.vue'),
+    AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue'),
+    ProfileAgentTokens: () => import('@/views/profile/components/ProfileAgentTokens.vue'),
     ProfessionalAnalysisReport,
     ResearchCat,
+    ResearchObjectPicker,
     AddWatchlistModal
   },
   data () {
     return {
       markets: [],
+      aiSelectedModel: '',
       context: { market: '', symbol: '' },
       selectedSymbolValue: '',
+      researchReferences: [],
+      researchWatchlistOpen: false,
+      objectPickerVisible: false,
+      researchTaskStarters: [
+        { key: 'analyze', icon: 'stock' }, { key: 'losses', icon: 'fund' },
+        { key: 'compare', icon: 'swap' }, { key: 'improve', icon: 'experiment' }
+      ],
       watchAddValue: undefined,
       symbolOptions: [],
       symbolSearching: false,
@@ -701,10 +744,13 @@ export default {
       draft: '',
       composerFocused: false,
       attachments: [],
+      pastedTexts: [],
+      documentAttachments: [],
       messages: [],
       sessions: [],
       sessionId: null,
       historyVisible: false,
+      agentConnectVisible: false,
       rightRailTab: 'watchlist',
       savedPromptsVisible: false,
       savedPromptSelected: false,
@@ -719,6 +765,7 @@ export default {
       selectedEvent: null,
       eventModalVisible: false,
       watchlist: [],
+      watchlistMarket: 'all',
       loadingWatchlist: false,
       watchlistRequestVersion: 0,
       watchlistPrices: {},
@@ -757,11 +804,19 @@ export default {
     }
   },
   watch: {
+    watchlistMarkets (tabs) {
+      if (!tabs.some(tab => tab.market === this.watchlistMarket)) this.watchlistMarket = 'all'
+    },
+    '$route.query.connectAI' () { this.openIncomingAgentConnect() },
+    agentGatewayEnabled (enabled) { if (!enabled) this.agentConnectVisible = false },
     '$i18n.locale' () {
       this.refreshLocalizedDraft()
     }
   },
   computed: {
+    agentGatewayEnabled () {
+      return this.$store.state.features.config.agent_gateway_enabled !== false
+    },
     isZh () {
       const locale = this.$i18n ? String(this.$i18n.locale || '') : 'zh-CN'
       return locale.toLowerCase().startsWith('zh')
@@ -1118,6 +1173,7 @@ export default {
     contextualFollowups () {
       const message = this.lastAssistantMessage || {}
       if (this.sending || !message || message.isThinking) return []
+      if (message.meta === 'platform_agent' || (message.actions || []).some(item => item.type === 'agent_task')) return []
       const target = this.normalizeSymbolOption(this.context)
       const symbol = (target && target.symbol) || this.i18nText('aiAssetAnalysis.copilot.currentSymbol', 'the current symbol')
       return buildContextualFollowups({
@@ -1207,13 +1263,11 @@ export default {
       if (this.billing && this.billing.billing_enabled === false) {
         return this.text.free
       }
-      const costs = this.billing.feature_costs || {}
-      const chat = Number(costs.ai_copilot_chat || 0)
-      const img = this.attachments.length > 0 ? Number(costs.ai_copilot_image || 0) : 0
-      return `${chat + img} credits`
+      return this.$t('aiToken.perToken')
     },
     canSend () {
-      return !this.sending && (this.draft.trim().length > 0 || this.attachments.length > 0)
+      return !this.sending && this.documentAttachments.every(item => item.status === 'ready' && item.document.selectedIds.length > 0) &&
+        (this.draft.trim().length > 0 || this.attachments.length > 0 || this.pastedTexts.length > 0 || this.documentAttachments.length > 0)
     },
     hasSessionSummary () {
       return !!(this.sessionMemory && this.sessionMemory.summary && Object.keys(this.sessionMemory.summary).length)
@@ -1236,7 +1290,10 @@ export default {
       })
     },
     groupedWatchlist () {
-      return this.watchlist
+      return filterWatchlistMarket(this.watchlist, this.watchlistMarket)
+    },
+    watchlistMarkets () {
+      return watchlistMarketCounts(this.watchlist)
     },
     selectableSymbols () {
       const rows = [...this.watchlist]
@@ -1286,6 +1343,7 @@ export default {
     this.loadSavedPrompts()
     this.loadPromptUsage()
     this.applyIncomingCopilotPrompt()
+    this.openIncomingAgentConnect()
     this.$nextTick(this.resizeComposer)
   },
   updated () {
@@ -1293,6 +1351,10 @@ export default {
   },
   activated () {
     this.reloadWatchlistOnly()
+    this.openIncomingAgentConnect()
+  },
+  deactivated () {
+    this.agentConnectVisible = false
   },
   beforeDestroy () {
     if (this.symbolSearchTimer) clearTimeout(this.symbolSearchTimer)
@@ -1302,6 +1364,30 @@ export default {
     this._markdownCharts = null
   },
   methods: {
+    splitPastedText,
+    navigateWatchlistMarkets (event, market) {
+      const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End']
+      if (!keys.includes(event.key)) return
+      event.preventDefault()
+      const tabs = this.watchlistMarkets
+      const current = tabs.findIndex(tab => tab.market === market)
+      const next = event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? tabs.length - 1
+          : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+      this.watchlistMarket = tabs[next].market
+      const button = event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[next]
+      button.focus()
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    },
+    openIncomingAgentConnect () {
+      if (!this.agentGatewayEnabled || this.$route.query.connectAI !== '1') return
+      this.agentConnectVisible = true
+      const query = { ...this.$route.query }
+      delete query.connectAI
+      this.$router.replace({ query }).catch(() => {})
+    },
     applyIncomingCopilotPrompt () {
       const query = (this.$route && this.$route.query) || {}
       let prompt = ''
@@ -1403,11 +1489,7 @@ export default {
     },
     promptSelectSymbolFirst () {
       this.$message.warning(this.text.selectSymbolFirst)
-      this.seedSymbolOptions()
-      this.$nextTick(() => {
-        const picker = this.$refs && this.$refs.contextSymbolSelect
-        if (picker && typeof picker.focus === 'function') picker.focus()
-      })
+      this.objectPickerVisible = true
     },
     selectedTargetLabel (target) {
       const item = this.normalizeSymbolOption(target)
@@ -1485,6 +1567,7 @@ export default {
       assistantMsg.isThinking = false
     },
     replacePendingAssistant (assistantMsg, nextMsg) {
+      if (!nextMsg.ai_usage && assistantMsg.ai_usage) nextMsg.ai_usage = assistantMsg.ai_usage
       const idx = this.messages.indexOf(assistantMsg)
       if (idx >= 0) this.messages.splice(idx, 1, nextMsg)
       else this.messages.push(nextMsg)
@@ -1550,7 +1633,6 @@ export default {
         if (!Array.isArray(list)) return
         this.watchlist = list.map(x => this.normalizeSymbolOption(x)).filter(Boolean)
         this.seedSymbolOptions()
-        this.applyDefaultWatchSymbol()
         this.watchlistPrices = {}
       } catch (_) { /* Keep the last successfully loaded list on request failure. */
         return
@@ -1584,6 +1666,7 @@ export default {
     },
     async loadHistory (sessionId) {
       this.resetComposerDraft()
+      this.clearResearchSymbol()
       this.sessionId = sessionId
       this.historyVisible = false
       try {
@@ -1656,6 +1739,8 @@ export default {
     },
     newSession () {
       this.resetComposerDraft()
+      this.clearResearchSymbol()
+      this.researchReferences = []
       this.sessionId = null
       this.messages = []
       this.historyVisible = false
@@ -1664,6 +1749,10 @@ export default {
     },
     resetComposerDraft () {
       this.draft = ''
+      this.pastedTexts = []
+      this.documentAttachments = []
+      this.researchReferences = []
+      this.objectPickerVisible = false
       this.attachments = []
       this.draftContextLock = null
       this.localizedDraft = null
@@ -1682,12 +1771,6 @@ export default {
       }
     },
     applyDefaultWatchSymbol () {
-      if (this.selectedSymbolValue || this.context.symbol || this.draftContextLock) return
-      const first = (this.watchlist || [])[0]
-      if (!first) return
-      this.context.market = first.market || this.context.market || firstMarketValue(this.markets)
-      this.context.symbol = first.symbol || ''
-      this.selectedSymbolValue = this.symbolOptionValue(first)
       this.seedSymbolOptions()
     },
     handleSymbolSearch (keyword) {
@@ -1738,10 +1821,37 @@ export default {
     },
     selectWatch (item) {
       const normalized = this.normalizeSymbolOption(item)
-      this.context.market = normalized.market
-      this.context.symbol = normalized.symbol
+      this.context = { ...normalized }
       this.selectedSymbolValue = this.symbolOptionValue(normalized)
       this.seedSymbolOptions()
+      this.draftContextLock = null
+      this.$nextTick(() => this.$refs.composerInput && this.$refs.composerInput.focus())
+    },
+    clearResearchSymbol () {
+      this.context = { market: '', symbol: '' }
+      this.selectedSymbolValue = ''
+      this.draftContextLock = null
+    },
+    selectResearchObject (item) {
+      if (item.kind === 'symbol') this.selectWatch(item)
+      else this.researchReferences = mergeResearchReference(this.researchReferences, item)
+      this.draft = this.draft.replace(/@$/, '')
+      this.objectPickerVisible = false
+      this.$nextTick(() => this.$refs.composerInput && this.$refs.composerInput.focus())
+    },
+    removeResearchReference (item) {
+      this.researchReferences = this.researchReferences.filter(ref => ref.kind !== item.kind || ref.id !== item.id)
+    },
+    onResearchInput (event) {
+      this.resizeComposer()
+      if (!event.isComposing && /(^|[^a-zA-Z0-9._%+-])@$/.test(this.draft)) this.objectPickerVisible = true
+    },
+    sendResearchMessage (event) {
+      if (!event.isComposing && !this.objectPickerVisible) this.sendMessage()
+    },
+    handleResearchTool ({ key }) {
+      if (key === 'memory') this.openMemoryManager()
+      else if (key === 'prompts') this.savedPromptsVisible = true
     },
     askWatch (item) {
       this.selectWatch(item)
@@ -2298,7 +2408,10 @@ export default {
     },
     visibleMessageActions (msg) {
       const actions = Array.isArray(msg && msg.actions) ? msg.actions : []
-      return actions.filter(action => action && !['generate_code', 'agent_usage'].includes(action.type))
+      return actions.filter(action => action && !['generate_code', 'agent_usage', 'ai_usage_receipt', 'agent_task'].includes(action.type))
+    },
+    isCompactMessageAction (action) {
+      return ['share_report', 'export_report_pdf', 'ask_about_report'].includes(action.type)
     },
     messageActionLabel (action) {
       const type = String((action && action.type) || '')
@@ -2753,6 +2866,7 @@ export default {
       return watch ? this.normalizeSymbolOption(watch) : null
     },
     async resolveMessageSymbol (message = '') {
+      if (splitPastedText(message).items.length) return null
       const explicit = this.inferSymbolFromText(message)
       if (explicit) return explicit
       const local = this.findLocalSymbolMatch(message)
@@ -2786,13 +2900,14 @@ export default {
       }
     },
     buildChatContext (message = '', resolvedSymbol = null) {
+      const request = splitPastedText(message)
       const locked = resolvedSymbol && resolvedSymbol.locked ? this.normalizeSymbolOption(resolvedSymbol) : null
       const selected = this.normalizeSymbolOption(this.context)
-      const mentioned = this.inferSymbolFromText(message)
+      const mentioned = request.items.length ? null : this.inferSymbolFromText(request.content)
       const resolved = locked || this.normalizeSymbolOption(resolvedSymbol)
       const active = locked || mentioned || resolved || selected
       const activePrice = active ? this.priceFor(active) : null
-      const macroContext = this.macroContextForMessage(message)
+      const macroContext = this.macroContextForMessage(request.content)
       return {
         client_time: new Date().toISOString(),
         market: active ? active.market : '',
@@ -2927,6 +3042,7 @@ export default {
       }
     },
     async runProfessionalAnalysis () {
+      if (this.sending || this.generatingStrategy || this.messages.some(item => item.reportLoading)) return
       const target = this.normalizeSymbolOption(this.context)
       if (!target || !target.symbol) {
         this.usePrompt(this.buildAnalysisPrompt(null))
@@ -2942,28 +3058,7 @@ export default {
       this.messages.push(userMsg)
       await this.executeProfessionalAnalysis(userMsg, target)
     },
-    confirmProfessionalAnalysis () {
-      const target = this.normalizeSymbolOption(this.context)
-      if (!target || !target.symbol) {
-        this.promptSelectSymbolFirst()
-        return
-      }
-      const costs = (this.agentPreflight && this.agentPreflight.costs) || (this.billing && this.billing.feature_costs) || {}
-      const cost = Number(costs.analysis || costs.ai_analysis || costs.fast_analysis || 10)
-      const targetLabel = `${target.market}:${target.symbol}`
-      this.$confirm({
-        title: this.i18nText('aiAssetAnalysis.copilot.reportGenerateTitle', 'Generate a professional report for {symbol}?', { symbol: target.symbol }),
-        content: this.i18nText('aiAssetAnalysis.copilot.reportGenerateContent', 'Target: {target} · Timeframe: 1D · About 30–90 seconds · Estimated cost: {cost} credits', { target: targetLabel, cost }),
-        okText: this.text.generate,
-        cancelText: this.text.cancel,
-        // Do not return the long-running analysis promise. Ant Design keeps a
-        // confirm modal open while onOk's returned promise is pending; the
-        // report's inline progress card is the correct place to show progress.
-        onOk: () => {
-          this.runProfessionalAnalysis()
-        }
-      })
-    },
+    messageAiUsage,
     async executeProfessionalAnalysis (userMsg, target) {
       const assistantMsg = {
         localId: `local-${localId++}`,
@@ -2980,6 +3075,7 @@ export default {
       try {
         const result = await this.fetchProfessionalAnalysis(target)
         assistantMsg.report = result
+        this.$set(assistantMsg, 'ai_usage', result.ai_usage)
         assistantMsg.reportLoading = false
         assistantMsg.reportError = ''
         assistantMsg.meta = this.text.analysisComplete
@@ -2993,6 +3089,7 @@ export default {
         const fallback = this.i18nText('aiAssetAnalysis.copilot.analysisFailed', 'Analysis failed')
         assistantMsg.reportLoading = false
         assistantMsg.reportError = this.professionalAnalysisError(e, fallback)
+        this.$set(assistantMsg, 'ai_usage', (e.response && e.response.data && (e.response.data.ai_usage || (e.response.data.data && e.response.data.data.ai_usage))) || null)
         assistantMsg.reportErrorTone = this.isInProgressError(e) ? 'warning' : 'error'
         assistantMsg.meta = fallback
       } finally {
@@ -3006,6 +3103,7 @@ export default {
     },
     async fetchProfessionalAnalysis (target) {
       const res = await fastAnalyze({
+        model: this.aiSelectedModel,
         market: target.market,
         symbol: target.symbol,
         exchange_id: target.exchange_id || '',
@@ -3029,6 +3127,7 @@ export default {
       return {
         schema_version: 'professional_analysis_envelope_v1',
         report,
+        ai_usage: data.ai_usage || res.ai_usage || null,
         runtime: data.runtime || {
           memory_id: data.memory_id,
           analysis_time_ms: data.analysis_time_ms,
@@ -3436,25 +3535,24 @@ export default {
       const resolvedSymbol = contextLock || await this.resolveMessageSymbol(content)
       const context = this.buildChatContext(content, resolvedSymbol)
       const res = await classifyAgentIntent({
+        session_id: this.sessionId,
+        model: this.aiSelectedModel,
         message: content,
         attachments,
         context,
         language: this.$i18n ? this.$i18n.locale : 'zh-CN'
-      }).catch(() => null)
+      })
       const plan = res && res.data ? res.data : null
+      if (!plan || plan.error || res.code === 0) {
+        const error = new Error('researchTask.routingUnavailable')
+        error.response = { data: res }
+        throw error
+      }
       return { plan, resolvedSymbol }
     },
     async handleBackendAgentIntent (content, attachments, contextLock = null) {
-      let plan = null
-      let resolvedSymbol = null
-      try {
-        const classified = await this.classifyAgentPlan(content, attachments, contextLock)
-        plan = classified.plan
-        resolvedSymbol = classified.resolvedSymbol
-      } catch (_) {
-        return { handled: false, plan, resolvedSymbol }
-      }
-      if (!plan || !plan.should_execute || plan.intent !== 'strategy_build') return { handled: false, plan, resolvedSymbol }
+      const { plan, resolvedSymbol } = await this.classifyAgentPlan(content, attachments, contextLock)
+      if (!plan || plan.workflow === 'platform_agent' || !plan.should_execute || plan.intent !== 'strategy_build') return { handled: false, plan, resolvedSymbol }
       const target = this.agentTargetFromPlan(plan, contextLock || resolvedSymbol || this.context)
       if (!target || !target.symbol) {
         this.messages.push({
@@ -3635,6 +3733,7 @@ export default {
           credentials: 'include',
           body: JSON.stringify({
             prompt: agentPrompt,
+            model: this.aiSelectedModel,
             source: 'copilot_quick_tool',
             context: {
               source: 'copilot_quick_tool',
@@ -3659,6 +3758,7 @@ export default {
             const data = part.substring(6)
             if (data === '[DONE]') continue
             const json = JSON.parse(data)
+            if (json.ai_usage) this.$set(assistantMsg, 'ai_usage', json.ai_usage)
             if (json.error) throw new Error(json.error)
             if (json.content) {
               generatedCode += json.content
@@ -3715,10 +3815,12 @@ export default {
       try {
         const agentPrompt = this.buildNativeStrategyGenerationPrompt('script', prompt, target)
         const res = await aiGenerateStrategy({
+          model: this.aiSelectedModel,
           prompt: agentPrompt,
           intent: 'generate_code',
           source: 'copilot_quick_tool'
         })
+        this.$set(assistantMsg, 'ai_usage', (res.data && res.data.ai_usage) || res.ai_usage || null)
         const code = this.extractStrategyCode(res)
         if (!code) throw new Error((res && res.msg) || 'AI generation failed')
         const scriptDraftMeta = {
@@ -3754,6 +3856,7 @@ export default {
         await this.persistCopilotMessage(assistantMsg, 'strategy_build')
       } catch (e) {
         console.warn('Script strategy generation failed', e)
+        this.$set(assistantMsg, 'ai_usage', e.response && e.response.data && e.response.data.ai_usage)
         assistantMsg.content = this.i18nText(
           'aiAssetAnalysis.copilot.scriptGenerationUnavailable',
           'Strategy generation service is temporarily unavailable. Please check the backend AI configuration and try again.'
@@ -3827,7 +3930,9 @@ export default {
     },
     handleFiles (e) {
       const files = Array.from(e.target.files || [])
-      this.appendImageFiles(files)
+      const images = files.filter(file => /^image\/(png|jpeg|webp)$/.test(file.type))
+      this.appendImageFiles(images)
+      this.$refs.documents.addFiles(files.filter(file => !images.includes(file)))
       e.target.value = ''
     },
     appendImageFiles (files) {
@@ -3841,6 +3946,12 @@ export default {
       })
     },
     handlePaste (event) {
+      const text = event.clipboardData && event.clipboardData.getData('text/plain')
+      if (isLongPaste(text)) {
+        event.preventDefault()
+        this.pastedTexts.push({ name: this.$t('researchComposer.pastedTextName', { count: this.pastedTexts.length + 1 }), text })
+        return
+      }
       const items = Array.from((event.clipboardData && event.clipboardData.items) || [])
       const files = items
         .filter(item => item.kind === 'file' && /^image\/(png|jpeg|webp)$/.test(item.type))
@@ -3856,7 +3967,12 @@ export default {
     },
     async sendMessage () {
       if (!this.canSend) return
-      const content = this.draft.trim()
+      const documentTexts = documentPayloads(this.documentAttachments.map(item => item.document))
+      const content = appendPastedText(researchRequest(this.draft, this.researchReferences, key => this.$t(key)), [...this.pastedTexts, ...documentTexts])
+      if (documentTexts.length && content.length > DOCUMENT_LIMITS.messageCharacters) {
+        this.$message.warning(this.$t('researchComposer.documentSelectionLimit'))
+        return
+      }
       this.recordCopilotEvent('message_sent', this.activeResearchMode, {
         source: 'composer',
         mode: this.activeResearchMode
@@ -3881,6 +3997,9 @@ export default {
       }
       this.messages.push(userMsg)
       this.draft = ''
+      this.pastedTexts = []
+      this.documentAttachments = []
+      this.researchReferences = []
       this.attachments = []
       this.draftContextLock = null
       this.draftReferencedReportId = null
@@ -3925,8 +4044,16 @@ export default {
       try {
         routing = await this.handleBackendAgentIntent(content, attachments, contextLock)
       } catch (error) {
-        this.replacePendingAssistant(assistantMsg, { role: 'assistant', content: error.message || this.text.chatUnavailable, isThinking: false })
+        const receipt = error.response && error.response.data && error.response.data.ai_usage
+        this.replacePendingAssistant(assistantMsg, {
+          role: 'assistant',
+          content: this.$t(['ECONNABORTED', 'ETIMEDOUT'].includes(error.code) ? 'researchComposer.routingTimeout' : 'researchTask.routingUnavailable'),
+          ai_usage: receipt || null,
+          isThinking: false
+        })
         this.sending = false
+        this.loadBilling()
+        this.scrollToBottom()
         return
       }
       if (routing.handled) {
@@ -3963,8 +4090,9 @@ export default {
         }
       }
       const chatContext = this.buildChatContext(content, resolvedSymbol)
-      if (routing.plan) chatContext.agent_intent = routing.plan
+      if (routing.plan) chatContext.routing_ticket = routing.plan.routing_ticket
       const preferJsonResponse = this.isMonitorIntent(content)
+      assistantMsg.billingRequestId = assistantMsg.billingRequestId || Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('')
       if (!preferJsonResponse) {
         try {
           await this.sendMessageStream(content, attachments, assistantMsg, chatContext, referencedReportId)
@@ -3991,13 +4119,15 @@ export default {
       }
       try {
         const res = await chatMessage({
+          model: this.aiSelectedModel,
           session_id: this.sessionId,
           message: content,
           attachments,
           context: chatContext,
+          routing_ticket: chatContext.routing_ticket,
           referenced_report_id: referencedReportId,
           language: this.$i18n ? this.$i18n.locale : 'zh-CN'
-        })
+        }, assistantMsg.billingRequestId)
         if (res && res.code === 0) throw new Error(res.msg || this.text.chatUnavailable)
         const data = res.data || {}
         this.sessionId = data.session_id || this.sessionId
@@ -4006,6 +4136,7 @@ export default {
           id: data.message_id || undefined,
           role: 'assistant',
           content: data.reply || this.text.chatUnavailable,
+          ai_usage: data.ai_usage || res.ai_usage,
           isThinking: false,
           actions: data.actions || [],
           contextUsage: data.context_usage || null,
@@ -4018,6 +4149,8 @@ export default {
         this.loadSessionMemory()
       } catch (e) {
         const guide = this.buildSetupGuide(e, chatContext)
+        const receipt = e.response && e.response.data && e.response.data.ai_usage
+        if (receipt) this.$set(assistantMsg, 'ai_usage', receipt)
         const setupMsg = this.replacePendingAssistant(assistantMsg, {
           localId: `local-${localId++}`,
           role: 'assistant',
@@ -4127,16 +4260,11 @@ export default {
     },
     formatMessageTime (msg) {
       const raw = msg && (msg.created_at || msg.createdAt || msg.timestamp || msg.time)
-      if (!raw) return ''
-      const date = new Date(raw)
-      if (Number.isNaN(date.getTime())) return ''
-      const pad = value => String(value).padStart(2, '0')
-      const now = new Date()
-      const sameDay = date.getFullYear() === now.getFullYear() &&
-        date.getMonth() === now.getMonth() &&
-        date.getDate() === now.getDate()
-      const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-      return sameDay ? time : `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${time.slice(0, 5)}`
+      return formatUserDateTime(raw, {
+        locale: this.$i18n.locale,
+        timeZone: (this.$store.getters.userInfo || {}).timezone,
+        fallback: ''
+      })
     },
     normalizeMessages (list = []) {
       const seenIds = new Set()
@@ -4188,6 +4316,7 @@ export default {
         'X-App-Lang': language,
         'Cache-Control': 'no-cache'
       }
+      headers['Idempotency-Key'] = assistantMsg.billingRequestId
       const token = this.getAccessToken()
       if (token) {
         headers.Authorization = `Bearer ${token}`
@@ -4200,9 +4329,11 @@ export default {
         credentials: 'include',
         body: JSON.stringify({
           session_id: this.sessionId,
+          model: this.aiSelectedModel,
           message: content,
           attachments,
           context: chatContext || this.buildChatContext(content),
+          routing_ticket: chatContext && chatContext.routing_ticket,
           referenced_report_id: referencedReportId,
           language
         })
@@ -4272,6 +4403,7 @@ export default {
         .join('\n')
       if (!data) return eventName
       const payload = JSON.parse(data)
+      if (payload.ai_usage) this.$set(assistantMsg, 'ai_usage', payload.ai_usage)
       if (eventName === 'accepted') {
         this.sessionId = payload.session_id || this.sessionId
       } else if (eventName === 'meta') {
@@ -4308,6 +4440,9 @@ export default {
     setAgentUsageActions (message, actions = [], usage = null) {
       if (!message) return
       const current = (Array.isArray(message.actions) ? message.actions : []).filter(action => action && action.type !== 'agent_usage')
+      for (const action of (Array.isArray(actions) ? actions : []).filter(item => item && item.type === 'agent_task')) {
+        if (!current.some(item => item.key === action.key)) current.push(action)
+      }
       let usageAction = (Array.isArray(actions) ? actions : []).find(action => action && action.type === 'agent_usage')
       if (!usageAction && usage) {
         usageAction = {
@@ -4319,6 +4454,14 @@ export default {
         }
       }
       message.actions = usageAction ? [usageAction, ...current] : current
+    },
+    updateAgentAnswer (message, answer) {
+      if (typeof answer !== 'string' || message.content === answer) return
+      const el = this.$refs.messages
+      const follow = el && this.messages[this.messages.length - 1] === message && el.scrollHeight - el.scrollTop - el.clientHeight < 80
+      this.$set(message, 'content', answer)
+      this.$set(message, 'isThinking', false)
+      if (follow) this.scrollToBottom()
     },
     getAccessToken () {
       return storage.get(ACCESS_TOKEN) || storage.get('Authorization') || storage.get('token') || ''
@@ -5576,25 +5719,24 @@ export default {
   height: 32px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(251, 191, 36, 0.28);
+  border: 0;
   border-radius: 50%;
-  background: linear-gradient(145deg, rgba(251, 191, 36, 0.2), rgba(255, 255, 255, 0.06));
-  color: #fbbf24;
+  background: transparent;
   flex: 0 0 32px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   font-size: 14px;
 }
 
-.message.user .avatar {
-  border-color: rgba(56, 189, 248, 0.26);
-  background: linear-gradient(145deg, rgba(56, 189, 248, 0.14), rgba(255, 255, 255, 0.05));
-  color: #7dd3fc;
+.message-brand-logo {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
 }
 
 .bubble {
   max-width: 820px;
   width: fit-content;
-  padding: 12px 14px;
+  padding: 16px;
   border: 1px solid var(--qd-border-soft);
   border-radius: 8px;
   background: var(--qd-panel);
@@ -5606,7 +5748,7 @@ export default {
 .message.report-message.assistant .bubble {
   width: 100%;
   max-width: 920px;
-  padding: 0;
+  padding: 16px;
   overflow: hidden;
   background: transparent;
   border: 0;
@@ -5637,10 +5779,16 @@ export default {
   place-items: center;
   width: 38px;
   height: 38px;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  border: 1px solid var(--qd-border-soft);
   border-radius: 8px;
-  background: rgba(245, 158, 11, 0.12);
-  color: #f59e0b;
+  background: var(--qd-panel-soft);
+}
+
+.report-artifact-summary__icon img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
 }
 
 .report-artifact-summary__top > div {
@@ -6044,8 +6192,9 @@ export default {
 .message-time {
   margin-top: 8px;
   color: var(--qd-text-subtle);
-  font-size: 11px;
-  line-height: 1;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
@@ -6053,35 +6202,68 @@ export default {
   text-align: left;
 }
 
+.message-footer--assistant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
+.message-footer--assistant .message-actions,
+.message-footer--assistant .message-time {
+  margin: 0;
+}
+
+.message-footer--assistant .message-time {
+  margin-left: auto;
+}
+
 .message-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--qd-border-soft);
+  gap: 4px;
+  margin-top: 12px;
+  padding-top: 0;
 }
 
 .message-actions button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--qd-accent) 28%, transparent);
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
   border-radius: 6px;
-  background: var(--qd-accent-soft);
-  color: var(--qd-accent);
+  background: transparent;
+  color: var(--qd-text-muted);
   cursor: pointer;
   font-size: 12px;
-  font-weight: 800;
-  transition: border-color 0.18s, background 0.18s, transform 0.18s;
+  font-weight: 400;
+  transition: color 0.15s, background 0.15s;
 }
 
-.message-actions button:hover {
-  border-color: color-mix(in srgb, var(--qd-accent) 54%, transparent);
-  background: var(--qd-accent-ring);
-  transform: translateY(-1px);
+.message-actions button:hover,
+.message-actions button:focus-visible {
+  background: var(--qd-panel-soft);
+  color: var(--qd-text);
+}
+
+.message-actions button:focus-visible {
+  outline: 2px solid var(--qd-accent);
+  outline-offset: 2px;
+}
+
+.message-actions button.message-action--icon {
+  width: 32px;
+  padding: 0;
+  font-size: 16px;
+}
+
+@media (pointer: coarse) {
+  .message-actions button { min-height: 40px; }
+  .message-actions button.message-action--icon { width: 40px; }
 }
 
 .attachment-row,
@@ -7397,7 +7579,7 @@ export default {
 }
 
 .copilot-workbench .message-actions {
-  border-top: 1px solid var(--qd-border-soft);
+  border-top: 0;
 }
 
 .strategy-flow {
@@ -7602,6 +7784,15 @@ body.realdark .copilot-workbench .bubble,
   background: #121212 !important;
   color: var(--qd-text) !important;
   box-shadow: none !important;
+}
+
+body.dark .copilot-workbench .message-brand-logo,
+body.realdark .copilot-workbench .message-brand-logo,
+.theme-dark .copilot-workbench .message-brand-logo,
+body.dark .copilot-workbench .report-artifact-summary__icon img,
+body.realdark .copilot-workbench .report-artifact-summary__icon img,
+.theme-dark .copilot-workbench .report-artifact-summary__icon img {
+  filter: drop-shadow(0 0 0.8px rgba(255, 255, 255, 0.78));
 }
 
 body.dark .copilot-workbench .message.user .bubble,
@@ -7825,6 +8016,7 @@ body.realdark .copilot-workbench .composer textarea,
   .copilot-workbench .printing-report-message .avatar,
   .copilot-workbench .printing-report-message .message-content,
   .copilot-workbench .printing-report-message .message-meta,
+  .copilot-workbench .printing-report-message .message-footer,
   .copilot-workbench .printing-report-message .message-actions,
   .copilot-workbench .printing-report-message .message-time {
     display: none !important;
@@ -8826,17 +9018,15 @@ body.realdark .copilot-workbench .welcome-prompts button.research-prompt-pill,
 body.dark .copilot-workbench .message-actions button,
 body.realdark .copilot-workbench .message-actions button,
 .theme-dark .copilot-workbench .message-actions button {
-  border-color: color-mix(in srgb, var(--qd-accent) 28%, rgba(255, 255, 255, 0.1)) !important;
-  background: color-mix(in srgb, var(--qd-accent) 8%, #111311) !important;
-  color: color-mix(in srgb, var(--qd-accent) 76%, #ffffff) !important;
+  background: transparent !important;
+  color: var(--qd-text-muted) !important;
 }
 
 body.dark .copilot-workbench .message-actions button:hover,
 body.realdark .copilot-workbench .message-actions button:hover,
 .theme-dark .copilot-workbench .message-actions button:hover {
-  border-color: color-mix(in srgb, var(--qd-accent) 52%, rgba(255, 255, 255, 0.12)) !important;
-  background: color-mix(in srgb, var(--qd-accent) 13%, #111311) !important;
-  color: color-mix(in srgb, var(--qd-accent) 64%, #ffffff) !important;
+  background: var(--qd-panel-soft) !important;
+  color: var(--qd-text) !important;
 }
 
 body.dark .followup-suggestions,
@@ -9379,6 +9569,32 @@ body.light .copilot-workbench .composer,
 
 .copilot-workbench .sessions-panel,
 .copilot-workbench .research-tools-panel {
+  .watch-market-tabs {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    overflow-x: auto;
+    margin: 0 0 12px;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+    border-bottom: 1px solid var(--qd-border-soft);
+    button {
+      flex: none;
+      padding: 7px 9px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--qd-text-subtle);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      span { margin-left: 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
+      &[aria-selected="true"] { color: var(--qd-accent); background: var(--qd-accent-weak); font-weight: 600; }
+      &:hover { color: var(--qd-accent); }
+      &:focus-visible { outline: 2px solid var(--qd-accent); outline-offset: -2px; }
+    }
+  }
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -9460,4 +9676,5 @@ body.light .copilot-workbench .composer,
   }
 }
 @import "./copilot-workbench-layout.less";
+@import "./research-composer.less";
 </style>
