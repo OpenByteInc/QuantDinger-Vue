@@ -78,7 +78,7 @@ import notificationSoundMessages from './lang/notification-sound'
 import researchComposerMessages from './lang/research-composer'
 import strategyOnboardingMessages from './strategy-onboarding-overrides'
 import featureCompletionMessages from './feature-completion-overrides'
-import legacyFeatureCompletionMessages from './legacy-feature-completion'
+import legacyFeatureCompletionMessages from './legacy-feature-completion.json'
 import uiCompletionMessages from './lang/ui-completion'
 import uiFeedbackMessages from './lang/ui-feedback'
 

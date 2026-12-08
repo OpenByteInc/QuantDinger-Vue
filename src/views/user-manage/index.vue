@@ -2494,10 +2494,10 @@ export default {
               this.$message.success(res.msg || (this.$t('common.deleteSuccess') || 'Deleted'))
               await this.loadSystemStrategies()
             } else {
-              this.$message.error((res && res.msg) || (this.$t('common.deleteFailed') || this.$t('common.deleteFailed')))
+              this.$message.error(res?.msg || this.$t('common.deleteFailed'))
             }
           } catch (e) {
-            this.$message.error(this.$t('common.deleteFailed') || this.$t('common.deleteFailed'))
+            this.$message.error(this.$t('common.deleteFailed'))
           } finally {
             this.strategyDeletingId = null
           }

@@ -1,5 +1,4 @@
-// Localized feature copy previously bypassed by broad English-equality exceptions.
-export default {
+{
   "ar-SA": {
     "strategyReview.historyLookback": "{days} يومًا",
     "strategyCenter.gridOrders.exchangeStatus.partial": "منفذ جزئياً",
