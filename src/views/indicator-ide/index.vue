@@ -113,6 +113,50 @@
                   </div>
                 </transition>
               </div>
+              <details
+                v-if="aiDebugSummary"
+                class="ai-debug-card"
+                :class="`ai-debug-card--${aiDebugState()}`"
+              >
+                <summary class="ai-debug-card__header">
+                  <span class="ai-debug-card__badge"><a-icon :type="aiDebugStateIcon()" /></span>
+                  <span class="ai-debug-card__headline">
+                    <span class="ai-debug-card__tag">{{ $t('indicatorIde.aiQaTag') }}</span>
+                    <span class="ai-debug-card__title">{{ aiDebugStateLabel() }}</span>
+                  </span>
+                  <a-icon type="down" class="ai-debug-card__expand" />
+                  <button
+                    type="button"
+                    class="ai-debug-card__dismiss"
+                    :aria-label="$t('common.close')"
+                    @click.prevent="aiDebugSummary = null"
+                  ><a-icon type="close" /></button>
+                </summary>
+                <div class="ai-debug-card__details">
+                  <div v-if="aiDebugSummary.title" class="ai-debug-card__body ai-debug-card__report-title">{{ aiDebugSummary.title }}</div>
+                  <div class="ai-debug-card__chips">
+                    <span v-if="aiDebugSummary.fixed_messages.length" class="ai-debug-chip ai-debug-chip--success">
+                      <a-icon type="check" /> {{ aiDebugSummary.fixed_messages.length }} {{ $t('indicatorIde.fixed') }}
+                    </span>
+                    <span v-if="aiDebugSummary.remaining_messages.length" class="ai-debug-chip ai-debug-chip--warning">
+                      <a-icon type="eye" /> {{ aiDebugSummary.remaining_messages.length }} {{ $t('indicatorIde.toWatch') }}
+                    </span>
+                  </div>
+                  <div v-if="aiDebugSummary.returned_text" class="ai-debug-card__body">{{ aiDebugSummary.returned_text }}</div>
+                  <div v-if="aiDebugSummary.fixed_messages.length" class="ai-debug-card__group ai-debug-card__group--fixed">
+                    <div class="ai-debug-card__group-label"><a-icon type="check-circle" /> {{ $t('indicatorIde.autoFixed') }}</div>
+                    <div v-for="(msg, idx) in aiDebugSummary.fixed_messages" :key="`fixed-${idx}`" class="ai-debug-card__item">
+                      <span class="ai-debug-card__bullet ai-debug-card__bullet--green"></span>{{ msg }}
+                    </div>
+                  </div>
+                  <div v-if="aiDebugSummary.remaining_messages.length" class="ai-debug-card__group ai-debug-card__group--remaining">
+                    <div class="ai-debug-card__group-label"><a-icon type="warning" /> {{ $t('indicatorIde.needAttention') }}</div>
+                    <div v-for="(msg, idx) in aiDebugSummary.remaining_messages" :key="`remaining-${idx}`" class="ai-debug-card__item">
+                      <span class="ai-debug-card__bullet ai-debug-card__bullet--orange"></span>{{ msg }}
+                    </div>
+                  </div>
+                </div>
+              </details>
               <div class="ide-guide-bar">
                 <div class="ide-guide-copy">
                   <a-icon type="book" />
@@ -667,47 +711,6 @@
           class="ai-workspace-section indicator-ai-floating"
           @keydown.esc.stop="closeIndicatorAiPanel"
         >
-
-          <div
-            v-if="aiPanelExpanded && aiDebugSummary"
-            class="ai-debug-card"
-            :class="`ai-debug-card--${aiDebugState()}`"
-          >
-            <div class="ai-debug-card__header">
-              <div class="ai-debug-card__badge">
-                <a-icon :type="aiDebugStateIcon()" />
-              </div>
-              <div class="ai-debug-card__headline">
-                <span class="ai-debug-card__tag">{{ $t('indicatorIde.aiQaTag') || 'AI QA' }}</span>
-                <span class="ai-debug-card__title">{{ aiDebugSummary.title }}</span>
-              </div>
-              <a-icon type="close" class="ai-debug-card__dismiss" @click="aiDebugSummary = null" />
-            </div>
-            <div class="ai-debug-card__chips">
-              <span :class="['ai-debug-chip', `ai-debug-chip--${aiDebugState()}`]">{{ aiDebugStateLabel() }}</span>
-              <span v-if="aiDebugSummary.fixed_messages.length" class="ai-debug-chip ai-debug-chip--success">
-                <a-icon type="check" style="font-size: 10px;" /> {{ aiDebugSummary.fixed_messages.length }} {{ $t('indicatorIde.fixed') || 'fixed' }}
-              </span>
-              <span v-if="aiDebugSummary.remaining_messages.length" class="ai-debug-chip ai-debug-chip--warning">
-                <a-icon type="eye" style="font-size: 10px;" /> {{ aiDebugSummary.remaining_messages.length }} {{ $t('indicatorIde.toWatch') || 'to review' }}
-              </span>
-            </div>
-            <div v-if="aiDebugSummary.returned_text" class="ai-debug-card__body">
-              {{ aiDebugSummary.returned_text }}
-            </div>
-            <div v-if="aiDebugSummary.fixed_messages.length" class="ai-debug-card__group ai-debug-card__group--fixed">
-              <div class="ai-debug-card__group-label"><a-icon type="check-circle" /> {{ $t('indicatorIde.autoFixed') || 'Auto fixed' }}</div>
-              <div v-for="(msg, idx) in aiDebugSummary.fixed_messages" :key="`fixed-${idx}`" class="ai-debug-card__item">
-                <span class="ai-debug-card__bullet ai-debug-card__bullet--green"></span>{{ msg }}
-              </div>
-            </div>
-            <div v-if="aiDebugSummary.remaining_messages.length" class="ai-debug-card__group ai-debug-card__group--remaining">
-              <div class="ai-debug-card__group-label"><a-icon type="warning" /> {{ $t('indicatorIde.needAttention') || 'Needs attention' }}</div>
-              <div v-for="(msg, idx) in aiDebugSummary.remaining_messages" :key="`remaining-${idx}`" class="ai-debug-card__item">
-                <span class="ai-debug-card__bullet ai-debug-card__bullet--orange"></span>{{ msg }}
-              </div>
-            </div>
-          </div>
 
           <!-- Indicator-bound AI collaboration workspace -->
           <div ref="aiGeneratorPanel" class="ai-gen-panel">
@@ -6873,14 +6876,14 @@ body.dark .ide-signal-alert-modal-wrap {
 .quality-hint--info { color: var(--primary-color-active, #096dd9); }
 
 .ai-debug-card {
-  flex: 0 1 auto;
-  max-height: 38%;
-  margin: 10px 10px 0;
+  flex: 0 0 auto;
+  min-width: 0;
+  margin: 6px 12px;
   padding: 0;
   border: 1px solid #e6f4ff;
   border-radius: 10px;
   background: #fff;
-  overflow: auto;
+  overflow: hidden;
   font-size: 12px;
 }
 .ai-debug-card--success { border-color: #b7eb8f; }
@@ -6890,10 +6893,24 @@ body.dark .ide-signal-alert-modal-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 5px 8px;
+  cursor: pointer;
+  list-style: none;
   background: linear-gradient(135deg, rgba(24, 144, 255, 0.06) 0%, transparent 100%);
   border-bottom: 1px solid rgba(0,0,0,0.04);
 }
+.ai-debug-card__header::-webkit-details-marker { display: none; }
+.ai-debug-card__header:focus-visible,
+.ai-debug-card__dismiss:focus-visible { outline: 2px solid var(--primary-color, #1890ff); outline-offset: -2px; }
+.ai-debug-card__expand { flex: 0 0 auto; color: var(--ide-text-muted, #8c8c8c); }
+.ai-debug-card[open] .ai-debug-card__expand { transform: rotate(180deg); }
+.ai-debug-card__details {
+  max-height: ~"min(240px, 30vh)";
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding-bottom: 8px;
+}
+.ai-debug-card__report-title { font-weight: 600; }
 .ai-debug-card--success .ai-debug-card__header {
   background: linear-gradient(135deg, rgba(82, 196, 26, 0.06) 0%, transparent 100%);
 }
@@ -6926,6 +6943,7 @@ body.dark .ide-signal-alert-modal-wrap {
 }
 .ai-debug-card__dismiss {
   flex-shrink: 0; cursor: pointer; font-size: 12px; color: #bfbfbf;
+  border: 0; background: transparent;
   padding: 2px; border-radius: 4px; transition: all 0.15s;
   &:hover { color: #595959; background: rgba(0,0,0,0.04); }
 }
@@ -9028,7 +9046,6 @@ body.dark .ide-signal-alert-modal-wrap {
   .ai-gen-header { cursor: default; flex: 0 0 auto; }
   .ai-memory-badge { flex-shrink: 1; min-width: 0; }
   .indicator-ai-close { margin-left: auto; color: inherit; background: transparent; border: 0; box-shadow: none; flex-shrink: 0; }
-  .ai-debug-card { flex: 0 1 auto; max-height: 30%; overflow: auto; }
   .ai-conversation-empty { gap: 16px; padding: 24px 8px; }
   .ai-conversation-empty__intro { gap: 16px; }
   .ai-conversation-empty__intro > .anticon { font-size: 28px; }
