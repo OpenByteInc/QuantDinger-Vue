@@ -1372,29 +1372,34 @@
     <!-- Adjust Credits Modal -->
     <a-modal
       v-model="creditsModalVisible"
-      :wrap-class-name="userManageModalWrapClass"
-      :title="($t('userManage.adjustCredits') || 'Adjust Credits') + (creditsEditingUser ? ` - ${creditsEditingUser.username}` : '')"
+      :wrap-class-name="userManageModalWrapClass + ' user-credits-modal'"
       :confirmLoading="creditsLoading"
       @ok="handleSetCredits"
     >
-      <a-form layout="vertical">
+      <div slot="title" class="credits-modal-title">
+        <span>{{ $t('userManage.adjustCredits') }}</span>
+        <small v-if="creditsEditingUser">{{ creditsEditingUser.username }}</small>
+      </div>
+      <a-form layout="vertical" class="credits-form">
         <div class="current-credits-info" v-if="creditsEditingUser">
-          <span class="label">{{ $t('userManage.currentCredits') || 'Current Credits' }}:</span>
+          <span class="label">{{ $t('userManage.currentCredits') }}</span>
           <span class="value">{{ formatCredits(creditsEditingUser.credits) }}</span>
         </div>
-        <a-form-item :label="$t('userManage.newCredits') || 'New Credits'">
+        <a-form-item :label="$t('userManage.newCredits')" html-for="user-new-credits">
           <a-input-number
+            id="user-new-credits"
             v-model="newCredits"
             :min="0"
             :precision="2"
             style="width: 100%"
-            :placeholder="$t('userManage.enterCredits') || 'Enter new credits amount'"
+            :placeholder="$t('userManage.enterCredits')"
           />
         </a-form-item>
-        <a-form-item :label="$t('userManage.remark') || 'Remark'">
+        <a-form-item :label="$t('userManage.remark')" html-for="user-credits-remark">
           <a-input
+            id="user-credits-remark"
             v-model="creditsRemark"
-            :placeholder="$t('userManage.remarkPlaceholder') || 'Optional remark'"
+            :placeholder="$t('userManage.remarkPlaceholder')"
           />
         </a-form-item>
       </a-form>
@@ -4355,7 +4360,6 @@ export default {
   }
 
   // Current info styles
-  .current-credits-info,
   .current-vip-info {
     margin-bottom: 16px;
     padding: 12px 16px;
@@ -4782,7 +4786,6 @@ export default {
   }
 
   .ant-form-item-label > label,
-  .current-credits-info .label,
   .current-vip-info .label {
     color: #c9d1d9;
   }
@@ -4824,7 +4827,6 @@ export default {
     color: rgba(255, 255, 255, 0.55);
   }
 
-  .current-credits-info,
   .current-vip-info {
     background: #141414 !important;
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -4837,6 +4839,75 @@ export default {
       color: var(--primary-color, #1890ff) !important;
     }
   }
+}
+
+.user-credits-modal {
+  --credits-panel: #fff;
+  --credits-surface: #f7f9fc;
+  --credits-border: #e2e8f0;
+  --credits-text: #1f2937;
+  --credits-secondary: #5f6b7a;
+
+  &.user-manage-modal-dark {
+    --credits-panel: #1c1c1c;
+    --credits-surface: #242424;
+    --credits-border: #30343b;
+    --credits-text: #e8eaed;
+    --credits-secondary: #aab1bc;
+  }
+
+  .ant-modal-content { overflow: hidden; border-radius: 12px; }
+  .ant-modal-header { padding: 20px 24px; }
+  .ant-modal-body { padding: 24px; color: var(--credits-text); }
+  .ant-modal-header, .ant-modal-footer { border-color: var(--credits-border); }
+  .ant-modal-close { color: var(--credits-secondary); }
+  .ant-modal-close:hover { color: var(--credits-text); }
+
+  .credits-modal-title {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-right: 24px;
+    color: var(--credits-text);
+    font-size: 16px;
+    line-height: 24px;
+
+    small { color: var(--credits-secondary); font-size: 13px; font-weight: 400; line-height: 20px; overflow-wrap: anywhere; }
+  }
+
+  .current-credits-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 24px;
+    padding: 16px 20px;
+    border: 1px solid var(--credits-border);
+    border-radius: 8px;
+    background: var(--credits-surface);
+
+    .label { color: var(--credits-secondary); font-size: 13px; line-height: 20px; }
+    .value { color: var(--credits-text); font-size: 28px; font-weight: 600; line-height: 36px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  }
+
+  .credits-form {
+    .ant-form-item { margin-bottom: 20px; }
+    .ant-form-item:last-child { margin-bottom: 0; }
+    .ant-form-item-label { padding-bottom: 8px; line-height: 20px; }
+    .ant-form-item-label > label { color: var(--credits-text); font-size: 13px; font-weight: 500; }
+    .ant-input, .ant-input-number { height: 40px; border-radius: 6px; }
+    .ant-input-number-input { height: 38px; font-variant-numeric: tabular-nums; }
+    .ant-input::placeholder, .ant-input-number-input::placeholder { color: var(--credits-secondary) !important; opacity: 1; }
+  }
+
+  .ant-modal-footer {
+    padding: 16px 24px;
+
+    .ant-btn { min-width: 80px; border-radius: 6px; }
+    .ant-btn:not(.ant-btn-primary) { color: var(--credits-text); background: var(--credits-panel); border-color: var(--credits-border); }
+    .ant-btn:not(.ant-btn-primary):hover { background: var(--credits-surface); border-color: var(--primary-color, #1890ff); }
+  }
+
+  .ant-btn:focus-visible, .ant-modal-close:focus-visible { outline: 2px solid var(--primary-color, #1890ff); outline-offset: 2px; }
 }
 
 @media (max-width: 576px) {

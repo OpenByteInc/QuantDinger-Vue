@@ -9,10 +9,12 @@
       @close="showRestartTip = false"
     >
       <template slot="message">
-        <span>{{ $t('settings.restartRequired') }}</span>
-        <a-button size="small" type="link" @click="copyRestartCommand">
-          {{ $t('settings.copyRestartCmd') }}
-        </a-button>
+        <div class="restart-alert-content">
+          <span>{{ $t('settings.restartRequired') }}</span>
+          <a-button class="restart-alert-action" size="small" type="link" icon="copy" @click="copyRestartCommand">
+            {{ $t('settings.copyRestartCmd') }}
+          </a-button>
+        </div>
       </template>
     </a-alert>
 
@@ -3192,7 +3194,44 @@ export default {
 
   .restart-alert {
     margin-bottom: 16px;
+    padding: 12px 44px;
     border-radius: 8px;
+    color: var(--qd-text);
+
+    ::v-deep .ant-alert-message { color: inherit; }
+    ::v-deep .ant-alert-icon { top: 16px; left: 16px; }
+    ::v-deep .ant-alert-close-icon {
+      top: 12px;
+      right: 12px;
+      width: 24px;
+      height: 24px;
+      color: var(--qd-text-secondary);
+      border-radius: 4px;
+
+      .anticon { color: inherit; }
+      &:hover { color: var(--qd-text); background: var(--qd-surface-hover); }
+      &:focus-visible { outline: 2px solid var(--primary-color, #1890ff); outline-offset: 2px; }
+    }
+
+    .restart-alert-content {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      line-height: 24px;
+
+      > span { min-width: 0; overflow-wrap: anywhere; }
+    }
+
+    .restart-alert-action {
+      height: auto;
+      min-height: 24px;
+      padding: 0;
+      white-space: normal;
+      text-align: left;
+
+      &:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+    }
   }
 
   .settings-layout {
@@ -4013,7 +4052,7 @@ export default {
 
     .restart-alert {
       background: #1c1c1c;
-      border-color: #b08800;
+      border-color: rgba(250, 173, 20, 0.32);
     }
 
     .commercial-license-notice {
