@@ -31,7 +31,7 @@ export default {
   unavailable: 'Diese Analyse wurde nicht abgeschlossen. Versuche es erneut oder wähle ein anderes Modell.',
   emptyResponse: 'Es wurde keine lesbare Antwort zurückgegeben. Versuche es erneut oder wähle ein anderes Modell.',
   inputLimit: 'Die Analyse überschreitet das Eingabelimit dieses Modells. Starte eine neue Unterhaltung oder wähle ein Modell mit größerem Kontextfenster.',
-  budgetExceeded: 'Die Anfrage überschreitet das Guthabenbudget pro Aufgabe. Wähle ein günstigeres Modell oder bitte einen Administrator, das Budget anzupassen.',
+  budgetExceeded: 'Diese Aufgabe hat ihr Punktelimit erreicht.',
   insufficientCredits: 'Für diese Anfrage ist nicht genügend Guthaben verfügbar.',
   pendingLimit: 'Andere KI-Anfragen sind noch offen. Versuche es nach deren Abschluss erneut.',
   modelUnavailable: 'Die Abrechnungskonfiguration dieses Modells ist nicht verfügbar. Wähle ein anderes Modell.',

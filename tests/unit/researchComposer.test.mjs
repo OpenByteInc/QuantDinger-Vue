@@ -5,9 +5,10 @@ import { mergeResearchReference, researchRequest } from '../../src/views/ai-anal
 const source = fs.readFileSync(new URL('../../src/views/ai-analysis/components/CopilotWorkbench.vue', import.meta.url), 'utf8')
 const t = key => key
 
-test('conversation composer and followups share a responsive width and gutter', () => {
+test('conversation messages, composer and followups share a responsive width and gutter', () => {
   const styles = fs.readFileSync(new URL('../../src/views/ai-analysis/components/research-composer.less', import.meta.url), 'utf8')
-  assert.match(styles, /--research-composer-width: 1100px/)
+  assert.match(styles, /\.messages\s*\{[^}]*padding: 24px var\(--research-composer-gutter\)/)
+  assert.match(styles, /\.message\s*\{[^}]*max-width: var\(--research-composer-width\)/)
   assert.match(styles, /\.followup-suggestions\s*\{[^}]*width: calc\(100% - 2 \* var\(--research-composer-gutter\)\);[^}]*max-width: var\(--research-composer-width\)/)
   assert.match(styles, /\.composer \.composer-box\s*\{[^}]*max-width: var\(--research-composer-width\)/)
   assert.match(styles, /@container \(max-width: 600px\)[\s\S]*--research-composer-gutter: 12px/)

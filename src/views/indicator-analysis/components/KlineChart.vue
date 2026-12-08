@@ -114,7 +114,7 @@
                 @click="handleIndicatorButtonClick(indicator)"
               >
                 <span class="indicator-library-menu__item">
-                  <span>{{ indicator.name }}</span>
+                  <span>{{ indicator.labelKey ? $t(indicator.labelKey) : indicator.name }}</span>
                   <a-icon v-if="isIndicatorActive(indicator.id)" type="check" />
                 </span>
               </a-menu-item>
@@ -280,12 +280,13 @@
 
 <script>
 import { ref, reactive, computed, onMounted, onActivated, onDeactivated, onBeforeUnmount, nextTick, watch, shallowRef, getCurrentInstance } from 'vue'
-import { init, registerIndicator, registerOverlay } from 'klinecharts'
+import { init, registerIndicator, registerLocale, registerOverlay } from 'klinecharts'
 import request from '@/utils/request'
 import { inferMarketPricePrecision } from '@/utils/marketPricePrecision.mjs'
 import { buildRenkoBricks } from '@/utils/renko.mjs'
 import { buildHeikinAshiRows, buildHlcAreaRows, buildRangeBars } from '@/utils/price-chart-transforms.mjs'
 import { captureChartViewport, restoreChartViewport } from '@/utils/chartViewport.mjs'
+import { buildChartLocale } from '@/utils/chartLocale.mjs'
 import ExchangeKlineWs from '@/utils/exchangeWs'
 import { splitIndicatorPlotsByPane } from '@/utils/indicatorPlotGrouping'
 import { buildIndicatorContextRequest } from '@/utils/indicatorRuntimeContext.mjs'
@@ -907,6 +908,12 @@ export default {
 
     const { proxy } = getCurrentInstance()
 
+    const syncChartLocale = () => {
+      const locale = `quantdinger-${proxy.$i18n.locale}`
+      registerLocale(locale, buildChartLocale(key => proxy.$t(key)))
+      if (chartRef.value) chartRef.value.setLocale(locale)
+    }
+
     const drawingTools = computed(() => [
       {
         name: 'measure',
@@ -933,6 +940,7 @@ export default {
       {
         id: 'vol',
         name: 'Volume',
+        labelKey: 'dashboard.indicator.chart.volume',
         shortName: 'VOL',
         type: 'builtin-volume',
         defaultParams: {},
@@ -977,6 +985,7 @@ export default {
       {
         id: 'bb',
         name: 'Bollinger Bands',
+        labelKey: 'dashboard.indicator.bb',
         shortName: 'BB',
         type: 'band',
         defaultParams: { length: 20, mult: 2 },
@@ -1004,6 +1013,7 @@ export default {
       {
         id: 'williams',
         name: 'Williams %R',
+        labelKey: 'dashboard.indicator.williams',
         shortName: 'W%R',
         type: 'line',
         defaultParams: { length: 14 },
@@ -1053,6 +1063,7 @@ export default {
       {
         id: 'vwap',
         name: 'Volume Weighted Average Price',
+        labelKey: 'indicatorIde.preset.vwap',
         shortName: 'VWAP',
         type: 'line',
         defaultParams: { period: 20 },
@@ -1061,6 +1072,7 @@ export default {
       {
         id: 'sar',
         name: 'Parabolic SAR',
+        labelKey: 'indicatorIde.preset.sar',
         shortName: 'SAR',
         type: 'native',
         singleInstance: true,
@@ -1070,6 +1082,7 @@ export default {
       {
         id: 'roc',
         name: 'Rate of Change',
+        labelKey: 'indicatorIde.preset.roc',
         shortName: 'ROC',
         type: 'native',
         singleInstance: true,
@@ -1079,6 +1092,7 @@ export default {
       {
         id: 'mtm',
         name: 'Momentum',
+        labelKey: 'trading-assistant.indicatorType.momentum',
         shortName: 'MTM',
         type: 'native',
         singleInstance: true,
@@ -1088,6 +1102,7 @@ export default {
       {
         id: 'bias',
         name: 'Bias Ratio',
+        labelKey: 'indicatorIde.preset.bias',
         shortName: 'BIAS',
         type: 'native',
         singleInstance: true,
@@ -1097,6 +1112,7 @@ export default {
       {
         id: 'trix',
         name: 'Triple Exponential Average',
+        labelKey: 'indicatorIde.preset.trix',
         shortName: 'TRIX',
         type: 'native',
         singleInstance: true,
@@ -3747,6 +3763,8 @@ registerOverlay({
           throw new Error('K-line chart initialization failed')
         }
 
+        syncChartLocale()
+
         if (typeof chartRef.value.setPriceVolumePrecision === 'function') {
           chartRef.value.setPriceVolumePrecision(pricePrecision.value, 0)
         }
@@ -4851,7 +4869,7 @@ registerOverlay({
 
           ctx.font = '600 12px Inter, Arial, sans-serif'
           ctx.fillStyle = textColor
-          ctx.fillText(displayName || indicator.shortName || 'Lamp Belt', chartLeft + leftPad, chartTop + 17)
+          ctx.fillText(displayName || indicator.shortName || proxy.$t('indicatorIde.lampBelt'), chartLeft + leftPad, chartTop + 17)
 
           ctx.font = '700 10px Inter, Arial, sans-serif'
           const getLaneY = (lane) => {
@@ -5001,7 +5019,7 @@ registerOverlay({
           ctx.fillStyle = titleColor
           ctx.textAlign = 'left'
           ctx.textBaseline = 'alphabetic'
-          ctx.fillText(displayName || indicator.shortName || 'Lamp Belt', chartLeft + leftPad, chartTop + 17)
+          ctx.fillText(displayName || indicator.shortName || proxy.$t('indicatorIde.lampBelt'), chartLeft + leftPad, chartTop + 17)
 
           ctx.font = '700 10px Inter, Arial, sans-serif'
           for (let lane = 1; lane <= rowCount; lane++) {
@@ -5150,7 +5168,7 @@ registerOverlay({
     }
 
     const createLampBeltTooltip = (displayName) => () => ({
-      name: displayName || 'Lamp Belt',
+      name: displayName || proxy.$t('indicatorIde.lampBelt'),
       calcParamsText: '',
       icons: [],
       values: []
@@ -6491,6 +6509,8 @@ registerOverlay({
       },
       { immediate: true }
     )
+    watch(() => proxy.$i18n.locale, syncChartLocale)
+
     watch(() => props.theme, (newTheme) => {
       chartTheme.value = newTheme
       if (chartRef.value) {

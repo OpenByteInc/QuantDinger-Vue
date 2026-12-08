@@ -31,7 +31,7 @@ export default {
   unavailable: 'Phân tích chưa hoàn tất. Hãy thử lại hoặc chọn mô hình khác.',
   emptyResponse: 'Không có câu trả lời đọc được. Hãy thử lại hoặc chọn mô hình khác.',
   inputLimit: 'Nội dung phân tích vượt giới hạn đầu vào của mô hình này. Hãy bắt đầu cuộc trò chuyện mới hoặc chọn mô hình có ngữ cảnh dài hơn.',
-  budgetExceeded: 'Yêu cầu vượt ngân sách điểm cho mỗi tác vụ. Hãy chọn mô hình có chi phí thấp hơn hoặc nhờ quản trị viên điều chỉnh ngân sách.',
+  budgetExceeded: 'Tác vụ này đã đạt giới hạn điểm.',
   insufficientCredits: 'Không đủ điểm khả dụng cho yêu cầu này.',
   pendingLimit: 'Các yêu cầu AI khác vẫn đang xử lý. Hãy thử lại sau khi hoàn tất.',
   modelUnavailable: 'Cấu hình tính phí của mô hình này không khả dụng. Hãy chọn mô hình khác.',

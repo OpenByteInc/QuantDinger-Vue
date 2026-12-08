@@ -393,7 +393,7 @@
                         <a-menu slot="overlay" @click="onChartPresetIndicatorClick">
                           <a-menu-item v-for="option in chartPresetIndicatorOptions" :key="option.id">
                             <span class="ide-chart-preset-menu-item">
-                              <span>{{ option.name }}</span>
+                              <span>{{ option.labelKey ? $t(option.labelKey) : option.name }}</span>
                               <a-icon v-if="isChartPresetIndicatorActive(option.id)" type="check" />
                             </span>
                           </a-menu-item>
@@ -4544,7 +4544,7 @@ export default {
     handleCreateStrategyFromIndicator () {
       const indicator = this.selectedIndicatorObj
       if (!indicator) {
-        this.$message.warning(this.$t('indicatorIde.selectIndicatorFirst') || 'Please select an indicator first.')
+        this.$message.warning(this.$t('indicatorIde.signalAlert.selectIndicatorWarning'))
         return
       }
       if (this.selectedIndicatorCodeHidden) {
@@ -4553,7 +4553,7 @@ export default {
       }
       const context = this.buildIndicatorToStrategyContext()
       if (!context.code) {
-        this.$message.warning(this.$t('indicatorIde.codeRequired') || 'Please write indicator code first.')
+        this.$message.warning(this.$t('dashboard.indicator.editor.codeRequired'))
         return
       }
       const storageKey = `qd_indicator_to_strategy_${Date.now()}`

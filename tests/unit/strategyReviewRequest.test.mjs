@@ -5,6 +5,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 import axios from 'axios'
 import { translateStrategyRuntimeError } from '../../src/utils/strategyRuntimeError.js'
+import { localizeAuthErrorResponse } from '../../src/utils/authErrorLocale.mjs'
 
 function reviewApi () {
   const context = vm.createContext({
@@ -17,6 +18,7 @@ function reviewApi () {
     USER_ROLES: 'roles',
     VueAxios: {},
     translateStrategyRuntimeError,
+    localizeAuthErrorResponse,
     document: { cookie: '' }
   })
   const requestSource = readFileSync(new URL('../../src/utils/request.js', import.meta.url), 'utf8')

@@ -44,7 +44,7 @@
           {{ menuFooterConfig.legal.user_agreement_text || $t('user.login.legal.content') }}
         </div>
         <div style="margin-top: 12px; text-align: right;">
-          <a-button type="primary" @click="showLegalModal = false">OK</a-button>
+          <a-button type="primary" @click="showLegalModal = false">{{ $t('common.ok') }}</a-button>
         </div>
       </a-modal>
 
@@ -53,7 +53,7 @@
           {{ menuFooterConfig.legal.privacy_policy_text || $t('user.login.privacy.content') }}
         </div>
         <div style="margin-top: 12px; text-align: right;">
-          <a-button type="primary" @click="showPrivacyModal = false">OK</a-button>
+          <a-button type="primary" @click="showPrivacyModal = false">{{ $t('common.ok') }}</a-button>
         </div>
       </a-modal>
 

@@ -71,7 +71,7 @@ export default {
           }
         })
       } catch (error) {
-        if (requestId === this.requestId) { this.items = []; this.total = 0; this.error = this.$t('brokerAccounts.positionsLoadFailed') }
+        if (requestId === this.requestId) { this.items = []; this.total = 0; this.error = this.$t('portfolio.message.loadFailed') }
       } finally { if (requestId === this.requestId) this.loading = false }
     }
   }

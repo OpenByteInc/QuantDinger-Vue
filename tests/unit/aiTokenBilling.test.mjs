@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import test from 'node:test'
 import locales from '../../src/locales/lang/ai-token-billing.js'
+import { loadRuntimeOverrides } from '../../scripts/runtime-locales.mjs'
+import { localeTargets } from '../../scripts/i18n-utils.mjs'
 import { formatAiCredits } from '../../src/utils/aiUsageDisplay.js'
 
 function load (path, dependencies = {}) {
@@ -11,7 +13,7 @@ function load (path, dependencies = {}) {
   const context = { AiTokenUsage: {}, MeterHelp: {}, formatAiCredits, importTokenChannels: async () => ({ code: 1, data: [] }), ...dependencies }
   vm.runInNewContext(script, context)
   const component = context.component
-  const page = { ...component.data(), $t: key => key, $message: { success () {} }, $set: (obj, key, value) => { obj[key] = value } }
+  const page = { ...component.data(), $t: key => key, $message: { success () {} }, $nextTick: fn => fn(), $set: (obj, key, value) => { obj[key] = value } }
   for (const [name, method] of Object.entries(component.methods)) page[name] = method.bind(page)
   return { page, component, context, source }
 }
@@ -30,10 +32,10 @@ test('blank cache rates are optional without per-row controls', async () => {
   model.rates.cache_write = ''
   assert.equal(page.modelComplete(model), true)
   assert.equal(model.rates.cache_write, '')
-  await page.saveModels(channel)
+  await page.publishChannel(channel, true)
   assert.equal(page.error, '')
   assert.doesNotMatch(source, /meter-cache-policy|setCacheNotApplicable/)
-  assert.match(source, /<th v-for="key in rateKeys"[^\n]*cacheNotApplicableHelp/)
+  assert.match(source, /aiToken\.cacheNotApplicableHelp/)
   assert.equal(sent.channels[0].models[0].rates.cache_read, null)
   model.rates.cache_write = '-1'
   assert.equal(page.modelComplete(model), false)
@@ -44,7 +46,7 @@ test('missing or invalid rates identify and filter the offending model before sa
   savedSetup(page)
   const channel = page.config.channels[0]
   channel.models[0].rates.input = null
-  await page.saveModels(channel)
+  await page.publishChannel(channel, true)
   assert.equal(page.error, 'aiToken.errorModelRate')
   assert.equal(page.modelSearch, 'gpt')
   assert.equal(page.modelPage, 1)
@@ -72,6 +74,23 @@ test('discovery fills available cache prices and missing cache remains optional'
   assert.equal(unknown.enabled, false)
 })
 
+test('refresh leaves room for the saved catalogue and never adds past the channel limit', async () => {
+  const items = [{ id: 'new-a' }, { id: 'new-b' }, { id: 'gpt', rates: { cache_write: '8' } }]
+  const { page } = load(panelPath, { discoverTokenModels: async () => ({ code: 1, data: { items } }) })
+  savedSetup(page)
+  const channel = page.config.channels[0]
+  const savedModel = channel.models[0]
+  savedModel.rates.cache_write = null
+  channel.models.push(...Array.from({ length: page.channelModelLimit - 2 }, (_, index) => page.newModel('saved-' + index)))
+  await page.discover(channel)
+  assert.equal(channel.models.length, page.channelModelLimit)
+  assert.equal(channel.models.at(-1).id, 'new-a')
+  assert.equal(channel.models.includes(savedModel), true)
+  assert.equal(savedModel.rates.cache_write, '8')
+  page.addModel(channel)
+  assert.equal(channel.models.length, page.channelModelLimit)
+})
+
 test('repricing skips unsupported cache costs without inventing a zero selling rate', async () => {
   const { page } = load(panelPath, { recommendTokenRates: async () => ({ code: 1, data: { input: '2', output: '3', cache_read: '0', cache_write: '0' } }) })
   savedSetup(page)
@@ -91,12 +110,15 @@ test('repricing skips unsupported cache costs without inventing a zero selling r
   }
 })
 
-test('compact cost copy and accessible help keep the model discovery action prominent', () => {
+test('compact cost copy and accessible help keep the model discovery action prominent', async () => {
   const { source } = load(panelPath)
-  assert.match(source, /type="primary" icon="cloud-download" :loading="busy"/)
+  assert.match(source, /icon="cloud-download"[^\n]*@click="discover\(channel\)"/)
   assert.match(source, /white-space: nowrap/)
   assert.doesNotMatch(source, /<p class="meter-note">\{\{ \$t\('aiToken\.(routingHelp|connectionHelp|verifiedHelp|previewHelp|saveScope)'\)/)
-  for (const locale of ['en-US', 'zh-CN', 'zh-TW']) assert.equal(locales[locale]['aiToken.sourceCost'], '{value} USD/M')
+  const compose = await loadRuntimeOverrides()
+  for (const locale of ['en-US', ...Object.keys(localeTargets)]) {
+    assert.equal(compose(locale)['aiToken.sourceCost'], '{value} USD/M-Token', locale)
+  }
   const help = fs.readFileSync(new URL('../../src/views/settings/MeterHelp.vue', import.meta.url), 'utf8')
   assert.match(help, /\['hover', 'focus', 'click'\]/)
   assert.match(help, /<button type="button".*:aria-label="text"/)
@@ -147,63 +169,75 @@ function savedSetup (page) {
   page.rememberConnections()
 }
 
-test('connection save persists only connection fields, preserving unsaved models and other drafts', async () => {
-  let sent
-  const { page } = load(panelPath, { saveTokenBilling: async payload => {
-    sent = JSON.parse(JSON.stringify(payload))
-    const result = JSON.parse(JSON.stringify(payload))
-    result.revision++
-    result.channels.forEach(c => { delete c.api_key; c.has_key = true })
-    return { code: 1, data: result }
-  } })
+test('draft discovery does not publish credentials or replace current routing', async () => {
+  const requests = []
+  const { page } = load(panelPath, {
+    discoverTokenModels: async (...args) => {
+      requests.push(args)
+      return { code: 1, data: { draft: true, items: [{ id: 'draft', rates: { input: '1', output: '2' }, max_input: 131072, max_output: 16384 }] } }
+    },
+    saveTokenBilling: async () => assert.fail('fetch writes no settings')
+  })
   savedSetup(page)
-  const existing = page.config.channels[0]
-  existing.models[0].rates.input = '999'
-  page.config.markup = '3'
-  const channel = { id: 'two', provider: 'openai', base_url: 'https://two.example/v1', api_key: 'test-only', key_env: '', default_model: 'draft', enabled: true, models: [page.newModel('draft')] }
+  const channel = { id: 'two', provider: 'openai', base_url: 'https://two.example/v1', api_key: 'test-only', models: [] }
   page.config.channels.push(channel)
-  page.config.selected_channel = 'two'
-  await page.saveConnection(channel)
-  assert.equal(page.error, '')
-  assert.equal(sent.markup, '1.3')
-  assert.equal(sent.selected_channel, 'one')
-  assert.equal(sent.channels[0].models[0].rates.input, '1')
-  assert.equal(sent.channels[1].models.length, 0)
-  assert.equal(sent.channels[1].default_model, '')
-  assert.equal(sent.channels[1].enabled, false)
-  assert.equal(channel.models[0].id, 'draft')
-  assert.equal(existing.models[0].rates.input, '999')
-  assert.equal(page.config.markup, '3')
-  assert.equal(page.config.revision, 11)
-  assert.equal(channel.api_key, '')
-  assert.equal(page.connectionSaved(channel), true)
-  assert.equal(page.savedCatalog.channels[1].api_key, undefined)
+  await page.discover(channel)
+  assert.equal(requests[0][2].api_key, 'test-only')
+  assert.equal(page.savedCatalog.selected_channel, 'one')
+  assert.equal(page.savedCatalog.channels.length, 1)
+  assert.equal(channel.models[0].enabled, false)
+  assert.equal(channel.api_key, 'test-only')
 })
 
-test('model save isolates the current channel and uses the revision returned by connection save', async () => {
+test('publish atomically saves connection, enabled models and routing, excluding other drafts', async () => {
   const payloads = []
   const { page } = load(panelPath, { saveTokenBilling: async payload => {
     payloads.push(JSON.parse(JSON.stringify(payload)))
-    return { code: 1, data: { ...payload, revision: payload.revision + 1 } }
+    const saved = JSON.parse(JSON.stringify(payload))
+    for (const c of saved.channels) { delete c.api_key; c.has_key = true }
+    return { code: 1, data: { ...saved, revision: payload.revision + 1 } }
   } })
   savedSetup(page)
-  const channel = page.config.channels[0]
-  await page.saveConnection(channel)
-  channel.models[0].rates.input = '7.123456'
+  const oldChannel = page.config.channels[0]
+  oldChannel.models[0].rates.input = '999'
   page.config.markup = '8'
-  page.config.channels.push({ id: 'unsaved', api_key: 'never-submit', models: [page.newModel('')] })
-  await page.saveModels(channel)
-  const sent = payloads[1]
-  assert.equal(page.error, '')
-  assert.equal(sent.revision, 11)
+  const channel = { id: 'two', provider: 'openai', base_url: 'https://two.example/v1', api_key: 'test-only',
+    enabled: false, models: [{ ...page.newModel('gpt'), max_input: 131072, max_output: 16384, rates: { input: '1', output: '2' } }] }
+  page.config.channels.push(channel, { id: 'unsaved', api_key: 'never-submit', models: [] })
+  page.toggleModel(channel, 0, true)
+  assert.equal(channel.default_model, 'gpt')
+  assert.equal(page.config.selected_channel, 'one')
+  await page.publishChannel(channel, true)
+  assert.equal(payloads.length, 1)
+  const [sent] = payloads
+  assert.equal(sent.revision, 10)
   assert.equal(sent.markup, '1.3')
-  assert.equal(sent.channels.length, 1)
-  assert.equal(sent.channels[0].models[0].rates.input, '7.123456')
-  assert.equal(page.config.channels.length, 2)
-  channel.base_url = 'https://changed.example/v1'
-  await page.saveModels(channel)
-  assert.equal(payloads.length, 2)
-  assert.equal(page.error, 'aiToken.saveBeforeDiscovery')
+  assert.equal(sent.selected_channel, 'two')
+  assert.equal(sent.channels.length, 2)
+  assert.equal(sent.channels[0].models[0].rates.input, '1')
+  assert.equal(sent.channels[1].api_key, 'test-only')
+  assert.equal(sent.channels[1].models[0].usage_verified, true)
+  assert.equal(sent.channels[1].models[0].max_input, 131072)
+  assert.equal(page.config.selected_channel, 'two')
+  assert.equal(page.config.revision, 11)
+  assert.equal(page.config.channels.length, 3)
+  assert.equal(oldChannel.models[0].rates.input, '999')
+  assert.equal(channel.api_key, '')
+  assert.equal(page.connectionSaved(channel), true)
+})
+
+test('saving a backup connection keeps the current channel selected', async () => {
+  let sent
+  const { page } = load(panelPath, { saveTokenBilling: async payload => {
+    sent = JSON.parse(JSON.stringify(payload))
+    return { code: 1, data: { ...payload, revision: 11 } }
+  } })
+  savedSetup(page)
+  const channel = { id: 'backup', provider: 'openai', base_url: 'https://two.example/v1', api_key: 'test-only', models: [] }
+  await page.publishChannel(channel, false)
+  assert.equal(sent.selected_channel, 'one')
+  assert.equal(sent.channels[1].enabled, false)
+  assert.equal(page.config.selected_channel, 'one')
 })
 
 test('connection save conflict retains credentials and drafts without marking connection saved', async () => {
@@ -211,7 +245,7 @@ test('connection save conflict retains credentials and drafts without marking co
   savedSetup(page)
   const channel = page.config.channels[0]
   channel.api_key = 'test-unsaved-key'
-  await page.saveConnection(channel)
+  await page.publishChannel(channel, true)
   assert.equal(page.error, 'aiToken.errorRevision')
   assert.equal(channel.api_key, 'test-unsaved-key')
   assert.equal(page.connectionSaved(channel), false)
@@ -236,7 +270,7 @@ test('billing-rule save does not publish unrelated model edits or channel switch
 test('search, status filtering and pagination retain original model references and removal indices', () => {
   const { page, component, source } = load(panelPath)
   savedSetup(page)
-  const models = Array.from({ length: 464 }, (_, i) => ({ ...page.newModel((i % 2 ? 'anthropic/claude-' : 'openai/gpt-') + i), enabled: i % 3 === 0 }))
+  const models = Array.from({ length: 464 }, (_, i) => ({ ...page.newModel((i % 2 ? 'anthropic/claude-' : 'openai/gpt-') + i), enabled: i % 3 === 0, usage_verified: true }))
   page.config.channels[0].models = models
   page.editingId = 'one'
   Object.defineProperty(page, 'filteredModels', { get: () => component.computed.filteredModels.call(page) })
@@ -250,7 +284,7 @@ test('search, status filtering and pagination retain original model references a
   const row = page.filteredModels[3]
   row.model.rates.input = '84.500001'
   assert.equal(models[row.index].rates.input, '84.500001')
-  models.splice(row.index, 1)
+  page.removeModel(page.config.channels[0], row.index)
   assert.equal(models.includes(row.model), false)
   page.modelSearch = 'no-match'
   assert.equal(page.filteredModels.length, 0)
@@ -285,25 +319,46 @@ test('rate fields trim only insignificant zeros without rounding or changing per
   assert.equal(model.rates.input, '169.20')
 })
 
-test('one connection action enables and selects only a configured channel without saving', () => {
+test('incomplete models can be selected and completed inline before publishing', async () => {
   const { page, source } = load(panelPath)
-  const model = { ...page.newModel('a'), enabled: true, usage_verified: true, max_input: 1000, max_output: 100, rates: { input: '0', output: '1', cache_read: '0', cache_write: '0' } }
-  const channel = { id: 'new', enabled: false, default_model: 'a', models: [model], key_env: 'CUSTOM_API_KEY' }
-  page.config = { selected_channel: 'old', channels: [channel] }
-  model.rates.input = null
-  page.useChannel(channel)
-  assert.equal(page.config.selected_channel, 'old')
-  assert.equal(channel.enabled, false)
-  model.rates.input = '0'
-  page.useChannel(channel)
-  assert.equal(page.config.selected_channel, 'new')
-  assert.equal(channel.enabled, true)
-  assert.equal(channel.key_env, 'CUSTOM_API_KEY')
-  assert.doesNotMatch(source, /v-model="channel.enabled"|v-model="channel.key_env"|<a-radio/)
-  assert.ok(source.indexOf('@click="useChannel(channel)"') < source.indexOf('aiToken.modelsTitle'))
+  savedSetup(page)
+  const model = { ...page.newModel('a'), max_input: 1000, max_output: 100, rates: { input: '0', output: null } }
+  const channel = page.config.channels[0]
+  channel.default_model = ''
+  channel.models = [model]
+  page.toggleModel(channel, 0, true)
+  assert.equal(model.enabled, true)
+  assert.equal(channel.default_model, '')
+  await page.publishChannel(channel, true)
+  assert.equal(page.error, 'aiToken.errorModelRate')
+  page.setRateInput(model, 'output', { target: { value: '1' } })
+  page.finishModelEdit(channel, { currentTarget: { contains: () => false } })
+  assert.equal(channel.default_model, 'a')
+  page.toggleModel(channel, 0, false)
+  assert.equal(channel.default_model, '')
   const header = source.slice(source.indexOf('meter-model-table'), source.indexOf('</thead>'))
-  assert.ok(header.indexOf('aiToken.enabled') < header.indexOf('aiToken.model'))
-  assert.ok(header.indexOf('aiToken.verified') < header.indexOf('aiToken.model'))
+  assert.ok(header.includes('aiToken.enabled'))
+  assert.match(header, /aiToken\.maxInput[\s\S]*aiToken\.maxOutput/)
+  assert.doesNotMatch(source, /<a-modal|aiToken\.verified/)
+})
+
+test('clearing and retyping a filtered default model ID keeps the same model selected', () => {
+  const { page, component } = load(panelPath)
+  savedSetup(page)
+  const channel = page.config.channels[0]
+  const model = channel.models[0]
+  channel.models.unshift({ ...model, id: 'earlier-model' })
+  page.editingId = channel.id
+  page.modelSearch = model.id
+  page.focusedModel = model
+  page.renameModel(channel, model, '')
+  assert.equal(channel.default_model, 'gpt')
+  assert.equal(component.computed.filteredModels.call(page)[0].model, model)
+  page.renameModel(channel, model, 'renamed')
+  assert.equal(channel.default_model, 'renamed')
+  assert.equal(component.computed.filteredModels.call(page)[0].model, model)
+  page.finishModelEdit(channel, { currentTarget: { contains: () => false } })
+  assert.equal(component.computed.filteredModels.call(page).length, 0)
 })
 
 test('provider-first editor loads saved connections without importing or changing prices', async () => {
@@ -332,7 +387,7 @@ test('provider-first editor loads saved connections without importing or changin
   assert.equal(channel.api_key, undefined)
   assert.equal(channel.models[0].rates.input, '169.000000')
   assert.doesNotMatch(source, /@click="importChannels"|<a-collapse/)
-  assert.ok(source.indexOf('aiToken.connectionTitle') < source.indexOf('aiToken.modelsTitle'))
+  assert.ok(source.indexOf('aiToken.channelConnection') < source.indexOf('aiToken.chooseEnabledModels'))
 })
 
 test('new connections have isolated IDs and credentials, and active connections cannot be removed', () => {
@@ -350,23 +405,34 @@ test('new connections have isolated IDs and credentials, and active connections 
   assert.equal(page.editingId, 'custom')
 })
 
-test('discovery refuses unsaved credentials or endpoint changes', async () => {
-  let calls = 0
-  const { page } = load(panelPath, { discoverTokenModels: async () => { calls++; return { code: 1, data: { items: [] } } } })
-  const channel = { id: 'a', provider: 'custom', base_url: 'https://old.example/v1', key_env: '', models: [] }
-  page.config = { channels: [channel] }
-  page.rememberConnections()
+test('preview requires a new key when moving a saved credential to another address', async () => {
+  const calls = []
+  const { page } = load(panelPath, { discoverTokenModels: async (...args) => {
+    calls.push(args)
+    return { code: 1, data: { draft: Boolean(args[2]), items: [] } }
+  } })
+  savedSetup(page)
+  const channel = page.config.channels[0]
   channel.base_url = 'https://new.example/v1'
   await page.discover(channel)
-  assert.equal(calls, 0)
-  assert.equal(page.error, 'aiToken.saveBeforeDiscovery')
-  channel.base_url = 'https://old.example/v1'
+  assert.equal(calls.length, 0)
+  assert.equal(page.error, 'aiToken.errorReplacementKey')
   channel.api_key = 'new-test-key'
   await page.discover(channel)
-  assert.equal(calls, 0)
-  channel.api_key = ''
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][2].base_url, channel.base_url)
+  assert.equal(page.savedCatalog.channels[0].base_url, 'https://one.example/v1')
+})
+
+test('does not accept results from a backend that ignored a draft connection', async () => {
+  const { page } = load(panelPath, { discoverTokenModels: async () => ({ code: 1, data: { items: [{ id: 'unrelated' }] } }) })
+  savedSetup(page)
+  const channel = page.config.channels[0]
+  channel.api_key = 'test-new-key'
   await page.discover(channel)
-  assert.equal(calls, 1)
+  assert.equal(page.error, 'aiToken.errorDraftDiscovery')
+  assert.equal(channel.models.length, 1)
+  assert.equal(channel.api_key, 'test-new-key')
 })
 
 test('provider defaults failure keeps saved configuration usable without secret error details', async () => {
@@ -455,7 +521,7 @@ test('billing uses theme tokens, responsive sizing and explicit mode/save guidan
   assert.match(source, /max-width: 100%/)
   assert.doesNotMatch(source, /config.mode|pilotIds/)
   assert.match(source, /aiToken.discoveryHelp/)
-  assert.match(source, /aiToken.saveScope/)
+  assert.match(source, /aiToken.billingSaveHelp/)
   for (const messages of Object.values(locales)) {
     assert.ok(messages['aiToken.discoveryHelp'])
     assert.ok(messages['aiToken.retry'])
@@ -596,7 +662,7 @@ test('discovery fills missing prices and limits with current markup but preserve
   const { page } = load(panelPath, { discoverTokenModels: async (id, pricing) => {
     assert.equal(id, 'relay')
     assert.equal(pricing.markup, '2.25')
-    return { code: 1, data: { items: [{ id: 'a', rates: { input: '20', output: '60', cache_read: '2', cache_write: null }, max_input: 32000, max_output: 4000 }] } }
+    return { code: 1, data: { items: [{ id: 'a', rates: { input: '20', output: '60', cache_read: '2', cache_write: null }, max_input: 32000, max_output: 4000, json_mode: true }] } }
   } })
   page.config = { markup: '2.25', credits_per_usd: '100', payment_fee_percent: '0' }
   const model = page.newModel('a')
@@ -611,6 +677,7 @@ test('discovery fills missing prices and limits with current markup but preserve
   assert.equal(model.rates.cache_write, null)
   assert.equal(model.max_input, 32000)
   assert.equal(model.max_output, 4000)
+  assert.equal(model.json_mode, true)
   assert.equal(model.enabled, false)
 })
 

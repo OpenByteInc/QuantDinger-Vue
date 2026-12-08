@@ -3,41 +3,20 @@ import {
   isTranslatableText,
   loadCoreLocale,
   localeTargets,
-  postGeneratedOverrideModulePaths,
-  preGeneratedOverrideModulePaths,
   placeholdersMatch
 } from './i18n-utils.mjs'
-import generatedOverrides, {
-  verifiedSameTranslations
-} from '../src/locales/generated-locale-overrides.js'
-import { verifiedSameUiMessages } from '../src/locales/reviewed-ui-overrides.js'
-import { verifiedSameSettingsMessages } from '../src/locales/settings-research-overrides.js'
-import { verifiedSameHumanMessages } from '../src/locales/human-completion-overrides.js'
-import { verifiedSameStrategyReviewMessages } from '../src/locales/reviewed-strategy-review-overrides.js'
+import { flattenMessages, loadRuntimeOverrides } from './runtime-locales.mjs'
+import { isInvariantMessage } from './i18n-invariant-messages.mjs'
 
 const root = resolve(process.cwd())
 const langDir = join(root, 'src', 'locales', 'lang')
-const preGeneratedModules = await Promise.all(
-  preGeneratedOverrideModulePaths.map(modulePath => import(new URL(modulePath, import.meta.url)))
-)
-const postGeneratedModules = await Promise.all(
-  postGeneratedOverrideModulePaths.map(modulePath => import(new URL(modulePath, import.meta.url)))
-)
-
-function composeOverrides(localeName) {
-  return Object.assign(
-    {},
-    ...preGeneratedModules.map(module => module.default?.[localeName] || {}),
-    ...postGeneratedModules.map(module => module.default?.[localeName] || {}),
-    generatedOverrides[localeName] || {}
-  )
-}
+const composeOverrides = await loadRuntimeOverrides()
 
 function finalMessages(localeName) {
-  return {
+  return flattenMessages({
     ...loadCoreLocale(langDir, localeName).locale,
     ...composeOverrides(localeName)
-  }
+  })
 }
 
 const english = finalMessages('en-US')
@@ -52,13 +31,6 @@ if (requestedLocale && !localeTargets[requestedLocale]) {
 
 for (const localeName of localesToAudit) {
   const locale = finalMessages(localeName)
-  const verifiedSame = new Set([
-    ...(verifiedSameTranslations[localeName] || []),
-    ...verifiedSameUiMessages,
-    ...verifiedSameSettingsMessages,
-    ...verifiedSameStrategyReviewMessages,
-    ...(verifiedSameHumanMessages[localeName] || [])
-  ])
   const missing = []
   const placeholderMismatches = []
   const untranslated = []
@@ -83,7 +55,7 @@ for (const localeName of localesToAudit) {
     if (
       target === source &&
       isTranslatableText(source) &&
-      !verifiedSame.has(key)
+      !isInvariantMessage(localeName, key, source)
     ) {
       untranslated.push(key)
     }

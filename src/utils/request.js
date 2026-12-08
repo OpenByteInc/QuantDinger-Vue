@@ -3,6 +3,7 @@ import axios from 'axios'
 import storage from 'store'
 import notification from 'ant-design-vue/es/notification'
 import { translateStrategyRuntimeError } from './strategyRuntimeError'
+import { localizeAuthErrorResponse } from './authErrorLocale.mjs'
 import { VueAxios } from './axios'
 import { ACCESS_TOKEN, USER_INFO, USER_ROLES } from '@/store/mutation-types'
 import i18n from '@/locales'
@@ -191,6 +192,12 @@ function attachBackendErrorMessage (error) {
 }
 
 const errorHandler = (error) => {
+  if (error.response) {
+    error.response.data = localizeAuthErrorResponse({
+      ...error.response,
+      config: error.config || error.response.config
+    }, tf)
+  }
   attachBackendErrorMessage(error)
   if (error.response) {
     const data = error.response.data
@@ -328,7 +335,7 @@ request.interceptors.response.use((response) => {
   } catch (e) {
   }
 
-  return response.data
+  return localizeAuthErrorResponse(response, tf)
 }, errorHandler)
 
 const installer = {

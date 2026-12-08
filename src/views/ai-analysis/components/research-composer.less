@@ -1,10 +1,49 @@
 .copilot-workbench.research-layout {
   .composer-pasted-text { padding: 14px 18px 0; max-height: 170px; overflow-y: auto; }
   --research-tools-width: 320px;
-  --research-composer-width: 1100px;
+  --research-composer-width: 1000px;
   --research-composer-gutter: 24px;
   .chat-panel { display: flex; flex-direction: column; min-width: 0; }
-  .messages { flex: 1; min-height: 0; }
+  .messages {
+    flex: 1;
+    min-height: 0;
+    padding: 24px var(--research-composer-gutter) 12px;
+    scrollbar-gutter: stable both-edges;
+  }
+  .message {
+    width: 100%;
+    max-width: var(--research-composer-width);
+    margin: 0 auto 16px;
+    gap: 12px;
+  }
+  .message:last-child { margin-bottom: 0; }
+  .message .bubble {
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .message.user .bubble { max-width: 80%; padding: 12px 16px; }
+  .message.user .message-time { margin-top: 4px; }
+  .message.routing-failure-message .bubble {
+    max-width: min(600px, calc(100% - 44px));
+    padding: 12px 16px;
+    background: var(--qd-panel-soft);
+  }
+  .routing-failure {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .routing-failure > .anticon {
+    flex: none;
+    margin-top: 4px;
+    color: var(--qd-text-muted);
+    font-size: 16px;
+  }
+  .routing-failure strong { font-weight: 600; }
+  .routing-failure p { margin: 4px 0 0; color: var(--qd-text-muted); }
+  .routing-failure-message .message-footer:empty { display: none; }
   .research-toolbar { flex: none; }
   .research-rail-toggle { display: none; }
   .research-intro { padding: 32px 28px 24px; margin-top: auto; }
@@ -21,12 +60,12 @@
   .composer { flex: none; width: 100%; padding: 12px var(--research-composer-gutter); border: 0; background: transparent !important; }
   .composer .composer-box {
     display: flex; flex-direction: column; width: 100%; max-width: var(--research-composer-width); margin: 0 auto;
-    border: 1px solid var(--qd-border); border-radius: 22px;
-    background: var(--qd-panel) !important; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.035);
+    border: 1px solid var(--qd-border); border-radius: 16px;
+    background: var(--qd-panel) !important;
   }
   .composer .composer-box:focus-within { border-color: var(--qd-accent); }
-  .composer .composer-box textarea { padding: 20px 20px 8px; min-height: 98px; font-size: 16px; line-height: 1.7; background: transparent !important; }
-  .composer .composer-foot { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: nowrap; padding: 10px 14px 14px; gap: 8px; }
+  .composer .composer-box textarea { padding: 16px 16px 8px; min-height: 80px; font-size: 16px; line-height: 1.6; background: transparent !important; }
+  .composer .composer-foot { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: nowrap; padding: 8px 12px 12px; gap: 8px; }
   .research-input-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
   .research-input-tools input[type=file] { display: none; }
   .research-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 36px; padding: 0; border: 0; border-radius: 8px; color: var(--qd-text-muted); background: transparent; cursor: pointer; font-size: 18px; }
@@ -55,6 +94,23 @@
   .chat-panel--empty { overflow-y: auto; }
   .pending-attachments { flex: none; }
 }
+
+body.dark,
+body.realdark,
+.theme-dark {
+  .copilot-workbench.research-layout .chat-panel {
+    > .messages,
+    > .followup-suggestions,
+    > .pending-attachments,
+    > .composer {
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+
+    .composer .composer-box { background: var(--qd-panel-soft) !important; }
+  }
+}
+
 @container (max-width: 600px) {
   .copilot-workbench.research-layout {
     --research-composer-gutter: 12px;

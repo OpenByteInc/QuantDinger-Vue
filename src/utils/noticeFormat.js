@@ -308,7 +308,7 @@ function renderProfileTest (t, { html = false } = {}) {
           <div class="qd-notice-card__kicker">${escapeHtml(tx(t, 'notice.type.profileTest', 'Test notification'))}</div>
           <div class="qd-notice-card__title">${escapeHtml(title)}</div>
         </div>
-        <div class="qd-notice-card__chip">OK</div>
+        <div class="qd-notice-card__chip">${escapeHtml(tx(t, 'common.ok', 'OK'))}</div>
       </div>
       <div class="qd-notice-card__note">${escapeHtml(body)}</div>
     </div>`

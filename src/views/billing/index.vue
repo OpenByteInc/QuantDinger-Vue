@@ -604,10 +604,10 @@ export default {
           this.billing = res.data.billing || this.billing
           this.paymentMethods = res.data.payment_methods || []
         } else {
-          this.$message.error(res?.msg || 'Load failed')
+          this.$message.error(res?.msg || this.$t('common.loadFailed'))
         }
       } catch (e) {
-        this.$message.error(e?.response?.data?.msg || 'Load failed')
+        this.$message.error(e?.response?.data?.msg || this.$t('common.loadFailed'))
       } finally {
         this.loading = false
       }

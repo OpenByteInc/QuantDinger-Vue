@@ -44,10 +44,10 @@
     </a-row>
     <div class="form-preset-row">
       <span class="form-preset-label">{{ $t('brokerAccounts.ibkr.presets') }}:</span>
-      <a-button size="small" @click="applyPreset('twsLive')">TWS Live (7496)</a-button>
-      <a-button size="small" @click="applyPreset('twsPaper')">TWS Paper (7497)</a-button>
-      <a-button size="small" @click="applyPreset('gatewayLive')">Gateway Live (4001)</a-button>
-      <a-button size="small" @click="applyPreset('gatewayPaper')">Gateway Paper (4002)</a-button>
+      <a-button size="small" @click="applyPreset('twsLive')">{{ $t('brokerAccounts.ibkr.presetLive', { client: 'TWS', port: 7496 }) }}</a-button>
+      <a-button size="small" @click="applyPreset('twsPaper')">{{ $t('brokerAccounts.ibkr.presetPaper', { client: 'TWS', port: 7497 }) }}</a-button>
+      <a-button size="small" @click="applyPreset('gatewayLive')">{{ $t('brokerAccounts.ibkr.presetLive', { client: 'Gateway', port: 4001 }) }}</a-button>
+      <a-button size="small" @click="applyPreset('gatewayPaper')">{{ $t('brokerAccounts.ibkr.presetPaper', { client: 'Gateway', port: 4002 }) }}</a-button>
     </div>
     <div class="form-actions">
       <a-button type="primary" :loading="loading" :disabled="!canSubmit || disabled" @click="submit">

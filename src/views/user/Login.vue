@@ -1005,12 +1005,12 @@ export default {
         this.$store.dispatch('GetInfo').then(() => {
           this.$router.push({ path: '/' })
           this.$notification.success({
-            message: 'Welcome',
-            description: `${timeFix()}, welcome back.`
+            message: this.$t('user.login.welcomeNew'),
+            description: this.$t('user.login.welcomeBack')
           })
         }).catch(err => {
           this.oauthProcessing = false
-          this.oauthError = 'Failed to get user info'
+          this.oauthError = this.$t('profile.loadFailed')
           console.error('OAuth login error:', err)
           storage.remove(ACCESS_TOKEN)
         })
@@ -1055,7 +1055,7 @@ export default {
           .catch(err => {
             const response = err.response || {}
             const data = response.data || {}
-            this.loginError = data.msg || err.message || 'Login failed'
+            this.loginError = data.msg || err.message || this.$t('user.login.failed')
             if (this.isTurnstileErrorMessage(this.loginError)) {
               this.resetSharedTurnstile()
             }
@@ -1103,8 +1103,8 @@ export default {
     afterLoginSuccess () {
       this.$router.push({ path: '/' })
       this.$notification.success({
-        message: 'Welcome',
-        description: `${timeFix()}, welcome back.`
+        message: this.$t('user.login.welcomeNew'),
+        description: this.$t('user.login.welcomeBack')
       })
       this.$nextTick(() => promptChangeInitialPassword())
     },
@@ -1162,13 +1162,13 @@ export default {
             this.$message.success(this.$t('user.login.codeSent') || 'Verification code sent')
             this.startCodeLoginCountdown()
           } else {
-            this.codeLoginError = res.msg || 'Failed to send code'
+            this.codeLoginError = res.msg || this.$t('user.sendCodeFailed')
             if (this.isTurnstileErrorMessage(this.codeLoginError)) {
               this.resetSharedTurnstile()
             }
           }
         } catch (e) {
-          this.codeLoginError = e.response?.data?.msg || this.$t('user.security.verificationFailed') || 'Failed to send code'
+          this.codeLoginError = e.response?.data?.msg || this.$t('user.security.verificationFailed') || this.$t('user.sendCodeFailed')
           if (this.isTurnstileErrorMessage(this.codeLoginError)) {
             this.resetSharedTurnstile()
           }
@@ -1270,25 +1270,25 @@ export default {
             const isNew = res.data.is_new_user
             this.$router.push({ path: '/' }).then(() => {
               this.$notification.success({
-                message: isNew ? (this.$t('user.login.welcomeNew') || 'Welcome!') : 'Welcome',
+                message: this.$t('user.login.welcomeNew'),
                 description: isNew
                   ? (this.$t('user.login.accountCreated') || 'Your account has been created.')
-                  : `${timeFix()}, welcome back.`
+                  : this.$t('user.login.welcomeBack')
               })
             }).catch(err => {
               console.error('Router push error:', err)
               this.$notification.success({
-                message: isNew ? (this.$t('user.login.welcomeNew') || 'Welcome!') : 'Welcome',
+                message: this.$t('user.login.welcomeNew'),
                 description: isNew
                   ? (this.$t('user.login.accountCreated') || 'Your account has been created.')
-                  : `${timeFix()}, welcome back.`
+                  : this.$t('user.login.welcomeBack')
               })
             })
           } else {
-            this.codeLoginError = res.msg || 'Login failed'
+            this.codeLoginError = res.msg || this.$t('user.login.failed')
           }
         } catch (e) {
-          this.codeLoginError = e.response?.data?.msg || 'Login failed'
+          this.codeLoginError = e.response?.data?.msg || this.$t('user.login.failed')
         } finally {
           this.codeLoginLoading = false
         }
@@ -1341,13 +1341,13 @@ export default {
             this.$message.success(this.$t('user.register.codeSent') || 'Verification code sent')
             this.startRegisterCountdown()
           } else {
-            this.registerError = res.msg || 'Failed to send code'
+            this.registerError = res.msg || this.$t('user.sendCodeFailed')
             if (this.isTurnstileErrorMessage(this.registerError)) {
               this.resetSharedTurnstile()
             }
           }
         } catch (e) {
-          this.registerError = e.response?.data?.msg || this.$t('user.security.verificationFailed') || 'Failed to send code'
+          this.registerError = e.response?.data?.msg || this.$t('user.security.verificationFailed') || this.$t('user.sendCodeFailed')
           if (this.isTurnstileErrorMessage(this.registerError)) {
             this.resetSharedTurnstile()
           }
@@ -1453,14 +1453,14 @@ export default {
 
               this.$router.push({ path: '/' }).then(() => {
                 this.$notification.success({
-                  message: 'Welcome',
-                  description: `${timeFix()}, welcome to QuantDinger!`
+                  message: this.$t('user.login.welcomeNew'),
+                  description: this.$t('user.login.hero.welcome')
                 })
               }).catch(err => {
                 console.error('Router push error:', err)
                 this.$notification.success({
-                  message: 'Welcome',
-                  description: `${timeFix()}, welcome to QuantDinger!`
+                  message: this.$t('user.login.welcomeNew'),
+                  description: this.$t('user.login.hero.welcome')
                 })
               })
             } else {
@@ -1468,10 +1468,10 @@ export default {
               this.$message.info(this.$t('user.register.pleaseLogin') || 'Please login with your new account')
             }
           } else {
-            this.registerError = res.msg || 'Registration failed'
+            this.registerError = res.msg || this.$t('user.register.failed')
           }
         } catch (e) {
-          this.registerError = e.response?.data?.msg || 'Registration failed'
+          this.registerError = e.response?.data?.msg || this.$t('user.register.failed')
         } finally {
           this.registerLoading = false
         }
@@ -1510,13 +1510,13 @@ export default {
             this.$message.success(this.$t('user.resetPassword.codeSent') || 'Verification code sent')
             this.startResetCountdown()
           } else {
-            this.resetError = res.msg || 'Failed to send code'
+            this.resetError = res.msg || this.$t('user.sendCodeFailed')
             if (this.isTurnstileErrorMessage(this.resetError)) {
               this.resetSharedTurnstile()
             }
           }
         } catch (e) {
-          this.resetError = e.response?.data?.msg || this.$t('user.security.verificationFailed') || 'Failed to send code'
+          this.resetError = e.response?.data?.msg || this.$t('user.security.verificationFailed') || this.$t('user.sendCodeFailed')
           if (this.isTurnstileErrorMessage(this.resetError)) {
             this.resetSharedTurnstile()
           }
@@ -1595,13 +1595,13 @@ export default {
           if (res.code === 1) {
             this.resetStep = 3
           } else {
-            this.resetError = res.msg || 'Failed to reset password'
+            this.resetError = res.msg || this.$t('user.resetPassword.failed')
             if (res.msg?.includes('code') || res.msg?.includes('expired')) {
               this.resetStep = 1
             }
           }
         } catch (e) {
-          this.resetError = e.response?.data?.msg || 'Failed to reset password'
+          this.resetError = e.response?.data?.msg || this.$t('user.resetPassword.failed')
         } finally {
           this.resetLoading = false
         }

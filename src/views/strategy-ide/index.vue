@@ -2922,8 +2922,8 @@ export default {
         const code = this.extractAiGeneratedCode(res)
         if (!code) throw new Error((res && res.msg) || this.text.indicatorConvertFailed)
         const created = await createScriptSource({
-          name: this.extractScriptMetadataFromCode(code).name || `${ctx.name || this.text.defaultIndicatorName} Strategy`,
-          description: this.extractScriptMetadataFromCode(code).description || `AI converted from indicator: ${ctx.name || this.text.defaultIndicatorName}`,
+          name: this.extractScriptMetadataFromCode(code).name || this.$t('strategyIde.convertedName', { name: ctx.name || this.text.defaultIndicatorName }),
+          description: this.extractScriptMetadataFromCode(code).description || this.$t('strategyIde.convertedDescription', { name: ctx.name || this.text.defaultIndicatorName }),
           code,
           metadata: this.buildGeneratedMetadata(ctx)
         })

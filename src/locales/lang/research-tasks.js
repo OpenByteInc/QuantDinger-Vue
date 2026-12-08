@@ -6,7 +6,7 @@ const en = {
   partial: 'Some steps failed. This answer uses only the available results.',
   invalidResponse: 'The AI response format was invalid. No action from that response was executed.',
   steps: '{count} steps',
-  budgetExceeded: 'The next AI request exceeded this turn’s remaining budget and was not sent. Completed steps are saved.',
+  budgetExceeded: 'This task has reached its credit limit. Completed steps are saved.',
   inputLimit: 'The next AI request exceeded the context limit. Narrow the question to continue.',
   insufficientCredits: 'There are not enough available credits for the next AI request.',
   modelUnavailable: 'The selected model is unavailable or has no verified price.',
@@ -52,7 +52,7 @@ const zh = {
   partial: '部分步骤未成功，回答仅基于已获得的结果。',
   invalidResponse: 'AI 返回格式异常，本次返回中的操作未执行。',
   steps: '{count} 个步骤',
-  budgetExceeded: '后续 AI 请求超出本轮剩余预算，未发送。已完成的步骤已保留。',
+  budgetExceeded: '本次任务的积分预算已用完。已保留完成的步骤。',
   inputLimit: '后续 AI 请求超出上下文上限，请缩小问题范围后继续。',
   insufficientCredits: '可用积分不足，后续 AI 请求未发送。',
   modelUnavailable: '所选模型不可用或尚未配置有效费率。',
@@ -91,4 +91,4 @@ const zh = {
   improve: '提出一项具体调整，并与原策略比较。'
 }
 const wrap = values => Object.fromEntries(Object.entries(values).map(([key, value]) => ['researchTask.' + key, value]))
-export default { 'en-US': wrap(en), 'zh-CN': wrap(zh), 'zh-TW': wrap({ ...zh, title: '策略研究', back: '返回對話', baseline: '選擇已有回測', heading: '下一步，研究什麼？', history: '研究歷史', start: '開始研究', validate: '驗證第一項調整建議', budget: 'AI 積分上限', new: '新增研究', cancelled: '已取消', completed: '已完成' }) }
+export default { 'en-US': wrap(en), 'zh-CN': wrap(zh), 'zh-TW': wrap({ ...zh, title: '策略研究', back: '返回對話', baseline: '選擇已有回測', heading: '下一步，研究什麼？', history: '研究歷史', start: '開始研究', validate: '驗證第一項調整建議', budget: 'AI 積分上限', budgetExceeded: '本次任務的積分預算已用完。已保留完成的步驟。', new: '新增研究', cancelled: '已取消', completed: '已完成' }) }

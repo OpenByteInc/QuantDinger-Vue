@@ -2254,11 +2254,11 @@ export default {
           this.strategySummary = res.data.summary || {}
           this.strategiesLoaded = true
         } else {
-          this.$message.error(res.msg || 'Failed to load strategies')
+          this.$message.error(res.msg || this.$t('userManage.strategiesLoadFailed'))
         }
       } catch (error) {
         console.error('Failed to load system strategies:', error)
-        this.$message.error('Failed to load system strategies')
+        this.$message.error(this.$t('userManage.systemStrategiesLoadFailed'))
       } finally {
         this.strategyLoading = false
       }
@@ -2443,7 +2443,7 @@ export default {
           if (res && res.code === 1) {
             const newStatus = (res.data && res.data.status) || (wantRun ? 'running' : 'stopped')
             record.status = newStatus
-            this.$message.success(res.msg || 'OK')
+            this.$message.success(res.msg || this.$t('common.done'))
             await this.loadSystemStrategies()
             if (wantRun) {
               const row = (this.systemStrategies || []).find(s => s.id === record.id)
@@ -2455,11 +2455,11 @@ export default {
               }
             }
           } else {
-            this.$message.error((res && res.msg) || 'Operation failed')
+            this.$message.error((res && res.msg) || this.$t('common.operationFailed'))
             await this.loadSystemStrategies()
           }
         } catch (e) {
-          this.$message.error('Operation failed')
+          this.$message.error(this.$t('common.operationFailed'))
         } finally {
           this.strategyTogglingId = null
         }
@@ -2494,10 +2494,10 @@ export default {
               this.$message.success(res.msg || (this.$t('common.deleteSuccess') || 'Deleted'))
               await this.loadSystemStrategies()
             } else {
-              this.$message.error((res && res.msg) || (this.$t('common.deleteFailed') || 'Delete failed'))
+              this.$message.error((res && res.msg) || (this.$t('common.deleteFailed') || this.$t('common.deleteFailed')))
             }
           } catch (e) {
-            this.$message.error(this.$t('common.deleteFailed') || 'Delete failed')
+            this.$message.error(this.$t('common.deleteFailed') || this.$t('common.deleteFailed'))
           } finally {
             this.strategyDeletingId = null
           }
@@ -2525,7 +2525,7 @@ export default {
             window.requestAnimationFrame(() => this.renderCharts())
           })
         } else if (res) {
-          this.$message.warning(res.msg || 'Failed to load user stats')
+          this.$message.warning(res.msg || this.$t('userManage.statsLoadFailed'))
         }
       } catch (e) {
         console.warn('loadUserStats failed', e)
@@ -2838,10 +2838,10 @@ export default {
           this.pagination.total = total
           this.pruneSelectedUsers(items)
         } else {
-          this.$message.error(res.msg || 'Failed to load users')
+          this.$message.error(res.msg || this.$t('userManage.usersLoadFailed'))
         }
       } catch (error) {
-        this.$message.error('Failed to load users')
+        this.$message.error(this.$t('userManage.usersLoadFailed'))
       } finally {
         this.loading = false
       }
@@ -2974,15 +2974,15 @@ export default {
           }
 
           if (res.code === 1) {
-            this.$message.success(res.msg || 'Success')
+            this.$message.success(res.msg || this.$t('common.operationSuccess'))
             this.modalVisible = false
             this.form.resetFields()
             this.loadUsers()
           } else {
-            this.$message.error(res.msg || 'Operation failed')
+            this.$message.error(res.msg || this.$t('common.operationFailed'))
           }
         } catch (error) {
-          this.$message.error('Operation failed')
+          this.$message.error(this.$t('common.operationFailed'))
         } finally {
           this.modalLoading = false
         }
@@ -2993,13 +2993,13 @@ export default {
       try {
         const res = await deleteUser(id)
         if (res.code === 1) {
-          this.$message.success(res.msg || 'User deleted')
+          this.$message.success(res.msg || this.$t('common.deleteSuccess'))
           this.loadUsers()
         } else {
-          this.$message.error(res.msg || 'Delete failed')
+          this.$message.error(res.msg || this.$t('common.deleteFailed'))
         }
       } catch (error) {
-        this.$message.error('Delete failed')
+        this.$message.error(this.$t('common.deleteFailed'))
       }
     },
 
@@ -3059,14 +3059,14 @@ export default {
             new_password: values.new_password
           })
           if (res.code === 1) {
-            this.$message.success(res.msg || 'Password reset successfully')
+            this.$message.success(res.msg || this.$t('user.resetPassword.successTitle'))
             this.resetPasswordVisible = false
             this.resetPasswordForm.resetFields()
           } else {
-            this.$message.error(res.msg || 'Reset failed')
+            this.$message.error(res.msg || this.$t('user.resetPassword.failed'))
           }
         } catch (error) {
-          this.$message.error('Reset failed')
+          this.$message.error(this.$t('user.resetPassword.failed'))
         } finally {
           this.resetPasswordLoading = false
         }
@@ -3136,14 +3136,14 @@ export default {
           remark: this.creditsRemark
         })
         if (res.code === 1) {
-          this.$message.success(res.msg || 'Credits updated successfully')
+          this.$message.success(res.msg || this.$t('userManage.creditsUpdated'))
           this.creditsModalVisible = false
           this.loadUsers()
         } else {
-          this.$message.error(res.msg || 'Update failed')
+          this.$message.error(res.msg || this.$t('common.updateFailed'))
         }
       } catch (error) {
-        this.$message.error('Update failed')
+        this.$message.error(this.$t('common.updateFailed'))
       } finally {
         this.creditsLoading = false
       }
@@ -3178,14 +3178,14 @@ export default {
       try {
         const res = await setUserVip(data)
         if (res.code === 1) {
-          this.$message.success(res.msg || 'VIP status updated successfully')
+          this.$message.success(res.msg || this.$t('userManage.vipUpdated'))
           this.vipModalVisible = false
           this.loadUsers()
         } else {
-          this.$message.error(res.msg || 'Update failed')
+          this.$message.error(res.msg || this.$t('common.updateFailed'))
         }
       } catch (error) {
-        this.$message.error('Update failed')
+        this.$message.error(this.$t('common.updateFailed'))
       } finally {
         this.vipLoading = false
       }
@@ -3490,11 +3490,11 @@ export default {
           this.aiStatsSummary = res.data.summary || {}
           this.aiStatsLoaded = true
         } else {
-          this.$message.error(res.msg || 'Failed to load AI stats')
+          this.$message.error(res.msg || this.$t('userManage.aiStatsLoadFailed'))
         }
       } catch (error) {
         console.error('Failed to load AI stats:', error)
-        this.$message.error('Failed to load AI stats')
+        this.$message.error(this.$t('userManage.aiStatsLoadFailed'))
       } finally {
         this.aiStatsLoading = false
       }

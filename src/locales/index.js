@@ -77,6 +77,10 @@ import watchlistAssetMessages from './lang/watchlist-assets'
 import notificationSoundMessages from './lang/notification-sound'
 import researchComposerMessages from './lang/research-composer'
 import strategyOnboardingMessages from './strategy-onboarding-overrides'
+import featureCompletionMessages from './feature-completion-overrides'
+import legacyFeatureCompletionMessages from './legacy-feature-completion'
+import uiCompletionMessages from './lang/ui-completion'
+import uiFeedbackMessages from './lang/ui-feedback'
 
 Vue.use(VueI18n)
 
@@ -157,7 +161,11 @@ function localeOverrides (lang) {
     ...(strategyOnboardingMessages[lang] || {}),
     ...(gridOrderAuditMessages[lang] || {}),
     ...(advertisementMessages[lang] || advertisementMessages['en-US']),
-    ...(researchTaskMessages[lang] || researchTaskMessages['en-US'])
+    ...(researchTaskMessages[lang] || researchTaskMessages['en-US']),
+    ...(featureCompletionMessages[lang] || {}),
+    ...(legacyFeatureCompletionMessages[lang] || {}),
+    ...(uiCompletionMessages[lang] || {}),
+    ...(uiFeedbackMessages[lang] || {})
   }
 }
 

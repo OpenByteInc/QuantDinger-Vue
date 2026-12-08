@@ -68,7 +68,7 @@ test('agent answer follows the latest message only when the reader is near the b
 function workspace (classify = async () => ({ data: { intent: 'market_analysis', should_execute: false } })) {
   const calls = { resolve: 0, classify: 0, preflight: 0, stream: [] }
   const vm = {
-    ...loadMethods(['sendMessage', 'classifyAgentPlan', 'handleBackendAgentIntent'], {
+    ...loadMethods(['sendMessage', 'classifyAgentPlan', 'handleBackendAgentIntent', 'routingFailureMessage'], {
       researchRequest,
       appendPastedText,
       documentPayloads,
@@ -192,6 +192,7 @@ test('router failure stops without a second model request or search', async () =
   assert.equal(calls.classify, 1)
   assert.equal(calls.stream.length, 0)
   assert.equal(vm.messages[1].content, 'researchTask.routingUnavailable')
+  assert.equal(vm.messages[1].routingFailed, true)
   assert.equal(vm.messages[1].isThinking, false)
   assert.equal(vm.sending, false)
 })
@@ -208,6 +209,21 @@ test('router failure preserves its usage receipt and refreshes the balance', asy
   assert.deepEqual(vm.messages[1].ai_usage, receipt)
   assert.equal(refreshed, 1)
   assert.equal(vm.messages[1].content.includes('private'), false)
+})
+
+test('budget rejection shows the reservation and remaining budget without starting analysis', async () => {
+  const { vm, calls } = workspace(async () => {
+    throw Object.assign(new Error('private provider detail'), { response: { data: {
+      error_code: 'meter_budget_exceeded',
+      details: { required_credits: '2576.200000', remaining_credits: '1000.000000' }
+    } } })
+  })
+  vm.$t = (key, values) => values ? [key, values.required, values.remaining].join('|') : key
+  await vm.sendMessage()
+  assert.equal(vm.messages[1].content, 'researchComposer.routingBudgetDetails|2,576.2|1,000')
+  assert.equal(vm.messages[1].routingFailed, true)
+  assert.equal(calls.classify, 1)
+  assert.equal(calls.stream.length, 0)
 })
 
 test('client routing timeout does not claim that no model request ran', async () => {

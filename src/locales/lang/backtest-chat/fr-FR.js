@@ -31,7 +31,7 @@ export default {
   unavailable: 'Cette analyse n’a pas abouti. Réessayez ou choisissez un autre modèle.',
   emptyResponse: 'Aucune réponse lisible n’a été renvoyée. Réessayez ou choisissez un autre modèle.',
   inputLimit: 'L’analyse dépasse la limite d’entrée de ce modèle. Créez une nouvelle conversation ou choisissez un modèle avec une fenêtre de contexte plus grande.',
-  budgetExceeded: 'La demande dépasse le budget de crédits par tâche. Choisissez un modèle moins coûteux ou demandez à un administrateur d’ajuster le budget.',
+  budgetExceeded: 'Cette tâche a atteint son plafond de crédits.',
   insufficientCredits: 'Les crédits disponibles sont insuffisants pour cette demande.',
   pendingLimit: 'D’autres demandes IA sont en cours. Réessayez lorsqu’elles seront terminées.',
   modelUnavailable: 'La configuration de facturation de ce modèle est indisponible. Choisissez un autre modèle.',

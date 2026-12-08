@@ -18,7 +18,6 @@
             {{ $t('notice.markAllRead') }}
           </a>
         </div>
-        <IndicatorSignalSound />
         <a-spin :spinning="loading">
           <div class="notice-list" v-if="notifications.length > 0">
             <div
@@ -166,12 +165,10 @@ import {
 } from '@/utils/noticeFormat'
 import { createVisibilityPolling } from '@/utils/visibilityPolling'
 import { getIndicatorSignalSound } from '@/utils/indicatorSignalSound'
-import IndicatorSignalSound from '@/components/IndicatorSignalSound.vue'
 
 export default {
   name: 'HeaderNotice',
   components: {
-    IndicatorSignalSound,
     ProfessionalAnalysisReport: () => import('@/views/ai-analysis/components/ProfessionalAnalysisReport.vue')
   },
   data () {

@@ -211,7 +211,7 @@
                   :aria-label="joinHelpText(benchmarkCaption, $t('strategyV2.backtest.chartInteractionHint'))" />
               </a-tooltip>
             </h3>
-            <div class="chart-context" aria-label="Backtest chart context">
+            <div class="chart-context" :aria-label="$t('backtest.chartContext')">
               <span>{{ $t('strategyV2.backtest.strategyScope', { symbol: strategyScopeLabel }) }}</span>
               <span v-if="benchmarkScopeLabel">{{ $t('strategyV2.backtest.benchmarkScope', { symbol: benchmarkScopeLabel }) }}</span>
               <span>{{ chartFrequency }}</span>

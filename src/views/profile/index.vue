@@ -752,7 +752,7 @@
           </div>
         </div>
         <div v-if="mfaSetup.qr_image" class="mfa-qr-card">
-          <img :src="mfaSetup.qr_image" alt="MFA QR code" class="mfa-qr" />
+          <img :src="mfaSetup.qr_image" :alt="$t('profile.mfa.qrCode')" class="mfa-qr" />
         </div>
         <div class="mfa-field">
           <label>{{ $t('profile.mfa.manualKey') }}</label>
@@ -1290,10 +1290,10 @@ export default {
             })
           })
         } else {
-          this.$message.error(res.msg || 'Failed to load profile')
+          this.$message.error(res.msg || this.$t('profile.loadFailed'))
         }
       } catch (error) {
-        this.$message.error('Failed to load profile')
+        this.$message.error(this.$t('profile.loadFailed'))
       } finally {
         this.loading = false
       }
@@ -1337,14 +1337,14 @@ export default {
             timezone: values.timezone != null ? values.timezone : ''
           })
           if (res.code === 1) {
-            this.$message.success(res.msg || 'Profile updated successfully')
+            this.$message.success(res.msg || this.$t('profile.updateSuccess'))
             this.loadProfile()
             this.$store.dispatch('FetchUserInfo').catch(() => {})
           } else {
-            this.$message.error(res.msg || 'Update failed')
+            this.$message.error(res.msg || this.$t('common.updateFailed'))
           }
         } catch (error) {
-          this.$message.error('Update failed')
+          this.$message.error(this.$t('common.updateFailed'))
         } finally {
           this.saving = false
         }
@@ -1377,10 +1377,10 @@ export default {
           this.$message.success(this.$t('profile.codeSent') || 'Verification code sent')
           this.startPwdCodeCountdown()
         } else {
-          this.$message.error(res.msg || 'Failed to send code')
+          this.$message.error(res.msg || this.$t('user.sendCodeFailed'))
         }
       } catch (error) {
-        this.$message.error(error.response?.data?.msg || 'Failed to send code')
+        this.$message.error(error.response?.data?.msg || this.$t('user.sendCodeFailed'))
       } finally {
         this.sendingPwdCode = false
       }
@@ -1433,14 +1433,14 @@ export default {
             new_password: values.new_password
           })
           if (res.code === 1) {
-            this.$message.success(res.msg || 'Password changed successfully')
+            this.$message.success(res.msg || this.$t('profile.passwordUpdated'))
             this.passwordForm.resetFields()
             this.$store.dispatch('FetchUserInfo').catch(() => {})
           } else {
-            this.$message.error(res.msg || 'Change password failed')
+            this.$message.error(res.msg || this.$t('profile.passwordUpdateFailed'))
           }
         } catch (error) {
-          this.$message.error(error.response?.data?.msg || 'Change password failed')
+          this.$message.error(error.response?.data?.msg || this.$t('profile.passwordUpdateFailed'))
         } finally {
           this.changingPassword = false
         }
@@ -1628,7 +1628,7 @@ export default {
           this.referralPagination.total = res.data.total || 0
         }
       } catch (e) {
-        this.$message.error('Failed to load referral data')
+        this.$message.error(this.$t('profile.referralLoadFailed'))
       } finally {
         this.referralLoading = false
       }
@@ -1769,7 +1769,7 @@ export default {
         document.execCommand('copy')
         this.$message.success(this.$t('profile.referral.linkCopied') || '邀请链接已复制')
       } catch (err) {
-        this.$message.error('Copy failed')
+        this.$message.error(this.$t('common.copyFailed'))
       }
       document.body.removeChild(textarea)
     },
@@ -1915,10 +1915,10 @@ export default {
             this.$message.success(this.$t('profile.notifications.saveSuccess') || '通知设置保存成功')
             this.notificationSettings = res.data || this.notificationSettings
           } else {
-            this.$message.error(res.msg || '保存失败')
+            this.$message.error(res.msg || this.$t('settings.saveFailed'))
           }
         } catch (e) {
-          this.$message.error('保存失败')
+          this.$message.error(this.$t('settings.saveFailed'))
         } finally {
           this.savingNotifications = false
         }
@@ -1976,7 +1976,7 @@ export default {
         })
 
         if (saveRes.code !== 1) {
-          this.$message.error(saveRes.msg || '保存设置失败')
+          this.$message.error(saveRes.msg || this.$t('settings.saveFailed'))
           return
         }
 

@@ -129,7 +129,8 @@
             {
               'report-message': msg.report || msg.reportLoading || msg.reportError,
               'printing-report-message': printReportId && reportId(msg) === printReportId,
-              'thinking-message': msg.isThinking
+              'thinking-message': msg.isThinking,
+              'routing-failure-message': msg.routingFailed
             }
           ]"
         >
@@ -145,7 +146,14 @@
               </div>
             </div>
             <PastedTextCards v-if="msg.role === 'user' && splitPastedText(msg.content).items.length" :items="splitPastedText(msg.content).items" />
-            <div v-if="msg.content" class="message-content" v-html="renderMarkdown(displayDiagnoseText(msg.role === 'user' ? splitPastedText(msg.content).content : msg.content))" @click="handleMessageContentClick" />
+            <div v-if="msg.routingFailed" class="routing-failure" role="status">
+              <a-icon type="exclamation-circle" aria-hidden="true" />
+              <div>
+                <strong>{{ $t('researchComposer.routingFailureTitle') }}</strong>
+                <p>{{ msg.content }}</p>
+              </div>
+            </div>
+            <div v-else-if="msg.content" class="message-content" v-html="renderMarkdown(displayDiagnoseText(msg.role === 'user' ? splitPastedText(msg.content).content : msg.content))" @click="handleMessageContentClick" />
             <div
               v-if="msg.report || msg.reportLoading || msg.reportError"
               :data-report-id="reportId(msg)"
@@ -217,7 +225,7 @@
             </details>
             <div class="message-footer" :class="{ 'message-footer--assistant': msg.role === 'assistant' }">
               <AiUsageReceipt v-if="msg.role !== 'user'" compact :usage="messageAiUsage(msg)" />
-              <div v-if="msg.role === 'assistant' && !msg.isThinking" class="message-actions">
+              <div v-if="msg.role === 'assistant' && !msg.isThinking && !msg.routingFailed" class="message-actions">
                 <a-tooltip v-if="msg.content" :title="text.copyAnswer">
                   <button class="message-action--icon" type="button" :aria-label="text.copyAnswer" @click="copyMessageContent(msg)">
                     <a-icon type="copy" />
@@ -793,8 +801,8 @@ export default {
       savingMonitor: false,
       taskTarget: null,
       taskForm: { interval_min: 240, notify_channels: [] },
-      composerHeight: 98,
-      composerMinHeight: 98,
+      composerHeight: 80,
+      composerMinHeight: 80,
       composerMaxHeight: 236,
       draftContextLock: null,
       localizedDraft: null,
@@ -1178,8 +1186,8 @@ export default {
       return [...(this.messages || [])].reverse().find(item => item && item.role === 'assistant') || null
     },
     contextualFollowups () {
-      const message = this.lastAssistantMessage || {}
-      if (this.sending || !message || message.isThinking) return []
+      const message = this.lastAssistantMessage
+      if (this.sending || !message || message.isThinking || message.routingFailed) return []
       if (message.meta === 'platform_agent' || (message.actions || []).some(item => item.type === 'agent_task')) return []
       const target = this.normalizeSymbolOption(this.context)
       const symbol = (target && target.symbol) || this.i18nText('aiAssetAnalysis.copilot.currentSymbol', 'the current symbol')
@@ -2769,7 +2777,7 @@ export default {
         this.messages.push(message)
         await this.persistCopilotMessage(message, 'monitor_created')
       } catch (e) {
-        this.$message.error((e && e.response && e.response.data && e.response.data.msg) || (e && e.message) || 'Create monitor failed')
+        this.$message.error((e && e.response && e.response.data && e.response.data.msg) || (e && e.message) || this.$t('aiAssetAnalysis.copilot.monitorCreateFailed'))
       }
     },
     cleanMarkdownCodeBlocks (code) {
@@ -3557,6 +3565,28 @@ export default {
       }
       return { plan, resolvedSymbol }
     },
+    routingFailureMessage (error) {
+      if (['ECONNABORTED', 'ETIMEDOUT'].includes(error.code)) return this.$t('researchComposer.routingTimeout')
+      const data = error.response?.data
+      switch (data?.error_code || data?.msg) {
+        case 'meter_budget_exceeded': {
+          const required = data.details?.required_credits
+          const remaining = data.details?.remaining_credits
+          if (required == null || remaining == null) return this.$t('researchComposer.routingBudget')
+          const format = value => Number(value).toLocaleString(this.$i18n?.locale, { maximumFractionDigits: 6 })
+          return this.$t('researchComposer.routingBudgetDetails', { required: format(required), remaining: format(remaining) })
+        }
+        case 'meter_input_limit':
+          return this.$t('researchTask.inputLimit')
+        case 'ai_model_unavailable':
+        case 'meter_model_not_priced':
+          return this.$t('researchTask.modelUnavailable')
+        case 'insufficient_credits':
+          return this.$t('researchTask.insufficientCredits')
+        default:
+          return this.$t('researchTask.routingUnavailable')
+      }
+    },
     async handleBackendAgentIntent (content, attachments, contextLock = null) {
       const { plan, resolvedSymbol } = await this.classifyAgentPlan(content, attachments, contextLock)
       if (!plan || plan.workflow === 'platform_agent' || !plan.should_execute || plan.intent !== 'strategy_build') return { handled: false, plan, resolvedSymbol }
@@ -3912,7 +3942,7 @@ export default {
         this.rightRailTab = 'monitors'
         await this.loadMonitors()
       } catch (e) {
-        this.$message.error((e && e.response && e.response.data && e.response.data.msg) || (e && e.message) || 'Create monitor failed')
+        this.$message.error((e && e.response && e.response.data && e.response.data.msg) || (e && e.message) || this.$t('aiAssetAnalysis.copilot.monitorCreateFailed'))
       } finally {
         this.savingMonitor = false
       }
@@ -3923,7 +3953,7 @@ export default {
         this.$message.success(this.text.monitorUpdated)
         await this.loadMonitors()
       } catch (e) {
-        this.$message.error((e && e.response && e.response.data && e.response.data.msg) || (e && e.message) || 'Update monitor failed')
+        this.$message.error((e && e.response && e.response.data && e.response.data.msg) || (e && e.message) || this.$t('aiAssetAnalysis.copilot.monitorUpdateFailed'))
       }
     },
     async removeMonitor (m) {
@@ -3932,7 +3962,7 @@ export default {
         this.$message.success(this.text.monitorDeleted)
         await this.loadMonitors()
       } catch (e) {
-        this.$message.error((e && e.response && e.response.data && e.response.data.msg) || (e && e.message) || 'Delete monitor failed')
+        this.$message.error((e && e.response && e.response.data && e.response.data.msg) || (e && e.message) || this.$t('aiAssetAnalysis.copilot.monitorDeleteFailed'))
       }
     },
     handleFiles (e) {
@@ -4053,9 +4083,11 @@ export default {
       } catch (error) {
         const receipt = error.response && error.response.data && error.response.data.ai_usage
         this.replacePendingAssistant(assistantMsg, {
+          localId: assistantMsg.localId,
           role: 'assistant',
-          content: this.$t(['ECONNABORTED', 'ETIMEDOUT'].includes(error.code) ? 'researchComposer.routingTimeout' : 'researchTask.routingUnavailable'),
+          content: this.routingFailureMessage(error),
           ai_usage: receipt || null,
+          routingFailed: true,
           isThinking: false
         })
         this.sending = false
@@ -7666,12 +7698,6 @@ body.realdark .copilot-workbench .chat-hero::after,
   display: none !important;
 }
 
-body.dark .copilot-workbench .messages,
-body.realdark .copilot-workbench .messages,
-.theme-dark .copilot-workbench .messages {
-  background: #080808 !important;
-}
-
 body.dark .copilot-workbench,
 body.realdark .copilot-workbench,
 .theme-dark .copilot-workbench {
@@ -7808,13 +7834,6 @@ body.realdark .copilot-workbench .message.user .bubble,
   background: color-mix(in srgb, var(--qd-accent) 20%, #111111) !important;
 }
 
-body.dark .copilot-workbench .composer,
-body.realdark .copilot-workbench .composer,
-.theme-dark .copilot-workbench .composer {
-  border-top-color: rgba(255, 255, 255, 0.1) !important;
-  background: #0b0b0b !important;
-}
-
 body.dark .copilot-workbench .composer textarea,
 body.realdark .copilot-workbench .composer textarea,
 .theme-dark .copilot-workbench .composer textarea {
@@ -7879,17 +7898,6 @@ body.realdark .copilot-workbench .chat-hero,
   border-bottom-color: rgba(255, 255, 255, 0.065) !important;
   background: linear-gradient(135deg, rgba(28, 28, 28, 0.98), rgba(16, 16, 16, 0.98)) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025) !important;
-}
-
-body.dark .copilot-workbench .messages,
-body.realdark .copilot-workbench .messages,
-.theme-dark .copilot-workbench .messages {
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--qd-accent) 7%, transparent), transparent 31%),
-    #090909 !important;
-  background-size: 42px 42px, 42px 42px, auto, auto !important;
 }
 
 body.dark .copilot-workbench .welcome > .anticon,
@@ -9036,12 +9044,6 @@ body.realdark .copilot-workbench .message-actions button:hover,
   color: var(--qd-text) !important;
 }
 
-body.dark .followup-suggestions,
-body.realdark .followup-suggestions,
-.theme-dark .followup-suggestions {
-  background: #101010;
-}
-
 @media (max-width: 720px) {
   .copilot-workbench .welcome-prompts {
     grid-template-columns: 1fr;
@@ -9392,21 +9394,6 @@ body.realdark .followup-suggestions,
   font-weight: 600;
 }
 
-body.dark .copilot-workbench .messages,
-body.realdark .copilot-workbench .messages,
-.theme-dark .copilot-workbench .messages {
-  background: #080808 !important;
-}
-
-body.dark .copilot-workbench .messages::before,
-body.realdark .copilot-workbench .messages::before,
-.theme-dark .copilot-workbench .messages::before {
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
-  background-size: 44px 44px, 44px 44px;
-}
-
 body.dark .copilot-workbench .welcome > .anticon,
 body.realdark .copilot-workbench .welcome > .anticon,
 .theme-dark .copilot-workbench .welcome > .anticon {
@@ -9433,13 +9420,6 @@ body.realdark .copilot-workbench .monitor-card,
 .theme-dark .copilot-workbench .watch-card,
 .theme-dark .copilot-workbench .monitor-card {
   background: #121212 !important;
-}
-
-body.dark .copilot-workbench .composer,
-body.realdark .copilot-workbench .composer,
-.theme-dark .copilot-workbench .composer {
-  background: #0b0b0b !important;
-  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.16);
 }
 
 body.dark .copilot-workbench .composer textarea,
@@ -9537,13 +9517,10 @@ body.realdark .copilot-workbench > .right-rail,
 
 body.dark .copilot-workbench .rail-panel,
 body.dark .copilot-workbench .chat-panel,
-body.dark .copilot-workbench .composer,
 body.realdark .copilot-workbench .rail-panel,
 body.realdark .copilot-workbench .chat-panel,
-body.realdark .copilot-workbench .composer,
 .theme-dark .copilot-workbench .rail-panel,
-.theme-dark .copilot-workbench .chat-panel,
-.theme-dark .copilot-workbench .composer {
+.theme-dark .copilot-workbench .chat-panel {
   background: #141414 !important;
   background-image: none !important;
   border-color: #2a2a2a !important;
