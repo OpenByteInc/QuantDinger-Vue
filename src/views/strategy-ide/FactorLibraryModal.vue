@@ -363,7 +363,6 @@
                   @click="loadCustomAiPricing">{{ $t('factorLibrary.custom.ai.loadPrice') }}</a-button>
               </AiComposer>
               <a-alert v-if="customAiError" type="error" show-icon :message="customAiError" />
-              <AiUsageReceipt :usage="customAiUsage" />
               <article v-if="customAiCandidate" class="custom-factor-example custom-factor-ai__candidate">
                 <div class="custom-factor-example__heading"><strong>{{ customAiCandidate.name }}</strong></div>
                 <pre>{{ customAiCandidate.expression }}</pre>
@@ -372,6 +371,7 @@
                   <a-button :disabled="customAiGenerating || customSaving" @click="applyCustomAiCandidate">{{ $t('factorLibrary.custom.ai.apply') }}</a-button>
                 </div>
               </article>
+              <AiMessageFooter :usage="customAiUsage" :content="customAiCandidate ? JSON.stringify(customAiCandidate, null, 2) : ''" />
             </aside>
           </div>
         </a-tab-pane>
@@ -416,7 +416,7 @@ import { createCustomFactor, generateCustomFactor, getFactorCatalog, validateCus
 import { getMembershipPlans } from '@/api/billing'
 
 export default {
-  components: { AiComposer: () => import('@/components/AiComposer.vue'), AiModelSelect: () => import('@/components/AiModelSelect.vue'), AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
+  components: { AiComposer: () => import('@/components/AiComposer.vue'), AiModelSelect: () => import('@/components/AiModelSelect.vue'), AiMessageFooter: () => import('@/components/AiMessageFooter.vue') },
   name: 'FactorLibraryModal',
   props: {
     selectionMode: { type: Boolean, default: false },
@@ -1750,7 +1750,7 @@ export default {
   &__actions .ant-btn-primary { height: 30px; padding: 0 12px; }
   > .ant-input { min-height: 38px; max-height: 72px; padding: 8px 10px; resize: vertical; border-color: #e4e9ef; background: #f7f9fb; }
   > .ant-input:focus { border-color: var(--primary-color); background: #fff; }
-  > .ant-alert, > .ai-usage-receipt, &__candidate, &__model { grid-column: ~"1 / -1"; }
+  > .ant-alert, > .ai-message-footer, &__candidate, &__model { grid-column: ~"1 / -1"; }
   &__model { padding: 0 0 6px; }
   &__candidate { margin: 5px 0 0; }
   &__candidate > p { margin: 0; padding: 0 16px; color: var(--cf-muted); font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }

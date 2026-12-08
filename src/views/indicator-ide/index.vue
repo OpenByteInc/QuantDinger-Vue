@@ -776,7 +776,7 @@
                       <span v-else-if="messageItem.role !== 'user' && messageItem.message_type === 'candidate'" class="ai-message__badge ai-message__badge--candidate">{{ $t('indicatorIde.aiCandidateBadge') }}</span>
                     </div>
                     <div class="ai-message__content" v-html="renderAiMessage(messageItem)" />
-                    <AiUsageReceipt :usage="messageItem.ai_usage" />
+                    <AiMessageFooter v-if="messageItem.role !== 'user'" :usage="messageItem.ai_usage" :content="aiMessageText(messageItem)" />
                     <div
                       v-if="isActiveAiCandidateMessage(messageItem)"
                       class="ai-message-candidate"
@@ -1387,7 +1387,7 @@ const supportedChartTypes = new Set([
 export default {
   name: 'IndicatorIDE',
   mixins: [baseMixin],
-  components: { AiComposer: () => import('@/components/AiComposer.vue'), IndicatorSignalSound: () => import('@/components/IndicatorSignalSound.vue'), AiModelSelect: () => import('@/components/AiModelSelect.vue'), AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue'), QuantCatIcon, KlineChart, QuickTradePanel, IndicatorMarketPicker, AddWatchlistModal },
+  components: { AiComposer: () => import('@/components/AiComposer.vue'), IndicatorSignalSound: () => import('@/components/IndicatorSignalSound.vue'), AiModelSelect: () => import('@/components/AiModelSelect.vue'), AiMessageFooter: () => import('@/components/AiMessageFooter.vue'), QuantCatIcon, KlineChart, QuickTradePanel, IndicatorMarketPicker, AddWatchlistModal },
   data () {
     return {
       userId: null,
@@ -4034,14 +4034,16 @@ export default {
         if (aiUsage && lastMessage && lastMessage.role === 'assistant') this.$set(lastMessage, 'ai_usage', aiUsage)
       }
     },
-    renderAiMessage (messageItem) {
+    aiMessageText (messageItem) {
       const item = messageItem && typeof messageItem === 'object'
         ? messageItem
         : { content: messageItem }
-      const content = item.change_status === 'applied'
+      return item.change_status === 'applied'
         ? this.$t('indicatorIde.aiApplied')
-        : item.content
-      return renderSafeMarkdown(content)
+        : String(item.content || '')
+    },
+    renderAiMessage (messageItem) {
+      return renderSafeMarkdown(this.aiMessageText(messageItem))
     },
     normalizeAiDebugSummary (summary) {
       if (!summary || typeof summary !== 'object') return null

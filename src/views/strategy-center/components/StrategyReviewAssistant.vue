@@ -118,12 +118,12 @@
                 <p v-if="references(message).length" class="review-reference-ids">{{ references(message).join(' · ') }}</p>
               </details>
             </slot>
-            <ai-usage-receipt :usage="message.ai_usage" />
+            <ai-message-footer :usage="message.ai_usage" :content="answerText(message.content)" />
           </template>
         </article>
         <p v-if="loading" class="review-progress" role="status"><a-icon type="loading" spin />{{ $t('reviewChat.working') }}</p>
         <div v-if="error" class="review-notice" role="alert"><a-icon type="exclamation-circle" /><span>{{ $t(error) }}</span></div>
-        <ai-usage-receipt :usage="failedUsage" />
+        <ai-usage-receipt compact :usage="failedUsage" />
       </div>
       <footer class="review-input">
         <ai-composer
@@ -146,6 +146,7 @@
 import AiComposer from '@/components/AiComposer.vue'
 import AiModelSelect from '@/components/AiModelSelect.vue'
 import AiUsageReceipt from '@/components/AiUsageReceipt.vue'
+import AiMessageFooter from '@/components/AiMessageFooter.vue'
 import QuantCatIcon from '@/components/QuantCatIcon.vue'
 import { getStrategyReviewReport, getStrategyReviewReportHistory } from '@/api/strategy'
 import { renderSafeMarkdown, escapeMarkdownHtml } from '@/utils/safeMarkdown'
@@ -154,7 +155,7 @@ import { highlightReviewValues } from '@/utils/reviewValueHighlight'
 
 export default {
   name: 'StrategyReviewAssistant',
-  components: { AiComposer, AiModelSelect, AiUsageReceipt, QuantCatIcon },
+  components: { AiComposer, AiModelSelect, AiUsageReceipt, AiMessageFooter, QuantCatIcon },
   props: { strategyId: { type: Number, required: true }, strategies: { type: Array, default: () => [] }, isDark: Boolean, adapter: { type: Object, default: null } },
   data: () => ({ open: false, historyOpen: false, loaded: false, unsaved: false, draft: '', model: '', reasoning: '', lookbackDays: 30, messages: [], history: [], historyId: null, loading: false, historyLoading: false, error: '', failedUsage: null, sequence: 0, prompts: ['why', 'adjust', 'risk', 'validate'] }),
   watch: {
@@ -175,7 +176,8 @@ export default {
       const key = message.error_code
       return key && key.startsWith('backtestChat.') && this.$te(key) ? this.$t(key) : this.copy('unavailable')
     },
-    markdown (text) { return highlightReviewValues(renderSafeMarkdown(reviewAnswer(text).text)) },
+    answerText (text) { return reviewAnswer(text).text },
+    markdown (text) { return highlightReviewValues(renderSafeMarkdown(this.answerText(text))) },
     highlightText (text) { return highlightReviewValues(escapeMarkdownHtml(reviewAnswer(text).text)) },
     references: reviewReferences,
     strategyLabel (item) {

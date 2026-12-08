@@ -334,7 +334,7 @@
                 </span>
               </div>
               <div class="strategy-ai-message__content" v-html="renderStrategyAiMessage(messageItem)" />
-              <AiUsageReceipt :usage="messageItem.ai_usage" />
+              <AiMessageFooter v-if="messageItem.role !== 'user'" :usage="messageItem.ai_usage" :content="strategyAiMessageText(messageItem)" />
               <div
                 v-if="isActiveStrategyCandidateMessage(messageItem)"
                 class="strategy-ai-candidate"
@@ -562,7 +562,7 @@
 
         <label class="field-label field-label--spaced">{{ text.indicatorConvertInstruction }}</label>
         <AiModelSelect v-model="aiSelectedModel" :reasoning.sync="aiReasoning" allow-reasoning :disabled="indicatorConvertLoading" />
-        <AiUsageReceipt :usage="indicatorConvertUsage" />
+        <AiUsageReceipt compact :usage="indicatorConvertUsage" />
         <a-textarea
           v-model="indicatorConvertInstruction"
           :auto-size="{ minRows: 3, maxRows: 5 }"
@@ -775,6 +775,7 @@ export default {
     AiModelSelect: () => import('@/components/AiModelSelect.vue'),
     AiComposer: () => import('@/components/AiComposer.vue'),
     AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue'),
+    AiMessageFooter: () => import('@/components/AiMessageFooter.vue'),
     StrategyEditor,
     QuantCatIcon,
     FactorLibraryModal,
@@ -1469,7 +1470,7 @@ export default {
         return false
       }
     },
-    renderStrategyAiMessage (messageItem) {
+    strategyAiMessageText (messageItem) {
       const legacyCandidateText = 'Candidate generated and validated against the current Strategy API V2 workspace contract.'
       const item = messageItem && typeof messageItem === 'object'
         ? messageItem
@@ -1477,12 +1478,14 @@ export default {
       const metadata = item.metadata && typeof item.metadata === 'object' ? item.metadata : {}
       const messageKey = item.message_key || metadata.message_key || ''
       const rawContent = String(item.content || '').trim()
-      const localizedContent = item.change_status === 'applied'
+      return item.change_status === 'applied'
         ? this.aiWorkspaceText.candidateApplied
         : (messageKey === 'candidate_generated_validated' || rawContent === legacyCandidateText
             ? this.aiWorkspaceText.candidateReady
             : rawContent)
-      return renderSafeMarkdown(localizedContent)
+    },
+    renderStrategyAiMessage (messageItem) {
+      return renderSafeMarkdown(this.strategyAiMessageText(messageItem))
     },
     localizeStrategyAiError (error) {
       const envelope = error && error.response && error.response.data

@@ -14,7 +14,7 @@ const source = readFileSync(new URL('../../src/views/strategy-center/components/
 const parsed = compiler.parseComponent(source)
 const script = parsed.script.content.replace(/^import .*$/gm, '').replace('export default', 'module.exports =')
 function create(api = {}) {
-  const ctx = { module: { exports: {} }, AiComposer: {}, AiModelSelect: {}, AiUsageReceipt: {}, QuantCatIcon: {}, renderSafeMarkdown, escapeMarkdownHtml, highlightReviewValues, reviewAnswer, reviewReferences, getStrategyReviewReport: api.send || (async () => ({})), getStrategyReviewReportHistory: api.history || (async () => ({ code: 1, data: [] })) }
+  const ctx = { module: { exports: {} }, AiComposer: {}, AiModelSelect: {}, AiUsageReceipt: {}, AiMessageFooter: {}, QuantCatIcon: {}, renderSafeMarkdown, escapeMarkdownHtml, highlightReviewValues, reviewAnswer, reviewReferences, getStrategyReviewReport: api.send || (async () => ({})), getStrategyReviewReportHistory: api.history || (async () => ({ code: 1, data: [] })) }
   vm.runInNewContext(script, ctx)
   const component = ctx.module.exports
   const view = { ...component.data(), strategyId: 7, $i18n: { locale: 'zh-CN' }, $t: key => key, $nextTick: fn => fn(), $refs: { composer: { focus () {} } }, $root: { $emit () {} } }
