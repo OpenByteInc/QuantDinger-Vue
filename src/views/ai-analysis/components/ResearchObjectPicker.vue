@@ -32,7 +32,8 @@
             :aria-pressed="isSelected(item)"
             :disabled="isSelected(item)"
             @click="$emit('select', item)">
-            <span class="object-icon"><a-icon :type="kind === 'symbol' ? 'stock' : kind === 'strategy' ? 'code' : 'experiment'" /></span>
+            <AssetLogo v-if="item.kind === 'symbol'" :asset="item" />
+            <span v-else class="object-icon"><a-icon :type="item.kind === 'strategy' ? 'code' : 'experiment'" /></span>
             <span class="object-copy"><strong>{{ item.label }}</strong><small>{{ item.detail }}</small></span>
             <span class="object-action"><a-icon :type="isSelected(item) ? 'check' : 'plus'" /><small v-if="isSelected(item)">{{ $t('researchComposer.selected') }}</small></span>
           </button>
@@ -46,7 +47,9 @@
 <script>
 import { searchAssets } from '@/api/market'
 import { getScriptSourceList, getStrategyBacktestHistory } from '@/api/strategy'
+import AssetLogo from '@/components/AssetLogo.vue'
 export default {
+  components: { AssetLogo },
   props: {
     visible: Boolean,
     watchlist: { type: Array, default: () => [] },
