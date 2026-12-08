@@ -1,3 +1,4 @@
+import creditTopupMessages from './credit-topup'
 import factorLabMessages from './lang/factor-lab'
 import forthrightMessages from './lang/forthright'
 import advertisementMessages from './lang/advertisements'
@@ -165,7 +166,8 @@ function localeOverrides (lang) {
     ...(featureCompletionMessages[lang] || {}),
     ...(legacyFeatureCompletionMessages[lang] || {}),
     ...(uiCompletionMessages[lang] || {}),
-    ...(uiFeedbackMessages[lang] || {})
+    ...(uiFeedbackMessages[lang] || {}),
+    ...(creditTopupMessages[lang] || {})
   }
 }
 

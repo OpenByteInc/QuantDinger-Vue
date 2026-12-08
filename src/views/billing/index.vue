@@ -40,6 +40,52 @@
       :message="$t('billing.lifetimeTopupHint')"
     />
 
+    <section v-if="topup.enabled || creditPlans.length" class="plans-section credit-section">
+      <div class="plans-heading"><div>
+        <h3>{{ $t('creditTopup.title') }}</h3>
+        <p>{{ $t('creditTopup.hint') }}</p>
+      </div></div>
+      <div v-if="topup.enabled" class="custom-topup">
+        <div class="topup-input">
+          <div class="topup-input-heading">
+            <label for="topup-amount">{{ $t('creditTopup.amount') }}</label>
+            <div v-if="topupPresets.length" class="topup-presets" role="group" :aria-label="$t('creditTopup.amount')">
+              <button
+                v-for="amount in topupPresets"
+                :key="amount"
+                type="button"
+                :aria-pressed="Number(topupAmount) === amount"
+                @click="topupAmount = String(amount)">{{ $t('creditTopup.currencySymbol') }}{{ amount }}</button>
+            </div>
+          </div>
+          <a-input
+            id="topup-amount"
+            :prefix="$t('creditTopup.currencySymbol')"
+            :value="topupAmount"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            :aria-invalid="topupAmount !== '' && !validTopup"
+            @input="onTopupAmountInput" />
+          <span class="topup-note">{{ $t('creditTopup.range', { min: topup.min_usd, max: topup.max_usd }) }}</span>
+        </div>
+        <div class="topup-preview" aria-live="polite">
+          <span>{{ $t('creditTopup.receive') }}</span>
+          <strong>{{ formatCredits(topupCredits) }} {{ $t('billing.credits') }}</strong>
+          <span class="topup-note">{{ $t('creditTopup.rate', { rate: formatCredits(topup.credits_per_usd) }) }}</span>
+        </div>
+        <a-button type="primary" :disabled="!validTopup || loading || !!purchasing || creatingOrder" @click="buy('credits_custom')">{{ $t('creditTopup.recharge') }}<a-icon type="arrow-right" /></a-button>
+      </div>
+      <div v-if="creditPlans.length" class="plans-grid">
+        <article v-for="plan in creditPlans" :key="plan.code" class="plan-card credit-pack">
+          <h4 class="plan-title">{{ plan.name || plan.code }}</h4>
+          <div class="plan-price-row"><span class="plan-currency">$</span><span class="plan-price">{{ plan.price_usd }}</span></div>
+          <p>+{{ formatCredits(plan.credits_once) }} {{ $t('billing.credits') }}</p>
+          <p class="topup-note">{{ plan.description || $t('creditTopup.hint') }}</p>
+          <a-button block class="plan-action" :loading="purchasing === plan.code" @click="buy(plan.code)">{{ $t('creditTopup.recharge') }}</a-button>
+        </article>
+      </div>
+    </section>
+
     <section class="plans-section">
       <div class="plans-heading">
         <div>
@@ -69,7 +115,7 @@
 
       <div class="plans-grid">
         <article
-          v-for="plan in planItems"
+          v-for="plan in membershipPlans"
           :key="plan.code"
           class="plan-card"
           :class="{ highlight: isRecommendedPlan(plan), lifetime: plan.is_lifetime }"
@@ -438,8 +484,16 @@ export default {
     planItems () {
       return Object.values(this.plans || {}).sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
     },
+    membershipPlans () { return this.planItems.filter(plan => plan.product_type !== 'credits') },
+    creditPlans () { return this.planItems.filter(plan => plan.product_type === 'credits') },
+    topupPresets () { return [10, 50, 100, 200, 500].filter(amount => amount >= this.topup.min_usd && amount <= this.topup.max_usd) },
+    validTopup () {
+      const amount = Number(this.topupAmount)
+      return this.topup.enabled && /^\d+$/.test(String(this.topupAmount)) && Number.isSafeInteger(amount) && amount > 0 && amount >= this.topup.min_usd && amount <= this.topup.max_usd
+    },
+    topupCredits () { return this.validTopup ? Math.floor((Number(this.topupAmount) * Number(this.topup.credits_per_usd) + 1e-8) * 100) / 100 : 0 },
     recommendedPlanCode () {
-      const recurringPlans = this.planItems.filter(plan => !plan.is_lifetime)
+      const recurringPlans = this.membershipPlans.filter(plan => !plan.is_lifetime)
       const recommended = recurringPlans.find(plan => plan.is_popular) || recurringPlans.reduce((current, plan) => {
         return !current || Number(plan.duration_days) > Number(current.duration_days) ? plan : current
       }, null)
@@ -449,7 +503,7 @@ export default {
       return (this.usdtOrder && this.usdtOrder.currency) || this.selectedCurrency || 'USDT'
     },
     availablePaymentMethods () {
-      const plan = this.plans && this.plans[this.pendingPlan]
+      const plan = this.pendingPlan === 'credits_custom' ? this.topup : this.plans && this.plans[this.pendingPlan]
       return (this.paymentMethods || []).filter(method => method.code !== 'STRIPE' || (plan && plan.stripe_enabled))
     },
     usdtQrUrl () {
@@ -555,6 +609,9 @@ export default {
         is_lifetime: false,
         vip_expires_at: null
       },
+      topup: { enabled: false },
+      topupAmount: 10,
+      pendingAmount: undefined,
       plans: {}
     }
   },
@@ -600,6 +657,8 @@ export default {
       try {
         const res = await getMembershipPlans()
         if (res && res.code === 1 && res.data) {
+          this.topup = res.data.topup || { enabled: false }
+          if (this.topup.enabled && !this.validTopup) this.topupAmount = this.topup.min_usd
           this.plans = res.data.plans || this.plans
           this.billing = res.data.billing || this.billing
           this.paymentMethods = res.data.payment_methods || []
@@ -641,7 +700,7 @@ export default {
       return Boolean(plan && plan.code === this.recommendedPlanCode)
     },
     monthlyReferencePlan () {
-      return this.planItems.find(plan => !plan.is_lifetime && Number(plan.duration_days) > 0 && Number(plan.duration_days) <= 31)
+      return this.membershipPlans.find(plan => !plan.is_lifetime && Number(plan.duration_days) > 0 && Number(plan.duration_days) <= 31)
     },
     monthlyEquivalent (plan) {
       const duration = Number(plan && plan.duration_days)
@@ -667,15 +726,20 @@ export default {
       return this.$t('billing.monthlyEquivalent', { price: monthly })
     },
     planActionLabel (plan) {
-      if (plan.is_lifetime) return this.$t('billing.chooseLifetime')
-      if (this.isRecommendedPlan(plan)) return this.$t('billing.chooseRecommended')
-      return this.$t('billing.choosePlanAction')
+      return this.$t(plan.product_type === 'credits' ? 'creditTopup.recharge' : 'creditTopup.subscribe')
     },
     formatDate (dateStr) {
       if (!dateStr) return ''
       return new Date(dateStr).toLocaleDateString()
     },
+    onTopupAmountInput (event) {
+      const value = event.target.value
+      if (/^\d*$/.test(value)) this.topupAmount = value
+      else event.target.value = String(this.topupAmount)
+    },
     async buy (plan) {
+      if (this.purchasing || this.creatingOrder || (plan === 'credits_custom' && !this.validTopup)) return
+      this.pendingAmount = plan === 'credits_custom' ? String(Number(this.topupAmount)) : undefined
       this.purchasing = plan
       this.pendingPlan = plan
       this.methodPickerVisible = true
@@ -695,7 +759,7 @@ export default {
         checkoutWindow.opener = null
         this.purchasing = this.pendingPlan
         try {
-          const res = await createStripeCheckout(this.pendingPlan)
+          const res = await createStripeCheckout(this.pendingPlan, this.pendingAmount)
           if (res && res.code === 1 && res.data && res.data.checkout_url) {
             if (checkoutWindow.closed) {
               this.$message.warning(this.tr('billing.stripePopupBlocked', 'Please allow pop-ups to open the secure card payment page.'))
@@ -750,7 +814,7 @@ export default {
       if (!this.pendingPlan || !this.selectedChain) return
       this.creatingOrder = true
       try {
-        const res = await createCryptoOrder(this.pendingPlan, this.selectedChain, this.selectedCurrency)
+        const res = await createCryptoOrder(this.pendingPlan, this.selectedChain, this.selectedCurrency, this.pendingAmount)
         if (res && res.code === 1 && res.data) {
           this.usdtOrder = res.data
           this.usdtModalVisible = true
@@ -1046,6 +1110,32 @@ export default {
     border-radius: 8px;
   }
 
+  .custom-topup {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 24px;
+    padding: 24px; margin-bottom: 24px; border: 1px solid var(--billing-border);
+    border-radius: 14px; background: var(--billing-surface);
+    .topup-input, .topup-preview { display: grid; gap: 8px; flex: 1 1 240px; min-width: 0; }
+    .topup-input-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+    .topup-input-heading label { margin: 0; }
+    .topup-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .topup-presets button {
+      min-width: 40px; min-height: 30px; padding: 4px 10px; border: 1px solid var(--billing-border);
+      border-radius: 6px; background: var(--billing-surface-muted); color: var(--billing-secondary);
+      font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer;
+      &:hover, &[aria-pressed="true"] { color: var(--primary-color); border-color: var(--primary-color); background: var(--billing-accent-soft); }
+      &:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    }
+    .ant-input { width: 100%; }
+    ::v-deep .ant-input-prefix { color: var(--billing-secondary); }
+    strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+    > .ant-btn { min-height: 44px; }
+    > .ant-btn-primary:not([disabled]) {
+      background: var(--primary-color, #13c2c2);
+      border-color: var(--primary-color, #13c2c2);
+    }
+  }
+  .topup-note { color: var(--billing-secondary); font-size: 13px; }
+  .plan-card.credit-pack { min-height: 0; padding: 24px; }
   .plans-section {
     margin-top: 30px;
   }

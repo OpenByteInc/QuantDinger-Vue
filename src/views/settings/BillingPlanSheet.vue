@@ -4,6 +4,7 @@
       <table class="billing-sheet-table" :aria-label="$t('settings.billingPlans.title')">
         <colgroup>
           <col class="code-column">
+          <col class="type-column">
           <col class="copy-column">
           <col v-for="field in numberFields" :key="field.key" class="number-column">
           <col v-for="field in flagFields" :key="field.key" :class="field.key === 'referral_eligible' ? 'referral-column' : 'flag-column'">
@@ -13,6 +14,7 @@
         <thead>
           <tr>
             <th scope="col" class="pinned-code">{{ $t('settings.billingPlans.code') }}</th>
+            <th scope="col">{{ $t('creditTopup.type') }}</th>
             <th scope="col">{{ $t('settings.billingPlans.name') }}</th>
             <th v-for="field in numberFields" :key="field.key" scope="col" class="number-cell">{{ $t(field.label) }}</th>
             <th v-for="field in flagFields" :key="field.key" scope="col" class="flag-cell">{{ $t(field.label) }}</th>
@@ -31,6 +33,12 @@
                 :placeholder="$t('settings.billingPlans.code')"
                 @input="change(plan, 'code', $event.target.value)"
               />
+            </td>
+            <td>
+              <a-select :value="plan.product_type || 'membership'" :aria-label="fieldLabel(plan, 'creditTopup.type')" style="width: 100%" @change="change(plan, 'product_type', $event)">
+                <a-select-option value="membership">{{ $t('creditTopup.membership') }}</a-select-option>
+                <a-select-option value="credits">{{ $t('creditTopup.title') }}</a-select-option>
+              </a-select>
             </td>
             <td class="copy-cell">
               <a-input
@@ -54,7 +62,7 @@
                 :value="plan[field.key]"
                 :min="field.min"
                 :precision="field.precision"
-                :disabled="field.key === 'duration_days' && plan.is_lifetime"
+                :disabled="(field.key === 'duration_days' && plan.is_lifetime) || (plan.product_type === 'credits' && ['duration_days', 'credits_monthly', 'strategy_limit'].includes(field.key))"
                 :aria-label="fieldLabel(plan, field.label)"
                 @change="change(plan, field.key, $event)"
               />
@@ -62,6 +70,7 @@
             <td v-for="field in flagFields" :key="field.key" class="flag-cell">
               <a-checkbox
                 :checked="plan[field.key]"
+                :disabled="field.key === 'is_lifetime' && plan.product_type === 'credits'"
                 :aria-label="fieldLabel(plan, field.label)"
                 @change="change(plan, field.key, $event.target.checked)"
               ><span class="visually-hidden">{{ fieldLabel(plan, field.label) }}</span></a-checkbox>
@@ -87,7 +96,7 @@
             </td>
           </tr>
           <tr v-if="!plans.length">
-            <td :colspan="numberFields.length + flagFields.length + 4" class="empty-cell">
+            <td :colspan="numberFields.length + flagFields.length + 5" class="empty-cell">
               <a-button type="dashed" @click="$emit('add')"><a-icon type="plus" /> {{ $t('settings.billingPlans.add') }}</a-button>
             </td>
           </tr>
@@ -182,6 +191,7 @@ export default {
   font-variant-numeric: tabular-nums;
 
   .code-column { width: 140px; }
+  .type-column { width: 150px; }
   .copy-column { width: 240px; }
   .number-column { width: 108px; }
   .flag-column { width: 76px; }

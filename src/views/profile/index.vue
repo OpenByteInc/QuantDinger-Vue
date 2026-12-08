@@ -1796,6 +1796,7 @@ export default {
         referral_bonus: 'purple',
         // Membership
         membership_purchase: 'gold',
+        credits_topup: 'green',
         membership_bonus: 'cyan',
         membership_monthly: 'lime',
         indicator_purchase: 'volcano',
@@ -1822,6 +1823,7 @@ export default {
         // Membership (kept for historical rows; new purchases no longer
         // emit a separate `membership_purchase` row — see billing_service.)
         membership_purchase: this.$t('profile.creditsLog.actionMembershipPurchase') || '购买会员',
+        credits_topup: this.$t('creditTopup.title'),
         membership_bonus: this.$t('profile.creditsLog.actionMembershipBonus') || '会员赠送积分',
         membership_monthly: this.$t('profile.creditsLog.actionMembershipMonthly') || '会员月度积分',
         indicator_purchase: this.$t('profile.creditsLog.actionIndicatorPurchase') || '购买指标',

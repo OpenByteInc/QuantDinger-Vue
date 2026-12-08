@@ -48,16 +48,16 @@ export function listCryptoChains (currency) {
   return request({ url: billingApi.CryptoChains, method: 'get', params: { currency } })
 }
 
-export function createCryptoOrder (plan, chain, currency) {
-  return request({ url: billingApi.CryptoCreate, method: 'post', data: { plan, chain, currency } })
+export function createCryptoOrder (plan, chain, currency, amountUsd) {
+  return request({ url: billingApi.CryptoCreate, method: 'post', data: { plan, chain, currency, amount_usd: amountUsd } })
 }
 
 export function getCryptoOrder (orderId, refresh = true) {
   return request({ url: billingApi.CryptoOrder(orderId), method: 'get', params: { refresh: refresh ? 1 : 0 } })
 }
 
-export function createStripeCheckout (plan) {
-  return request({ url: billingApi.StripeCreate, method: 'post', data: { plan } })
+export function createStripeCheckout (plan, amountUsd) {
+  return request({ url: billingApi.StripeCreate, method: 'post', data: { plan, amount_usd: amountUsd } })
 }
 
 export function getAdminMembershipPlans () {

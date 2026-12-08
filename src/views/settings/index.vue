@@ -290,6 +290,49 @@
             </a-card>
 
             <a-card
+              v-if="activeGroupKey === 'billing' && billingTopupItems.length"
+              class="billing-plan-manager billing-topup-manager"
+              :title="$t('creditTopup.title')"
+              :bordered="false"
+            >
+              <p class="billing-card-description">{{ $t('creditTopup.configHint') }}</p>
+              <a-form :form="form" layout="vertical" class="settings-form" autocomplete="off">
+                <a-row :gutter="24">
+                  <a-col v-for="item in billingTopupItems" :key="item.key" :xs="24" :md="12">
+                    <a-form-item>
+                      <template slot="label">
+                        <span class="form-label-with-tooltip">
+                          <span class="label-text">{{ getItemLabel('billing', item) }}</span>
+                          <a-tooltip v-if="item.description" placement="top">
+                            <template slot="title">{{ getItemDescription('billing', item) }}</template>
+                            <a-icon type="question-circle" class="help-icon" />
+                          </a-tooltip>
+                        </span>
+                      </template>
+                      <a-switch
+                        v-if="item.type === 'boolean'"
+                        v-decorator="[item.key, { valuePropName: 'checked', initialValue: getBoolValue('billing', item.key, item.default) }]"
+                        :disabled="item.readonly"
+                      />
+                      <a-input-number
+                        v-else-if="item.type === 'number'"
+                        v-decorator="[item.key, { initialValue: getNumberValue('billing', item.key, item.default) }]"
+                        :min="item.min"
+                        :max="item.max"
+                        :precision="item.precision"
+                        :disabled="item.readonly"
+                        style="width: 100%"
+                      />
+                      <div v-if="item.default && item.type !== 'boolean'" class="field-default">
+                        {{ $t('settings.default') }}: {{ item.default }}
+                      </div>
+                    </a-form-item>
+                  </a-col>
+                </a-row>
+              </a-form>
+            </a-card>
+
+            <a-card
               v-if="activeGroupKey === 'billing'"
               class="billing-plan-manager"
               :title="$t('settings.referralActivity.title')"
@@ -1278,6 +1321,12 @@ export default {
     currentGroup () {
       return this.sortedSchema[this.activeGroupKey] || null
     },
+    billingTopupItems () {
+      const group = this.sortedSchema.billing
+      const items = group && Array.isArray(group.items) ? group.items : []
+      const section = this.billingSectionDefinitions().find(section => section.key === 'topup')
+      return section.keys.map(key => items.find(item => item.key === key)).filter(Boolean)
+    },
     currentDisplayEntries () {
       let items = this.currentGroup && Array.isArray(this.currentGroup.items)
         ? this.currentGroup.items
@@ -1297,8 +1346,9 @@ export default {
           'USDC_ERC20_CONTRACT',
           'USDC_SOL_MINT'
         ])
-        items = items.filter(item => !referralKeys.has(item.key) && !fixedTokenIdentifierKeys.has(item.key))
-        return this.buildCategorizedEntries(items, this.billingSectionDefinitions(), 'billing')
+        const topupKeys = new Set(this.billingTopupItems.map(item => item.key))
+        items = items.filter(item => !referralKeys.has(item.key) && !fixedTokenIdentifierKeys.has(item.key) && !topupKeys.has(item.key))
+        return this.buildCategorizedEntries(items, this.billingSectionDefinitions().filter(section => section.key !== 'topup'), 'billing')
       }
       if (this.activeGroupKey === 'brand') {
         return items.map(item => ({
@@ -1594,13 +1644,14 @@ export default {
         _key: `${plan.code || 'new'}-${Date.now()}-${Math.random()}`,
         persisted: !!plan.code,
         code: plan.code || '',
+        product_type: plan.product_type || 'membership',
         name: plan.name || '',
         description: plan.description || '',
         price_usd: Number(plan.price_usd || 0),
         duration_days: Number(plan.duration_days || 0),
         credits_once: Number(plan.credits_once || 0),
         credits_monthly: Number(plan.credits_monthly || 0),
-        strategy_limit: Math.max(1, Number(plan.strategy_limit || 10)),
+        strategy_limit: plan.product_type === 'credits' ? 0 : Math.max(1, Number(plan.strategy_limit || 10)),
         referral_eligible: !!plan.referral_eligible,
         is_lifetime: !!plan.is_lifetime,
         is_active: plan.is_active !== false,
@@ -1640,6 +1691,12 @@ export default {
     },
     updateBillingPlanField (plan, field, value) {
       this.$set(plan, field, value)
+      if (field === 'product_type' && value === 'credits') {
+        Object.entries({ duration_days: 0, credits_monthly: 0, strategy_limit: 0, is_lifetime: false }).forEach(([key, val]) => this.$set(plan, key, val))
+      } else if (field === 'product_type' && value === 'membership') {
+        this.$set(plan, 'duration_days', plan.duration_days || 30)
+        this.$set(plan, 'strategy_limit', plan.strategy_limit || 5)
+      }
     },
     removeBillingPlan (index) {
       const plan = this.billingPlans[index]
@@ -2189,6 +2246,14 @@ export default {
             'USDT_PAY_EXPIRE_MINUTES',
             'USDT_WORKER_POLL_INTERVAL'
           ]
+        },
+        {
+          key: 'topup',
+          title: this.$t('creditTopup.title'),
+          description: this.$t('creditTopup.configHint'),
+          icon: 'wallet',
+          tone: 'hk',
+          keys: ['CREDITS_TOPUP_ENABLED', 'CREDITS_TOPUP_PER_USD', 'CREDITS_TOPUP_MIN_USD', 'CREDITS_TOPUP_MAX_USD']
         },
         {
           key: 'credits',

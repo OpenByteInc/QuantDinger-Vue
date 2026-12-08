@@ -769,7 +769,7 @@
             <a-select v-model="orderPlanFilter" class="toolbar-select" @change="handleOrderFilterChange">
               <a-select-option value="all">{{ $t('adminOrders.filterPlanAll') || 'All plans' }}</a-select-option>
               <a-select-option v-for="plan in orderFilterOptions.plans" :key="plan.code" :value="plan.code">
-                {{ plan.name || plan.code }}
+                {{ getOrderPlanLabel(plan.code, plan.name) }}
               </a-select-option>
             </a-select>
             <a-button v-if="hasActiveOrderFilters" @click="resetOrderFilters">
@@ -824,7 +824,7 @@
             <!-- Plan Column -->
             <template slot="planInfo" slot-scope="text, record">
               <a-tag :color="getOrderPlanColor(text)">
-                {{ record.plan_name || getOrderPlanLabel(text) }}
+                {{ getOrderPlanLabel(text, record.plan_name) }}
               </a-tag>
             </template>
 
@@ -3382,11 +3382,13 @@ export default {
     },
 
     getOrderPlanColor (plan) {
-      return { lifetime: 'gold', yearly: 'purple', monthly: 'cyan' }[String(plan || '').toLowerCase()] || 'blue'
+      return { lifetime: 'gold', yearly: 'purple', monthly: 'cyan', credits_custom: 'green' }[String(plan || '').toLowerCase()] || 'blue'
     },
 
-    getOrderPlanLabel (plan) {
+    getOrderPlanLabel (plan, name) {
       const normalized = String(plan || '').toLowerCase()
+      if (normalized === 'credits_custom') return this.$t('creditTopup.title')
+      if (name) return name
       if (normalized === 'lifetime') return this.$t('adminOrders.lifetime') || 'Lifetime'
       if (normalized === 'yearly') return this.$t('adminOrders.yearly') || 'Yearly'
       if (normalized === 'monthly') return this.$t('adminOrders.monthly') || 'Monthly'
