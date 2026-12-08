@@ -117,8 +117,7 @@ Object.assign(en, {
   defaultModel: 'Default model', defaultHelp: 'Used when no model is selected, including background tasks. Only enabled, billing-reviewed models can be selected.',
   billingStatus: 'System billing', billingOn: 'On', billingOff: 'Off · no credit debit',
   connectionAdvanced: 'Advanced connection settings',
-  advancedHelp: 'Optional decision filtering, sampling and analysis behavior. Model choice and output limits are managed only under Channels & models. Save these parameters with Save settings below.',
-  samplingHelp: 'Sampling temperature for code generation, not a model override. Some models only support a fixed temperature.',
+  advancedHelp: 'Optional decision filtering and analysis behavior. Model choice and output limits are managed under Channels & models. Save these parameters with Save settings below.',
   save: 'Save models & pricing', saveScope: 'This saves Channels & models and Pricing & budgets together. Advanced behavior has its own Save settings action.',
   authority: 'Save connections before discovering models. Prices use the conversion and multiplier in Pricing & budgets. The billing switch is managed in Product features; credentials are never displayed.'
 })
@@ -130,8 +129,7 @@ Object.assign(zh, {
   defaultModel: '默认模型', defaultHelp: '用户未选模型及后台任务使用此模型；仅可选择已启用、已确认计费的模型。',
   billingStatus: '系统计费', billingOn: '已开启', billingOff: '已关闭 · 不扣积分',
   connectionAdvanced: '高级连接设置',
-  advancedHelp: '可选的决策过滤、采样和分析行为。模型选择与输出上限仅在「渠道与模型」管理；此处参数使用下方「保存设置」单独保存。',
-  samplingHelp: '代码生成的采样温度，不覆盖用户选择的模型；部分模型仅支持固定温度。',
+  advancedHelp: '可选的决策过滤和分析设置。模型选择与输出上限在「渠道与模型」管理；此处参数使用下方「保存设置」单独保存。',
   save: '保存模型与价格', saveScope: '同时保存「渠道与模型」和「价格与预算」的修改；「高级行为」使用下方「保存设置」单独保存。',
   authority: '获取候选模型前请先保存渠道。价格采用「价格与预算」中的换算比例和倍数。总计费开关在「产品功能开关」管理，已有密钥不会回显。'
 })
@@ -143,8 +141,7 @@ Object.assign(tw, {
   defaultModel: '預設模型', defaultHelp: '使用者未選模型及背景任務使用此模型；僅可選擇已啟用、已確認計費的模型。',
   billingStatus: '系統計費', billingOn: '已開啟', billingOff: '已關閉 · 不扣積分',
   connectionAdvanced: '進階連線設定',
-  advancedHelp: '可選的決策過濾、取樣與分析行為。模型選擇與輸出上限僅在「渠道與模型」管理；此處參數使用下方「儲存設定」單獨儲存。',
-  samplingHelp: '程式碼生成的取樣溫度，不覆蓋使用者選擇的模型；部分模型僅支援固定溫度。',
+  advancedHelp: '可選的決策過濾與分析設定。模型選擇與輸出上限在「渠道與模型」管理；此處參數使用下方「儲存設定」單獨儲存。',
   save: '儲存模型與價格', saveScope: '同時儲存「渠道與模型」和「價格與預算」的修改；「進階行為」使用下方「儲存設定」單獨儲存。',
   authority: '取得候選模型前請先儲存渠道。價格採用「價格與預算」中的換算比例與倍數。總計費開關在「產品功能開關」管理，既有金鑰不會回顯。'
 })

@@ -1527,7 +1527,6 @@ export default {
         (String(item.key || '').startsWith('JEV_') && item.key !== 'JEV_ENABLED') ||
         item.key === 'AI_DECISION_TIMEOUT_SECONDS'
       ))
-      const codeItems = this.aiItems.filter(item => item.key === 'OPENROUTER_TEMPERATURE')
       const analysisItems = this.aiItems.filter(item => item.key === 'AI_ANALYSIS_CONSENSUS_TIMEFRAMES')
       const ensembleItems = this.ensembleEnabled
         ? this.aiItems.filter(item => item.key === 'AI_ENSEMBLE_MODELS')
@@ -1543,12 +1542,6 @@ export default {
           badgeColor: this.jevEnabled ? 'cyan' : 'blue',
           switchItem: jevSwitch,
           items: decisionItems
-        },
-        {
-          key: 'codeGeneration',
-          title: this.$t('settings.llm.codeSection'),
-          description: this.$t('aiToken.samplingHelp'),
-          items: codeItems
         },
         {
           key: 'analysis',
