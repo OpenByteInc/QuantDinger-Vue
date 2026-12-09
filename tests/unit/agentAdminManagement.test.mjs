@@ -52,7 +52,7 @@ test('search resets both pages, applies to the selected tab and clearing removes
   await instance.loadTokens()
   assert.equal(calls[1][1].search, 'bob')
   instance.search = ''
-  instance.onSearchChange({ target: { value: '' } })
+  await instance.onSearchChange({ target: { value: '' } })
   assert.equal(calls[2][1].search, '')
 })
 
@@ -103,6 +103,25 @@ for (const kind of ['tokens', 'audit']) {
   const load = kind === 'tokens' ? 'loadTokens' : 'loadAudit'
   const pagination = kind === 'tokens' ? 'tokenPagination' : 'auditPagination'
   const change = kind === 'tokens' ? 'onTokensChange' : 'onAuditChange'
+
+  test(`${kind}: clearing search waits for refresh and reports request failures`, async () => {
+    let rejectRequest
+    const { instance, errors } = harness({ [apiName]: () => new Promise((resolve, reject) => { rejectRequest = reject }) })
+    instance.activeTab = kind
+    instance.appliedSearch = 'alice'
+    instance[pagination].current = 3
+    const refresh = instance.onSearchChange({ target: { value: '' } })
+    assert.equal(typeof refresh?.then, 'function')
+    assert.equal(instance.appliedSearch, '')
+    assert.equal(instance[pagination].current, 1)
+    assert.deepEqual(errors, [])
+    rejectRequest(new Error('refresh failed'))
+    await refresh
+    assert.equal(instance[kind].length, 0)
+    assert.equal(instance[pagination].total, 0)
+    assert.equal(instance[kind === 'tokens' ? 'loadingTokens' : 'loadingAudit'], false)
+    assert.equal(errors.length, 1)
+  })
 
   test(`${kind}: a legacy response retains records and paginates locally without claiming platform coverage`, async () => {
     const rows = Array.from({ length: 45 }, (_, id) => ({ id, name: 'legacy' }))

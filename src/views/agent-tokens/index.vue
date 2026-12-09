@@ -254,7 +254,7 @@ export default {
       return params
     },
     onSearchChange (event) {
-      if (!event.target.value) this.applySearch()
+      if (!event.target.value) return this.applySearch()
     },
     applySearch () {
       this.appliedSearch = this.search.trim()
