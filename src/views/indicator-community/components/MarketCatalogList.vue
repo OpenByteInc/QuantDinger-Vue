@@ -55,7 +55,7 @@
       >
         <span class="catalog-col catalog-col--item catalog-item">
           <span v-if="!isStrategy" class="catalog-thumb">
-            <img :src="previewImage(item)" :alt="item.name" @error="handleImageError(item.id)" />
+            <img v-indicator-preview="previewImage(item)" :alt="item.name" @error="handleImageError(item.id)" />
           </span>
           <span class="catalog-item__copy">
             <span class="catalog-item__title-row">
@@ -134,6 +134,7 @@
 </template>
 
 <script>
+import indicatorPreview from '@/utils/indicatorPreview'
 import moment from 'moment'
 import fallbackCover from '@/assets/marketplace/indicator-preview-default.svg'
 
@@ -175,6 +176,7 @@ const CatalogSortButton = {
 }
 
 export default {
+  directives: { indicatorPreview },
   name: 'MarketCatalogList',
   components: { CatalogSortButton },
   props: {

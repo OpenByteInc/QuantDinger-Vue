@@ -113,7 +113,7 @@
             :class="{ 'ide-market-picker-item--strategy': isStrategyMode }"
           >
             <div class="ide-market-picker-item__cover" :style="coverStyle(item)">
-              <img v-if="item.preview_image" :src="item.preview_image" :alt="item.name" />
+              <img v-if="item.preview_image" v-indicator-preview="item.preview_image" :alt="item.name" />
               <span v-else>{{ initials(item.name) }}</span>
             </div>
             <div class="ide-market-picker-item__body">
@@ -202,6 +202,7 @@
 </template>
 
 <script>
+import indicatorPreview from '@/utils/indicatorPreview'
 import request from '@/utils/request'
 import { loadEnabledMarketOptions } from '@/utils/marketModules'
 
@@ -213,6 +214,7 @@ const COVER_GRADIENTS = [
 ]
 
 export default {
+  directives: { indicatorPreview },
   name: 'IndicatorMarketPicker',
   props: {
     visible: {

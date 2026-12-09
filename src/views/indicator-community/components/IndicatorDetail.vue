@@ -20,7 +20,7 @@
         }"
       >
         <div v-if="isIndicatorAsset" class="detail-preview">
-          <img :src="detailPreviewImage" :alt="detail.name" @error="imageError = true" />
+          <img v-indicator-preview="detailPreviewImage" :alt="detail.name" @error="imageError = true" />
         </div>
         <div
           class="detail-header"
@@ -445,6 +445,7 @@
 </template>
 
 <script>
+import indicatorPreview from '@/utils/indicatorPreview'
 import { mapState } from 'vuex'
 import CommentList from './CommentList.vue'
 import MarketShareModal from './MarketShareModal.vue'
@@ -452,6 +453,7 @@ import request from '@/utils/request'
 import fallbackCover from '@/assets/marketplace/indicator-preview-default.svg'
 
 export default {
+  directives: { indicatorPreview },
   name: 'IndicatorDetail',
   components: {
     CommentList,

@@ -7,7 +7,7 @@
     @click="$emit('click', indicator)"
   >
     <div v-if="!isStrategyAsset" class="card-cover">
-      <img :src="previewImage" :alt="indicator.name" @error="handleImageError" />
+      <img v-indicator-preview="previewImage" :alt="indicator.name" @error="handleImageError" />
       <div class="cover-badges">
         <div class="cover-badges__left">
           <a-tooltip v-if="isStrategyAsset && hasScore" :title="scoreTooltip">
@@ -120,9 +120,11 @@
 </template>
 
 <script>
+import indicatorPreview from '@/utils/indicatorPreview'
 import fallbackCover from '@/assets/marketplace/indicator-preview-default.svg'
 
 export default {
+  directives: { indicatorPreview },
   name: 'IndicatorCard',
   props: {
     indicator: {
