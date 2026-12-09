@@ -1,39 +1,87 @@
 <template>
   <div class="agent-tokens-page qd-workspace-page qd-page-frame" :class="{ 'theme-dark': isDarkTheme }">
+    <div class="admin-filters">
+      <a-input-search
+        v-model="search"
+        class="admin-search"
+        :placeholder="$t(activeTab === 'audit' ? 'agentAdmin.searchAudit' : 'agentAdmin.search')"
+        :aria-label="$t(activeTab === 'audit' ? 'agentAdmin.searchAudit' : 'agentAdmin.search')"
+        :maxLength="200"
+        :disabled="legacyList"
+        allow-clear
+        @search="applySearch"
+        @change="onSearchChange"
+      />
+      <label class="admin-filter">
+        <span>{{ $t('agentAdmin.scope') }}</span>
+        <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.scope" :aria-label="$t('agentAdmin.scope')" @change="applySearch">
+          <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+          <a-select-option v-for="scope in ['R', 'W', 'B', 'N', 'C', 'T']" :key="scope" :value="scope">{{ scope }} · {{ scopeLabel(scope) }}</a-select-option>
+        </a-select>
+      </label>
+      <template v-if="activeTab === 'tokens'">
+        <label class="admin-filter">
+          <span>{{ $t('agentTokens.status') }}</span>
+          <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.status" :aria-label="$t('agentTokens.status')" @change="applySearch">
+            <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+            <a-select-option v-for="status in ['active', 'revoked', 'expired']" :key="status" :value="status">{{ $t('agentAdmin.status.' + status) }}</a-select-option>
+          </a-select>
+        </label>
+        <label class="admin-filter">
+          <span>{{ $t('agentTokens.paperOnly') }}</span>
+          <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.paper_only" :aria-label="$t('agentTokens.paperOnly')" @change="applySearch">
+            <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+            <a-select-option value="true">{{ $t('agentTokens.paperOnly') }}</a-select-option>
+            <a-select-option value="false">{{ $t('agentTokens.live') }}</a-select-option>
+          </a-select>
+        </label>
+      </template>
+      <template v-else>
+        <label class="admin-filter">
+          <span>{{ $t('agentTokens.col.method') }}</span>
+          <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.method" :aria-label="$t('agentTokens.col.method')" @change="applySearch">
+            <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+            <a-select-option v-for="method in ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']" :key="method" :value="method">{{ method }}</a-select-option>
+          </a-select>
+        </label>
+        <label class="admin-filter">
+          <span>{{ $t('agentAdmin.result') }}</span>
+          <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.result" :aria-label="$t('agentAdmin.result')" @change="applySearch">
+            <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+            <a-select-option v-for="result in ['2xx', '3xx', '4xx', '5xx', '429']" :key="result" :value="result">{{ result }}</a-select-option>
+          </a-select>
+        </label>
+      </template>
+      <a-button :disabled="legacyList" @click="resetFilters">{{ $t('agentAdmin.reset') }}</a-button>
+    </div>
     <a-tabs v-model="activeTab" class="manage-tabs">
+      <a-button
+        slot="tabBarExtraContent"
+        class="admin-refresh"
+        :loading="activeTab === 'audit' ? loadingAudit : loadingTokens"
+        @click="activeTab === 'audit' ? loadAudit() : loadTokens()"
+      >
+        <a-icon type="reload" />
+        {{ $t('common.refresh') }}
+      </a-button>
       <!-- Tokens tab -->
       <a-tab-pane key="tokens" :tab="$t('agentTokens.tabTokens') || 'Tokens'">
-        <div class="toolbar">
-          <div class="toolbar-left">
-            <a-button type="primary" @click="openIssueModal">
-              <a-icon type="plus" />
-              {{ $t('agentTokens.issueToken') || 'Issue Token' }}
-            </a-button>
-            <a-button :loading="loadingTokens" @click="loadTokens">
-              <a-icon type="reload" />
-              {{ $t('common.refresh') || 'Refresh' }}
-            </a-button>
-          </div>
-          <div class="toolbar-right">
-            <a-tooltip :title="$t('agentTokens.openDocs') || 'Open quickstart documentation'">
-              <a-button @click="openQuickstart">
-                <a-icon type="book" />
-                {{ $t('agentTokens.docs') || 'Quickstart' }}
-              </a-button>
-            </a-tooltip>
-          </div>
-        </div>
-
         <a-card :bordered="false" class="agent-table-card">
           <a-table
             :columns="tokenColumns"
             :dataSource="tokens"
             :loading="loadingTokens"
-            :pagination="{ pageSize: 20, showSizeChanger: false }"
+            :pagination="tokenPagination"
+            :scroll="{ x: 1740 }"
+            @change="onTokensChange"
             :rowKey="r => r.id"
             :rowClassName="tokenRowClassName"
             size="middle"
           >
+            <template slot="owner" slot-scope="text, record">
+              <div class="owner-name" :title="text">{{ text || '—' }}</div>
+              <small v-if="record.user_id" class="text-muted">#{{ record.user_id }}</small>
+            </template>
             <template slot="scopes" slot-scope="text">
               <a-tag
                 v-for="s in (text || '').split(',').filter(Boolean)"
@@ -53,7 +101,7 @@
 
             <template slot="status" slot-scope="text">
               <a-tag :color="tokenStatusTagColor(text)">
-                {{ text }}
+                {{ $t('agentAdmin.status.' + text) }}
               </a-tag>
             </template>
 
@@ -81,35 +129,21 @@
 
       <!-- Audit tab -->
       <a-tab-pane key="audit" :tab="$t('agentTokens.tabAudit') || 'Audit log'">
-        <div class="toolbar">
-          <div class="toolbar-left">
-            <a-button :loading="loadingAudit" @click="loadAudit">
-              <a-icon type="reload" />
-              {{ $t('common.refresh') || 'Refresh' }}
-            </a-button>
-            <a-input-number
-              v-model="auditLimit"
-              :min="10"
-              :max="500"
-              :step="10"
-              style="width: 120px; margin-left: 12px"
-              @change="loadAudit"
-            />
-            <span class="entries-label">
-              {{ $t('agentTokens.entries') || 'entries' }}
-            </span>
-          </div>
-        </div>
-
         <a-card :bordered="false">
           <a-table
             :columns="auditColumns"
             :dataSource="audit"
             :loading="loadingAudit"
-            :pagination="{ pageSize: 25 }"
+            :pagination="auditPagination"
+            :scroll="{ x: 1320 }"
+            @change="onAuditChange"
             :rowKey="r => r.id"
             size="small"
           >
+            <template slot="owner" slot-scope="text, record">
+              <div class="owner-name" :title="text">{{ text || '—' }}</div>
+              <small v-if="record.user_id" class="text-muted">#{{ record.user_id }}</small>
+            </template>
             <template slot="scope" slot-scope="text">
               <a-tag :color="scopeColor(text)">{{ text }}</a-tag>
             </template>
@@ -126,106 +160,12 @@
         </a-card>
       </a-tab-pane>
     </a-tabs>
-
-    <!-- Issue token modal -->
-    <a-modal
-      :visible="issueModalVisible"
-      :title="$t('agentTokens.issueToken') || 'Issue Token'"
-      :confirm-loading="issuing"
-      :wrapClassName="modalWrapClass"
-      @ok="confirmIssue"
-      @cancel="closeIssueModal"
-      :width="640"
-    >
-      <a-form-model ref="issueForm" :model="issueForm" :rules="issueRules" :label-col="{ span: 7 }" :wrapper-col="{ span: 15 }">
-        <a-form-model-item :label="$t('agentTokens.name') || 'Name'" prop="name">
-          <a-input v-model="issueForm.name" :placeholder="$t('agentTokens.namePlaceholder') || 'e.g. cursor-mcp, research-bot'" />
-        </a-form-model-item>
-
-        <a-form-model-item :label="$t('agentTokens.scopes') || 'Scopes'" prop="scopes">
-          <a-checkbox-group v-model="issueForm.scopes">
-            <a-tooltip :title="scopeHint('R')"><a-checkbox value="R">R · {{ $t('agentTokens.scopeLabel.R') || 'Read' }}</a-checkbox></a-tooltip>
-            <a-tooltip :title="scopeHint('W')"><a-checkbox value="W">W · {{ $t('agentTokens.scopeLabel.W') || 'Workspace' }}</a-checkbox></a-tooltip>
-            <a-tooltip :title="scopeHint('B')"><a-checkbox value="B">B · {{ $t('agentTokens.scopeLabel.B') || 'Backtest' }}</a-checkbox></a-tooltip>
-            <a-tooltip :title="scopeHint('N')"><a-checkbox value="N">N · {{ $t('agentTokens.scopeLabel.N') || 'Notify' }}</a-checkbox></a-tooltip>
-            <a-tooltip :title="scopeHint('T')"><a-checkbox value="T">T · {{ $t('agentTokens.scopeLabel.T') || 'Trade' }}</a-checkbox></a-tooltip>
-          </a-checkbox-group>
-        </a-form-model-item>
-
-        <a-form-model-item :label="$t('agentTokens.markets') || 'Markets'">
-          <a-input v-model="issueForm.markets" :placeholder="$t('agentTokens.marketsPlaceholder') || '* or e.g. Crypto,USStock'" />
-          <div class="hint">{{ $t('agentTokens.marketsHint') || 'Comma-separated allowlist; * means all allowed markets.' }}</div>
-        </a-form-model-item>
-
-        <a-form-model-item :label="$t('agentTokens.instruments') || 'Instruments'">
-          <a-input v-model="issueForm.instruments" :placeholder="$t('agentTokens.instrumentsPlaceholder') || '* or e.g. BTC/USDT,ETH/USDT'" />
-          <div class="hint">{{ $t('agentTokens.instrumentsHint') || 'Useful when scope T is enabled.' }}</div>
-        </a-form-model-item>
-
-        <a-form-model-item :label="$t('agentTokens.rateLimit') || 'Rate limit (per min)'">
-          <a-input-number v-model="issueForm.rate_limit_per_min" :min="1" :max="6000" />
-        </a-form-model-item>
-
-        <a-form-model-item :label="$t('agentTokens.expiresInDays') || 'Expires in (days)'">
-          <a-input-number v-model="issueForm.expires_in_days" :min="0" :max="3650" />
-          <div class="hint">{{ $t('agentTokens.expiresHint') || '0 = no expiry. Default 30 is recommended.' }}</div>
-        </a-form-model-item>
-
-        <a-form-model-item :label="$t('agentTokens.paperOnly') || 'Paper-only'">
-          <a-switch v-model="issueForm.paper_only" />
-          <div class="hint" :class="{ danger: !issueForm.paper_only && issueForm.scopes.includes('T') }">
-            {{ paperHint }}
-          </div>
-        </a-form-model-item>
-      </a-form-model>
-    </a-modal>
-
-    <!-- Reveal token (shown ONCE) -->
-    <a-modal
-      :visible="!!revealed"
-      :title="$t('agentTokens.revealTitle') || 'Token issued — copy it now'"
-      :footer="null"
-      :width="640"
-      :wrapClassName="modalWrapClass"
-      @cancel="revealed = null"
-    >
-      <a-alert
-        type="warning"
-        showIcon
-        :message="$t('agentTokens.revealAlert') || 'This is the only time the full token will be shown. Store it in a secrets manager.'"
-        style="margin-bottom: 16px"
-      />
-      <div v-if="revealed" class="reveal-body">
-        <div class="reveal-row">
-          <span class="reveal-label">{{ $t('agentTokens.name') || 'Name' }}:</span>
-          <span class="reveal-value">{{ revealed.name }}</span>
-        </div>
-        <div class="reveal-row">
-          <span class="reveal-label">{{ $t('agentTokens.scopes') || 'Scopes' }}:</span>
-          <a-tag v-for="s in revealed.scopes" :key="s" :color="scopeColor(s)">{{ s }}</a-tag>
-        </div>
-        <div class="reveal-row">
-          <span class="reveal-label">{{ $t('agentTokens.token') || 'Token' }}:</span>
-          <a-input :value="revealed.token" :read-only="true" class="reveal-token-input" />
-          <a-button type="primary" @click="copyToken(revealed.token)" style="margin-left: 8px">
-            <a-icon type="copy" /> {{ $t('agentTokens.copy') || 'Copy' }}
-          </a-button>
-        </div>
-        <a-alert
-          type="info"
-          showIcon
-          style="margin-top: 16px"
-          :message="$t('agentTokens.usageHint') || 'Use as: Authorization: Bearer <token>'"
-        />
-      </div>
-    </a-modal>
   </div>
 </template>
 
 <script>
 import { mapState } from 'vuex'
 import {
-  issueAgentToken,
   listAgentTokens,
   revokeAgentToken,
   listAgentAudit
@@ -236,33 +176,20 @@ export default {
   data () {
     return {
       activeTab: 'tokens',
+      search: '',
+      appliedSearch: '',
+      filters: { scope: '', status: '', paper_only: '', method: '', result: '' },
+      tokenPagination: { current: 1, pageSize: 20, total: 0, showSizeChanger: true, pageSizeOptions: ['20', '50', '100'] },
+      auditPagination: { current: 1, pageSize: 20, total: 0, showSizeChanger: true, pageSizeOptions: ['20', '50', '100'] },
+      tokensRequestId: 0,
+      auditRequestId: 0,
+      serverPagination: { tokens: null, audit: null },
 
       tokens: [],
       loadingTokens: false,
 
       audit: [],
-      loadingAudit: false,
-      auditLimit: 100,
-
-      issueModalVisible: false,
-      issuing: false,
-      issueForm: this.freshIssueForm(),
-      issueRules: {
-        name: [{
-          required: true,
-          message: this.$t('agentTokens.rule.nameRequired') || 'Name is required',
-          trigger: 'blur'
-        }],
-        scopes: [{
-          type: 'array',
-          required: true,
-          min: 1,
-          message: this.$t('agentTokens.rule.scopeRequired') || 'Pick at least one scope',
-          trigger: 'change'
-        }]
-      },
-
-      revealed: null
+      loadingAudit: false
     }
   },
   computed: {
@@ -272,20 +199,13 @@ export default {
     isDarkTheme () {
       return this.navTheme === 'dark' || this.navTheme === 'realdark'
     },
-    modalWrapClass () {
-      return this.isDarkTheme ? 'agent-tokens-modal theme-dark' : 'agent-tokens-modal'
-    },
-    paperHint () {
-      const sel = this.issueForm.scopes || []
-      if (!this.issueForm.paper_only && sel.includes('T')) {
-        return this.$t('agentTokens.paperOff_T') ||
-          'Live trading also requires AGENT_LIVE_TRADING_ENABLED=true on the server. Until then T-class calls still record paper orders.'
-      }
-      return this.$t('agentTokens.paperOnHint') || 'Recommended. Trades are simulated and never touch exchange credentials.'
+    legacyList () {
+      return this.serverPagination[this.activeTab] === false
     },
     tokenColumns () {
       return [
         { title: this.$t('agentTokens.col.id') || 'ID', dataIndex: 'id', width: 70 },
+        { title: this.$t('agentAdmin.owner'), dataIndex: 'username', scopedSlots: { customRender: 'owner' }, width: 160 },
         { title: this.$t('agentTokens.name') || 'Name', dataIndex: 'name', width: 180 },
         { title: this.$t('agentTokens.prefix') || 'Prefix', dataIndex: 'token_prefix', width: 200 },
         { title: this.$t('agentTokens.scopes') || 'Scopes', dataIndex: 'scopes', scopedSlots: { customRender: 'scopes' }, width: 180 },
@@ -301,6 +221,7 @@ export default {
     auditColumns () {
       return [
         { title: this.$t('agentTokens.col.id') || 'ID', dataIndex: 'id', width: 70 },
+        { title: this.$t('agentAdmin.owner'), dataIndex: 'username', scopedSlots: { customRender: 'owner' }, width: 160 },
         { title: this.$t('agentTokens.col.agent') || 'Agent', dataIndex: 'agent_name', width: 160 },
         { title: this.$t('agentTokens.col.method') || 'Method', dataIndex: 'method', width: 80 },
         { title: this.$t('agentTokens.col.route') || 'Route', dataIndex: 'route', width: 280, ellipsis: true },
@@ -315,16 +236,51 @@ export default {
     this.loadTokens()
   },
   methods: {
-    freshIssueForm () {
-      return {
-        name: '',
-        scopes: ['R'],
-        markets: '*',
-        instruments: '*',
-        paper_only: true,
-        rate_limit_per_min: 60,
-        expires_in_days: 30
-      }
+    scopeLabel (scope) {
+      return this.$t(scope === 'C' ? 'agentAdmin.scopeC' : 'agentTokens.scopeLabel.' + scope)
+    },
+    resetFilters () {
+      this.search = ''
+      Object.keys(this.filters).forEach(key => { this.filters[key] = '' })
+      return this.applySearch()
+    },
+    listParams (kind) {
+      const pagination = kind === 'tokens' ? this.tokenPagination : this.auditPagination
+      const params = { page: pagination.current, page_size: pagination.pageSize, search: this.appliedSearch }
+      const keys = ['scope', ...(kind === 'tokens' ? ['status', 'paper_only'] : ['method', 'result'])]
+      keys.forEach(key => {
+        if (this.filters[key] !== '') params[key] = this.filters[key]
+      })
+      return params
+    },
+    onSearchChange (event) {
+      if (!event.target.value) this.applySearch()
+    },
+    applySearch () {
+      this.appliedSearch = this.search.trim()
+      this.tokensRequestId++
+      this.auditRequestId++
+      this.tokens = []
+      this.audit = []
+      this.loadingTokens = false
+      this.loadingAudit = false
+      this.tokenPagination.current = 1
+      this.auditPagination.current = 1
+      this.tokenPagination.total = 0
+      this.auditPagination.total = 0
+      return this.activeTab === 'audit' ? this.loadAudit() : this.loadTokens()
+    },
+    onTokensChange (pagination) {
+      this.tokenPagination.current = pagination.pageSize === this.tokenPagination.pageSize ? pagination.current : 1
+      this.tokenPagination.pageSize = pagination.pageSize
+      if (this.serverPagination.tokens === false) return
+      return this.loadTokens()
+    },
+    onAuditChange (pagination) {
+      this.auditPagination.current = pagination.pageSize === this.auditPagination.pageSize ? pagination.current : 1
+      this.auditPagination.pageSize = pagination.pageSize
+      if (this.serverPagination.audit === false) return
+      return this.loadAudit()
     },
     tokenRowClassName (record) {
       const s = (record && String(record.status || '').toLowerCase()) || ''
@@ -350,16 +306,6 @@ export default {
       if (c >= 200) return 'green'
       return 'default'
     },
-    scopeHint (s) {
-      const m = {
-        R: this.$t('agentTokens.scopeHint.R') || 'Read: market data, strategies, jobs.',
-        W: this.$t('agentTokens.scopeHint.W') || 'Workspace write: create/patch strategies.',
-        B: this.$t('agentTokens.scopeHint.B') || 'Backtest / experiment / regime jobs.',
-        N: this.$t('agentTokens.scopeHint.N') || 'Notifications & misc side-effects.',
-        T: this.$t('agentTokens.scopeHint.T') || 'Trading. Paper-only by default; live needs an extra server-side switch.'
-      }
-      return m[s] || ''
-    },
     formatTs (s) {
       if (!s) return ''
       try {
@@ -371,65 +317,51 @@ export default {
       }
     },
     async loadTokens () {
+      const requestId = ++this.tokensRequestId
       this.loadingTokens = true
       try {
-        const resp = await listAgentTokens()
-        this.tokens = (resp && resp.data) || []
+        const resp = await listAgentTokens(this.listParams('tokens'))
+        if (requestId !== this.tokensRequestId || this._isDestroyed) return
+        this.applyListResponse('tokens', resp)
       } catch (e) {
+        if (requestId !== this.tokensRequestId || this._isDestroyed) return
+        this.tokens = []
+        this.tokenPagination.total = 0
         const tpl = this.$t('agentTokens.error.loadTokens') || 'Failed to load tokens: {0}'
         this.$message.error(tpl.replace('{0}', e.message || e))
       } finally {
-        this.loadingTokens = false
+        if (requestId === this.tokensRequestId) this.loadingTokens = false
       }
     },
     async loadAudit () {
+      const requestId = ++this.auditRequestId
       this.loadingAudit = true
       try {
-        const resp = await listAgentAudit({ limit: this.auditLimit })
-        this.audit = (resp && resp.data) || []
+        const resp = await listAgentAudit(this.listParams('audit'))
+        if (requestId !== this.auditRequestId || this._isDestroyed) return
+        this.applyListResponse('audit', resp)
       } catch (e) {
+        if (requestId !== this.auditRequestId || this._isDestroyed) return
+        this.audit = []
+        this.auditPagination.total = 0
         const tpl = this.$t('agentTokens.error.loadAudit') || 'Failed to load audit log: {0}'
         this.$message.error(tpl.replace('{0}', e.message || e))
       } finally {
-        this.loadingAudit = false
+        if (requestId === this.auditRequestId) this.loadingAudit = false
       }
     },
-    openIssueModal () {
-      this.issueForm = this.freshIssueForm()
-      this.issueModalVisible = true
-    },
-    closeIssueModal () {
-      this.issueModalVisible = false
-    },
-    confirmIssue () {
-      this.$refs.issueForm.validate(async valid => {
-        if (!valid) return
-        this.issuing = true
-        try {
-          const payload = {
-            name: this.issueForm.name.trim(),
-            scopes: this.issueForm.scopes.join(','),
-            markets: (this.issueForm.markets || '*').trim() || '*',
-            instruments: (this.issueForm.instruments || '*').trim() || '*',
-            paper_only: !!this.issueForm.paper_only,
-            rate_limit_per_min: Number(this.issueForm.rate_limit_per_min) || 60,
-            expires_in_days: Number(this.issueForm.expires_in_days) || 0
-          }
-          const resp = await issueAgentToken(payload)
-          const data = (resp && resp.data) || resp
-          if (!data || !data.token) {
-            throw new Error((resp && resp.message) || (this.$t('agentTokens.error.emptyResp') || 'Empty response'))
-          }
-          this.revealed = data
-          this.issueModalVisible = false
-          this.loadTokens()
-        } catch (e) {
-          const tpl = this.$t('agentTokens.error.issue') || 'Issue failed: {0}'
-          this.$message.error(tpl.replace('{0}', e.message || e))
-        } finally {
-          this.issuing = false
-        }
-      })
+    applyListResponse (kind, resp) {
+      if (!resp || (resp.code !== undefined && resp.code !== 0) || !Array.isArray(resp.data)) {
+        throw new Error((resp && resp.message) || this.$t('agentTokens.error.emptyResp'))
+      }
+      const pagination = kind === 'tokens' ? this.tokenPagination : this.auditPagination
+      const total = resp.pagination && resp.pagination.total
+      const paginated = Number.isInteger(total) && total >= 0
+      this.serverPagination[kind] = paginated
+      this[kind] = resp.data
+      pagination.total = paginated ? total : resp.data.length
+      // Older servers return an unpaginated, potentially owner-only list.
+      if (!paginated) pagination.current = 1
     },
     async confirmRevoke (id) {
       try {
@@ -440,33 +372,12 @@ export default {
         const tpl = this.$t('agentTokens.error.revoke') || 'Revoke failed: {0}'
         this.$message.error(tpl.replace('{0}', e.message || e))
       }
-    },
-    copyToken (token) {
-      try {
-        if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(token)
-        } else {
-          const ta = document.createElement('textarea')
-          ta.value = token
-          document.body.appendChild(ta)
-          ta.select()
-          document.execCommand('copy')
-          document.body.removeChild(ta)
-        }
-        this.$message.success(this.$t('agentTokens.copied') || 'Token copied to clipboard')
-      } catch (e) {
-        this.$message.warning(this.$t('agentTokens.error.copy') || 'Copy failed; please select and copy manually.')
-      }
-    },
-    openQuickstart () {
-      window.open('https://github.com/OpenByteInc/QuantDinger/blob/main/docs/agent/AGENT_QUICKSTART.md', '_blank')
     }
   },
   watch: {
     activeTab (val) {
-      if (val === 'audit' && !this.audit.length) {
-        this.loadAudit()
-      }
+      if (val === 'audit') this.loadAudit()
+      else this.loadTokens()
     }
   }
 }
@@ -476,23 +387,49 @@ export default {
 .agent-tokens-page {
   padding: var(--qd-page-gutter, 16px);
 
-  .toolbar {
+  .admin-search {
+    flex: 1 1 200px;
+    min-width: 140px;
+    max-width: 100%;
+  }
+
+  .admin-filters {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .admin-filter {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
+    gap: 8px;
+    margin: 0;
+    max-width: 100%;
 
-    .toolbar-left,
-    .toolbar-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    > span { white-space: nowrap; }
+    .ant-select { width: 100px; }
+  }
 
-    .entries-label {
-      margin-left: 8px;
-      color: rgba(0, 0, 0, 0.45);
+  @media (max-width: 991px) {
+    .admin-filters { flex-wrap: wrap; }
+  }
+
+  @media (max-width: 575px) {
+    .admin-search { flex-basis: 100%; min-width: 0; }
+    .admin-filter {
+      width: 100%;
+      justify-content: space-between;
+      .ant-select { width: 55%; }
     }
+  }
+
+  .owner-name {
+    max-width: 128px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .manage-tabs {
@@ -524,25 +461,51 @@ export default {
     background: #f0f0f0 !important;
   }
 
-  .hint {
-    margin-top: 4px;
-    color: rgba(0, 0, 0, 0.45);
-    font-size: 12px;
-
-    &.danger {
-      color: #ff4d4f;
-    }
-  }
-
   .text-muted {
     color: rgba(0, 0, 0, 0.45);
   }
 
   /* ===== Dark theme ===== */
   &.theme-dark {
-    .toolbar .entries-label { color: rgba(255, 255, 255, 0.55); }
+    .admin-refresh {
+      color: rgba(255, 255, 255, 0.85);
+      background: #1c1c1c;
+      border-color: #434343;
 
-    .hint { color: rgba(255, 255, 255, 0.55); }
+      &:focus,
+      &:hover { border-color: var(--primary-color, #1890ff); }
+    }
+
+    .admin-filters {
+      color: rgba(255, 255, 255, 0.85);
+
+      ::v-deep .ant-select-selection,
+      .ant-btn {
+        color: rgba(255, 255, 255, 0.85);
+        background: #1c1c1c;
+        border-color: #434343;
+      }
+
+      ::v-deep .ant-select-arrow { color: rgba(255, 255, 255, 0.65); }
+
+      ::v-deep .ant-select-focused .ant-select-selection,
+      ::v-deep .ant-select-selection:hover,
+      .ant-btn:focus,
+      .ant-btn:hover { border-color: var(--primary-color, #1890ff); }
+    }
+
+    .admin-search {
+      ::v-deep .ant-input {
+        color: rgba(255, 255, 255, 0.85);
+        background: #1c1c1c;
+        border-color: #434343;
+      }
+
+      ::v-deep .ant-input-suffix,
+      ::v-deep .ant-input-search-icon {
+        color: rgba(255, 255, 255, 0.65);
+      }
+    }
 
     .text-muted { color: rgba(255, 255, 255, 0.45); }
 
@@ -562,6 +525,10 @@ export default {
     ::v-deep .ant-table {
       color: rgba(255, 255, 255, 0.85);
       background: transparent;
+
+      .ant-table-fixed {
+        background: #1c1c1c;
+      }
 
       .ant-table-thead > tr > th {
         background: #262626;
@@ -609,112 +576,17 @@ export default {
       color: rgba(255, 255, 255, 0.25);
     }
 
-    ::v-deep .ant-input-number {
-      background: #141414;
-      border-color: #303030;
-      color: rgba(255, 255, 255, 0.85);
-      .ant-input-number-input { color: rgba(255, 255, 255, 0.85); }
-    }
   }
 }
 </style>
 
-<!--
-  Modals (issue / reveal) are portaled to <body>, so scoped styles cannot reach
-  them.  We add an unscoped block keyed by the wrapper class we set via
-  :wrapClassName, so the dark adaptation still applies inside the modal.
--->
 <style lang="less">
-.agent-tokens-modal {
-  .reveal-body {
-    .reveal-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
+.agent-admin-filter-dropdown-dark.ant-select-dropdown {
+  background: #1c1c1c;
 
-      .reveal-label {
-        width: 90px;
-        color: rgba(0, 0, 0, 0.55);
-        flex-shrink: 0;
-      }
-      .reveal-value { color: rgba(0, 0, 0, 0.85); }
-      .reveal-token-input {
-        flex: 1;
-        font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
-      }
-    }
-  }
-
-  .hint {
-    margin-top: 4px;
-    color: rgba(0, 0, 0, 0.45);
-    font-size: 12px;
-    &.danger { color: #ff4d4f; }
-  }
-
-  &.theme-dark {
-    .ant-modal-content,
-    .ant-modal-header { background: #1f1f1f; border-color: #303030; }
-    .ant-modal-title { color: rgba(255, 255, 255, 0.9); }
-    .ant-modal-close-x { color: rgba(255, 255, 255, 0.55); }
-    .ant-modal-footer { border-top-color: #303030; }
-
-    .ant-form-item-label > label { color: rgba(255, 255, 255, 0.85); }
-
-    .ant-input,
-    .ant-input-number,
-    .ant-input-number-input {
-      background: #141414;
-      border-color: #303030;
-      color: rgba(255, 255, 255, 0.85);
-    }
-    .ant-input::placeholder,
-    .ant-input-number-input::placeholder { color: rgba(255, 255, 255, 0.35); }
-
-    .ant-checkbox-wrapper { color: rgba(255, 255, 255, 0.85); }
-
-    .reveal-body {
-      .reveal-label { color: rgba(255, 255, 255, 0.55); }
-      .reveal-value { color: rgba(255, 255, 255, 0.9); }
-      .reveal-token-input {
-        background: #141414;
-        border-color: #303030;
-        color: rgba(255, 255, 255, 0.95);
-      }
-    }
-
-    .hint { color: rgba(255, 255, 255, 0.55); }
-  }
-}
-
-/* Fallback adapter: when the global theme switches body to dark/realdark
-   but the wrapClassName binding didn't catch it (e.g. modal opened before
-   theme change), still apply dark styles. */
-body.dark .agent-tokens-modal,
-body.realdark .agent-tokens-modal {
-  .ant-modal-content,
-  .ant-modal-header { background: #1f1f1f; border-color: #303030; }
-  .ant-modal-title { color: rgba(255, 255, 255, 0.9); }
-  .ant-modal-close-x { color: rgba(255, 255, 255, 0.55); }
-  .ant-modal-footer { border-top-color: #303030; }
-  .ant-form-item-label > label { color: rgba(255, 255, 255, 0.85); }
-  .ant-input,
-  .ant-input-number,
-  .ant-input-number-input {
-    background: #141414;
-    border-color: #303030;
-    color: rgba(255, 255, 255, 0.85);
-  }
-  .reveal-body {
-    .reveal-label { color: rgba(255, 255, 255, 0.55); }
-    .reveal-value { color: rgba(255, 255, 255, 0.9); }
-    .reveal-token-input {
-      background: #141414;
-      border-color: #303030;
-      color: rgba(255, 255, 255, 0.95);
-    }
-  }
-  .hint { color: rgba(255, 255, 255, 0.55); }
+  .ant-select-dropdown-menu-item { color: rgba(255, 255, 255, 0.85); }
+  .ant-select-dropdown-menu-item-active,
+  .ant-select-dropdown-menu-item:hover { background: #262626; }
+  .ant-select-dropdown-menu-item-selected { background: rgba(24, 144, 255, 0.15); }
 }
 </style>

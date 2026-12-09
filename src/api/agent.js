@@ -11,24 +11,14 @@ import request from '@/utils/request'
  */
 
 /**
- * Issue a new agent token. The full token is returned EXACTLY ONCE in the
- * response and must be copied immediately by the operator.
+ * List platform-wide token metadata with owner, search and pagination.
+ * Token hashes are never returned.
  */
-export function issueAgentToken (data) {
+export function listAgentTokens (params) {
   return request({
     url: '/api/agent/v1/admin/tokens',
-    method: 'post',
-    data
-  })
-}
-
-/**
- * List existing tokens for the calling tenant. Token hashes are never returned.
- */
-export function listAgentTokens () {
-  return request({
-    url: '/api/agent/v1/admin/tokens',
-    method: 'get'
+    method: 'get',
+    params
   })
 }
 
