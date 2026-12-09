@@ -121,6 +121,9 @@ importers:
       store:
         specifier: ^2.0.12
         version: 2.0.12
+      three:
+        specifier: 0.187.0
+        version: 0.187.0
       vue:
         specifier: ^2.7.16
         version: 2.7.16(patch_hash=9285c8f92768b864497dc2d5110cf477f5a24bb61986a1ce6910dfee7a8d8d99)
@@ -3404,6 +3407,9 @@ packages:
 
   text-table@0.2.0:
     resolution: {integrity: sha512-N+8UisAXDGk8PFXP4HAzVR9nbfmVJ3zYLAWiTIoqC5v5isinhr+r5uaO8+7r3BMfuNIufIsA7RdpVgacC2cSpw==}
+
+  three@0.187.0:
+    resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
 
   tinycolor2@1.6.0:
     resolution: {integrity: sha512-XPaBkWQJdsf3pLKJV9p4qN/S+fm2Oj8AIPo1BTUhg5oxkvm9+SVEGFdhyOz7tTdUTfvxMiAs4sp6/eZO2Ew+pw==}
@@ -7133,6 +7139,8 @@ snapshots:
       source-map-support: 0.5.21
 
   text-table@0.2.0: {}
+
+  three@0.187.0: {}
 
   tinycolor2@1.6.0: {}
 

@@ -154,44 +154,52 @@
             </div>
           </div>
         </div>
-        <div
-          ref="chartContainerRef"
-          class="kline-chart-container"
-        ></div>
-        <canvas
-          ref="wmCanvasRef"
-          class="qd-wm-layer"
-          :class="{ 'qd-wm-layer--dark': chartTheme === 'dark' }"
-        ></canvas>
-        <div
-          v-for="table in indicatorTables"
-          :key="table.runtimeKey"
-          class="qd-indicator-table"
-          :class="[`qd-indicator-table--${table.position}`, { 'qd-indicator-table--compact': table.compact }]"
-          :style="indicatorTableStyle(table)"
+        <dinger-chart-layout
+          :enabled="candleType === 'dinger'"
+          :chart="chartRef"
+          :theme="chartTheme"
+          :context="{ symbol, market, exchangeId, marketType, instrumentId, timeframe }"
+          :loading="loading"
         >
-          <div v-if="table.title" class="qd-indicator-table__title">{{ table.title }}</div>
-          <div class="qd-indicator-table__grid">
-            <div v-if="table.columns.length" class="qd-indicator-table__row qd-indicator-table__row--header">
-              <span
-                v-for="(cell, cellIndex) in table.columns"
-                :key="`header-${cellIndex}`"
-                :style="indicatorTableCellStyle(cell)"
-              >{{ cell.text }}</span>
-            </div>
-            <div
-              v-for="(row, rowIndex) in table.rows"
-              :key="`row-${rowIndex}`"
-              class="qd-indicator-table__row"
-            >
-              <span
-                v-for="(cell, cellIndex) in row"
-                :key="`cell-${rowIndex}-${cellIndex}`"
-                :style="indicatorTableCellStyle(cell)"
-              >{{ cell.text }}</span>
+          <div
+            ref="chartContainerRef"
+            class="kline-chart-container"
+          ></div>
+          <canvas
+            ref="wmCanvasRef"
+            class="qd-wm-layer"
+            :class="{ 'qd-wm-layer--dark': chartTheme === 'dark' }"
+          ></canvas>
+          <div
+            v-for="table in indicatorTables"
+            :key="table.runtimeKey"
+            class="qd-indicator-table"
+            :class="[`qd-indicator-table--${table.position}`, { 'qd-indicator-table--compact': table.compact }]"
+            :style="indicatorTableStyle(table)"
+          >
+            <div v-if="table.title" class="qd-indicator-table__title">{{ table.title }}</div>
+            <div class="qd-indicator-table__grid">
+              <div v-if="table.columns.length" class="qd-indicator-table__row qd-indicator-table__row--header">
+                <span
+                  v-for="(cell, cellIndex) in table.columns"
+                  :key="`header-${cellIndex}`"
+                  :style="indicatorTableCellStyle(cell)"
+                >{{ cell.text }}</span>
+              </div>
+              <div
+                v-for="(row, rowIndex) in table.rows"
+                :key="`row-${rowIndex}`"
+                class="qd-indicator-table__row"
+              >
+                <span
+                  v-for="(cell, cellIndex) in row"
+                  :key="`cell-${rowIndex}-${cellIndex}`"
+                  :style="indicatorTableCellStyle(cell)"
+                >{{ cell.text }}</span>
+              </div>
             </div>
           </div>
-        </div>
+        </dinger-chart-layout>
       </div>
 
       <div v-if="loading && !klineData.length" class="chart-overlay">
@@ -282,6 +290,7 @@
 import { ref, reactive, computed, onMounted, onActivated, onDeactivated, onBeforeUnmount, nextTick, watch, shallowRef, getCurrentInstance } from 'vue'
 import { init, registerIndicator, registerLocale, registerOverlay } from 'klinecharts'
 import request from '@/utils/request'
+import DingerChartLayout from '@/components/DingerChart/DingerChartLayout.vue'
 import { inferMarketPricePrecision } from '@/utils/marketPricePrecision.mjs'
 import { buildRenkoBricks } from '@/utils/renko.mjs'
 import { buildHeikinAshiRows, buildHlcAreaRows, buildRangeBars } from '@/utils/price-chart-transforms.mjs'
@@ -320,6 +329,7 @@ import {
 
 export default {
   name: 'KlineChart',
+  components: { DingerChartLayout },
   props: {
     symbol: {
       type: String,
@@ -424,12 +434,13 @@ export default {
       'hlc_area',
       'heikin_ashi',
       'renko',
-      'range'
+      'range',
+      'dinger'
     ])
     const normalizedCandleType = () => {
       if (!supportedCandleTypes.has(props.candleType)) return 'candle_solid'
       if (['line', 'hlc_area'].includes(props.candleType)) return 'area'
-      if (['heikin_ashi', 'renko', 'range'].includes(props.candleType)) return 'candle_solid'
+      if (['heikin_ashi', 'renko', 'range', 'dinger'].includes(props.candleType)) return 'candle_solid'
       return props.candleType
     }
     const usesDerivedPriceBars = () => ['heikin_ashi', 'hlc_area', 'renko', 'range'].includes(props.candleType)
@@ -7325,6 +7336,7 @@ registerOverlay({
 }
 
 .chart-content-area {
+  min-height: 0;
   flex: 1;
   display: flex;
   flex-direction: column;

@@ -27,6 +27,7 @@ import adminOrderMessages from './admin-order-overrides'
 import strategyTradeRecordMessages from './lang/strategy-trade-records'
 import quickTradeRecordMessages from './quick-trade-records'
 import chartTypeMessages from './chart-type-overrides'
+import dingerMessages from './dinger-chart'
 import aiDecisionFilterMessages from './ai-decision-filter-overrides'
 import generatedLocaleOverrides from './generated-locale-overrides'
 import uxOverrides from './ux-overrides'
@@ -108,6 +109,7 @@ function localeOverrides (lang) {
     ...(strategyTradeRecordMessages[lang] || {}),
     ...(quickTradeRecordMessages[lang] || {}),
     ...(chartTypeMessages[lang] || {}),
+    ...(dingerMessages[lang] || {}),
     ...(aiDecisionFilterMessages[lang] || {}),
     ...(uxOverrides[lang] || {}),
     ...(copilotCallsiteOverrides[lang] || {}),

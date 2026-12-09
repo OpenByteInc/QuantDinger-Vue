@@ -1381,7 +1381,8 @@ const supportedChartTypes = new Set([
   'hlc_area',
   'heikin_ashi',
   'renko',
-  'range'
+  'range',
+  'dinger'
 ])
 
 export default {
@@ -1627,6 +1628,7 @@ export default {
     chartTypeOptions () {
       return [
         { value: 'candle_solid', label: this.$t('indicatorIde.chartType.candleSolid') },
+        { value: 'dinger', label: this.$t('indicatorIde.chartType.dinger') },
         { value: 'candle_stroke', label: this.$t('indicatorIde.chartType.candleStroke') },
         { value: 'candle_up_stroke', label: this.$t('indicatorIde.chartType.candleUpStroke') },
         { value: 'candle_down_stroke', label: this.$t('indicatorIde.chartType.candleDownStroke') },
@@ -5329,6 +5331,12 @@ export default {
 .ide-chart-type-icon--heikin_ashi i:nth-child(1) { height: 11px; background: transparent; }
 .ide-chart-type-icon--heikin_ashi i:nth-child(2) { height: 15px; }
 .ide-chart-type-icon--heikin_ashi i:nth-child(3) { height: 10px; background: transparent; }
+.ide-chart-type-icon--dinger {
+  background: linear-gradient(180deg, currentColor, transparent);
+  clip-path: polygon(0 100%, 0 45%, 33% 0, 60% 45%, 80% 20%, 100% 60%, 100% 100%);
+  i { display: none; }
+}
+
 .ide-chart-type-icon--renko {
   display: block;
   width: 24px;
