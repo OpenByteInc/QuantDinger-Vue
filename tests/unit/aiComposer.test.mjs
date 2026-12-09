@@ -36,8 +36,10 @@ test('all three authoring composers send reasoning and retain usage receipts', (
     assert.match(page, /<AiComposer/)
     assert.match(page, /:reasoning.sync=/)
     assert.match(page, /reasoning_choice:/)
-    assert.match(page, /<AiUsageReceipt/)
+    assert.match(page, /<AiMessageFooter\b[^>]*:usage="(?:messageItem\.ai_usage|customAiUsage)"/)
   }
+  const footer = fs.readFileSync(new URL('../../src/components/AiMessageFooter.vue', import.meta.url), 'utf8')
+  assert.match(footer, /<AiUsageReceipt\b[^>]*:usage="usage"/)
 })
 
 test('strategy dark form styles preserve the unified composer surface', () => {

@@ -107,7 +107,10 @@ test('indicator marketplace uses generated chart previews and removes decorative
   const ide = read('src/views/indicator-ide/index.vue')
   const chart = read('src/views/indicator-analysis/components/KlineChart.vue')
 
-  assert.match(card, /:src="previewImage"/)
+  assert.match(card, /v-indicator-preview="previewImage"/)
+  assert.doesNotMatch(card, /:src="previewImage"/)
+  assert.match(detail, /v-indicator-preview="detailPreviewImage"/)
+  assert.doesNotMatch(detail, /:src="detailPreviewImage"/)
   assert.doesNotMatch(card, /class="visual-summary"/)
   assert.match(detail, /class="detail-preview"/)
   assert.doesNotMatch(detail, /class="section indicator-profile-section"/)

@@ -6,7 +6,7 @@ import vm from 'node:vm'
 function harness (request, strategy = false) {
   const source = fs.readFileSync(new URL('../../src/views/indicator-ide/components/IndicatorMarketPicker.vue', import.meta.url), 'utf8')
   const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'component =')
-  const context = { request, loadEnabledMarketOptions: async () => [] }
+  const context = { request, loadEnabledMarketOptions: async () => [], indicatorPreview: {} }
   vm.runInNewContext(script, context)
   const options = context.component
   const errors = []
