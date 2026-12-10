@@ -152,6 +152,13 @@
             class="qd-wm-layer"
             :class="{ 'qd-wm-layer--dark': chartTheme === 'dark' }"
           ></canvas>
+          <chart-price-label
+            v-if="realtimeEnabled"
+            :chart="chartRef"
+            :theme="chartTheme"
+            :context-key="[market, symbol, exchangeId, marketType, instrumentId, timeframe, candleType].join(':')"
+            :active="!loading"
+          />
           <div
             v-for="table in indicatorTables"
             :key="table.runtimeKey"
@@ -281,6 +288,7 @@ import { init, registerIndicator, registerLocale, registerOverlay } from 'klinec
 import request from '@/utils/request'
 import DingerChartLayout from '@/components/DingerChart/DingerChartLayout.vue'
 import ChartIndicatorChip from './ChartIndicatorChip.vue'
+import ChartPriceLabel from '@/components/ChartPriceLabel.vue'
 import { inferMarketPricePrecision } from '@/utils/marketPricePrecision.mjs'
 import { buildRenkoBricks } from '@/utils/renko.mjs'
 import { buildHeikinAshiRows, buildHlcAreaRows, buildRangeBars } from '@/utils/price-chart-transforms.mjs'
@@ -319,7 +327,7 @@ import {
 
 export default {
   name: 'KlineChart',
-  components: { DingerChartLayout, ChartIndicatorChip },
+  components: { DingerChartLayout, ChartIndicatorChip, ChartPriceLabel },
   props: {
     symbol: {
       type: String,
