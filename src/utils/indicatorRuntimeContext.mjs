@@ -19,6 +19,12 @@ export function normalizeIndicatorTimeframe (value) {
   return SUPPORTED_INDICATOR_TIMEFRAMES.has(normalized) ? normalized : ''
 }
 
+export function indicatorReplayCutoff (lastCandleTime, timeframe) {
+  const match = normalizeIndicatorTimeframe(timeframe).match(/^(\d+)(m|H|D|W)$/)
+  if (!match || !Number.isFinite(lastCandleTime) || lastCandleTime <= 0) return undefined
+  return lastCandleTime + Number(match[1]) * { m: 60, H: 3600, D: 86400, W: 604800 }[match[2]]
+}
+
 function addRequest (requests, timeframe, mode) {
   const normalized = normalizeIndicatorTimeframe(timeframe)
   if (!normalized) return
@@ -76,7 +82,8 @@ export function buildIndicatorContextRequest ({
   marketType,
   instrumentId,
   baseCount,
-  indicatorParams
+  indicatorParams,
+  beforeTime
 }) {
   return {
     market,
@@ -86,6 +93,7 @@ export function buildIndicatorContextRequest ({
     market_type: marketType || undefined,
     instrument_id: instrumentId || undefined,
     base_count: Math.max(1, Math.min(Number(baseCount) || 1, 1000)),
+    ...(Number.isFinite(beforeTime) && beforeTime > 0 ? { before_time: beforeTime } : {}),
     requests: extractIndicatorDataRequests(code, indicatorParams)
   }
 }

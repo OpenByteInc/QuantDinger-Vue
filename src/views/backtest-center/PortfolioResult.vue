@@ -417,12 +417,12 @@
         <div>
           <h3>
             {{ $t(isPortfolioStrategy ? 'strategyV2.backtest.portfolioReviewOverview' : 'strategyV2.backtest.tradeReviewOverview') }}
-            <a-tooltip :title="$t(isPortfolioStrategy ? 'strategyV2.backtest.portfolioReviewHint' : 'strategyV2.backtest.tradeReviewHint')">
+            <a-tooltip :title="$t('backtestReplay.historyHint')">
               <a-icon
                 class="section-help-icon"
                 type="exclamation-circle"
                 tabindex="0"
-                :aria-label="$t(isPortfolioStrategy ? 'strategyV2.backtest.portfolioReviewHint' : 'strategyV2.backtest.tradeReviewHint')" />
+                :aria-label="$t('backtestReplay.historyHint')" />
             </a-tooltip>
           </h3>
         </div>
@@ -491,16 +491,23 @@
           :initial-before-time="reviewWindow.beforeTime"
           :initial-limit="reviewWindow.limit"
           :initial-rows="reviewRows"
+          :data-loader="runId ? loadReviewPage : null"
           :price-axis-width="80"
           :theme="isDark ? 'dark' : 'light'"
-          :active-indicators="[]"
-          :show-indicator-toolbar="false"
+          :active-indicators="reviewIndicators"
+          :show-indicator-toolbar="true"
           :realtime-enabled="false"
           :full-width="true"
           @load="renderReviewMarkers"
+          @indicator-toggle="handleReviewIndicatorToggle"
           @indicators-updated="renderReviewMarkers"
+          @indicators-loading="onReviewIndicatorsLoading"
+          @indicator-error="reviewIndicatorError = $event.name"
           @crosshair-change="reviewCandleTimestamp = $event"
         >
+          <template #indicator-controls>
+            <replay-indicator-picker :indicators="reviewIndicators" :running="reviewIndicatorsLoading" :is-dark="isDark" @change="handleReviewIndicatorToggle" />
+          </template>
           <template #candle-detail>
             <span v-if="!activeReviewMarkers.length">{{ $t('strategyV2.backtest.hoverExecutionHint') }}</span>
             <span v-for="marker in activeReviewMarkers" :key="reviewMarkerKey(marker)" class="review-candle-fill">
@@ -517,6 +524,8 @@
         v-else
         class="review-snapshot-empty"
         :description="$t('strategyV2.backtest.tradeReviewSnapshotMissing')" />
+      <p v-if="reviewSource === 'historical_market_data'" class="review-source-note">{{ $t('backtestReplay.refetchedHistory') }}</p>
+      <a-alert v-if="reviewIndicatorError" type="error" show-icon :message="`${$t('dashboard.indicator.error.runIndicatorFailed')}: ${reviewIndicatorError}`" />
     </section>
 
   </div>
@@ -526,6 +535,8 @@
 import * as echarts from 'echarts'
 import moment from 'moment'
 import KlineChart from '@/views/indicator-analysis/components/KlineChart.vue'
+import ReplayIndicatorPicker from './ReplayIndicatorPicker.vue'
+import request from '@/utils/request'
 import {
   buildAggregateTradeReview,
   buildTradeReviewMarkers,
@@ -542,9 +553,11 @@ import { inferMarketPricePrecision } from '@/utils/marketPricePrecision.mjs'
 
 export default {
   name: 'PortfolioResult',
-  components: { KlineChart },
+  components: { KlineChart, ReplayIndicatorPicker },
   props: {
     result: { type: Object, required: true },
+    runId: { type: Number, default: 0 },
+    runTimeframe: { type: String, default: '' },
     isDark: { type: Boolean, default: false }
   },
   data () {
@@ -556,13 +569,18 @@ export default {
       modelHelpVisible: false,
       coverageDetailsVisible: false,
       reviewCandleTimestamp: null,
+      reviewIndicators: [],
+      reviewIndicatorsLoading: false,
+      reviewIndicatorError: '',
+      loadedReviewRows: [],
+      reviewSource: '',
       equityScale: 'value',
       orderStatuses: ['filled', 'partial', 'deferred', 'rejected']
     }
   },
   computed: {
     reviewDetailMarkers () {
-      return buildTradeReviewMarkers({ executions: this.reviewExecutions, trades: this.reviewTrades, symbol: this.effectiveReviewSymbol, candleRows: this.reviewRows, maxMarkers: Number.MAX_SAFE_INTEGER })
+      return buildTradeReviewMarkers({ executions: this.reviewExecutions, trades: this.reviewTrades, symbol: this.effectiveReviewSymbol, candleRows: this.loadedReviewRows, timeframe: this.reviewTimeframe, maxMarkers: Number.MAX_SAFE_INTEGER })
     },
     activeReviewMarkers () {
       return this.reviewDetailMarkers.filter(marker => marker.timestamp === this.reviewCandleTimestamp)
@@ -1151,6 +1169,7 @@ export default {
       return { market, symbol, exchangeId: parts.length > 1 ? parts[0] : '', marketType: parts.length > 1 ? parts[1] : (parts[0] || 'spot') }
     },
     reviewTimeframe () {
+      if (this.runId) return this.runTimeframe || (this.result.manifest && this.result.manifest.primaryFrequency) || this.result.timeframe || this.reviewSnapshot.timeframe || '1d'
       return this.reviewSnapshot.timeframe || this.reviewAggregate.timeframe
     },
     reviewSnapshot () {
@@ -1172,6 +1191,7 @@ export default {
     },
     reviewWindow () {
       const aggregateWindow = this.reviewAggregate.window || buildTradeReviewWindow({}, this.reviewTimeframe)
+      if (this.runId) return { ...aggregateWindow, beforeTime: null, limit: 1500 }
       if (this.reviewRows.length) {
         return { ...aggregateWindow, beforeTime: null, limit: this.reviewRows.length }
       }
@@ -1181,7 +1201,7 @@ export default {
       const rows = this.reviewRows
       const first = rows.length ? rows[0].time : ''
       const last = rows.length ? rows[rows.length - 1].time : ''
-      return [this.effectiveReviewSymbol, this.reviewTimeframe, this.reviewWindow.beforeTime, this.reviewWindow.limit, first, last, this.isDark].join('|')
+      return [this.runId, this.effectiveReviewSymbol, this.reviewTimeframe, this.reviewWindow.beforeTime, this.reviewWindow.limit, first, last, this.isDark].join('|')
     },
     rebalanceColumns () {
       return [
@@ -1290,6 +1310,7 @@ export default {
   watch: {
     result: { deep: true, handler () { if (!this.logScaleAvailable) this.equityScale = 'value'; this.syncReviewSymbol(); this.$nextTick(this.renderChart) } },
     effectiveReviewSymbol () { this.reviewCandleTimestamp = null; this.$nextTick(this.renderReviewMarkers) },
+    reviewChartKey () { this.loadedReviewRows = []; this.reviewSource = ''; this.reviewCandleTimestamp = null },
     isDark () { this.$nextTick(this.renderChart) },
     equityScale () { this.$nextTick(this.renderChart) }
   },
@@ -1301,6 +1322,29 @@ export default {
     if (this.chart) this.chart.dispose()
   },
   methods: {
+    onReviewIndicatorsLoading (loading) {
+      this.reviewIndicatorsLoading = loading
+      if (loading) this.reviewIndicatorError = ''
+    },
+    async loadReviewPage ({ limit, beforeTime }) {
+      const chartKey = this.reviewChartKey
+      const response = await request({
+        url: '/api/backtest/replay',
+        method: 'get',
+        params: { run_id: this.runId, symbol: this.effectiveReviewSymbol, limit, before_time: beforeTime },
+        timeout: 45000
+      })
+      if (response.code !== 1 || !response.data) throw new Error(this.$t('dashboard.indicator.error.loadDataFailed'))
+      if (chartKey === this.reviewChartKey) this.reviewSource = response.data.source
+      return { rows: response.data.candles, hasMore: response.data.has_more }
+    },
+    handleReviewIndicatorToggle ({ action, indicator }) {
+      if (!indicator || !indicator.id) return
+      const id = indicator.instanceId || indicator.id
+      if (action === 'add') this.reviewIndicators = [...this.reviewIndicators, { ...indicator, instanceId: id }]
+      if (action === 'update') this.reviewIndicators = this.reviewIndicators.map(item => (item.instanceId || item.id) === id ? { ...item, ...indicator } : item)
+      if (action === 'remove') this.reviewIndicators = this.reviewIndicators.filter(item => (item.instanceId || item.id) !== id)
+    },
     reviewMarkerKey (marker) { return `${marker.timestamp}:${marker.kind}:${marker.side}` },
     reviewMarkerLabel (marker) {
       return `${this.$t(marker.kind === 'entry' ? 'strategyV2.backtest.executionEntry' : 'strategyV2.backtest.executionExit')}${marker.count > 1 ? ` ×${marker.count}` : ''}`
@@ -1534,15 +1578,18 @@ export default {
         const chart = component && component.getChartInstance ? component.getChartInstance() : null
         const entryTime = this.reviewWindow.entryTime
         const exitTime = this.reviewWindow.exitTime
-        if (!component || !chart || !Number.isFinite(entryTime) || !Number.isFinite(exitTime)) return
+        if (!component || !chart) return
 
         component.clearBacktestOverlays()
         const candleRows = typeof chart.getDataList === 'function' ? chart.getDataList() : this.reviewRows
+        this.loadedReviewRows = candleRows
         buildTradeReviewMarkers({
           executions: this.reviewExecutions,
           trades: this.reviewTrades,
           symbol: this.effectiveReviewSymbol,
-          candleRows
+          candleRows,
+          timeframe: this.reviewTimeframe,
+          maxMarkers: Number.MAX_SAFE_INTEGER
         }).forEach(marker => {
           const label = this.$t(marker.kind === 'entry'
             ? 'strategyV2.backtest.entryMarker'
@@ -1553,7 +1600,10 @@ export default {
             color: marker.kind === 'entry' ? '#0ecb81' : '#f6465d'
           }))
         })
-        this.focusReviewRange(chart, entryTime, exitTime)
+        if (this._reviewFocusedChart !== chart && candleRows.length) {
+          this._reviewFocusedChart = chart
+          this.focusReviewRange(chart, entryTime, exitTime)
+        }
       }, 80)
     },
     reviewMarkerConfig (marker) {
@@ -1796,6 +1846,7 @@ export default {
 .review-facts span { display: block; color: #7c8ca1; font-size: var(--type-caption); }
 .review-facts strong { display: block; overflow: hidden; color: #334155; font-size: var(--type-metric); text-overflow: ellipsis; white-space: nowrap; }
 .inline-review-chart { width: 100%; height: 520px; margin-top: 10px; overflow: hidden; border-radius: 8px; }
+.review-source-note { margin: 8px 0 0; color: #7c8ca1; font-size: var(--type-caption); }
 .review-snapshot-empty { margin: 16px 0 4px; padding: 28px 12px; border: 1px dashed #d9e2ec; border-radius: 8px; background: #fafcff; }
 .inline-review-chart /deep/ .chart-left,
 .inline-review-chart /deep/ .chart-wrapper { width: 100% !important; height: 100% !important; min-height: 0 !important; max-height: none !important; }

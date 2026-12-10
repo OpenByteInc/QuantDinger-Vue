@@ -26,6 +26,7 @@ import referralRewardMessages from './referral-reward-overrides'
 import adminOrderMessages from './admin-order-overrides'
 import strategyTradeRecordMessages from './lang/strategy-trade-records'
 import quickTradeRecordMessages from './quick-trade-records'
+import manualOrderMessages from './manual-order'
 import chartTypeMessages from './chart-type-overrides'
 import dingerMessages from './dinger-chart'
 import aiDecisionFilterMessages from './ai-decision-filter-overrides'
@@ -83,6 +84,7 @@ import featureCompletionMessages from './feature-completion-overrides'
 import legacyFeatureCompletionMessages from './legacy-feature-completion.json'
 import uiCompletionMessages from './lang/ui-completion'
 import uiFeedbackMessages from './lang/ui-feedback'
+import backtestReplayMessages from './lang/backtest-replay'
 
 Vue.use(VueI18n)
 
@@ -90,6 +92,7 @@ export const defaultLang = 'en-US'
 
 function localeOverrides (lang) {
   return {
+    ...(backtestReplayMessages[lang] || backtestReplayMessages['en-US']),
     ...(copilotOverrides[lang] || {}),
     ...(profileSecurityMessages[lang] || {}),
     ...(brokerAccountWorkspaceMessages[lang] || {}),
@@ -108,6 +111,7 @@ function localeOverrides (lang) {
     ...(adminOrderMessages[lang] || {}),
     ...(strategyTradeRecordMessages[lang] || {}),
     ...(quickTradeRecordMessages[lang] || {}),
+    ...(manualOrderMessages[lang] || manualOrderMessages['en-US']),
     ...(chartTypeMessages[lang] || {}),
     ...(dingerMessages[lang] || {}),
     ...(aiDecisionFilterMessages[lang] || {}),

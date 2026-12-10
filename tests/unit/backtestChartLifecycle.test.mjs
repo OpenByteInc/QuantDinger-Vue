@@ -194,7 +194,7 @@ test('portfolio results show contribution by symbol before single-symbol chart d
   assert.match(portfolioResultSource, /portfolioContributionRows \(\)/)
   assert.match(portfolioResultSource, /class="portfolio-contribution-panel"/)
   assert.match(portfolioResultSource, /@click="activeReviewSymbol = item\.symbol"/)
-  assert.match(portfolioResultSource, /portfolioReviewHint/)
+  assert.match(portfolioResultSource, /backtestReplay\.historyHint/)
 })
 
 test('portfolio drawdown chart uses initial capital and backend drawdown points', () => {
@@ -220,7 +220,8 @@ test('trade review prefers persisted bounded candles and skips a duplicate marke
   assert.match(portfolioResultSource, /this\.result\.reviewCandles/)
   assert.match(klineChartSource, /initialRows: \{/)
   assert.match(klineChartSource, /let formattedData = seededRows\.length \? formatKlineData\(seededRows\) : \[\]/)
-  assert.match(klineChartSource, /if \(formattedData\.length\)[\s\S]*?hasMoreHistory\.value = false[\s\S]*?else \{[\s\S]*?\/api\/indicator\/kline/)
+  assert.match(klineChartSource, /else if \(formattedData\.length\)[\s\S]*?hasMoreHistory\.value = false[\s\S]*?else \{[\s\S]*?\/api\/indicator\/kline/)
+  assert.match(portfolioResultSource, /:data-loader="runId \? loadReviewPage : null"/)
 })
 
 test('trade review falls back to the historical K-line endpoint when a saved snapshot is absent', () => {
@@ -242,10 +243,11 @@ test('execution history opens on the newest fills and benchmark curves stop at r
   assert.match(portfolioResultSource, /effectiveBenchmarkStatus === 'partial'/)
 })
 
-test('partial benchmark metrics stay visible and review-only chart hides inactive indicator controls', () => {
+test('partial benchmark metrics stay visible and replay exposes the shared indicator controls', () => {
   assert.match(portfolioResultSource, /\['available', 'partial'\]\.includes\(this\.effectiveBenchmarkStatus\)/)
   assert.match(portfolioResultSource, /value: this\.hasBenchmarkMetrics \? this\.formatPercent\(this\.result\.benchmarkTotalReturn\) : '-'/)
-  assert.match(portfolioResultSource, /:show-indicator-toolbar="false"/)
+  assert.match(portfolioResultSource, /:show-indicator-toolbar="true"/)
+  assert.match(portfolioResultSource, /@indicator-toggle="handleReviewIndicatorToggle"/)
   assert.match(klineChartSource, /showIndicatorToolbar: \{[\s\S]*?default: true/)
   assert.match(klineChartSource, /v-if="showIndicatorToolbar && \(showIndicatorLibraryTrigger \|\| activePresetIndicators\.length\)"[\s\S]*?class="indicator-toolbar"/)
 })

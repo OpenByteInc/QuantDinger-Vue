@@ -93,7 +93,7 @@
         <div
           v-if="showIndicatorToolbar && (showIndicatorLibraryTrigger || activePresetIndicators.length)"
           class="indicator-toolbar"
-          :class="{ 'indicator-toolbar--overlay': !showIndicatorLibraryTrigger }"
+          :class="{ 'indicator-toolbar--overlay': !showIndicatorLibraryTrigger, 'indicator-toolbar--extended': !!$scopedSlots['indicator-controls'] }"
         >
           <a-dropdown
             v-if="showIndicatorLibraryTrigger"
@@ -120,38 +120,20 @@
               </a-menu-item>
             </a-menu>
           </a-dropdown>
+          <slot name="indicator-controls" />
           <div v-if="activePresetIndicators.length" class="indicator-active-bar">
-            <div
+            <chart-indicator-chip
               v-for="indicator in activePresetIndicators"
               :key="indicator.instanceId || indicator.id"
-              class="indicator-active-chip"
-              :class="{ 'indicator-active-chip--hidden': indicator.visible === false }"
-            >
-              <span class="indicator-active-chip__label" @click="openIndicatorEditor(indicator)">
-                {{ formatIndicatorInstanceLabel(indicator) }}
-              </span>
-              <a-tooltip :title="indicator.visible === false ? $t('indicatorIde.editor.showIndicator') : $t('indicatorIde.editor.hideIndicator')">
-                <a-icon
-                  :type="indicator.visible === false ? 'eye-invisible' : 'eye'"
-                  class="indicator-active-chip__action"
-                  @click.stop="toggleIndicatorVisibility(indicator)"
-                />
-              </a-tooltip>
-              <a-tooltip :title="$t('indicatorIde.editor.settings')">
-                <a-icon
-                  type="setting"
-                  class="indicator-active-chip__action"
-                  @click.stop="openIndicatorEditor(indicator)"
-                />
-              </a-tooltip>
-              <a-tooltip :title="$t('indicatorIde.editor.deleteIndicator')">
-                <a-icon
-                  type="close"
-                  class="indicator-active-chip__action"
-                  @click.stop="removeIndicatorInstance(indicator)"
-                />
-              </a-tooltip>
-            </div>
+              :label="formatIndicatorInstanceLabel(indicator)"
+              :is-dark="chartTheme === 'dark'"
+              :compact="!$scopedSlots['indicator-controls']"
+              :visible="indicator.visible !== false"
+              visibility-control
+              @settings="openIndicatorEditor(indicator)"
+              @visibility="toggleIndicatorVisibility(indicator)"
+              @remove="removeIndicatorInstance(indicator)"
+            />
           </div>
         </div>
         <dinger-chart-layout
@@ -209,6 +191,13 @@
       </div>
       <div v-else-if="loading" class="chart-refresh-indicator" aria-live="polite">
         <a-spin size="small" />
+      </div>
+      <div v-if="loadingHistory || historyError" class="history-loading-hint" role="status">
+        <a-spin v-if="loadingHistory" size="small" />
+        <span>{{ $t(loadingHistory ? 'common.loading' : 'dashboard.indicator.error.loadDataFailed') }}</span>
+        <a-button v-if="historyError" size="small" @click="loadMoreHistoryData">
+          {{ $t('dashboard.indicator.retry') }}
+        </a-button>
       </div>
 
       <div v-if="error" class="chart-overlay">
@@ -291,6 +280,7 @@ import { ref, reactive, computed, onMounted, onActivated, onDeactivated, onBefor
 import { init, registerIndicator, registerLocale, registerOverlay } from 'klinecharts'
 import request from '@/utils/request'
 import DingerChartLayout from '@/components/DingerChart/DingerChartLayout.vue'
+import ChartIndicatorChip from './ChartIndicatorChip.vue'
 import { inferMarketPricePrecision } from '@/utils/marketPricePrecision.mjs'
 import { buildRenkoBricks } from '@/utils/renko.mjs'
 import { buildHeikinAshiRows, buildHlcAreaRows, buildRangeBars } from '@/utils/price-chart-transforms.mjs'
@@ -298,7 +288,7 @@ import { captureChartViewport, restoreChartViewport } from '@/utils/chartViewpor
 import { buildChartLocale } from '@/utils/chartLocale.mjs'
 import ExchangeKlineWs from '@/utils/exchangeWs'
 import { splitIndicatorPlotsByPane } from '@/utils/indicatorPlotGrouping'
-import { buildIndicatorContextRequest } from '@/utils/indicatorRuntimeContext.mjs'
+import { buildIndicatorContextRequest, indicatorReplayCutoff } from '@/utils/indicatorRuntimeContext.mjs'
 import {
   assignIndicatorSignalLanes,
   isIndicatorLampPlot,
@@ -329,7 +319,7 @@ import {
 
 export default {
   name: 'KlineChart',
-  components: { DingerChartLayout },
+  components: { DingerChartLayout, ChartIndicatorChip },
   props: {
     symbol: {
       type: String,
@@ -399,6 +389,10 @@ export default {
       type: Array,
       default: () => []
     },
+    dataLoader: {
+      type: Function,
+      default: null
+    },
     priceAxisWidth: {
       type: Number,
       default: null
@@ -414,6 +408,7 @@ export default {
     const loading = ref(false)
     const error = ref(null)
     const loadingHistory = ref(false)
+    const historyError = ref(false)
     const hasMoreHistory = ref(true)
     let loadingHistoryPromise = null
     let loadGeneration = 0
@@ -561,7 +556,7 @@ export default {
     const getInitialKlineLimit = () => {
       const requestedLimit = Number(props.initialLimit)
       if (Number.isFinite(requestedLimit) && requestedLimit > 0) {
-        return clampNumber(Math.round(requestedLimit), 120, 1000)
+        return clampNumber(Math.round(requestedLimit), 120, props.dataLoader ? 1500 : 1000)
       }
       return clampNumber(estimateVisibleBarCount() * 3, MIN_INITIAL_KLINE_LIMIT, MAX_INITIAL_KLINE_LIMIT)
     }
@@ -1655,7 +1650,8 @@ export default {
         marketType: props.marketType,
         instrumentId: props.instrumentId,
         baseCount: rawData.length,
-        indicatorParams
+        indicatorParams,
+        beforeTime: props.realtimeEnabled === false ? indicatorReplayCutoff(rawData[rawData.length - 1]?.time, props.timeframe) : undefined
       })
       if (!payload.requests.length) return emptyIndicatorRuntimeContext()
 
@@ -3112,6 +3108,7 @@ registerOverlay({
       loading.value = true
       error.value = null
       loadingHistory.value = false
+      historyError.value = false
       loadingHistoryPromise = null
       lastHistoryBeforeTimestamp = null
       lastHistoryLoadAt = 0
@@ -3121,7 +3118,12 @@ registerOverlay({
         let formattedData = seededRows.length ? formatKlineData(seededRows) : []
         const initialLimit = getInitialKlineLimit()
         try {
-          if (formattedData.length) {
+          if (props.dataLoader) {
+            const page = await props.dataLoader({ limit: initialLimit, beforeTime: getInitialBeforeTime() })
+            if (generation !== loadGeneration) return
+            formattedData = formatKlineData(page.rows)
+            hasMoreHistory.value = Boolean(page.hasMore)
+          } else if (formattedData.length) {
             hasMoreHistory.value = false
           } else {
             const response = await request({
@@ -3152,7 +3154,7 @@ registerOverlay({
         }
 
         klineData.value = formattedData
-        hasMoreHistory.value = !seededRows.length
+        if (!props.dataLoader) hasMoreHistory.value = !seededRows.length
 
         pricePrecision.value = calcPricePrecision(formattedData)
 
@@ -3160,6 +3162,7 @@ registerOverlay({
         updatePricePanel(internalData, { force: true })
 
         nextTick(() => {
+          if (generation !== loadGeneration) return
           if (!chartRef.value) {
             initChart()
           } else {
@@ -3179,7 +3182,7 @@ registerOverlay({
               chartRef.value.applyNewData(chartDisplayData(validData))
 
               setTimeout(() => {
-                if (chartRef.value) {
+                if (generation === loadGeneration && chartRef.value) {
                   maybeUpdateIndicators({ force: true, reason: 'load' })
                 }
               }, 100)
@@ -3245,6 +3248,8 @@ registerOverlay({
       }
 
       loadingHistory.value = true
+      historyError.value = false
+      const generation = loadGeneration
       lastHistoryBeforeTimestamp = beforeTimestamp
       lastHistoryLoadAt = now
       loadingHistoryPromise = (async () => {
@@ -3252,7 +3257,12 @@ registerOverlay({
 
         try {
           const beforeTime = Math.floor(beforeTimestamp / 1000)
-          const response = await request({
+          const page = props.dataLoader
+            ? await props.dataLoader({ limit: 1500, beforeTime })
+            : null
+          const response = page
+            ? { code: 1, data: page.rows }
+            : await request({
             url: '/api/indicator/kline',
             method: 'get',
             params: marketRequestParams({
@@ -3261,6 +3271,8 @@ registerOverlay({
             }),
             timeout: 45000
           })
+          if (generation !== loadGeneration) return
+          if (page) hasMoreHistory.value = Boolean(page.hasMore)
 
           if (response.code === 1 && response.data && Array.isArray(response.data)) {
             const newData = formatKlineData(response.data)
@@ -3290,9 +3302,16 @@ registerOverlay({
             suppressHistoryRangeUntil = Date.now() + 1200
 
             nextTick(() => {
-              if (chartRef.value) {
+              if (generation === loadGeneration && chartRef.value) {
                 suppressHistoryRangeUntil = Date.now() + 1200
                 try {
+                  if (props.dataLoader && !usesDerivedPriceBars() && typeof chartRef.value.applyMoreData === 'function') {
+                    // Prepend in place so an active drag keeps its original anchor.
+                    chartRef.value.applyMoreData(filteredNewData, hasMoreHistory.value, () => {
+                      if (generation === loadGeneration) maybeUpdateIndicators({ reason: 'history' })
+                    })
+                    return
+                  }
                   replaceChartData(chartDisplayData(), {
                     preserveViewport: true,
                     viewport: savedViewport,
@@ -3304,16 +3323,20 @@ registerOverlay({
                 }
               }
             })
-          } else if (chartRef.value && typeof chartRef.value.noMoreData === 'function') {
-            chartRef.value.noMoreData()
+          } else {
+            throw new Error('History page unavailable')
           }
         } catch (err) {
-          if (chartRef.value && typeof chartRef.value.noMoreData === 'function') {
-            chartRef.value.noMoreData()
+          if (generation === loadGeneration) {
+            historyError.value = true
+            lastHistoryBeforeTimestamp = null
+            lastHistoryLoadAt = 0
           }
         } finally {
-          loadingHistory.value = false
-          loadingHistoryPromise = null
+          if (generation === loadGeneration) {
+            loadingHistory.value = false
+            loadingHistoryPromise = null
+          }
         }
       })()
 
@@ -3324,62 +3347,7 @@ registerOverlay({
     }
 
     const loadMoreHistoryData = async () => {
-      if (!props.symbol || !klineData.value || klineData.value.length === 0) {
-        return
-      }
-
-      if (loadingHistory.value || !hasMoreHistory.value) {
-        return
-      }
-
-      loadingHistory.value = true
-
-      try {
-        const earliestTimestamp = klineData.value[0].timestamp
-        const earliestTime = Math.floor(earliestTimestamp / 1000)
-        const response = await request({
-          url: '/api/indicator/kline',
-          method: 'get',
-            params: marketRequestParams({
-              limit: HISTORY_PAGE_LIMIT,
-              before_time: earliestTime
-            }),
-          timeout: 45000
-        })
-
-        if (response.code === 1 && response.data && Array.isArray(response.data)) {
-          const newData = formatKlineData(response.data)
-
-          if (newData.length === 0) {
-            hasMoreHistory.value = false
-            return
-          }
-
-          const filteredNewData = newData.filter(item => item.timestamp < earliestTimestamp)
-
-          if (filteredNewData.length === 0) {
-            hasMoreHistory.value = false
-            return
-          }
-
-          const savedViewport = captureChartViewport(chartRef.value)
-          klineData.value = normalizeKlineSequence([...filteredNewData, ...klineData.value])
-
-          nextTick(() => {
-            if (chartRef.value) {
-              replaceChartData(chartDisplayData(), {
-                preserveViewport: true,
-                viewport: savedViewport,
-                onComplete: updateIndicators
-              })
-            }
-          })
-        }
-      } catch (err) {
-        // Keep the current chart usable when older history fails.
-      } finally {
-        loadingHistory.value = false
-      }
+      if (klineData.value.length) await loadMoreHistoryDataForScroll(klineData.value[0].timestamp)
     }
 
     const updateKlineRealtime = async () => {
@@ -5521,6 +5489,7 @@ registerOverlay({
       }
 
       indicatorsUpdating.value = true
+      emit('indicators-loading', true)
       const renderCycleId = ++indicatorRenderSeq
       const previousIndicatorOverlayGroupId = activeIndicatorOverlayGroupId
       const nextIndicatorOverlayGroupId = `qd-indicator-runtime-${renderCycleId}`
@@ -5814,6 +5783,7 @@ registerOverlay({
                 }
               }
             } catch (err) {
+              if (err?.code !== 'STALE_INDICATOR_RENDER' && renderCycleId === indicatorRenderSeq) emit('indicator-error', indicator)
             }
             continue
           }
@@ -6449,6 +6419,7 @@ registerOverlay({
           lastIndicatorRenderSignature.value = renderSignature
         }
         indicatorsUpdating.value = false
+        emit('indicators-loading', false)
         emit('indicators-updated')
         if (indicatorsUpdateQueued.value) {
           indicatorsUpdateQueued.value = false
@@ -6819,6 +6790,7 @@ registerOverlay({
     }
 
     onBeforeUnmount(() => {
+      loadGeneration += 1
       stopRealtime()
       wsClient = null
       if (realtimeChartRafId != null) {
@@ -6858,6 +6830,7 @@ registerOverlay({
       loading,
       error,
       loadingHistory,
+      historyError,
       chartRef,
       chartTheme,
       themeConfig,
@@ -7090,6 +7063,32 @@ registerOverlay({
   }
 }
 
+.indicator-toolbar.indicator-toolbar--extended {
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px;
+
+  .indicator-library-trigger {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    border-color: var(--qd-border-strong, #d5dde8);
+    border-radius: 6px;
+    background: var(--qd-surface-subtle, #f7f9fc);
+    color: var(--qd-text-secondary, #5f6b7a);
+    font-size: 12px;
+    font-weight: 500;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--primary-color, #1890ff);
+      color: var(--primary-color, #1890ff);
+    }
+  }
+
+  .indicator-active-bar { flex: 0 1 auto; gap: 8px; flex-wrap: wrap; overflow: visible; }
+}
+
 .chart-left.theme-dark .indicator-toolbar--overlay {
   border: 0;
   background: transparent;
@@ -7158,75 +7157,6 @@ registerOverlay({
 .chart-left.theme-dark .indicator-active-bar {
   background: transparent;
   border-color: transparent;
-}
-
-.indicator-active-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 22px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid transparent;
-  color: #434651;
-  font-size: 10px;
-  line-height: 20px;
-  white-space: nowrap;
-  pointer-events: auto;
-  backdrop-filter: blur(4px);
-  transition: background-color 0.16s ease, border-color 0.16s ease;
-}
-
-.indicator-active-chip:hover {
-  background: #fff;
-  border-color: #e0e3eb;
-}
-
-.indicator-active-chip--hidden {
-  opacity: 0.65;
-  background: #fafafa;
-  border-color: #d9d9d9;
-}
-
-.chart-left.theme-dark .indicator-active-chip {
-  background: transparent;
-  border-color: transparent;
-  color: #b2b5be;
-}
-
-.chart-left.theme-dark .indicator-active-chip:hover {
-  background: #252525;
-  border-color: #303030;
-}
-
-.chart-left.theme-dark .indicator-active-chip--hidden {
-  background: #1f1f1f;
-  border-color: #434343;
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.indicator-active-chip__label {
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.indicator-active-chip__action {
-  cursor: pointer;
-  color: #8c8c8c;
-  transition: color 0.2s ease;
-}
-
-.indicator-active-chip__action:hover {
-  color: var(--primary-color, #1890ff);
-}
-
-.chart-left.theme-dark .indicator-active-chip__action {
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.chart-left.theme-dark .indicator-active-chip__action:hover {
-  color: #13c2c2;
 }
 
 .indicator-editor-form {
@@ -7685,6 +7615,10 @@ registerOverlay({
   background: rgba(20, 20, 20, 0.98) !important;
   border-color: #2a2a2a;
   color: #d1d4dc !important;
+}
+
+.history-loading-hint .ant-btn {
+  pointer-events: auto;
 }
 
 .loading-text {

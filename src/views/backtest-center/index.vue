@@ -451,7 +451,12 @@
               </div>
               <a-progress :percent="runProgressPercent" :show-info="false" status="active" />
             </div>
-            <portfolio-result v-if="mode === 'portfolio'" :result="result" :is-dark="isDarkTheme" />
+            <portfolio-result
+              v-if="mode === 'portfolio'"
+              :result="result"
+              :run-id="Number(selectedRun && (selectedRun.id || selectedRun.runId)) || 0"
+              :run-timeframe="(selectedRun && selectedRun.timeframe) || ''"
+              :is-dark="isDarkTheme" />
             <factor-research-workspace
               v-else-if="factorResult"
               :result="factorResult"
