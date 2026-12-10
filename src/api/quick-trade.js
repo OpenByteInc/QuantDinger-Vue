@@ -1,12 +1,14 @@
 import request from '@/utils/request'
+import { submitOrderOnce } from '@/utils/orderSubmission'
 
 /** Place a quick trade order */
 export function placeQuickOrder (data) {
-  return request({
+  return submitOrderOnce('/api/quick-trade/place-order', data, (payload, headers) => request({
     url: '/api/quick-trade/place-order',
     method: 'post',
-    data
-  })
+    data: payload,
+    headers
+  }))
 }
 
 /** Get available balance from exchange */

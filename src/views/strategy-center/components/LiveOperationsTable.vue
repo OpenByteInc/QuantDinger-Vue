@@ -383,7 +383,7 @@
 
 <script>
 import * as echarts from 'echarts'
-import { getStrategyEquityCurve } from '@/api/strategy'
+import { getStrategyEquityCurve, getStrategyTrades } from '@/api/strategy'
 import PositionRecords from './PositionRecords.vue'
 import TradingRecords from './TradingRecords.vue'
 import StrategyReviewAssistant from './StrategyReviewAssistant.vue'
@@ -426,6 +426,7 @@ export default {
       currentPage: 1,
       pageSize: 10,
       curve: [],
+      tradeStats: null,
       detailLoading: false,
       chart: null,
       detailRequestId: 0,
@@ -503,6 +504,7 @@ export default {
           strategy: this.selectedStrategy,
           curve: this.curve
         }),
+        ...(this.tradeStats || {}),
         grossExposure: Number(this.health(this.selectedStrategy).gross_exposure || 0)
       }
     },
@@ -552,6 +554,10 @@ export default {
       handler (list) {
         if (!Array.isArray(list) || !list.length) {
           this.selectedId = null
+          this.detailRequestId++
+          this.detailLoading = false
+          this.curve = []
+          this.tradeStats = null
           return
         }
         const preferred = this.initialStrategyId && list.find(item => Number(item.id) === Number(this.initialStrategyId))
@@ -560,6 +566,9 @@ export default {
         if (next && next.id !== this.selectedId) this.selectStrategy(next)
         this.clampCurrentPage()
       }
+    },
+    refreshedAt () {
+      if (this.selectedId) this.loadDetails(this.selectedId, { background: true })
     },
     statusTab () {
       this.currentPage = 1
@@ -578,6 +587,7 @@ export default {
     window.addEventListener('resize', this.resizeChart)
   },
   beforeDestroy () {
+    this.detailRequestId++
     window.removeEventListener('resize', this.resizeChart)
     if (this.chart) this.chart.dispose()
   },
@@ -600,14 +610,27 @@ export default {
       this.positionSummary = { count: 0, cost: 0, marketValue: 0, unrealizedPnl: 0 }
       this.loadDetails(strategy.id)
     },
-    async loadDetails (id) {
+    async loadDetails (id, { background = false } = {}) {
+      if (background && this.detailLoading) return
       const requestId = ++this.detailRequestId
       this.detailLoading = true
-      this.curve = []
+      if (!background) {
+        this.curve = []
+        this.tradeStats = null
+      }
       try {
-        const curveRes = await getStrategyEquityCurve(id).catch(() => null)
-        if (requestId !== this.detailRequestId) return
-        this.curve = curveRes && curveRes.code === 1 && Array.isArray(curveRes.data) ? curveRes.data : []
+        const isCurrent = () => requestId === this.detailRequestId && id === this.selectedId
+        await Promise.all([
+          getStrategyEquityCurve(id).then(res => {
+            if (isCurrent() && res && res.code === 1 && Array.isArray(res.data)) this.curve = res.data
+          }).catch(() => null),
+          getStrategyTrades(id, this.$i18n && this.$i18n.locale, { page: 1, page_size: 1 }).then(res => {
+            const stats = res && res.code === 1 && res.data && res.data.trade_stats
+            if (isCurrent() && stats) {
+              this.tradeStats = { completedTrades: stats.completed_trades, wins: stats.wins, winRate: stats.win_rate }
+            }
+          }).catch(() => null)
+        ])
       } finally {
         if (requestId === this.detailRequestId) {
           this.detailLoading = false

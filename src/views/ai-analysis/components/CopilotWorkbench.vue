@@ -697,6 +697,7 @@ import { getMonitors, addMonitor, updateMonitor, deleteMonitor } from '@/api/por
 import { fastAnalyze } from '@/api/fast-analysis'
 import { formatUserDateTime } from '@/utils/userTime'
 import storage from 'store'
+import { startWatchlistQuoteStream } from '@/utils/watchlistQuoteStream'
 import { ACCESS_TOKEN } from '@/store/mutation-types'
 import { loadEnabledMarketOptions } from '@/utils/marketModules'
 import { resolveMarketBiasLabelKey, resolveTradeActionLabelKey } from '@/utils/fastAnalysisPresentation'
@@ -1369,9 +1370,13 @@ export default {
     this.openIncomingAgentConnect()
   },
   deactivated () {
+    this.stopWatchlistQuotes()
+    this.watchlistRequestVersion++
     this.agentConnectVisible = false
   },
   beforeDestroy () {
+    this.stopWatchlistQuotes()
+    this.watchlistRequestVersion++
     if (this.symbolSearchTimer) clearTimeout(this.symbolSearchTimer)
     if (this._markdownChartFrame) cancelAnimationFrame(this._markdownChartFrame)
     if (this._markdownChartObserver) this._markdownChartObserver.disconnect()
@@ -1640,6 +1645,7 @@ export default {
     },
     async refreshWatchlist () {
       const version = ++this.watchlistRequestVersion
+      this.stopWatchlistQuotes()
       this.loadingWatchlist = true
       try {
         const res = await getWatchlist()
@@ -1648,19 +1654,30 @@ export default {
         if (!Array.isArray(list)) return
         this.watchlist = list.map(x => this.normalizeSymbolOption(x)).filter(Boolean)
         this.seedSymbolOptions()
-        this.watchlistPrices = {}
+        this.watchlistPrices = this.normalizePriceMap(this.watchlist.map(item => this.watchlistPrices[this.watchKey(item)] || this.watchlistPrices[this.watchAssetKey(item)]).filter(Boolean))
       } catch (_) { /* Keep the last successfully loaded list on request failure. */
         return
       } finally {
         if (version === this.watchlistRequestVersion) this.loadingWatchlist = false
       }
       if (!this.watchlist.length || version !== this.watchlistRequestVersion) return
-      try {
-        const prices = await getWatchlistPrices()
-        if (version !== this.watchlistRequestVersion || !prices || prices.code === 0) return
-        this.watchlistPrices = this.normalizePriceMap(prices.data || {})
-      } catch (_) { /* Quotes are optional; unavailable prices must not remove saved assets. */
-      }
+      this._stopWatchlistStream = startWatchlistQuoteStream({
+        initialRows: Object.values(this.watchlistPrices),
+        url: () => '/api/market/watchlist/stream',
+        headers: () => {
+          const stored = storage.get(ACCESS_TOKEN)
+          const token = typeof stored === 'string' ? stored : stored?.token || stored?.value
+          return token ? { Authorization: `Bearer ${token}` } : {}
+        },
+        snapshot: async () => (await getWatchlistPrices()).data || [],
+        onQuotes: rows => {
+          if (version === this.watchlistRequestVersion && rows.length) this.watchlistPrices = this.normalizePriceMap(rows)
+        }
+      })
+    },
+    stopWatchlistQuotes () {
+      if (this._stopWatchlistStream) this._stopWatchlistStream()
+      this._stopWatchlistStream = null
     },
     async loadMonitors () {
       this.loadingMonitors = true

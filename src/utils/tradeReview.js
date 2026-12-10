@@ -73,8 +73,9 @@ const executionMarkerLegs = (execution = {}) => {
   return []
 }
 
-const containingReviewBarTimestamp = (rows, timestamp) => {
+const containingReviewBarTimestamp = (rows, timestamp, interval) => {
   if (!rows.length) return timestamp
+  if (timestamp < rows[0] || timestamp >= rows[rows.length - 1] + interval) return null
   let low = 0
   let high = rows.length - 1
   let match = 0
@@ -123,6 +124,7 @@ export const buildTradeReviewMarkers = ({
   trades = [],
   symbol = '',
   candleRows = [],
+  timeframe = '',
   maxMarkers = 500
 } = {}) => {
   const normalizedSymbol = normalizeTradeReviewSymbol(symbol)
@@ -130,6 +132,10 @@ export const buildTradeReviewMarkers = ({
     .map(row => timestampMillisecondsUtc(row && (row.timestamp ?? row.time)))
     .filter(Number.isFinite))].sort((left, right) => left - right)
   const events = []
+  const period = String(timeframe).match(/^(\d+)([mhdw])$/i)
+  const periodMilliseconds = period ? Number(period[1]) * ({ m: 60000, h: 3600000, d: 86400000, w: 604800000 })[period[2].toLowerCase()] : 0
+  const interval = (timeframe && TIMEFRAME_MILLISECONDS[normalizeReviewTimeframe(timeframe)]) ||
+    periodMilliseconds || (bars.length > 1 ? bars.reduce((minimum, time, index) => index ? Math.min(minimum, time - bars[index - 1]) : minimum, Infinity) : 86400000)
 
   ;(Array.isArray(executions) ? executions : []).forEach(execution => {
     if (normalizeTradeReviewSymbol(execution && execution.symbol) !== normalizedSymbol) return
@@ -169,7 +175,8 @@ export const buildTradeReviewMarkers = ({
 
   const grouped = new Map()
   events.forEach(event => {
-    const timestamp = containingReviewBarTimestamp(bars, event.timestamp)
+    const timestamp = containingReviewBarTimestamp(bars, event.timestamp, interval)
+    if (timestamp === null) return
     const side = markerSide(event.kind, event.positionSide)
     const key = `${timestamp}|${event.kind}|${side}`
     const current = grouped.get(key) || {

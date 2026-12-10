@@ -210,7 +210,7 @@ test('stock amount tickets floor quantity, preserve Alpaca notional and reject z
   const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
   for (const [brokerId, market, expected] of [['tiger','USStock',33],['webull','USStock',33.333333],['forthright','USStock',33.3333],['alpaca','USStock',undefined]]) {
     const calls=[]
-    const state={stockLotSize:10,orderType:'limit',limitPrice:3,pricePrecision:2,spotBuyInputMode:'amount',amount:100,selectedStockBrokerId:brokerId,priceMarketParam:market,selectedCredentialId:18,currentSymbol:'AAPL',normalizeBrokerSymbol:value=>value,selectedStockBrokerClient:{placeOrder:async payload=>{calls.push(payload);return {}}},apiSuccess:()=>true,apiPayload:value=>value,$emit:()=>{},loadBalance:async()=>{},loadHistory:async()=>{},loadPositionWithRetry:async()=>{},$t:key=>key}
+    const state={stockLotSize:10,orderType:'limit',limitPrice:3,pricePrecision:2,spotBuyInputMode:'amount',amount:100,selectedStockBrokerId:brokerId,priceMarketParam:market,selectedCredentialId:18,currentSymbol:'AAPL',normalizeBrokerSymbol:value=>value,selectedStockBrokerClient:{placeOrder:async payload=>{calls.push(payload);return {}}},apiSuccess:()=>true,apiPayload:value=>value,$emit:()=>{},loadBalance:async()=>{},loadHistory:async()=>{},refreshAfterTrade:()=>{},$t:key=>key}
     await panel.methods.submitStockOrder.call(state,'buy')
     assert.equal(calls[0].quantity,expected)
     assert.equal(calls[0].notional,brokerId==='alpaca'?100:undefined)
@@ -234,7 +234,7 @@ test('stock entry acknowledgement retains an explicit unconfirmed protection war
       normalizeBrokerSymbol: value => value, supportsNativeProtection: true, protectionCapabilities: protectionCapabilities('binance','swap'), slPrice: 90,
       selectedStockBrokerClient: { placeOrder: async () => { submissions++; return { protection_status } } },
       apiSuccess: () => true, apiPayload: value => value, $emit: () => {}, $t: key => key,
-      loadBalance: async () => {}, loadHistory: async () => {}, loadPositionWithRetry: async () => {}
+      loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: () => {}
     }
     await panel.methods.submitStockOrder.call(state, 'buy')
     assert.equal(submissions, 1)
@@ -266,7 +266,7 @@ test('HK lot inputs convert to shares for Tiger and Forthright without changing 
         spotBuyInputMode: 'amount', amount: 999999, selectedStockBrokerId: brokerId, priceMarketParam: 'HKStock',
         selectedCredentialId: 18, currentSymbol: '00001', normalizeBrokerSymbol: v => v,
         selectedStockBrokerClient: { placeOrder: async payload => { calls.push(payload); return {} } },
-        apiSuccess: () => true, apiPayload: v => v, $emit: () => {}, loadBalance: async () => {}, loadHistory: async () => {}, loadPositionWithRetry: async () => {}, $t: key => key }
+        apiSuccess: () => true, apiPayload: v => v, $emit: () => {}, loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: () => {}, $t: key => key }
       panel.computed.buyInputQuantity.set.call(state, 2)
       assert.equal(state.buyQuantity, lot * 2)
       assert.equal(panel.computed.buyInputQuantity.get.call(state), 2)
@@ -283,7 +283,7 @@ test('HK lot inputs convert to shares for Tiger and Forthright without changing 
 test('stock amount submission keeps exact decimal boundaries', async () => {
   const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
   const calls = []
-  const state = {orderType:'limit',limitPrice:0.01,pricePrecision:2,spotBuyInputMode:'amount',amount:0.29,selectedStockBrokerId:'tiger',priceMarketParam:'USStock',selectedCredentialId:18,currentSymbol:'AAPL',normalizeBrokerSymbol:value=>value,selectedStockBrokerClient:{placeOrder:async payload=>{calls.push(payload);return {}}},apiSuccess:()=>true,apiPayload:value=>value,$emit:()=>{},loadBalance:async()=>{},loadHistory:async()=>{},loadPositionWithRetry:async()=>{},$t:key=>key}
+  const state = {orderType:'limit',limitPrice:0.01,pricePrecision:2,spotBuyInputMode:'amount',amount:0.29,selectedStockBrokerId:'tiger',priceMarketParam:'USStock',selectedCredentialId:18,currentSymbol:'AAPL',normalizeBrokerSymbol:value=>value,selectedStockBrokerClient:{placeOrder:async payload=>{calls.push(payload);return {}}},apiSuccess:()=>true,apiPayload:value=>value,$emit:()=>{},loadBalance:async()=>{},loadHistory:async()=>{},refreshAfterTrade:()=>{},$t:key=>key}
   await panel.methods.submitStockOrder.call(state, 'buy')
   assert.equal(calls[0].quantity, 29)
   assert.equal(panel.computed.quantityStep.call({quantityPrecision:6}), 0.000001)
@@ -343,7 +343,7 @@ test('stock closes use fresh directional holdings and never report acceptance as
         priceMarketParam: 'USStock', normalizeBrokerSymbol: value => value, apiSuccess: () => true,
         selectedStockBrokerClient: { placeOrder: async payload => { calls.push(payload); return { success: true } } },
         loadPosition: async () => { state.currentPositions = [{ side, size: 0.3, salable_qty: 0.2 }] },
-        loadBalance: async () => {}, loadHistory: async () => {}, loadPositionWithRetry: async () => {},
+        loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: () => {},
         $t: key => key, $message: { success: text => messages.push(text) } }
       await panel.methods.handleClosePosition.call(state, { side, size: 1 })
       assert.equal(calls[0].side, side === 'short' ? 'buy' : 'sell')
@@ -709,7 +709,7 @@ test('PC spot sell submits the exact base asset quantity', async () => {
     $notification: { error: () => {}, warning: () => {} },
     loadBalance: async () => {},
     loadHistory: async () => {},
-    loadPositionWithRetry: async () => {}
+    refreshAfterTrade: () => {}
   }
 
   await component.methods.handleSubmit.call(state, 'sell')
@@ -762,7 +762,7 @@ test('PC spot sell can submit a USDT value without a quantity field', async () =
     $notification: { error: () => {}, warning: () => {} },
     loadBalance: async () => {},
     loadHistory: async () => {},
-    loadPositionWithRetry: async () => {}
+    refreshAfterTrade: () => {}
   }
 
   await component.methods.handleSubmit.call(state, 'sell')
@@ -812,7 +812,7 @@ test('PC spot buy can submit an exact base asset quantity', async () => {
     $notification: { error: () => {}, warning: () => {} },
     loadBalance: async () => {},
     loadHistory: async () => {},
-    loadPositionWithRetry: async () => {}
+    refreshAfterTrade: () => {}
   }
 
   await component.methods.handleSubmit.call(state, 'buy')
@@ -1422,7 +1422,7 @@ test('stock ticket submits its displayed precision without hidden fractional dig
     currentSymbol: '03690', priceMarketParam: 'HKStock', selectedStockBrokerId: 'forthright',
     selectedStockBrokerClient: { placeOrder: async payload => { calls.push(payload); return { success: true } } },
     normalizeBrokerSymbol: value => value, apiSuccess: () => true, apiPayload: value => value,
-    $emit: () => {}, loadBalance: async () => {}, loadHistory: async () => {}, loadPositionWithRetry: async () => {}
+    $emit: () => {}, loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: () => {}
   }
   await panel.methods.submitStockOrder.call(state, 'buy')
   assert.equal(calls[0].price, 64.1)
@@ -1512,7 +1512,7 @@ test('stock close tickets never create new opening protection', async () => {
       slPrice: 90, tpPrice: 110, trailingPercent: 2,
       selectedStockBrokerClient: { placeOrder: async order => { payload = order; return {} } },
       apiSuccess: () => true, apiPayload: value => value, $emit: () => {}, $t: key => key,
-      loadBalance: async () => {}, loadHistory: async () => {}, loadPositionWithRetry: async () => {}
+      loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: () => {}
     }
     await panel.methods.submitStockOrder.call(state, 'sell')
     assert.equal(payload.stop_loss_price, 0)

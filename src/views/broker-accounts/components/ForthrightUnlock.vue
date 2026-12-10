@@ -7,7 +7,7 @@
         <p v-if="phase === 'unlocked'">{{ $t('brokerAccounts.forthright.authorizationRecorded') }}</p>
         <p v-else>{{ $t(phase === 'verify' ? 'brokerAccounts.forthright.secondAuthRequired' : 'brokerAccounts.forthright.unlockHelp') }}</p>
       </div>
-      <a-button v-if="phase !== 'unlocked'" :loading="busy" @click="unlock('')">{{ $t('brokerAccounts.forthright.unlock') }}</a-button>
+      <a-button :loading="busy" @click="unlock('')">{{ $t(phase === 'unlocked' ? 'brokerAccounts.forthright.reverify' : 'brokerAccounts.forthright.unlock') }}</a-button>
     </div>
     <form v-if="phase === 'verify'" class="unlock-controls" @submit.prevent="unlock(code)">
       <label :for="`forthright-sms-${credentialId}`">{{ $t('brokerAccounts.forthright.smsCode') }}</label>
@@ -30,43 +30,69 @@
 </template>
 <script>
 import { broker } from '@/api/broker'
+import { startVisiblePolling } from '@/utils/visiblePolling'
 export default {
   name: 'ForthrightUnlock',
-  props: { credentialId: { type: Number, required: true }, isDark: Boolean },
-  data () { return { code: '', busy: false, message: '', phase: 'idle' } },
-  watch: { credentialId () { this.code = ''; this.message = ''; this.phase = 'idle'; if (this.restore) this.restore() } },
-  mounted () { this.restore() },
+  props: { credentialId: { type: Number, required: true }, refreshVersion: { type: Number, default: 0 }, isDark: Boolean },
+  data () { return { code: '', busy: false, checking: false, requestId: 0, message: '', phase: 'idle' } },
+  watch: {
+    credentialId () {
+      this.requestId++
+      this.code = ''; this.message = ''; this.phase = 'idle'; this.busy = false; this.checking = false
+      if (this.restore) this.restore()
+    },
+    refreshVersion () { this.restore() }
+  },
+  mounted () {
+    this.restore()
+    this.stopPolling = startVisiblePolling(() => this.restore(), {
+      enabled: () => !this.busy && !this.checking && this.$el?.getClientRects().length > 0
+    })
+  },
+  beforeDestroy () { this.requestId++; this.stopPolling?.(); this.code = '' },
   methods: {
     async restore () {
+      if (this.busy) return
       const selectedId = this.credentialId
-      this.busy = true
+      const requestId = ++this.requestId
+      this.checking = true
       try {
         const res = await broker.forthright.authorization({ credential_id: selectedId })
-        if (this.credentialId !== selectedId) return
-        this.phase = res.data?.state === 'verified' ? 'unlocked' : res.data?.state === 'needs_sms' ? 'verify' : 'idle'
+        if (this.credentialId !== selectedId || requestId !== this.requestId) return
+        if (!res.success || !res.data) throw new Error('brokerAccounts.accountLoadFailed')
+        const phase = res.data.state === 'verified' ? 'unlocked' : res.data.state === 'needs_sms' ? 'verify' : 'idle'
+        if (phase !== this.phase) this.code = ''
+        this.phase = phase
+        this.message = ''
       } catch (error) {
-        if (this.credentialId === selectedId) this.message = this.$t('brokerAccounts.accountLoadFailed')
-      } finally { if (this.credentialId === selectedId) this.busy = false }
+        if (this.credentialId === selectedId && requestId === this.requestId) this.message = this.$t('brokerAccounts.accountLoadFailed')
+      } finally { if (requestId === this.requestId) this.checking = false }
     },
     async unlock (smsCode) {
       if (this.busy) return
       const selectedId = this.credentialId
+      const requestId = ++this.requestId
+      this.checking = false
       this.busy = true
       this.message = ''
       try {
         const res = await broker.forthright.unlock({ credential_id: selectedId, smsCode: smsCode.trim() })
         if (!res.success) throw new Error(res.error || 'brokerAccounts.orderFailed')
-        if (this.credentialId !== selectedId) return
+        if (this.credentialId !== selectedId || requestId !== this.requestId) return
         this.code = ''
-        this.phase = 'unlocked'
+        const state = res.data?.authorization?.state || 'verified'
+        this.phase = state === 'verified' ? 'unlocked' : state === 'needs_sms' ? 'verify' : 'idle'
       } catch (error) {
-        if (this.credentialId !== selectedId) return
+        if (this.credentialId !== selectedId || requestId !== this.requestId) return
         const key = error.response?.data?.error || error.message || 'brokerAccounts.orderFailed'
         if (key === 'brokerAccounts.forthright.secondAuthRequired') {
           this.phase = 'verify'
           this.$nextTick(() => this.$refs.smsInput?.focus())
-        } else this.message = this.$t(key)
-      } finally { this.busy = false }
+        } else {
+          this.phase = 'idle'
+          this.message = this.$t(key)
+        }
+      } finally { if (requestId === this.requestId) this.busy = false }
     }
   }
 }

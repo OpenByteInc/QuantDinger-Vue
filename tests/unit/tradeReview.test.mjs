@@ -12,6 +12,29 @@ import {
   resolveTradeReviewTimeframe
 } from '../../src/utils/tradeReview.js'
 
+test('unloaded trades stay hidden until their candle page arrives, including exact page boundaries', () => {
+  const symbol = 'Crypto:BTC/USDT@swap'
+  const start = Date.parse('2026-01-01T00:00:00Z')
+  const hour = 3600000
+  const candles = Array.from({ length: 3000 }, (_, i) => ({ timestamp: start + i * hour }))
+  const executions = [-1, 1499, 1500, 2999, 3000].map(i => ({ symbol, time: start + i * hour, price: 100, type: 'open_long' }))
+  const initial = buildTradeReviewMarkers({ symbol, executions, candleRows: candles.slice(1500), timeframe: '1H' })
+  assert.deepEqual(initial.map(marker => marker.timestamp), [start + 1500 * hour, start + 2999 * hour])
+  const expanded = buildTradeReviewMarkers({ symbol, executions, candleRows: candles, timeframe: '1H' })
+  assert.deepEqual(expanded.map(marker => marker.timestamp), [1499, 1500, 2999].map(i => start + i * hour))
+  assert.ok(expanded.every(marker => marker.count === 1))
+})
+
+test('an exit inside the final candle stays visible but the next candle does not clamp to it', () => {
+  const symbol = 'USStock:AAPL'
+  const time = Date.parse('2026-01-01T00:00:00Z')
+  const markers = buildTradeReviewMarkers({ symbol, timeframe: '1H', candleRows: [{ timestamp: time }],
+    executions: [3599999, 3600000].map(delta => ({ symbol, time: time + delta, price: 100, type: 'close_long' })) })
+  assert.equal(markers.length, 1)
+  assert.equal(markers[0].count, 1)
+  assert.equal(markers[0].timestamp, time)
+})
+
 test('uses actual executions and aggregates review markers by candle', () => {
   const symbol = 'Crypto:DOGE/USDT@swap'
   const markers = buildTradeReviewMarkers({

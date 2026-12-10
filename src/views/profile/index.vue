@@ -3131,7 +3131,7 @@ export default {
       border-bottom: 1px solid var(--qd-border);
 
       .ant-avatar {
-        flex: 0 0 72px;
+        flex: 0 0 auto;
         box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color, #1890ff) 12%, transparent);
       }
     }

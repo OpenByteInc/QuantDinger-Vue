@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 
 const source = fs.readFileSync(new URL('../../src/views/ai-analysis/components/CopilotWorkbench.vue', import.meta.url), 'utf8')
-const names = ['loadWatchlist', 'refreshWatchlist', 'reloadWatchlistOnly', 'normalizeSymbolOption', 'seedSymbolOptions', 'applyDefaultWatchSymbol', 'symbolOptionValue', 'normalizePriceMap']
+const names = ['loadWatchlist', 'refreshWatchlist', 'stopWatchlistQuotes', 'reloadWatchlistOnly', 'normalizeSymbolOption', 'seedSymbolOptions', 'applyDefaultWatchSymbol', 'symbolOptionValue', 'normalizePriceMap']
 const code = names.map(name => source.match(new RegExp(`    (?:async )?${name} \\([^\\n]*\\) \\{[\\s\\S]*?\\n    \\},`))[0]).join('\n')
 const asset = { asset_id: 1, market: 'Crypto', symbol: 'BNB/USDT' }
 const nextAsset = { asset_id: 2, market: 'USStock', symbol: 'SPCX' }
@@ -14,8 +14,13 @@ function deferred () {
   return { promise, resolve, reject }
 }
 function workspace (list, prices = async () => ({ code: 1, data: [] })) {
+  const stream = ({ snapshot, onQuotes }) => {
+    let active = true
+    snapshot().then(rows => { if (active) onQuotes(rows) }).catch(() => {})
+    return () => { active = false }
+  }
   return {
-    ...new Function('getWatchlist', 'getWatchlistPrices', `return ({${code}})`)(list, prices),
+    ...new Function('getWatchlist', 'getWatchlistPrices', 'startWatchlistQuoteStream', `return ({${code}})`)(list, prices, stream),
     watchlist: [], watchlistPrices: {}, watchlistRequestVersion: 0, loadingWatchlist: false,
     context: {}, selectedSymbolValue: '', draftContextLock: null, symbolOptions: [],
     watchKey: item => item.symbol, watchAssetKey: item => `asset:${item.asset_id}`
@@ -98,6 +103,7 @@ test('late quotes cannot overwrite the latest list or its prices', async () => {
   await vm.reloadWatchlistOnly()
   old.resolve({ code: 1, data: [{ ...asset, price: 100 }] })
   await first
+  await new Promise(resolve => setImmediate(resolve))
   assert.equal(vm.watchlist[0].symbol, nextAsset.symbol)
   assert.equal(vm.watchlistPrices.SPCX.price, 25)
   assert.equal(vm.watchlistPrices[asset.symbol], undefined)

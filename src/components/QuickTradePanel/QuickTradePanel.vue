@@ -2394,7 +2394,7 @@ export default {
             if (!this.apiSuccess(rules)) throw new Error('brokerAccounts.forthright.lotUnavailable')
             this.stockLotRule = { ...this.apiPayload(rules), credentialId, symbolContext }
           }
-          const res = await (this.selectedStockBrokerClient || broker.alpaca).account({ credential_id: credentialId, include_counts: false, ...(this.selectedStockBrokerId === 'forthright' ? { currency: this.orderCurrency } : {}) })
+          const res = await (this.selectedStockBrokerClient || broker.alpaca).account({ credential_id: credentialId, symbol: this.currentSymbol, include_counts: false, ...(this.selectedStockBrokerId === 'forthright' ? { currency: this.orderCurrency } : {}) })
           if (!isCurrent()) return
           const d = this.apiPayload(res)
           const available = this.selectedStockBrokerId === 'forthright'
@@ -2533,22 +2533,22 @@ export default {
       console.log('Position not found after all retries')
     },
     async loadHistory () {
+      const pendingContext = [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
+      if (this.historyPendingContext === pendingContext) return
+      this.historyPendingContext = pendingContext
       if (this.normalizedMarket === 'Futures') { this.stopPolling(); return }
       const credentialId = this.selectedCredentialId
+      const requestId = (this.historyRequestId || 0) + 1
+      this.historyRequestId = requestId
       try {
         if (this.isStockMarket) {
           if (!credentialId) return
           const symbol = this.normalizeBrokerSymbol(this.currentSymbol)
-          const [ordersResult, fillsResult] = await Promise.allSettled([
-            (this.selectedStockBrokerClient || broker.alpaca).orders({ limit: 100, status: 'open', credential_id: credentialId }),
-            (this.selectedStockBrokerClient || broker.alpaca).tradeHistory({ limit: 100, symbol, credential_id: credentialId })
-          ])
-          if (
-            this.selectedCredentialId !== credentialId ||
-            this.normalizeBrokerSymbol(this.currentSymbol) !== symbol
-          ) return
-          if (ordersResult.status === 'fulfilled') {
-            const payload = this.apiPayload(ordersResult.value)
+          const isCurrent = () => this.historyRequestId === requestId && this.selectedCredentialId === credentialId && this.normalizeBrokerSymbol(this.currentSymbol) === symbol
+          const client = this.selectedStockBrokerClient || broker.alpaca
+          const ordersRequest = client.orders({ limit: 100, status: 'open', credential_id: credentialId }).then(response => {
+            if (!isCurrent()) return
+            const payload = this.apiPayload(response)
             const items = Array.isArray(payload) ? payload : (payload.orders || payload.items || payload.data || [])
             this.recentOpenOrders = (items || []).map(o => {
               const requestedPrice = parseFloat(o.limit_price ?? o.limitPrice ?? 0) || 0
@@ -2574,13 +2574,10 @@ export default {
                 created_at: o.submitted_at || o.created_at || o.updated_at
               }
             })
-          }
-          if (fillsResult.status !== 'fulfilled') {
-            this.historyRecordSource = ''
-            console.warn('load Alpaca fills error:', fillsResult.reason)
-            return
-          }
-          const fillPayload = this.apiPayload(fillsResult.value)
+          })
+          const fillsRequest = client.tradeHistory({ limit: 100, symbol, credential_id: credentialId }).then(response => {
+          if (!isCurrent()) return
+          const fillPayload = this.apiPayload(response)
           const fills = Array.isArray(fillPayload) ? fillPayload : (fillPayload.fills || fillPayload.items || fillPayload.data || [])
           this.recentTrades = (fills || []).map(o => {
             const fillPrice = parseFloat(o.avg_fill_price || o.filled_avg_price || o.price || 0) || 0
@@ -2609,6 +2606,8 @@ export default {
             }
           })
           this.historyRecordSource = 'exchange'
+          })
+          await Promise.allSettled([ordersRequest, fillsRequest])
           return
         }
         if (!credentialId || !this.currentSymbol) {
@@ -2626,7 +2625,8 @@ export default {
         if (
           this.selectedCredentialId !== credentialId ||
           this.currentSymbol !== symbol ||
-          this.effectiveMarketType !== marketType
+          this.effectiveMarketType !== marketType ||
+          this.historyRequestId !== requestId
         ) return
         if (res.code === 1 && res.data) {
           this.recentTrades = res.data.trades || []
@@ -2637,8 +2637,10 @@ export default {
           this.pruneMarketOrderConfirmations()
         }
       } catch (e) {
-        this.historyRecordSource = ''
+        if (this.historyRequestId === requestId) this.historyRecordSource = ''
         console.warn('loadHistory error:', e)
+      } finally {
+        if (this.historyRequestId === requestId) this.historyPendingContext = null
       }
     },
     canCancelTrade (trade) {
@@ -2650,11 +2652,14 @@ export default {
     },
     async handleCancelTrade (trade) {
       if (!this.canCancelTrade(trade) || this.cancellingTradeId) return
+      const context = [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
+      const isCurrent = () => context === [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
       this.cancellingTradeId = trade.id
       try {
         const res = this.isStockMarket
           ? await (this.selectedStockBrokerClient || broker.alpaca).cancelOrder(trade.id, { credential_id: this.selectedCredentialId })
           : await cancelQuickTradeOrder({ trade_id: trade.id })
+        if (!isCurrent()) return
         const succeeded = this.isStockMarket
           ? !!(res && (res.success || (res.data && res.data.success)))
           : !!(res && res.code === 1)
@@ -2669,6 +2674,7 @@ export default {
           })
         }
       } catch (e) {
+        if (!isCurrent()) return
         const rd = (e && e.response && e.response.data) || {}
         const hint = rd.error_hint && this.$te(rd.error_hint) ? this.$t(rd.error_hint) : ''
         this.$notification.error({
@@ -2739,6 +2745,8 @@ export default {
       this.side = side
       this.submitting = true
       this.submittingSide = side
+      const context = [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
+      const isCurrent = () => context === [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
       try {
         if (this.isStockMarket) {
           await this.submitStockOrder(side)
@@ -2777,6 +2785,7 @@ export default {
         if (buyByQuantity) payload.quantity = Number(this.buyQuantity)
         if (sellByQuantity) payload.quantity = Number(this.sellQuantity)
         const res = await placeQuickOrder(payload)
+        if (!isCurrent()) return
         if (res.code === 1) {
           // Emit event for parent component (parent will show success message)
           this.$emit('order-success', res.data)
@@ -2808,6 +2817,7 @@ export default {
           this.tradeFeedback = { type: 'error', text: agreementError || hint || responseMessage || this.$t('quickTrade.orderFailed') }
         }
       } catch (e) {
+        if (!isCurrent()) return
         const rd = (e && e.response && e.response.data) || {}
         const hint = translateApiMessage(this, rd.error_hint)
         const agreementError = typeof this.binanceTradFiAgreementError === 'function'
@@ -2823,6 +2833,7 @@ export default {
       }
     },
     async submitStockOrder (side) {
+      const context = [this.selectedCredentialId, this.currentSymbol, this.priceMarketParam].join('|')
       const requiresLot = this.priceMarketParam === 'HKStock'
       const lot = requiresLot ? this.stockLotSize : 0
       if (requiresLot && !lot) {
@@ -2881,15 +2892,14 @@ export default {
         source: this.source
       }
       const res = await (this.selectedStockBrokerClient || broker.alpaca).placeOrder(payload)
+      if (context !== [this.selectedCredentialId, this.currentSymbol, this.priceMarketParam].join('|')) return
       if (this.apiSuccess(res)) {
         const data = this.apiPayload(res)
         this.$emit('order-success', data)
         if (data && ['failed', 'dispatching'].includes(data.protection_status)) {
           this.tradeFeedback = { type: 'error', text: this.$t('quickTrade.protection.reviewRequired') }
         }
-        await this.loadBalance()
-        await this.loadHistory()
-        await this.loadPositionWithRetry()
+        this.refreshAfterTrade()
       } else {
         const data = this.apiPayload(res)
         this.tradeFeedback = { type: 'error', text: this.friendlyOrderErrorMessage(data, data.msg || data.message || '') }
@@ -2999,9 +3009,7 @@ export default {
           if (!isCurrentClose()) return
           if (this.apiSuccess(res)) {
             this.$message.success(this.$t('brokerAccounts.orderPlaced'))
-            await this.loadBalance()
-            await this.loadHistory()
-            await this.loadPositionWithRetry()
+            this.refreshAfterTrade()
           } else {
             const data = this.apiPayload(res)
             this.tradeFeedback = { type: 'error', text: this.friendlyOrderErrorMessage(data, data.msg || data.message || '') }
@@ -3109,23 +3117,20 @@ export default {
       refresh.finally(() => {
         if (this.postTradeRefreshGeneration !== generation || this.postTradeRefresh !== refresh) return
         this.postTradeRefresh = null
-        this.postTradeRefreshTimer = setTimeout(() => {
-          this.postTradeRefreshTimer = null
-          const currentContext = `${this.selectedCredentialId || ''}|${this.currentSymbol || ''}|${this.effectiveMarketType || ''}`
-          if (this.postTradeRefreshGeneration !== generation || currentContext !== refreshContext) {
-            this.accountRefreshUntil = 0
-            return
-          }
-          this.positionRequestId = (this.positionRequestId || 0) + 1
-          this.balanceRequestId = (this.balanceRequestId || 0) + 1
-          const confirmation = Promise.allSettled([this.loadPosition(true), this.loadBalance(true), this.loadHistory()])
-          this.postTradeRefresh = confirmation
-          confirmation.finally(() => {
-            if (this.postTradeRefreshGeneration === generation && this.postTradeRefresh === confirmation) this.postTradeRefresh = null
-            this.accountRefreshUntil = 0
-          })
-        }, 1200)
       })
+      this.postTradeRefreshTimer = setTimeout(() => {
+        this.postTradeRefreshTimer = null
+        const currentContext = `${this.selectedCredentialId || ''}|${this.currentSymbol || ''}|${this.effectiveMarketType || ''}`
+        if (this.postTradeRefreshGeneration !== generation || currentContext !== refreshContext) return
+        this.positionRequestId = (this.positionRequestId || 0) + 1
+        const confirmation = Promise.allSettled([this.loadPosition(true), this.loadBalance(true)])
+        this.postTradeRefresh = confirmation
+        confirmation.finally(() => {
+          if (this.postTradeRefreshGeneration !== generation || this.postTradeRefresh !== confirmation) return
+          this.postTradeRefresh = null
+          this.accountRefreshUntil = 0
+        })
+      }, 1200)
       return refresh
     },
     startPolling () {
@@ -3150,6 +3155,8 @@ export default {
       this.accountPoller.start()
     },
     stopPolling () {
+      this.historyRequestId = (this.historyRequestId || 0) + 1
+      this.historyPendingContext = null
       if (this.pricePoller) {
         this.pricePoller.stop()
         this.pricePoller = null
@@ -3204,7 +3211,7 @@ export default {
     tradeActionLabel (trade) {
       const isBuy = String((trade && trade.side) || '').toLowerCase() === 'buy'
       const isSpot = String((trade && trade.market_type) || '').toLowerCase() === 'spot'
-      if (isSpot) return this.$t(isBuy ? 'quickTrade.buySpot' : 'quickTrade.sellSpot')
+      if (isSpot || trade?.position_effect === 'unknown') return this.$t(isBuy ? 'quickTrade.buySpot' : 'quickTrade.sellSpot')
       if (trade && trade.is_close) {
         const closeSide = String(trade.close_side || (isBuy ? 'short' : 'long')).toLowerCase()
         return this.$t(closeSide === 'short' ? 'quickTrade.action.closeShort' : 'quickTrade.action.closeLong')

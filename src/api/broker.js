@@ -1,4 +1,5 @@
 import request from '@/utils/request'
+import { submitOrderOnce } from '@/utils/orderSubmission'
 
 /**
  * Unified broker API client.
@@ -114,7 +115,7 @@ function makeBrokerClient (id) {
       return request({ url: ep.fills || ep.orders, method: 'get', params })
     },
     placeOrder (data = {}) {
-      return request({ url: ep.order, method: 'post', data })
+      return submitOrderOnce(ep.order, data, (payload, headers) => request({ url: ep.order, method: 'post', data: payload, headers }))
     },
     cancelOrder (orderId, params = {}) {
       const url = `${ep.order}/${encodeURIComponent(orderId)}`

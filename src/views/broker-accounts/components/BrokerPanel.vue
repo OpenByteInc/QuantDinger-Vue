@@ -58,7 +58,7 @@
       :message="$t('brokerAccounts.cloudBlockedAlert', { broker: $t('brokerAccounts.' + broker.id + '.name') })"
     />
 
-    <forthright-unlock v-if="broker.id === 'forthright' && credentialId" :credential-id="credentialId" :is-dark="isDarkTheme" />
+    <forthright-unlock v-if="broker.id === 'forthright' && credentialId" ref="authorization" :credential-id="credentialId" :refresh-version="refreshVersion" :is-dark="isDarkTheme" />
 
     <a-tabs v-model="innerTab" class="bp-inner-tabs">
       <!-- Connect form -->
@@ -233,6 +233,7 @@ export default {
       this.refreshing = true
       try {
         await this.$emit('refresh')
+        await this.$refs.authorization?.restore()
       } finally {
         setTimeout(() => { this.refreshing = false }, 300)
       }
