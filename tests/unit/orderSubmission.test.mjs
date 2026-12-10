@@ -8,7 +8,7 @@ test('double click coalesces while pending and after an immediate acknowledgemen
   const send = (data, value) => { calls++; headers.push(value); return new Promise(done => { resolve = done }) }
   const payload = { credential_id: 17, symbol: 'BTC/USDT', side: 'buy', amount: 10 }
   const first = submitOrderOnce('double', payload, send)
-  const second = submitOrderOnce('double', { ...payload, reference_price_at_ms: 99 }, send)
+  const second = submitOrderOnce('double', { amount: 10, side: 'buy', symbol: 'BTC/USDT', credential_id: 17, reference_price_at_ms: 99 }, send)
   assert.equal(first, second)
   await Promise.resolve()
   assert.equal(calls, 1)

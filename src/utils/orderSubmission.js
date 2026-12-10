@@ -3,7 +3,7 @@ const submissions = new Map()
 function stable (value) {
   if (Array.isArray(value)) return value.map(stable)
   if (!value || typeof value !== 'object') return value
-  return Object.fromEntries(Object.keys(value).sort().filter(key => !['reference_price', 'reference_price_at_ms'].includes(key)).map(key => [key, stable(value[key])]))
+  return Object.fromEntries(Object.keys(value).sort((left, right) => left.localeCompare(right)).filter(key => !['reference_price', 'reference_price_at_ms'].includes(key)).map(key => [key, stable(value[key])]))
 }
 
 /** One network request per click burst, including an acknowledgement faster than a double click. */

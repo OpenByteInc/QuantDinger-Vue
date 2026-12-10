@@ -103,7 +103,7 @@ export default {
     normalizeParams: replayIndicatorParams,
     hasCode (item) { return !!replayIndicatorCode(item).trim() },
     isSelected (id) { return this.selected.some(item => String(item.originalId) === String(id)) },
-    onOpen (visible) { if (visible && !this.loaded && !this.loading) this.loadIndicators() },
+    onOpen (visible) { if (visible && !this.loaded && !this.loading) return this.loadIndicators() },
     async loadIndicators () {
       if (this.loading) return
       this.loading = true

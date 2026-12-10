@@ -2806,7 +2806,7 @@ export default {
           }
 
           if (this.selectedCredentialId === payload.credential_id && this.currentSymbol === payload.symbol && this.effectiveMarketType === payload.market_type) {
-            this.refreshAfterTrade()
+            this.refreshAfterTrade().catch(error => console.warn('Post-trade refresh failed', error))
           }
         } else {
           const hint = translateApiMessage(this, res.error_hint)
@@ -3009,7 +3009,7 @@ export default {
           if (!isCurrentClose()) return
           if (this.apiSuccess(res)) {
             this.$message.success(this.$t('brokerAccounts.orderPlaced'))
-            this.refreshAfterTrade()
+            this.refreshAfterTrade().catch(error => console.warn('Post-trade refresh failed', error))
           } else {
             const data = this.apiPayload(res)
             this.tradeFeedback = { type: 'error', text: this.friendlyOrderErrorMessage(data, data.msg || data.message || '') }
@@ -3073,7 +3073,7 @@ export default {
             this.applyConfirmedClose(closeData, leg)
             this.positionEditor = null
             if (exitType === 'limit') this.activeDockTab = 'openOrders'
-            this.refreshAfterTrade()
+            this.refreshAfterTrade().catch(error => console.warn('Post-trade refresh failed', error))
           }
         } else {
           const hint = translateApiMessage(this, res.error_hint)

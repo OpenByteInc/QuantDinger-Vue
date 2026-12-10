@@ -83,7 +83,7 @@ export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, i
         parse(decoder.decode(value, { stream: true }))
       }
     } catch (_) {
-      if (alive()) { fallback(); backoff = Math.min(10000, backoff * 2) }
+      if (alive()) { fallback().catch(error => console.warn('Watchlist snapshot failed', error)); backoff = Math.min(10000, backoff * 2) }
     } finally {
       if (reader) { try { await reader.cancel() } catch (_) {} }
       if (controller === session) clearTimeout(watchdog)
@@ -100,9 +100,9 @@ export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, i
   const resume = () => {
     pause()
     if (stopped || doc.hidden) return
-    fallback()
-    connect()
-    fallbackTimer = setInterval(() => { if (Date.now() - lastQuote > 15000) fallback() }, 10000)
+    fallback().catch(error => console.warn('Watchlist snapshot failed', error))
+    connect().catch(error => console.warn('Watchlist stream failed', error))
+    fallbackTimer = setInterval(() => { if (Date.now() - lastQuote > 15000) return fallback() }, 10000)
   }
   const visibility = () => { if (doc.hidden) pause(); else resume() }
   doc.addEventListener('visibilitychange', visibility)
