@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { createVisibilityPolling } from '../../src/utils/visibilityPolling.js'
 
 const source = fs.readFileSync(new URL('../../src/components/QuickTradePanel/QuickTradePanel.vue', import.meta.url), 'utf8')
 function method (name, dependencies = {}) {
+  dependencies = { startAccountUpdates: () => () => {}, ...dependencies }
   const code = source.match(new RegExp(`    (?:async )?${name} \\([^\\n]*\\) \\{[\\s\\S]*?\\n    \\},`))[0]
   return new Function(...Object.keys(dependencies), `return ({${code}}).${name}`)(...Object.values(dependencies))
 }
@@ -14,12 +16,13 @@ function deferred () {
 }
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve() }
 
-test('post-trade confirmation starts without waiting for the first history query', async t => {
+test('post-trade sync starts each section immediately without a repeated confirmation burst', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 20000 })
   const histories = []
   let positions = 0
   const vm = {
     selectedCredentialId: 1, currentSymbol: 'BTC/USDT', effectiveMarketType: 'swap',
+    $refs: {},
     loadPosition: async () => { positions++ }, loadBalance: async () => {},
     loadHistory: () => { const task = deferred(); histories.push(task); return task.promise },
     refreshAfterTrade: method('refreshAfterTrade')
@@ -27,20 +30,56 @@ test('post-trade confirmation starts without waiting for the first history query
   const initial = vm.refreshAfterTrade()
   await flush()
   assert.equal(positions, 1)
-  t.mock.timers.tick(1200)
+  t.mock.timers.tick(60000)
   await flush()
-  assert.equal(positions, 2)
+  assert.equal(positions, 1)
   assert.equal(histories.length, 1)
-  const confirmation = vm.postTradeRefresh
   vm.refreshAfterTrade()
-  const newWindow = vm.accountRefreshUntil
+  const next = vm.postTradeRefresh
   histories[0].resolve()
-  await confirmation
-  await flush()
-  assert.equal(vm.accountRefreshUntil, newWindow)
-  clearTimeout(vm.postTradeRefreshTimer)
-  histories.forEach(task => task.resolve())
   await initial
+  await flush()
+  assert.equal(vm.postTradeRefresh, next)
+  histories.forEach(task => task.resolve())
+  await next
+  assert.equal(vm.postTradeRefresh, null)
+})
+
+test('account polling runs once a minute, restarts after actions and stops on close', async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 20000 })
+  const counts = { positions: 0, balance: 0, history: 0 }
+  const vm = {
+    normalizedMarket: 'Crypto', selectedCredentialId: 1, currentSymbol: 'BTC/USDT',
+    effectiveMarketType: 'swap', $refs: {}, floatingConsole: true,
+    loadPrice: async () => {},
+    loadPosition: async () => { counts.positions++ },
+    loadBalance: async () => { counts.balance++ },
+    loadHistory: async () => { counts.history++ },
+    stopPolling: method('stopPolling'),
+    startPolling: method('startPolling', { createVisibilityPolling }),
+    refreshAfterTrade: method('refreshAfterTrade')
+  }
+  t.after(() => vm.stopPolling())
+  vm.startPolling()
+  t.mock.timers.tick(59000)
+  await flush()
+  assert.deepEqual(counts, { positions: 0, balance: 0, history: 0 })
+  t.mock.timers.tick(1000)
+  await flush()
+  assert.deepEqual(counts, { positions: 1, balance: 1, history: 1 })
+  t.mock.timers.tick(50000)
+  await vm.refreshAfterTrade()
+  assert.deepEqual(counts, { positions: 2, balance: 2, history: 2 })
+  t.mock.timers.tick(10000)
+  await flush()
+  assert.equal(counts.positions, 2)
+  t.mock.timers.tick(50000)
+  await flush()
+  assert.deepEqual(counts, { positions: 3, balance: 3, history: 3 })
+  vm.stopPolling()
+  t.mock.timers.tick(60000)
+  await flush()
+  assert.equal(counts.positions, 3)
 })
 
 test('stock open orders appear while fill history is still pending', async () => {
@@ -90,6 +129,50 @@ test('slow history is coalesced without invalidating its result or blocking anot
   pending[2].resolve({ code: 1, data: { trades: ['next-refresh'] } })
   await third
   assert.deepEqual(vm.recentTrades, ['next-refresh'])
+})
+
+test('post-trade history supersedes a pre-trade snapshot still in flight', async () => {
+  const pending = []
+  const vm = {
+    normalizedMarket: 'Crypto', isStockMarket: false, selectedCredentialId: 1,
+    currentSymbol: 'BTC/USDT', effectiveMarketType: 'swap', recentTrades: [], $refs: {},
+    pruneMarketOrderConfirmations () {}, loadPosition: async () => {}, loadBalance: async () => {},
+    refreshAfterTrade: method('refreshAfterTrade'),
+    loadHistory: method('loadHistory', { getQuickTradeHistory: () => {
+      const task = deferred(); pending.push(task); return task.promise
+    } })
+  }
+  const before = vm.loadHistory()
+  const after = vm.refreshAfterTrade()
+  assert.equal(pending.length, 2)
+  pending[0].resolve({ code: 1, data: { trades: ['pre-trade'] } })
+  await before
+  assert.deepEqual(vm.recentTrades, [])
+  pending[1].resolve({ code: 1, data: { trades: ['new-order'] } })
+  await after
+  assert.deepEqual(vm.recentTrades, ['new-order'])
+})
+
+test('manual refresh restarts the minute interval and does not repeat account reads', async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 20000 })
+  let positions = 0
+  const vm = {
+    normalizedMarket: 'Crypto', selectedCredentialId: 1, currentSymbol: 'BTC/USDT', $refs: {},
+    loadPrice: async () => {}, loadPosition: async fresh => { assert.equal(typeof fresh, 'boolean'); positions++ },
+    loadBalance: async () => {}, loadHistory: async () => {},
+    startPolling: method('startPolling', { createVisibilityPolling }), stopPolling: method('stopPolling'),
+    refreshAfterTrade: method('refreshAfterTrade'), refreshDockData: method('refreshDockData')
+  }
+  t.after(() => vm.stopPolling())
+  vm.startPolling()
+  t.mock.timers.tick(59000)
+  await vm.refreshDockData()
+  t.mock.timers.tick(1000)
+  await flush()
+  assert.equal(positions, 1)
+  t.mock.timers.tick(59000)
+  await flush()
+  assert.equal(positions, 2)
 })
 
 function stockPanel () {

@@ -52,6 +52,7 @@ import strategyReviewMessages from './lang/strategy-review'
 import quickTradeFloatingMessages from './lang/quick-trade-floating'
 import quickTradeLiquidityArenaMessages from './lang/quick-trade-liquidity-arena'
 import quickTradeWorkflowMessages from './lang/quick-trade-workflow'
+import accountSyncMessages from './lang/account-sync'
 import quickTradeProtectionMessages from './lang/quick-trade-protection'
 import settingsFeatureMessages from './settings-feature-overrides'
 import settingsAiMessages from './settings-ai-overrides'
@@ -135,6 +136,7 @@ function localeOverrides (lang) {
     ...(quickTradeFloatingMessages[lang] || {}),
     ...(quickTradeLiquidityArenaMessages[lang] || {}),
     ...(quickTradeWorkflowMessages[lang] || {}),
+    ...(accountSyncMessages[lang] || {}),
     ...(quickTradeProtectionMessages[lang] || {}),
     ...(settingsFeatureMessages[lang] || {}),
     ...(zhTwProductMessages[lang] || {}),

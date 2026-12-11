@@ -343,7 +343,7 @@ test('stock closes use fresh directional holdings and never report acceptance as
         priceMarketParam: 'USStock', normalizeBrokerSymbol: value => value, apiSuccess: () => true,
         selectedStockBrokerClient: { placeOrder: async payload => { calls.push(payload); return { success: true } } },
         loadPosition: async () => { state.currentPositions = [{ side, size: 0.3, salable_qty: 0.2 }] },
-        loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: () => {},
+        loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: async () => {},
         $t: key => key, $message: { success: text => messages.push(text) } }
       await panel.methods.handleClosePosition.call(state, { side, size: 1 })
       assert.equal(calls[0].side, side === 'short' ? 'buy' : 'sell')
@@ -1405,8 +1405,7 @@ test('position confirmation does not hide limit orders or an unchanged market po
 
 test('post-trade account refresh is bounded instead of forcing every poll to hit the exchange', () => {
   const source = fs.readFileSync(new URL('../../src/components/QuickTradePanel/QuickTradePanel.vue', import.meta.url), 'utf8')
-  assert.match(source, /accountRefreshUntil = Date\.now\(\) \+ 4000/)
-  assert.match(source, /\}, 1200\)/)
+  assert.match(source, /\}, 60000, \{ immediate: false \}\)/)
   assert.match(source, /loadPosition\(false\)/)
   assert.match(source, /loadBalance\(false, true\)/)
   assert.doesNotMatch(source, /fresh = this\.floatingConsole/)

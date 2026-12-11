@@ -1,6 +1,7 @@
 <template>
   <section class="futures-ticket" :class="{'theme-dark':isDark}">
     <div v-if="error || balanceError" class="ticket-error" role="alert"><a-icon type="warning"/><div><strong>{{ $t(error ? 'brokerAccounts.forthright.orderResponse' : 'brokerAccounts.tabAccount') }}</strong><p>{{ error || balanceError }}</p></div></div>
+    <AccountSyncStatus v-if="credentialId" scope="balance" :updated-at="balanceSyncedAt" :loading="balanceLoading" :failed="Boolean(balanceError)" />
     <a-form layout="vertical">
       <div class="ft-section ft-account-section">
         <a-form-item :label="$t('brokerAccounts.selectAccount')"><a-select v-model="credentialId" :disabled="busy" @change="loadContracts"><a-select-option v-for="account in accounts" :key="account.id" :value="Number(account.id)">{{ account.name }} · {{ $t('brokerAccounts.forthright.' + (account.environment || 'sandbox')) }}</a-select-option></a-select><router-link v-if="!accounts.length" to="/broker-accounts">{{ $t('brokerAccounts.addAccount') }}</router-link></a-form-item>
@@ -40,6 +41,7 @@
     </a-form>
     <a-tabs v-if="credentialId" v-model="activityTab" class="ft-activity"><a-button slot="tabBarExtraContent" size="small" :loading="activityLoading" @click="refreshActivity"><a-icon type="reload" />{{ $t('brokerAccounts.refresh') }}</a-button><a-tab-pane key="positions" :tab="$t('brokerAccounts.tabPositions')"><broker-positions-table
       ref="positions"
+      @changed="loadBalance"
       compact
       hide-refresh
       :key="`${credentialId}-${version}`"
@@ -47,6 +49,7 @@
       :credential-id="credentialId"
       :is-dark-theme="isDark" /></a-tab-pane><a-tab-pane key="orders" :tab="$t('brokerAccounts.tabOrders')"><broker-orders-table
         ref="orders"
+        @changed="loadBalance"
         hide-refresh
         :key="`${credentialId}-${version}`"
         broker-id="forthright"
@@ -55,6 +58,7 @@
   </section>
 </template>
 <script>
+import AccountSyncStatus from '@/components/AccountSyncStatus.vue'
 import { broker } from '@/api/broker'
 import { forthrightErrorMessage, validFuturesOrder } from '@/utils/forthright'
 import { listExchangeCredentials } from '@/api/credentials'
@@ -63,9 +67,9 @@ import BrokerOrdersTable from '@/views/broker-accounts/components/BrokerOrdersTa
 import { startVisiblePolling } from '@/utils/visiblePolling'
 export default {
   name: 'ForthrightFuturesPanel',
-  components: { BrokerPositionsTable, BrokerOrdersTable },
+  components: { AccountSyncStatus, BrokerPositionsTable, BrokerOrdersTable },
   props: { symbol: { type: String, default: '' }, isDark: Boolean },
-  data () { return { accounts: [], credentialId: null, contracts: [], contract: undefined, instrument: '', quantity: 1, orderType: 'limit', price: null, busy: false, error: '', balanceError: '', version: 0, accountSummary: null, balanceLoading: false, activityTab: 'positions', activityLoading: false } },
+  data () { return { balanceSyncedAt: 0, accounts: [], credentialId: null, contracts: [], contract: undefined, instrument: '', quantity: 1, orderType: 'limit', price: null, busy: false, error: '', balanceError: '', version: 0, accountSummary: null, balanceLoading: false, activityTab: 'positions', activityLoading: false } },
   computed: {
     balances () { return this.accountSummary?.balances || [] },
     selectedContract () { return this.contracts.find(item => item.prodCode === this.contract) },
@@ -75,7 +79,7 @@ export default {
   },
   watch: { symbol (value) { const exact = String(value).replace(/^Futures:/i, ''); this.contract = this.contracts.some(item => item.prodCode === exact) ? exact : undefined; this.price = null; this.error = '' } },
   async mounted () {
-    this.stopPolling = startVisiblePolling(() => this.refreshActivity(true), { enabled: () => Boolean(this.credentialId) && !this.busy && !this.activityLoading && this.$el?.getClientRects().length > 0 })
+    this.stopPolling = startVisiblePolling(() => this.refreshActivity(true), { interval: 60000, enabled: () => Boolean(this.credentialId) && !this.busy && !this.activityLoading && this.$el?.getClientRects().length > 0 })
     try {
       const response = await listExchangeCredentials()
       const data = response.data?.data || response.data || response
@@ -88,15 +92,16 @@ export default {
     money (value) { return value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
     async refreshActivity (background = false) { if (this.activityLoading) return; this.activityLoading = true; try { for (const name of ['orders', 'positions']) { const view = this.$refs[name]; if (view && !view.loading && !view.closing && !view.cancellingId) await view.load(background === true) }; await this.loadBalance() } finally { this.activityLoading = false } },
     async loadBalance () {
+      this.stopPolling?.reset?.()
       const id = this.credentialId
       if (!id || this.balanceLoading) return
       this.balanceLoading = true
-      try { const response = await broker.forthright.account({ credential_id: id }); if (!response.success) throw new Error(response.error); if (id === this.credentialId) { this.accountSummary = response.data; this.balanceError = '' } } catch (error) { if (id === this.credentialId) this.balanceError = forthrightErrorMessage(error, this.$t.bind(this)) } finally { this.balanceLoading = false }
+      try { const response = await broker.forthright.account({ credential_id: id }); if (!response.success) throw new Error(response.error); if (id === this.credentialId) { this.accountSummary = response.data; this.balanceError = ''; this.balanceSyncedAt = Date.now() } } catch (error) { if (id === this.credentialId) this.balanceError = forthrightErrorMessage(error, this.$t.bind(this)) } finally { this.balanceLoading = false }
     },
     selectContract (value) { this.price = null; this.error = ''; this.$emit('contract-change', value) },
     showError (error) { this.error = forthrightErrorMessage(error, this.$t.bind(this)) },
     async loadContracts () {
-      this.accountSummary = null; this.balanceError = ''
+      this.accountSummary = null; this.balanceError = ''; this.balanceSyncedAt = 0
       this.busy = true; this.error = ''; this.contract = undefined; this.contracts = []; this.$emit('connection-change', false)
       try {
         const response = await broker.forthright.contracts({ credential_id: this.credentialId, instrument_code: this.instrument.trim() })

@@ -24,6 +24,7 @@
         @order-success="value => $emit('order-success', value)"
         @contract-change="$emit('update:symbol', $event)" />
       <div v-if="normalizedMarket !== 'Futures'" v-show="!floatingConsole || !consoleMinimized" :class="{ 'qt-console-content': floatingConsole }">
+        <AccountSyncStatus v-if="selectedCredentialId" :updated-at="positionSyncedAt" :failed="positionRefreshFailed" />
         <p v-if="selectedStockBrokerId === 'forthright' && balance.nativeCash != null" class="qt-native-cash">{{ $t('brokerAccounts.forthright.nativeCash') }}: {{ formatPrice(balance.nativeCash) }} {{ orderCurrency }} · {{ $t('brokerAccounts.forthright.currencyHint') }}</p>
         <template v-if="floatingConsole">
           <div class="qtc-account-row">
@@ -1099,6 +1100,7 @@
               :market-type="effectiveMarketType"
               :history="activeDockTab === 'positionHistory'"
               :show-empty="!dockTradeRows.length"
+              @changed="refreshAfterTrade"
             />
 
             <div class="qt-history-section" v-if="!embeddedDock && recentTrades.length > 0">
@@ -1158,6 +1160,8 @@ import ExchangeAccountModal from '@/components/ExchangeAccountModal/ExchangeAcco
 import PositionActivity from './PositionActivity.vue'
 import CryptoLiquidityArena from './CryptoLiquidityArena.vue'
 import { updateQuickPositionProtection, placeQuickOrder, getQuickTradeBalance, getQuickTradePosition, getQuickTradeHistory, closeQuickTradePosition, cancelQuickTradeOrder } from '@/api/quick-trade'
+import AccountSyncStatus from '@/components/AccountSyncStatus.vue'
+import { startAccountUpdates } from '@/utils/accountUpdates'
 import { searchSymbols, getWatchlist } from '@/api/market'
 import { getUserInfo } from '@/api/login'
 import request from '@/utils/request'
@@ -1193,7 +1197,7 @@ function appendStrictProductIdentity (payload, vm) {
 
 export default {
   name: 'QuickTradePanel',
-  components: { ForthrightFuturesPanel, ExchangeAccountModal, PositionActivity, CryptoLiquidityArena },
+  components: { AccountSyncStatus, ForthrightFuturesPanel, ExchangeAccountModal, PositionActivity, CryptoLiquidityArena },
   props: {
     visible: { type: Boolean, default: false },
     symbol: { type: String, default: '' },
@@ -1219,6 +1223,7 @@ export default {
   },
   data () {
     return {
+      positionSyncedAt: 0,
       futuresConnected: false,
       stockLotRule: null,
       // exchange
@@ -1289,10 +1294,7 @@ export default {
       pricePoller: null,
       accountPoller: null,
       postTradeRefresh: null,
-      postTradeRefreshTimer: null,
       postTradeRefreshGeneration: 0,
-      accountRefreshUntil: 0,
-      lastBalancePoll: 0,
       showAddExchangeModal: false
     }
   },
@@ -1644,6 +1646,7 @@ export default {
       }
     },
     currentSymbol (val) {
+      this.positionSyncedAt = 0
       this.tradeFeedback = null
       this.positionEditor = null
       this.historyRecordSource = ''
@@ -1697,6 +1700,7 @@ export default {
       }
     },
     selectedCredentialId (val) {
+      this.positionSyncedAt = 0
       this.tradeFeedback = null
       this.limitPrice = 0
       this.trailingPercent = null
@@ -1746,6 +1750,7 @@ export default {
       }
     },
     tradeMode (val) {
+      this.positionSyncedAt = 0
       this.tradeFeedback = null
       if (val === 'spot' && this.activeDockTab === 'positionHistory') this.activeDockTab = 'positions'
       this.limitPrice = 0
@@ -2485,6 +2490,7 @@ export default {
             return false
           }
           this.positionRefreshFailed = false
+          this.positionSyncedAt = Date.now()
           const payload = this.apiPayload(res)
           const items = Array.isArray(payload) ? payload : (payload.positions || payload.items || payload.data || [])
           const matched = items.filter(p => stockSymbolsMatch(p.symbol || p.asset_symbol, symbol, this.normalizedMarket, this.selectedStockBrokerId))
@@ -2503,6 +2509,7 @@ export default {
         if (!isCurrent()) return
         if (res.code === 1 && res.data && Array.isArray(res.data.positions)) {
           this.positionRefreshFailed = false
+          this.positionSyncedAt = Date.now()
           this.currentPositions = res.data.positions.map(p => this.normalizePosition(p))
           this.strategyConflict = res.data.strategy_conflict && res.data.strategy_conflict.active
             ? res.data.strategy_conflict
@@ -2516,25 +2523,9 @@ export default {
       }
       return false
     },
-    async loadPositionWithRetry (maxRetries = 3, delayMs = 2000) {
-      // Try to load position immediately
-      let found = await this.loadPosition()
-      if (found) return
-
-      // If not found, retry with delay (exchange may need time to update)
-      for (let i = 0; i < maxRetries; i++) {
-        await new Promise(resolve => setTimeout(resolve, delayMs))
-        found = await this.loadPosition()
-        if (found) {
-          console.log(`Position found after ${i + 1} retry(ies)`)
-          return
-        }
-      }
-      console.log('Position not found after all retries')
-    },
-    async loadHistory () {
+    async loadHistory (fresh = false) {
       const pendingContext = [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
-      if (this.historyPendingContext === pendingContext) return
+      if (!fresh && this.historyPendingContext === pendingContext) return
       this.historyPendingContext = pendingContext
       if (this.normalizedMarket === 'Futures') { this.stopPolling(); return }
       const credentialId = this.selectedCredentialId
@@ -2689,13 +2680,7 @@ export default {
       if (this.dockRefreshing) return
       this.dockRefreshing = true
       try {
-        await Promise.all([
-          this.loadPrice(),
-          this.loadBalance(),
-          this.loadPosition(),
-          this.loadHistory(),
-          this.$refs.positionActivity ? this.$refs.positionActivity.load() : Promise.resolve()
-        ])
+        await Promise.allSettled([this.loadPrice(), this.refreshAfterTrade()])
       } finally {
         this.dockRefreshing = false
       }
@@ -2948,13 +2933,16 @@ export default {
       const pos = this.currentPositions.find(p => p.side === editor.side)
       if (!pos) { this.$message.warning(this.$t('quickTrade.workflow.positionChanged')); return }
       if (editor.mode === 'limit') return this.handleClosePosition(pos, 'limit', Number(editor.price))
+      const context = [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
       this.savingProtection = true
       try {
         const res = await updateQuickPositionProtection({ credential_id: this.selectedCredentialId, symbol: this.currentSymbol, position_side: editor.side, kind: editor.kind, price: Number(editor.price) })
+        if (context !== [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')) return
         if (res.code !== 1) throw new Error(res.msg)
         this.$message.success(this.$t('quickTrade.workflow.protectionAccepted'))
         this.positionEditor = null
         this.activeDockTab = 'openOrders'
+        this.$nextTick(() => this.refreshAfterTrade())
       } catch (e) {
         const msg = (e.response && e.response.data && e.response.data.msg) || e.message
         this.$message.error(this.$te(msg) ? this.$t(msg) : this.$t('quickTrade.workflow.protectionFailed'))
@@ -3104,33 +3092,21 @@ export default {
     refreshAfterTrade () {
       const generation = (this.postTradeRefreshGeneration || 0) + 1
       this.postTradeRefreshGeneration = generation
-      const refreshContext = `${this.selectedCredentialId || ''}|${this.currentSymbol || ''}|${this.effectiveMarketType || ''}`
-      this.accountRefreshUntil = Date.now() + 4000
-      if (this.postTradeRefreshTimer) {
-        clearTimeout(this.postTradeRefreshTimer)
-        this.postTradeRefreshTimer = null
+      if (this.accountPoller) {
+        this.accountPoller.stop()
+        this.accountPoller.start()
       }
       this.positionRequestId = (this.positionRequestId || 0) + 1
       this.balanceRequestId = (this.balanceRequestId || 0) + 1
-      const refresh = Promise.allSettled([this.loadPosition(true), this.loadBalance(true), this.loadHistory()])
+      const refresh = Promise.allSettled([
+        this.loadPosition(true), this.loadBalance(true), this.loadHistory(true),
+        this.$refs.positionActivity ? this.$refs.positionActivity.load() : Promise.resolve()
+      ])
       this.postTradeRefresh = refresh
       refresh.finally(() => {
         if (this.postTradeRefreshGeneration !== generation || this.postTradeRefresh !== refresh) return
         this.postTradeRefresh = null
       })
-      this.postTradeRefreshTimer = setTimeout(() => {
-        this.postTradeRefreshTimer = null
-        const currentContext = `${this.selectedCredentialId || ''}|${this.currentSymbol || ''}|${this.effectiveMarketType || ''}`
-        if (this.postTradeRefreshGeneration !== generation || currentContext !== refreshContext) return
-        this.positionRequestId = (this.positionRequestId || 0) + 1
-        const confirmation = Promise.allSettled([this.loadPosition(true), this.loadBalance(true)])
-        this.postTradeRefresh = confirmation
-        confirmation.finally(() => {
-          if (this.postTradeRefreshGeneration !== generation || this.postTradeRefresh !== confirmation) return
-          this.postTradeRefresh = null
-          this.accountRefreshUntil = 0
-        })
-      }, 1200)
       return refresh
     },
     startPolling () {
@@ -3142,19 +3118,24 @@ export default {
         }
       }, 10000, { immediate: false })
       this.accountPoller = createVisibilityPolling(async () => {
-        if (!this.selectedCredentialId || !this.currentSymbol || this.submitting || this.closingPositionSide) return
+        if (!this.selectedCredentialId || !this.currentSymbol || this.submitting || this.closingPositionSide || this.cancellingTradeId) return
         if (this.postTradeRefresh) return this.postTradeRefresh
-        if (Date.now() < (this.accountRefreshUntil || 0)) return
-        await Promise.allSettled([this.loadPosition(false), this.loadHistory()])
-        if (Date.now() - (this.lastBalancePoll || 0) > 8000) {
-          this.lastBalancePoll = Date.now()
-          await this.loadBalance(false, true)
-        }
-      }, this.floatingConsole ? 2000 : 15000, { immediate: false })
+        await Promise.allSettled([
+          this.loadPosition(false), this.loadBalance(false, true), this.loadHistory(),
+          this.$refs.positionActivity ? this.$refs.positionActivity.load() : Promise.resolve()
+        ])
+      }, 60000, { immediate: false })
       this.pricePoller.start()
       this.accountPoller.start()
+      this._stopAccountUpdates = startAccountUpdates({
+        context: () => (this.visible || this.embedded) && !this.consoleMinimized && this.$el?.getClientRects().length > 0 ? { credentialId: this.selectedCredentialId, symbol: this.currentSymbol, market: this.effectiveMarketType } : null,
+        busy: () => Boolean(this.submitting || this.closingPositionSide || this.cancellingTradeId || this.postTradeRefresh || this.balanceLoading),
+        refresh: () => this.refreshAfterTrade()
+      })
     },
     stopPolling () {
+      this._stopAccountUpdates?.()
+      this._stopAccountUpdates = null
       this.historyRequestId = (this.historyRequestId || 0) + 1
       this.historyPendingContext = null
       if (this.pricePoller) {
@@ -3169,13 +3150,8 @@ export default {
         clearInterval(this.pollTimer)
         this.pollTimer = null
       }
-      if (this.postTradeRefreshTimer) {
-        clearTimeout(this.postTradeRefreshTimer)
-        this.postTradeRefreshTimer = null
-      }
       this.postTradeRefreshGeneration = (this.postTradeRefreshGeneration || 0) + 1
       this.postTradeRefresh = null
-      this.accountRefreshUntil = 0
     },
     handleClose () {
       this.$emit('close')

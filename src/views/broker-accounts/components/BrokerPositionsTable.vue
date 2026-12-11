@@ -90,6 +90,7 @@ export default {
         const response = await broker.forthright.closePosition(payload)
         if (!response.success) throw new Error(response.error)
         this.$message.success(this.$t('brokerAccounts.forthright.orderSubmitted'))
+        if (payload.credential_id === this.credentialId) this.$emit('changed')
       } catch (error) { this.$message.error(forthrightErrorMessage(error, this.$t.bind(this))) } finally { this.closing = false; await this.load() }
     },
     firstValue,

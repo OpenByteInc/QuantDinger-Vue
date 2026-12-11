@@ -20,5 +20,7 @@ export function startVisiblePolling (refresh, { interval = 15000, enabled = () =
   }
   page.addEventListener('visibilitychange', resume)
   timer = schedule(tick, interval)
-  return () => { stopped = true; cancel(timer); page.removeEventListener('visibilitychange', resume) }
+  const stop = () => { stopped = true; cancel(timer); page.removeEventListener('visibilitychange', resume) }
+  stop.reset = () => { if (!stopped && !running) { cancel(timer); timer = schedule(tick, interval) } }
+  return stop
 }

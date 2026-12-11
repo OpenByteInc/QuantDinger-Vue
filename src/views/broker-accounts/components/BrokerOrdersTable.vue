@@ -150,10 +150,12 @@ export default {
     async onCancel (record) {
       if (!this.canCancel(record) || this.cancellingId) return
       this.cancellingId = record.id
+      const credentialId = this.credentialId
       try {
         const res = await broker[this.brokerId].cancelOrder(record.id, this.credentialId ? { credential_id: this.credentialId } : {})
         if (!(res && (res.success || (res.data && res.data.success)))) throw new Error('brokerAccounts.cancelFailed')
         this.$message.success(this.$t('brokerAccounts.cancelRequested'))
+        if (credentialId === this.credentialId) this.$emit('changed')
       } catch (_) {
         this.$message.error(this.$t('brokerAccounts.cancelFailed'))
       } finally {

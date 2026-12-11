@@ -56,11 +56,13 @@ export default {
     },
     async cancel (row) {
       if (this.cancelling) return
+      const context = this.context
       this.cancelling = row.id
       try {
         const res = await updateQuickPositionProtection({ credential_id: this.credentialId, symbol: this.symbol, position_side: row.side, action: 'cancel', order_id: row.id })
+        if (context !== this.context) return
         if (res.code !== 1) throw new Error(res.msg)
-        await this.load()
+        this.$emit('changed')
       } catch (e) { this.$message.error(this.$t('quickTrade.workflow.protectionFailed')) } finally { this.cancelling = '' }
     }
   }
