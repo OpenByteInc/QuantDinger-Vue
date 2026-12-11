@@ -1262,7 +1262,8 @@ export default {
       closingPositionSide: null, // 'long' | 'short' | null
       tradeFeedback: null,
       currentPrice: 0,
-      currentPriceUpdatedAt: 0,
+      priceRevision: 0,
+      chartReceivedAt: 0,
       currentPositions: [],
       positionRefreshFailed: false,
       strategyConflict: null,
@@ -1646,6 +1647,9 @@ export default {
       }
     },
     currentSymbol (val) {
+      this.priceRevision++
+      this.chartReceivedAt = 0
+      this.currentPrice = 0
       this.positionSyncedAt = 0
       this.tradeFeedback = null
       this.positionEditor = null
@@ -1700,6 +1704,9 @@ export default {
       }
     },
     selectedCredentialId (val) {
+      this.priceRevision++
+      this.chartReceivedAt = 0
+      this.currentPrice = 0
       this.positionSyncedAt = 0
       this.tradeFeedback = null
       this.limitPrice = 0
@@ -1732,6 +1739,7 @@ export default {
       }
       // Reload position when credential changes
       if (val && this.currentSymbol) {
+        this.loadPrice()
         this.loadPosition()
         this.loadHistory()
       }
@@ -1743,13 +1751,17 @@ export default {
       if (value === 'limit' && this.currentPrice > 0) this.limitPrice = this.currentPrice
     },
     presetPrice (val) {
-      if (val > 0) {
+      if (Number.isFinite(Number(val)) && val > 0) {
+        this.priceRevision = (this.priceRevision || 0) + 1
         this.currentPrice = val
-        this.currentPriceUpdatedAt = Date.now()
+        this.chartReceivedAt = Date.now()
         if (this.orderType !== 'limit' || !(this.limitPrice > 0)) this.limitPrice = val
       }
     },
     tradeMode (val) {
+      this.priceRevision++
+      this.chartReceivedAt = 0
+      this.currentPrice = 0
       this.positionSyncedAt = 0
       this.tradeFeedback = null
       if (val === 'spot' && this.activeDockTab === 'positionHistory') this.activeDockTab = 'positions'
@@ -1775,6 +1787,7 @@ export default {
       this.positionEditor = null
       this.$nextTick(() => {
         if (this.selectedCredentialId) {
+          this.loadPrice()
           this.loadBalance()
           this.loadPosition()
           this.loadHistory()
@@ -1946,7 +1959,7 @@ export default {
       this.syncTradeModeFromProps()
       if (this.presetPrice > 0) {
         this.currentPrice = this.presetPrice
-        this.currentPriceUpdatedAt = Date.now()
+        this.chartReceivedAt = Date.now()
         this.limitPrice = this.presetPrice
       }
       await this.loadCredentials()
@@ -2147,9 +2160,8 @@ export default {
     },
     applyNewPrice (price) {
       const parsed = parseFloat(price || 0)
-      if (parsed > 0) {
+      if (Number.isFinite(parsed) && parsed > 0) {
         this.currentPrice = parsed
-        this.currentPriceUpdatedAt = Date.now()
         if (this.orderType !== 'limit' || !(this.limitPrice > 0)) {
           this.limitPrice = parsed
         }
@@ -2253,6 +2265,16 @@ export default {
       const symbol = this.currentSymbol
       const exchangeId = this.isCryptoMarket ? String((this.selectedCredential && this.selectedCredential.exchange_id) || this.exchangeId || '') : ''
       const marketType = this.effectiveMarketType
+      if (this.currentPrice > 0 && Date.now() - this.chartReceivedAt < 5000) return
+      const revision = (this.priceRevision || 0) + 1
+      this.priceRevision = revision
+      const context = () => JSON.stringify([
+        this.currentSymbol, this.priceMarketParam, this.selectedCredentialId, this.effectiveMarketType,
+        this.selectedCredential && this.selectedCredential.exchange_id, this.exchangeId,
+        this.instrumentId, this.apiFamily, this.productType
+      ])
+      const requested = context()
+      const current = () => revision === this.priceRevision && requested === context()
       try {
         const params = {
           market: this.priceMarketParam,
@@ -2270,21 +2292,30 @@ export default {
           method: 'get',
           params
         })
-        if (symbol !== this.currentSymbol || marketType !== this.effectiveMarketType || (this.isCryptoMarket && exchangeId !== String((this.selectedCredential && this.selectedCredential.exchange_id) || this.exchangeId || ''))) return
+        if (!current()) return
         if (res && res.code === 1 && res.data) {
+          const { stale, source_exchange_id: venue, source_market_type: product, event_at_ms: eventAt } = res.data
+          if (stale || (this.isCryptoMarket && (
+            (venue && exchangeId && venue.toLowerCase() !== exchangeId.toLowerCase()) ||
+            (product && product !== marketType) ||
+            (eventAt && this.currentPrice > 0 && eventAt < this.chartReceivedAt)
+          ))) return
           this.applyNewPrice(res.data.price || res.data.latest || res.data.last)
           return
         }
         if (this.isStockMarket && this.selectedStockBrokerId === 'alpaca') {
           const quote = await broker.alpaca.quote(this.normalizeBrokerSymbol(this.currentSymbol), { marketType: 'USStock', credential_id: this.selectedCredentialId })
+          if (!current()) return
           const data = this.apiPayload(quote)
           this.applyNewPrice(data.price || data.latest || data.last || data.ask || data.bid)
         }
       } catch (e) {
+        if (!current()) return
         console.warn('loadPrice error:', e)
         if (this.isStockMarket && this.selectedStockBrokerId === 'alpaca') {
           try {
             const quote = await broker.alpaca.quote(this.normalizeBrokerSymbol(this.currentSymbol), { marketType: 'USStock', credential_id: this.selectedCredentialId })
+            if (!current()) return
             const data = this.apiPayload(quote)
             this.applyNewPrice(data.price || data.latest || data.last || data.ask || data.bid)
           } catch (stockErr) {
@@ -2755,8 +2786,6 @@ export default {
             ? (sellByQuantity ? 0 : Number(this.sellAmount))
             : (buyByQuantity ? 0 : Number(this.amount)),
           price: this.orderType === 'limit' ? this.limitPrice : 0,
-          reference_price: this.orderType === 'market' ? Number(this.currentPrice || 0) : 0,
-          reference_price_at_ms: this.orderType === 'market' ? Number(this.currentPriceUpdatedAt || 0) : 0,
           leverage: this.isSwapMode ? this.leverage : 1,
           market_type: this.effectiveMarketType,
           margin_mode: this.isSwapMode ? this.marginMode : undefined,

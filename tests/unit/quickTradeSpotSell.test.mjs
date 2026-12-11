@@ -612,6 +612,36 @@ test('quotes use the selected exchange and market and ignore stale responses', a
   assert.deepEqual(prices, [81000])
 })
 
+test('a pending REST price cannot replace a newer chart tick or a different account', async () => {
+  let release
+  const applied = []
+  const component = options('components/QuickTradePanel/QuickTradePanel.vue', {
+    request: () => new Promise(resolve => { release = resolve })
+  })
+  const state = {
+    currentSymbol: 'BTC/USDT', isCryptoMarket: true, selectedCredentialId: 1,
+    selectedCredential: { exchange_id: 'okx' }, effectiveMarketType: 'swap',
+    priceMarketParam: 'Crypto', applyNewPrice: value => applied.push(value)
+  }
+  const first = component.methods.loadPrice.call(state)
+  component.watch.presetPrice.call(state, 200)
+  release({ code: 1, data: { price: 99 } })
+  await first
+  assert.equal(state.currentPrice, 200)
+  state.chartReceivedAt = 0
+  const second = component.methods.loadPrice.call(state)
+  state.selectedCredentialId = 2
+  release({ code: 1, data: { price: 98 } })
+  await second
+  for (const data of [{ stale: true }, { source_exchange_id: 'gate' }, { source_market_type: 'spot' }]) {
+    const pending = component.methods.loadPrice.call(state)
+    release({ code: 1, data: { price: 97, ...data } })
+    await pending
+  }
+  assert.deepEqual(applied, [])
+  assert.equal(state.currentPrice, 200)
+})
+
 test('selecting an activity tab expands a collapsed floating table', () => {
   const component = options('components/QuickTradePanel/QuickTradePanel.vue')
   const state = { floatingConsole: true, floatingActivityExpanded: false, $nextTick: fn => fn() }

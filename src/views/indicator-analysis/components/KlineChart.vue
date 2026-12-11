@@ -530,6 +530,7 @@ export default {
     let realtimeResyncTimer = null
     let realtimeChartRafId = null
     let wsClient = null
+    let serverFeed = false
     const wsActive = ref(false)
     let wsStaleTimer = null
     let _cachedExchangeId = null
@@ -3096,6 +3097,7 @@ registerOverlay({
       ])
       if (loading.value && contextKey === activeLoadContextKey) return
       const generation = ++loadGeneration
+      serverFeed = false
       realtimeFetchInFlight.value = false
       activeLoadContextKey = contextKey
 
@@ -3144,6 +3146,7 @@ registerOverlay({
             if (generation !== loadGeneration) return
 
             if (response.code === 1 && response.data && Array.isArray(response.data)) {
+              serverFeed = response.meta?.server_feed === true
               formattedData = formatKlineData(response.data)
             } else {
               let errMsg = response.msg || 'Failed to load K-line data'
@@ -3661,6 +3664,7 @@ registerOverlay({
       if (!props.realtimeEnabled || !props.symbol || klineData.value.length === 0) return
       if (isCryptoMarket()) {
         startRestPolling({ kick: true, kickDelay: 2500 })
+        if (serverFeed) return
         try {
           const exchangeId = props.exchangeId || await _fetchExchangeId()
           if (gen !== _realtimeGeneration) return
