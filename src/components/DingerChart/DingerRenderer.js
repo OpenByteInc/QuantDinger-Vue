@@ -486,12 +486,20 @@ export class DingerRenderer {
     const [x, , z] = this.coords(t, p)
     this.line([[x, 0.03, 11.5], [x, 0.03, -11.5]], '#d7e2ec', 0.5, this.marker)
     this.line([[-21, 0.03, z], [21, 0.03, z]], '#d7e2ec', 0.4, this.marker)
-    this.line([[x, 0.03, z], [x, h + 1.5, z]], this.palette.path, 0.85, this.marker)
-    const ring = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshBasicMaterial({ color: this.palette.path }))
+    const guideHeight = this.options.mode === 'heatmap' ? h + 1.5 : Math.max(this.scale * 1.5 + 2, h + 3)
+    const guide = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0.03, z), new THREE.Vector3(x, guideHeight, z)]),
+      new THREE.LineDashedMaterial({ color: this.palette.path, transparent: true, opacity: 0.85, dashSize: 0.35, gapSize: 0.22, depthTest: false, depthWrite: false })
+    )
+    guide.computeLineDistances()
+    guide.renderOrder = 10
+    this.marker.add(guide)
+    const ring = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshBasicMaterial({ color: this.palette.path, depthTest: false }))
     ring.position.set(x, h + 0.15, z)
+    ring.renderOrder = 11
     this.marker.add(ring)
     this.sampleLabel.node.textContent = this.labelCopy.sample(this.field.prices[p], layerValue(this.field.frames[t].cells[p], this.options.layer))
-    this.sampleLabel.point.set(x, h + (this.options.mode !== 'heatmap' ? 2.5 : 0.2), z)
+    this.sampleLabel.point.set(x, this.options.mode !== 'heatmap' ? guideHeight + 0.75 : 0.2, z)
   }
 
   pick(e) {
