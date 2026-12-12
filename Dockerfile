@@ -31,7 +31,8 @@ COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 
 COPY . .
-RUN if [ -n "$APP_VERSION" ] || [ -n "$GIT_TAG" ]; then \
+RUN --mount=type=cache,target=/app/.cache/assets/pyodide \
+    if [ -n "$APP_VERSION" ] || [ -n "$GIT_TAG" ]; then \
       APP_VERSION="$APP_VERSION" GIT_TAG="$GIT_TAG" pnpm build; \
     else \
       pnpm build; \

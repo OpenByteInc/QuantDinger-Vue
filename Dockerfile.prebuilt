@@ -14,6 +14,10 @@ ENV NGINX_ENVSUBST_FILTER=BACKEND_URL \
 
 COPY deploy/nginx-docker.conf.template /etc/nginx/templates/default.conf.template
 COPY dist /usr/share/nginx/html
+RUN test -s /usr/share/nginx/html/assets/pyodide/v*/full/pyodide.mjs \
+    && test -s /usr/share/nginx/html/assets/pyodide/v*/full/pyodide.asm.wasm \
+    && test -s /usr/share/nginx/html/assets/pyodide/v*/full/numpy-*.whl \
+    && test -s /usr/share/nginx/html/assets/pyodide/v*/full/pandas-*.whl
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

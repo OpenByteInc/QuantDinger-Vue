@@ -226,6 +226,10 @@ pnpm run preview
 
 `pnpm run build` 把生产资源写入 `dist/`。`pnpm run preview` 在 <http://localhost:8001> 提供预览，并对 `/api` 使用相同的开发代理目标。
 
+生产和预览构建都会将 Pyodide 0.25.0、NumPy、pandas 及其依赖打入 `dist/assets/pyodide/v0.25.0/full/`。部署时请发布完整的 `dist/`，并确保服务器将 `.mjs` 和 `.wasm` 分别作为 `application/javascript` 和 `application/wasm` 返回。浏览器优先从本站加载，初始化失败时再尝试 CDN。
+
+首次构建从 jsDelivr 下载文件并核对 SHA-256，后续构建会复用校验通过的缓存。离线构建时，先安装项目依赖，将资源包解压到 `.cache/`，确认存在 `.cache/assets/pyodide/v0.25.0/full/pyodide.mjs`，再运行 `pnpm build`。Docker 可用 `Dockerfile.prebuilt` 打包这份产物。如果文件缺失或损坏且无法重新下载，构建会停止。
+
 从源码构建完整本地镜像：
 
 ```bash

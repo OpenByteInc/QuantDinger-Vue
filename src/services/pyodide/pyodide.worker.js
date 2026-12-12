@@ -2,6 +2,7 @@
 //
 
 import { expose } from 'comlink'
+import { pyodidePackages, pyodidePath, pyodideVersion } from './runtime.js'
 
 let pyodide = null
 let initPromise = null
@@ -12,7 +13,8 @@ const _ensureTrailingSlash = (s) => (s && !s.endsWith('/') ? s + '/' : s) || s
 async function _loadFromBase (baseUrl) {
   const mod = await import(/* @vite-ignore */ `${baseUrl}pyodide.mjs`)
   const py = await mod.loadPyodide({ indexURL: baseUrl })
-  await py.loadPackage(['pandas', 'numpy'])
+  await py.loadPackage(pyodidePackages)
+  py.runPython('import pandas, numpy')
   return py
 }
 
@@ -20,13 +22,13 @@ async function init (opts = {}) {
   if (pyodide) return { ok: true }
   if (initPromise) return initPromise
 
-  const PYODIDE_VERSION = opts.version || '0.25.0'
+  const PYODIDE_VERSION = opts.version || pyodideVersion
   const defaultCdn = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`
-  const defaultLocal = `/assets/pyodide/v${PYODIDE_VERSION}/full/`
+  const defaultLocal = `/${pyodidePath(PYODIDE_VERSION)}`
 
   const cdnBase = _ensureTrailingSlash(opts.cdnBase || defaultCdn)
   const localBase = _ensureTrailingSlash(opts.localBase || defaultLocal)
-  const preferCdn = opts.preferCdn !== undefined ? !!opts.preferCdn : true
+  const preferCdn = !!opts.preferCdn
 
   const order = preferCdn ? [cdnBase, localBase] : [localBase, cdnBase]
 

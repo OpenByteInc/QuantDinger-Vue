@@ -3,6 +3,7 @@
 //   const json = await pyodideService.runStrategy({ userCode, rawData, params })
 
 import { wrap } from 'comlink'
+import { pyodideVersion } from './runtime.js'
 
 let workerInstance = null
 let api = null
@@ -29,14 +30,12 @@ function _setState (patch) {
 function _readEnv () {
   const env = (typeof import.meta !== 'undefined' && import.meta.env) || {}
   const preferCdnRaw = env.VITE_PYODIDE_PREFER_CDN
-  const preferCdn = preferCdnRaw === undefined || preferCdnRaw === ''
-    ? import.meta.env.PROD
-    : (preferCdnRaw === 'true' || preferCdnRaw === '1' || preferCdnRaw === 'yes')
+  const preferCdn = ['true', '1', 'yes'].includes(preferCdnRaw)
   return {
     cdnBase: env.VITE_PYODIDE_CDN_BASE || '',
     localBase: env.VITE_PYODIDE_LOCAL_BASE || '',
     preferCdn,
-    version: env.VITE_PYODIDE_VERSION || '0.25.0'
+    version: env.VITE_PYODIDE_VERSION || pyodideVersion
   }
 }
 
@@ -61,6 +60,11 @@ async function ensureReady () {
       await api.init(_readEnv())
       _setState({ ready: true, loading: false, failed: false, error: null })
     } catch (err) {
+      // A new worker can retry failed module imports after connectivity returns.
+      workerInstance.terminate()
+      workerInstance = null
+      api = null
+      readyPromise = null
       _setState({ ready: false, loading: false, failed: true, error: err && err.message ? err.message : String(err) })
       throw err
     }

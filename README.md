@@ -226,6 +226,10 @@ pnpm run preview
 
 `pnpm run build` writes production assets to `dist/`. `pnpm run preview` serves them on <http://localhost:8001> and uses the same development proxy target for `/api`.
 
+Production and preview builds include Pyodide 0.25.0, NumPy, pandas and their dependencies in `dist/assets/pyodide/v0.25.0/full/`. Publish the entire `dist/` directory. Serve `.mjs` as `application/javascript` and `.wasm` as `application/wasm`. The browser uses the local files first and falls back to the CDN if initialization fails.
+
+The first build fetches these files from jsDelivr and checks SHA-256 hashes. Later builds reuse verified files. For an offline build with dependencies already installed, extract the runtime ZIP into `.cache/` so that `.cache/assets/pyodide/v0.25.0/full/pyodide.mjs` exists, then run `pnpm build`. For Docker, use `Dockerfile.prebuilt` with that output. A missing or corrupt file that cannot be retrieved stops the build.
+
 Build a complete local image from source:
 
 ```bash
