@@ -3,12 +3,17 @@ const submissions = new Map()
 function stable (value) {
   if (Array.isArray(value)) return value.map(stable)
   if (!value || typeof value !== 'object') return value
-  return Object.fromEntries(Object.keys(value).sort((left, right) => left.localeCompare(right)).filter(key => !['reference_price', 'reference_price_at_ms'].includes(key)).map(key => [key, stable(value[key])]))
+  return Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])]))
 }
 
 /** One network request per click burst, including an acknowledgement faster than a double click. */
 export function submitOrderOnce (route, payload, send, now = Date.now) {
-  const key = route + ':' + JSON.stringify(stable(payload))
+  // Snapshot the JSON body before a reactive form can change it in the next microtask.
+  const body = JSON.parse(JSON.stringify(payload))
+  const intent = { ...body }
+  delete intent.reference_price
+  delete intent.reference_price_at_ms
+  const key = route + ':' + JSON.stringify(stable(intent))
   const existing = submissions.get(key)
   if (existing && (existing.pending || now() < existing.until)) return existing.promise
   const bytes = new Uint8Array(16)
@@ -17,7 +22,7 @@ export function submitOrderOnce (route, payload, send, now = Date.now) {
   const entry = { pending: true, until: now() + 800 }
   submissions.set(key, entry)
   // Store the promise before invoking the request, so reentrant handlers coalesce too.
-  entry.promise = Promise.resolve().then(() => send(payload, { 'Idempotency-Key': requestId })).finally(() => {
+  entry.promise = Promise.resolve().then(() => send(body, { 'Idempotency-Key': requestId })).finally(() => {
     entry.pending = false
     entry.until = Math.max(entry.until, now() + 250)
     setTimeout(() => { if (submissions.get(key) === entry) submissions.delete(key) }, Math.max(0, entry.until - now()))

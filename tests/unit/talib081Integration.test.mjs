@@ -63,7 +63,7 @@ test('distribution factors have localized research labels in every desktop local
 })
 
 test('TA-Lib locale messages are merged into initial and lazy-loaded locales', () => {
-  const source = fs.readFileSync(path.join(root, 'src/locales/index.js'), 'utf8')
+  const source = ['overrides.js', 'index.js'].map(file => fs.readFileSync(path.join(root, 'src/locales', file), 'utf8')).join('\n')
 
   assert.match(source, /import talibFactorMessages from '\.\/lang\/talib-factors'/)
   assert.equal((source.match(/talibFactorMessages\[/g) || []).length, 1)

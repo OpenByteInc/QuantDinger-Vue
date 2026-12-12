@@ -93,7 +93,7 @@ test('report dimensions render structured narrative codes through i18n', () => {
 
 test('curated report translations override generated locale values', () => {
   const source = fs.readFileSync(
-    new URL('../../src/locales/index.js', import.meta.url),
+    new URL('../../src/locales/overrides.js', import.meta.url),
     'utf8'
   )
 

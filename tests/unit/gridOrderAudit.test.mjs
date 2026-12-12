@@ -41,7 +41,7 @@ test('terminal labels and pending accounting are distinct in every supported loc
 })
 
 test('new audit labels override old generated locale entries in all loading paths', () => {
-  const index = fs.readFileSync(new URL('../../src/locales/index.js', import.meta.url), 'utf8')
+  const index = ['overrides.js', 'index.js'].map(file => fs.readFileSync(new URL(`../../src/locales/${file}`, import.meta.url), 'utf8')).join('\n')
   assert.equal((index.match(/\.\.\.\(gridOrderAuditMessages\[/g) || []).length, 1)
   assert.match(index, /watchlistAssetMessages\[lang\][\s\S]*?gridOrderAuditMessages\[lang\]/)
   assert.match(index, /localeOverrides\(defaultLang\)/)

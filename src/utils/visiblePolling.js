@@ -2,6 +2,9 @@ export function startVisiblePolling (refresh, { interval = 15000, enabled = () =
   let stopped = false
   let running = false
   let timer
+  function scheduleNext () {
+    if (!stopped && !page.hidden && !running) timer = schedule(tick, interval)
+  }
   async function tick () {
     timer = undefined
     if (stopped || running) return
@@ -10,17 +13,17 @@ export function startVisiblePolling (refresh, { interval = 15000, enabled = () =
       // The owning view reports read failures and retains its last snapshot.
     } finally {
       running = false
-      if (!stopped) timer = schedule(tick, interval)
+      scheduleNext()
     }
   }
   function resume () {
-    if (page.hidden || stopped || running) return
     cancel(timer)
-    return tick()
+    timer = undefined
+    if (!page.hidden) return tick()
   }
   page.addEventListener('visibilitychange', resume)
-  timer = schedule(tick, interval)
+  scheduleNext()
   const stop = () => { stopped = true; cancel(timer); page.removeEventListener('visibilitychange', resume) }
-  stop.reset = () => { if (!stopped && !running) { cancel(timer); timer = schedule(tick, interval) } }
+  stop.reset = () => { cancel(timer); scheduleNext() }
   return stop
 }

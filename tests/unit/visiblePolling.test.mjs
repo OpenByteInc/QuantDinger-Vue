@@ -13,10 +13,16 @@ test('polling pauses while hidden, resumes without overlap and cleans up on exit
     page, enabled: () => enabled,
     schedule: fn => { callback = fn; return 1 }, cancel: () => { callback = null }
   })
-  await callback()
-  assert.equal(calls, 0)
+  assert.equal(callback, undefined)
+  stop.reset()
+  assert.equal(callback, null)
   enabled = false; page.hidden = false
-  await callback()
+  await listener()
+  assert.equal(typeof callback, 'function')
+  page.hidden = true
+  listener()
+  assert.equal(callback, null)
+  page.hidden = false
   assert.equal(calls, 0)
   enabled = true
   listener()

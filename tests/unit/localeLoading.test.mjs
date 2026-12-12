@@ -8,7 +8,10 @@ import { guardLocaleMutations, normalizeLocale } from '../../src/locales/localeS
 const require = createRequire(import.meta.url)
 const Vue = require('vue')
 const VueI18n = require('vue-i18n')
-const source = fs.readFileSync(new URL('../../src/locales/index.js', import.meta.url), 'utf8')
+const source = ['overrides.js', 'index.js']
+  .map(file => fs.readFileSync(new URL(`../../src/locales/${file}`, import.meta.url), 'utf8')).join('\n')
+  .replace(/^import .* from '\.\/overrides'\r?$/m, '')
+
 const languages = ['en-US', 'ar-SA', 'de-DE', 'fr-FR', 'ja-JP', 'ko-KR', 'ru-RU', 'th-TH', 'vi-VN', 'zh-CN', 'zh-TW']
 
 function loadRuntime () {
@@ -52,7 +55,7 @@ function loadRuntime () {
   delete context.forthrightMessages['fr-FR']
   delete context.researchTaskMessages['fr-FR']
   const runtime = vm.runInNewContext(`${script}\n;({ i18n, loadLanguageAsync });`, context)
-  return { ...runtime, bundles, writes, updates, attributes }
+  return { ...runtime, bases: context.bases, bundles, writes, updates, attributes }
 }
 
 const plain = value => JSON.parse(JSON.stringify(value))
@@ -81,6 +84,29 @@ test('all eleven locales use the same overrides on initial, lazy and cached load
     assert.equal(attributes.dir, lang === 'ar-SA' ? 'rtl' : 'ltr')
   }
   assert.equal(updates.length, languages.length - 1)
+})
+
+test('a failed locale download leaves the applied language and preference intact and can be retried', async () => {
+  const { i18n, loadLanguageAsync, writes, bases, attributes } = loadRuntime()
+  await loadLanguageAsync('ar-SA')
+  const chinese = bases['zh-CN']
+  Object.defineProperty(bases, 'zh-CN', { configurable: true, get () { throw new Error('offline') } })
+  assert.equal(await loadLanguageAsync('zh-CN'), null)
+  assert.equal(i18n.locale, 'ar-SA')
+  assert.equal(attributes.dir, 'rtl')
+  assert.deepEqual(writes, [['lang', 'ar-SA']])
+  Object.defineProperty(bases, 'zh-CN', { value: chinese })
+  assert.equal(await loadLanguageAsync('zh-CN'), 'zh-CN')
+  assert.equal(attributes.dir, 'ltr')
+})
+
+test('a delayed locale load cannot undo a later language selection', async () => {
+  const { i18n, loadLanguageAsync, writes } = loadRuntime()
+  const slow = loadLanguageAsync('ar-SA')
+  await loadLanguageAsync('en-US')
+  assert.equal(await slow, null)
+  assert.equal(i18n.locale, 'en-US')
+  assert.deepEqual(writes.at(-1), ['lang', 'en-US'])
 })
 
 test('malformed translations and prototype keys stay filtered after reloads', async () => {

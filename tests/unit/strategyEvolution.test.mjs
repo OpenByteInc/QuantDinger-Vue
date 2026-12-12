@@ -206,7 +206,7 @@ test('strategy evolution renders candidate returns from validation metrics and b
 
 test('strategy evolution copy is localized for every supported desktop locale', () => {
   const source = read('src/locales/lang/strategy-evolution.js')
-  const localeIndex = read('src/locales/index.js')
+  const localeIndex = read('src/locales/overrides.js')
 
   assert.match(source, /'strategyEvolution\.tab': 'Strategy Evolution'/)
   assert.match(source, /'strategyEvolution\.tab': '策略进化'/)

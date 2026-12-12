@@ -202,6 +202,11 @@
               @usage="$set(msg, 'taskAiUsage', $event)"
               @settled="loadBilling"
             />
+            <div v-if="replyIssue(msg)" class="reply-issue" role="status">
+              <span v-if="msg.request_status || msg.intent === 'interrupted'">{{ $t('researchTask.' + replyIssue(msg)) }}</span>
+              <button v-if="replyIssue(msg) === 'creditLimit'" type="button" @click="$router.push('/billing')">{{ $t('researchTask.checkBalance') }}</button>
+              <button v-if="editableQuestion(msg)" type="button" @click="draft = editableQuestion(msg)">{{ $t('researchTask.editAgain') }}</button>
+            </div>
             <div v-if="msg.streamWarning" class="stream-warning">
               <a-icon type="warning" />
               <span>{{ msg.streamWarning }}</span>
@@ -221,11 +226,25 @@
                   <a-icon :type="item.kind === 'tool' ? 'api' : 'experiment'" />
                   {{ item.label }}
                 </span>
+                <span v-for="row in marketObservationRows(msg)" :key="row" class="market-observation">{{ row }}</span>
               </div>
             </details>
             <div class="message-footer" :class="{ 'message-footer--assistant': msg.role === 'assistant' }">
               <AiUsageReceipt v-if="msg.role !== 'user'" compact :usage="messageAiUsage(msg)" />
               <div v-if="msg.role === 'assistant' && !msg.isThinking && !msg.routingFailed" class="message-actions">
+                <select
+                  v-if="canRateReply(msg)"
+                  class="answer-rating"
+                  :disabled="msg.savingFeedback"
+                  :value="msg.feedback || ''"
+                  :aria-label="$t('researchTask.answerRating')"
+                  @change="rateReply(msg, $event.target)"
+                >
+                  <option disabled value="">{{ $t('researchTask.answerRating') }}</option>
+                  <option v-for="rating in ['helpful', 'inaccurate', 'off_topic', 'incomplete', 'slow']" :key="rating" :value="rating">
+                    {{ $t('researchTask.' + (rating === 'incomplete' ? 'incompleteAnswer' : rating)) }}
+                  </option>
+                </select>
                 <a-tooltip v-if="msg.content" :title="text.copyAnswer">
                   <button class="message-action--icon" type="button" :aria-label="text.copyAnswer" @click="copyMessageContent(msg)">
                     <a-icon type="copy" />
@@ -2423,6 +2442,22 @@ export default {
       const actions = Array.isArray(msg && msg.actions) ? msg.actions : []
       return actions.find(action => action && action.type === 'agent_usage') || null
     },
+    marketObservationRows (msg) {
+      const rows = this.agentUsageAction(msg)?.payload?.observations
+      if (!Array.isArray(rows)) return []
+      const stamp = value => {
+        const t = Date.parse(value)
+        return Number.isFinite(t) ? new Date(t).toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, 'Z') : ''
+      }
+      return [...new Set(rows.slice(0, 12).map(row => {
+        const start = stamp(row?.interval?.open || row?.observed_at_utc)
+        if (!start || !row?.symbol) return ''
+        const end = stamp(row.interval?.close_exclusive)
+        const reference = row.reference_only ? this.$t('researchTask.referenceOnly') : ''
+        return [row.symbol, row.venue, row.source, row.timeframe, end ? start + ' → ' + end : start, reference]
+          .filter(Boolean).join(' · ')
+      }).filter(Boolean))]
+    },
     agentUsageItems (msg) {
       const action = this.agentUsageAction(msg)
       const payload = action && action.payload ? action.payload : {}
@@ -3582,10 +3617,56 @@ export default {
       }
       return { plan, resolvedSymbol }
     },
+    replyIssue (msg) {
+      if (msg.intent === 'interrupted') return 'partialAnswer'
+      const code = msg.request_status || msg.failureCode
+      if (!code || ['stop', 'delegated', 'completed'].includes(code)) return ''
+      if (['insufficient_credits', 'meter_budget_exceeded'].includes(code)) return 'creditLimit'
+      if (code === 'meter_input_limit') return 'shortenInput'
+      if (code === 'rate_limit_exceeded') return 'rateLimited'
+      if (code === 'timeout') return 'timedOut'
+      if (code === 'accepted') return 'unfinished'
+      if (code === 'length') return 'partialAnswer'
+      if (code === 'routing_unavailable') return 'routingUnavailable'
+      return 'requestInterrupted'
+    },
+    editableQuestion (msg) {
+      if (this.sending || this.draft || this.attachments.length || this.draftReferencedReportId ||
+          this.pastedTexts.length || this.documentAttachments.length || this.draftContextLock ||
+          msg.intent === 'interrupted' || ['length', 'accepted'].includes(msg.request_status)) return ''
+      const question = msg.role === 'user' ? msg : this.messages[this.messages.indexOf(msg) - 1]
+      if (!question || question.role !== 'user' || question.attachments?.length ||
+          question.referenced_report_id || question.referencedReportId || !question.content ||
+          question.content.includes('[QuantDinger pasted text attachments')) return ''
+      return question.content
+    },
+    canRateReply (msg) {
+      return msg.role === 'assistant' && !!msg.content && Number.isInteger(msg.id) && msg.id > 0 &&
+        !msg.loading && !msg.isThinking && !msg.report && !msg.reportError && !msg.streamWarning &&
+        !msg.failureCode && !msg.routingFailed && !['interrupted', 'platform_agent', 'setup_guide'].includes(msg.intent)
+    },
+    async rateReply (msg, select) {
+      const rating = select.value
+      if (msg.savingFeedback || !this.canRateReply(msg) || rating === msg.feedback) return
+      this.$set(msg, 'savingFeedback', true)
+      try {
+        const result = await trackCopilotEvent({ event_type: 'answer_feedback', message_id: msg.id, rating })
+        if (result?.code !== 1) throw new Error('feedback')
+        this.$set(msg, 'feedback', rating)
+        this.$message.success(this.$t('researchTask.rated'))
+      } catch (_) {
+        select.value = msg.feedback || ''
+        this.$message.error(this.$t('researchTask.ratingFailed'))
+      } finally {
+        msg.savingFeedback = false
+      }
+    },
     routingFailureMessage (error) {
       if (['ECONNABORTED', 'ETIMEDOUT'].includes(error.code)) return this.$t('researchComposer.routingTimeout')
       const data = error.response?.data
-      switch (data?.error_code || data?.msg) {
+      switch (data?.reason || data?.error_code || data?.msg) {
+        case 'rate_limit_exceeded':
+          return this.$t('researchTask.rateLimited')
         case 'meter_budget_exceeded': {
           const required = data.details?.required_credits
           const remaining = data.details?.remaining_credits
@@ -4103,6 +4184,7 @@ export default {
           localId: assistantMsg.localId,
           role: 'assistant',
           content: this.routingFailureMessage(error),
+          failureCode: error.response?.data?.reason || error.response?.data?.error_code || 'routing_unavailable',
           ai_usage: receipt || null,
           routingFailed: true,
           isThinking: false
@@ -4156,14 +4238,16 @@ export default {
           this.scrollToBottom()
           return
         } catch (streamError) {
-          if (streamError && (streamError.streamAccepted || streamError.streamHasContent)) {
+          if (streamError && (streamError.streamAccepted || streamError.streamHasContent || !streamError.allowFallback)) {
             const hasContent = Boolean(String(assistantMsg.content || '').trim()) && !assistantMsg.isThinking
+            this.$set(assistantMsg, 'failureCode', streamError.errorCode || 'stream_failed')
+            if (streamError.usage) this.$set(assistantMsg, 'ai_usage', streamError.usage)
+            const issue = this.$t('researchTask.' + this.replyIssue(assistantMsg))
             assistantMsg.isThinking = false
             if (hasContent) {
-              assistantMsg.streamWarning = this.text.streamInterrupted
-              this.$message.warning(this.text.streamInterrupted)
+              this.$set(assistantMsg, 'streamWarning', issue)
             } else {
-              assistantMsg.content = streamError.message || this.text.chatUnavailable
+              assistantMsg.content = issue
             }
             this.sending = false
             this.scrollToBottom()
@@ -4184,7 +4268,7 @@ export default {
           referenced_report_id: referencedReportId,
           language: this.$i18n ? this.$i18n.locale : 'zh-CN'
         }, assistantMsg.billingRequestId)
-        if (res && res.code === 0) throw new Error(res.msg || this.text.chatUnavailable)
+        if (res && res.code === 0) throw Object.assign(new Error(this.text.chatUnavailable), { response: { data: res } })
         const data = res.data || {}
         this.sessionId = data.session_id || this.sessionId
         const fallbackAssistant = this.replacePendingAssistant(assistantMsg, {
@@ -4204,6 +4288,19 @@ export default {
         this.loadSessions()
         this.loadSessionMemory()
       } catch (e) {
+        const failure = e.response?.data
+        if (failure?.error_code) {
+          const failureCode = failure.reason || failure.error_code
+          this.replacePendingAssistant(assistantMsg, {
+            localId: assistantMsg.localId,
+            role: 'assistant',
+            failureCode,
+            content: this.$t('researchTask.' + this.replyIssue({ failureCode })),
+            ai_usage: failure.ai_usage,
+            isThinking: false
+          })
+          return
+        }
         const guide = this.buildSetupGuide(e, chatContext)
         const receipt = e.response && e.response.data && e.response.data.ai_usage
         if (receipt) this.$set(assistantMsg, 'ai_usage', receipt)
@@ -4364,7 +4461,7 @@ export default {
       return { enabled, events }
     },
     async sendMessageStream (content, attachments, assistantMsg, chatContext = null, referencedReportId = null) {
-      if (!window.fetch || !window.ReadableStream) throw new Error('Streaming is not supported')
+      if (!window.fetch || !window.ReadableStream) throw Object.assign(new Error('Streaming is not supported'), { allowFallback: true })
       const language = this.$i18n ? this.$i18n.locale : 'zh-CN'
       const headers = {
         'Content-Type': 'application/json',
@@ -4394,7 +4491,18 @@ export default {
           language
         })
       })
-      if (!response.ok || !response.body) throw new Error(`Stream API ${response.status}`)
+      if (!response.ok || !response.body) {
+        const error = new Error(`Stream API ${response.status}`)
+        error.allowFallback = [404, 405, 501].includes(response.status)
+        if (response.status === 429) error.errorCode = 'rate_limit_exceeded'
+        try {
+          const data = await response.json()
+          error.errorCode = data.reason || data.error_code || error.errorCode
+          error.usage = data.ai_usage
+          if (error.errorCode) error.allowFallback = false
+        } catch (_) {}
+        throw error
+      }
       const reader = response.body.getReader()
       const decoder = new TextDecoder('utf-8')
       let buffer = ''
@@ -4489,7 +4597,9 @@ export default {
         assistantMsg.contextUsage = payload.context_usage || assistantMsg.contextUsage || null
         this.loadSessionMemory()
       } else if (eventName === 'error') {
-        throw new Error(payload.msg || this.text.chatUnavailable)
+        throw Object.assign(new Error(this.text.chatUnavailable), {
+          errorCode: payload.error_code || payload.error_type, usage: payload.ai_usage
+        })
       }
       return eventName
     },
@@ -6165,6 +6275,41 @@ export default {
   font-size: 12px;
 }
 
+.reply-issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.reply-issue button,
+.answer-rating {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  cursor: pointer;
+  max-width: 100%;
+  min-height: 32px;
+}
+
+.reply-issue button {
+  text-decoration: underline;
+}
+
+.answer-rating {
+  font-size: 12px;
+  width: auto;
+  max-width: 11em;
+}
+
+.answer-rating option {
+  background: Canvas;
+  color: CanvasText;
+}
+
 .stream-warning {
   display: flex;
   align-items: flex-start;
@@ -6177,6 +6322,15 @@ export default {
   background: rgba(251, 191, 36, 0.08);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.market-observation {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--qd-text-subtle);
 }
 
 .agent-usage {

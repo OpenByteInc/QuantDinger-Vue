@@ -19,9 +19,34 @@ function harness (fetch, sync = async () => ({ code: 1 })) {
   const options = context.component
   const state = { ...options.data(), $t: key => key, running: false }
   Object.entries(options.methods).forEach(([key, method]) => { state[key] = method.bind(state) })
-  Object.defineProperty(state, 'includeNew', { get: () => options.computed.includeNew.call(state) })
+  for (const name of ['includeNew', 'job', 'coverage', 'excludedFailures', 'completed', 'progress', 'missingByField']) {
+    Object.defineProperty(state, name, { get: () => options.computed[name].call(state) })
+  }
   return state
 }
+
+test('short progress polls preserve coverage and a finished job reloads it immediately', async () => {
+  const requests = []
+  const state = harness(async (_, params) => {
+    requests.push(params)
+    const running = requests.length < 3
+    const job = { id: 18, status: running ? 'running' : 'cancelled', counts: { failed: 24 }, total: 7831, retryable_failed: 0 }
+    return { code: 1, data: params.progress_only ? { job } : { job, coverage: { ready: requests.length } } }
+  })
+  await state.load()
+  state.running = true
+  try {
+    await state.load(true)
+    assert.equal(state.coverage.ready, 1)
+    assert.equal(state.progress, 0.3)
+    assert.equal(state.excludedFailures, 24)
+    await state.load(true)
+    assert.equal(state.coverage.ready, 4)
+    assert.deepEqual(requests.map(row => Boolean(row.progress_only)), [false, true, true, false])
+  } finally {
+    clearTimeout(state.timer)
+  }
+})
 
 test('changing the market prevents a slow old response from replacing current coverage', async () => {
   const responses = []
@@ -108,6 +133,14 @@ test('coverage requests preserve the selected synchronization mode', async () =>
   state.mode = 'history'
   await state.load()
   assert.equal(params.mode, 'history')
+})
+
+test('field diagnostics rank missing values independently of the current page', () => {
+  const state = harness(async () => ({ code: 1, data: {} }))
+  assert.equal(state.missingByField.length, 0)
+  state.result = { coverage: { items: [], partial_missing_fields: { revenue: 3, net_income: 4 } } }
+  assert.equal(state.missingByField[0].field, 'net_income')
+  assert.equal(state.missingByField[0].count, 4)
 })
 
 test('coverage states distinguish no data, partial data, and stale reports', () => {

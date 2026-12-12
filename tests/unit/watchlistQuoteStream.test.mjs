@@ -122,6 +122,62 @@ test('failed connections back off and pause reconnects while hidden', async t =>
   assert.equal(calls, 2)
 })
 
+test('a read that resolves after the watchdog abort cannot publish a quote', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const updates = []
+  let signal, resolveRead
+  const stop = startWatchlistQuoteStream({
+    url: () => '/stream', headers: () => ({}), doc: fakeDocument(),
+    snapshot: async () => [], onQuotes: rows => updates.push(rows),
+    fetchImpl: async (_url, options) => {
+      signal = options.signal
+      const stream = response([])
+      const reader = { read: () => new Promise(resolve => { resolveRead = resolve }), cancel: async () => {} }
+      stream.body.getReader = () => reader
+      return stream
+    }
+  })
+  t.after(stop)
+  await flush()
+  t.mock.timers.tick(35000)
+  await flush()
+  assert.ok(signal.aborted)
+  resolveRead({ done: false, value: new TextEncoder().encode('data: [{"asset_id":1,"price":99}]\n\n') })
+  await flush()
+  assert.deepEqual(updates.flat(), [])
+})
+
+test('source time wins when a delayed response arrives after a newer trade', () => {
+  const tick = { asset_id: 1, price: 101, source: 'public_websocket', received_at_ms: 20000, event_at_ms: 19000 }
+  const delayed = { ...tick, price: 90, event_at_ms: 18000, received_at_ms: 22000 }
+  assert.equal(mergeQuoteRows({ 1: tick }, [delayed], 23000)[1].price, 101)
+  assert.equal(mergeQuoteRows({ 1: delayed }, [tick], 23000)[1].price, 101)
+  const rest = { ...tick, price: 102, source: 'rest', event_at_ms: 21000, received_at_ms: 22500 }
+  assert.equal(mergeQuoteRows({ 1: tick }, [rest], 23000)[1].price, 102)
+  assert.equal(mergeQuoteRows({ 1: tick }, [{ asset_id: 1, price: 103 }], 34500)[1].price, 103)
+})
+
+test('resume fetches a fresh snapshot while the hidden generation is still pending', async t => {
+  const doc = fakeDocument()
+  const pending = []
+  const updates = []
+  const stop = startWatchlistQuoteStream({
+    url: () => '/stream', headers: () => ({}), doc,
+    snapshot: () => new Promise(resolve => pending.push(resolve)),
+    onQuotes: rows => updates.push(rows),
+    fetchImpl: () => new Promise(() => {})
+  })
+  t.after(stop)
+  doc.visibility(true)
+  doc.visibility(false)
+  assert.equal(pending.length, 2)
+  pending[1]([{ asset_id: 1, price: 105 }])
+  await flush()
+  pending[0]([{ asset_id: 1, price: 90 }])
+  await flush()
+  assert.deepEqual(updates.map(rows => rows[0].price), [105])
+})
+
 test('stale exchange ticks do not suppress a fresh REST recovery', () => {
   const stale = { 1: { asset_id: 1, price: 90, received_at_ms: 20000, source: 'public_websocket', stale: true } }
   assert.equal(mergeQuoteRows(stale, [{ asset_id: 1, price: 100 }], 21000)[1].price, 100)

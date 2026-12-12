@@ -85,15 +85,9 @@ const app = {
     }
   },
   actions: {
-    setLang ({ commit }, lang) {
-      return new Promise((resolve, reject) => {
-        commit(APP_LANGUAGE, lang)
-        loadLanguageAsync(lang).then(() => {
-          resolve()
-        }).catch((e) => {
-          reject(e)
-        })
-      })
+    async setLang ({ commit }, lang) {
+      const applied = await loadLanguageAsync(lang)
+      if (applied) commit(APP_LANGUAGE, applied)
     }
   }
 }

@@ -68,7 +68,7 @@ test('agent answer follows the latest message only when the reader is near the b
 function workspace (classify = async () => ({ data: { intent: 'market_analysis', should_execute: false } })) {
   const calls = { resolve: 0, classify: 0, preflight: 0, stream: [] }
   const vm = {
-    ...loadMethods(['sendMessage', 'classifyAgentPlan', 'handleBackendAgentIntent', 'routingFailureMessage'], {
+    ...loadMethods(['sendMessage', 'classifyAgentPlan', 'handleBackendAgentIntent', 'routingFailureMessage', 'replyIssue', 'editableQuestion'], {
       researchRequest,
       appendPastedText,
       documentPayloads,
@@ -76,6 +76,7 @@ function workspace (classify = async () => ({ data: { intent: 'market_analysis',
       classifyAgentIntent: (...args) => { calls.classify++; return classify(...args) }
     }),
     canSend: true, draft: 'Analyze SPCX trend, momentum and liquidity.', researchReferences: [], pastedTexts: [], documentAttachments: [], attachments: [], messages: [], context: {},
+    $set: (target, key, value) => { target[key] = value },
     thinkingText: 'thinking', text: { chatUnavailable: 'unavailable' }, $i18n: { locale: 'en-US' },
     recordCopilotEvent () {}, $nextTick () {}, scrollToBottom () {},
     $t: key => key, loadBilling () {},
@@ -142,6 +143,73 @@ test('document excerpts reach the real routing and streaming methods without uns
   assert.doesNotMatch(sent, /Unselected confidential evidence/)
   assert.deepEqual(vm.documentAttachments, [])
   assert.equal(vm.messages[0].content, sent)
+})
+
+test('market evidence retains the dates on both sides of midnight and flags old quotes', () => {
+  const vm = { ...loadMethods(['marketObservationRows', 'agentUsageAction']), $t: k => k }
+  const observations = [
+    { symbol: 'ETH/USDT', observed_at_utc: '2026-12-10T16:00:00Z', reference_only: true },
+    { symbol: 'BTC/USDT', venue: 'okx', timeframe: '1D', interval: {
+      open: '2026-12-10T16:00:00Z', close_exclusive: '2026-12-11T16:00:00Z'
+    } }
+  ]
+  const rows = vm.marketObservationRows({ actions: [{ type: 'agent_usage', payload: { observations } }] })
+  assert.match(rows[0], /referenceOnly/)
+  assert.match(rows[1], /okx.*2026-12-10 16:00:00Z.*2026-12-11 16:00:00Z/)
+  assert.deepEqual(vm.marketObservationRows({}), [])
+})
+
+test('ambiguous connection failure never repeats a POST and only restores a draft explicitly', async () => {
+  const { vm } = workspace()
+  const original = vm.draft
+  vm.sendMessageStream = async () => { throw new TypeError('network unavailable') }
+  await vm.sendMessage()
+  const reply = vm.messages[1]
+  assert.equal(reply.failureCode, 'stream_failed')
+  assert.equal(reply.content, 'researchTask.requestInterrupted')
+  assert.equal(vm.draft, '')
+  assert.equal(vm.editableQuestion(reply), original)
+  vm.draft = 'editing'
+  assert.equal(vm.editableQuestion(reply), '')
+  vm.draft = ''
+  vm.messages[0].attachments = [{ name: 'chart.png' }]
+  assert.equal(vm.editableQuestion(reply), '')
+})
+
+test('a throttled partial answer retains the existing text, usage and a localized warning', async () => {
+  const { vm } = workspace()
+  vm.sendMessageStream = async (content, attachments, reply) => {
+    Object.assign(reply, { content: 'partial', isThinking: false })
+    throw Object.assign(new Error('private'), { streamAccepted: true, errorCode: 'rate_limit_exceeded', usage: { calls: 1 } })
+  }
+  await vm.sendMessage()
+  assert.equal(vm.messages[1].content, 'partial')
+  assert.equal(vm.messages[1].streamWarning, 'researchTask.rateLimited')
+  assert.equal(vm.messages[1].ai_usage.calls, 1)
+  assert.equal(vm.replyIssue({ request_status: 'insufficient_credits' }), 'creditLimit')
+  assert.equal(vm.replyIssue({ request_status: 'stop' }), '')
+  assert.equal(vm.replyIssue({ intent: 'interrupted' }), 'partialAnswer')
+})
+
+test('feedback sends only the saved message ID and rating and preserves the last confirmed rating', async () => {
+  const calls = []
+  const vm = {
+    ...loadMethods(['canRateReply', 'rateReply'], { trackCopilotEvent: async p => {
+      calls.push(p)
+      return { code: calls.length === 1 ? 1 : 0 }
+    } }),
+    $set: (target, key, value) => { target[key] = value },
+    $t: key => key, $message: { success () {}, error () {} }
+  }
+  const reply = { role: 'assistant', id: 9, content: 'private answer' }
+  const select = { value: 'helpful' }
+  await vm.rateReply(reply, select)
+  assert.deepEqual(calls, [{ event_type: 'answer_feedback', message_id: 9, rating: 'helpful' }])
+  select.value = 'slow'
+  await vm.rateReply(reply, select)
+  assert.equal(select.value, 'helpful')
+  assert.equal(reply.feedback, 'helpful')
+  assert.equal(vm.canRateReply({ ...reply, intent: 'interrupted' }), false)
 })
 
 test('document message budget includes the draft and envelope and retains attachments on rejection', async () => {

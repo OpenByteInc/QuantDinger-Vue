@@ -12,14 +12,13 @@ export function flattenMessages (messages) {
 }
 
 // Inspect the actual runtime composition so new feature bundles cannot bypass audits.
-export async function loadRuntimeOverrides () {
-  const entry = new URL('../src/locales/index.js', import.meta.url)
+export async function loadRuntimeOverrides (entry = new URL('../src/locales/overrides.js', import.meta.url)) {
   const source = readFileSync(entry, 'utf8')
-  const { objectSource } = extractObjectRange(source, 'function localeOverrides')
+  const { objectSource } = extractObjectRange(source, 'function composeOverrides')
   const returned = extractObjectRange(objectSource, 'return')
   if (objectSource.slice(1, returned.start).trim() !== 'return' ||
       objectSource.slice(returned.end, -1).trim()) {
-    throw new Error('Unsupported localeOverrides function body')
+    throw new Error('Unsupported composeOverrides function body')
   }
   const layers = returned.objectSource.slice(1, -1).trim().split(/\r?\n/).map(line => {
     const match = /^\.\.\.\((\w+)\[lang\] \|\| (?:(\1)\['en-US'\]|\{\})\),?$/.exec(line.trim())

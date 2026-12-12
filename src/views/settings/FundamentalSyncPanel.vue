@@ -68,7 +68,7 @@
         <div class="fundamental-actions">
           <a-button v-if="running" :loading="saving" @click="cancel">{{ $t('common.cancel') }}</a-button>
           <a-button :disabled="!market" :loading="loading" @click="load">{{ $t('fundamentalSync.refresh') }}</a-button>
-          <a-button :disabled="!job || running || !failures.length" :loading="saving" @click="start(true)">{{ $t('fundamentalSync.retry') }}</a-button>
+          <a-button :disabled="!job || running || !failures.length || job.retryable_failed === 0" :loading="saving" @click="start(true)">{{ $t('fundamentalSync.retry') }}</a-button>
           <a-button type="primary" :disabled="!market || running || !fields.length" :loading="saving" @click="start(false)">{{ $t('dataGovernance.syncMarket') }}</a-button>
         </div>
       </div>
@@ -82,11 +82,12 @@
       <p>{{ $t('fundamentalSync.policy.' + (job.refresh_policy || 'full')) }} · {{ $t('fundamentalSync.skipped') }} {{ job.skipped_count || 0 }}</p>
       <a-progress :percent="progress" :status="job.status === 'failed' ? 'exception' : running ? 'active' : 'normal'" />
       <span class="fundamental-progress-count">{{ completed }}/{{ job.total }} · {{ $t('fundamentalSync.failed') }} {{ (job.counts || {}).failed || 0 }}</span>
+      <a-alert v-if="excludedFailures" type="warning" show-icon :message="$t('fundamentalSync.marketMismatch', { count: excludedFailures })" />
       <a-collapse v-if="failures.length">
         <a-collapse-panel key="failures" :header="$t('fundamentalSync.failures')">
           <div v-for="item in failures" :key="item.market + item.symbol" class="fundamental-failure">
             <strong>{{ item.market }}:{{ item.symbol }}</strong>
-            <span>{{ item.error_detail || $t(item.error) }}</span>
+            <span>{{ item.out_of_scope || item.error === 'fundamentalSync.marketMismatch' ? $t('fundamentalSync.marketMismatch', { count: 1 }) : item.error_detail || $t(item.error) }}</span>
             <small>{{ $t('fundamentalSync.attempts', { count: item.attempts }) }}</small>
           </div>
         </a-collapse-panel>
@@ -102,6 +103,10 @@
         </div>
         <a-checkbox v-model="onlyMissing">{{ $t('fundamentalSync.onlyMissing') }}</a-checkbox>
       </div>
+      <details v-if="missingByField.length" class="fundamental-field-breakdown">
+        <summary>{{ $t('fundamentalSync.missingByField') }}</summary>
+        <a-tag v-for="entry in missingByField" :key="entry.field" class="fundamental-field-tag">{{ fieldLabel(entry.field) }} {{ entry.count }}</a-tag>
+      </details>
       <p>{{ $t('dataGovernance.coverageNotice', { days: coverage.stale_after_days || 200 }) }}</p>
       <a-table
         :columns="columns"
@@ -170,6 +175,7 @@ export default {
       error: '',
       onlyMissing: true,
       timer: null,
+      lastCoverageAt: 0,
       requestVersion: 0
     }
   },
@@ -181,9 +187,18 @@ export default {
     scheduled () { return Boolean(this.result && this.result.schedule && this.result.schedule.enabled) },
     running () { return this.job && ['queued', 'running'].includes(this.job.status) },
     failures () { return this.job ? this.job.items.filter(item => item.status === 'failed') : [] },
+    excludedFailures () {
+      if (!this.job || this.job.retryable_failed == null) return 0
+      return Math.max(0, (this.job.counts.failed || 0) - this.job.retryable_failed)
+    },
     completed () { return this.job ? (this.job.counts.success || 0) + (this.job.counts.failed || 0) : 0 },
-    progress () { return this.job && this.job.total ? Math.floor(this.completed * 100 / this.job.total) : this.job && this.job.status === 'complete' ? 100 : 0 },
+    progress () { return this.job && this.job.total ? Math.floor(this.completed * 10000 / this.job.total) / 100 : this.job && this.job.status === 'complete' ? 100 : 0 },
     coverageRows () { return this.coverage ? this.coverage.items.filter(item => !this.onlyMissing || !item.ready) : [] },
+    missingByField () {
+      return Object.entries((this.coverage && this.coverage.partial_missing_fields) || {})
+        .map(([field, count]) => ({ field, count }))
+        .sort((a, b) => b.count - a.count || a.field.localeCompare(b.field))
+    },
     coverageSummary () {
       if (!this.coverage) return []
       const counts = this.coverage.counts || {}
@@ -229,23 +244,31 @@ export default {
       this.selectionChanged()
     },
     selectionChanged () { this.page = 1; this.result = null; this.loading = false; this.error = ''; this.requestVersion++; return this.load() },
-    async load () {
+    async load (progressOnly = false) {
       clearTimeout(this.timer)
       if (!this.market || !this.fields.length) return
       const version = ++this.requestVersion
       this.loading = true
       try {
-        const response = await getMarketFundamentals(this.market, { as_of: this.asOf.format('YYYY-MM-DD'), mode: this.mode, fields: this.fields.join(','), page: this.page, page_size: 20, only_missing: this.onlyMissing })
+        const poll = progressOnly === true && this.running && this.coverage && Date.now() - this.lastCoverageAt < 60000
+        const response = await getMarketFundamentals(this.market, poll ? { progress_only: true } : { as_of: this.asOf.format('YYYY-MM-DD'), mode: this.mode, fields: this.fields.join(','), page: this.page, page_size: 20, only_missing: this.onlyMissing })
         if (version !== this.requestVersion) return
         if (response.code !== 1) throw new Error(response.msg)
-        this.result = response.data
+        if (poll && !response.data.coverage) {
+          const job = response.data.job
+          if (!job || job.id !== this.job.id || !['queued', 'running'].includes(job.status)) return this.load()
+          this.result = { ...this.result, job }
+        } else {
+          this.result = response.data
+          this.lastCoverageAt = Date.now()
+        }
         this.error = ''
       } catch (err) {
         if (version === this.requestVersion) this.error = this.$t((err.response && err.response.data && err.response.data.msg) || err.message || 'fundamentalSync.loadFailed')
       } finally {
         if (version === this.requestVersion) {
           this.loading = false
-          if (this.running) this.timer = setTimeout(() => this.load(), 5000)
+          if (this.running) this.timer = setTimeout(() => this.load(true), 5000)
         }
       }
     },
@@ -340,6 +363,9 @@ export default {
 .fundamental-coverage-count small { font-size: 16px; font-weight: 400; color: var(--sync-muted); }
 .fundamental-coverage-count span { color: var(--sync-muted); font-size: 12px; }
 .fundamental-state-summary { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; color: var(--sync-muted); font-size: 12px; }
+.fundamental-field-breakdown { margin-top: 10px; }
+.fundamental-field-breakdown summary { cursor: pointer; color: var(--sync-muted); font-size: 13px; }
+.fundamental-field-breakdown[open] summary { margin-bottom: 6px; }
 .fundamental-state-summary span { display: inline-flex; align-items: center; gap: 6px; }
 .fundamental-state-summary i { width: 7px; height: 7px; border-radius: 50%; background: var(--sync-disabled); }
 .fundamental-state-summary .state-ready { background: #52c41a; }

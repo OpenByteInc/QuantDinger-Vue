@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 const source = await readFile(new URL('../../src/utils/accountChangeStream.js', import.meta.url), 'utf8')
 const { startAccountChangeStream } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
-function setup () {
+function setup (onRefresh) {
   let stamp = 100000, serial = 0, context = { credentialId: 7, symbol: 'BTC/USDT' }, busy = false, reads = 0
   const timers = new Map(), sessions = [], listeners = new Map()
   const doc = { hidden: false, addEventListener: (n, f) => listeners.set(n, f), removeEventListener: n => listeners.delete(n) }
@@ -33,13 +33,41 @@ function setup () {
   }
   const stop = startAccountChangeStream({
     context: () => context, url: x => String(x.credentialId), headers: () => ({}),
-    refresh: async () => { reads++ }, busy: () => busy, doc, fetchImpl, schedule, cancel, now: () => stamp
+    refresh: async () => { reads++; return onRefresh?.() }, busy: () => busy, doc, fetchImpl, schedule, cancel, now: () => stamp
   })
   const send = revision => sessions.at(-1).send('data: ' + JSON.stringify({ revision }) + '\n\n')
   return { stop, sessions, send, advance, reads: () => reads, timers, listeners,
     busy: value => { busy = value }, context: value => { context = value },
     visibility: value => { doc.hidden = value; listeners.get('visibilitychange')?.() } }
 }
+test('a new account can refresh while the previous account is still loading', async () => {
+  let finish
+  const h = setup(() => new Promise(resolve => { finish = resolve }))
+  h.send('first'); await h.advance(2000)
+  assert.equal(h.reads(), 1)
+  const finishOld = finish
+  h.context({ credentialId: 8, symbol: 'ETH/USDT' })
+  await h.advance(500)
+  h.send('next'); await h.advance(2000)
+  assert.equal(h.reads(), 2)
+  finishOld(); h.send('another'); await h.advance(6000)
+  assert.equal(h.reads(), 2)
+  finish(); await h.advance(1000)
+  assert.equal(h.reads(), 3)
+  finish(); h.stop()
+})
+
+test('failed account reads retry once per change and never poll a hidden tab', async () => {
+  const h = setup(() => { throw new Error('offline') })
+  h.send('first'); await h.advance(20000)
+  assert.equal(h.reads(), 2)
+  h.visibility(true)
+  assert.equal(h.timers.size, 0)
+  h.visibility(false); h.send('second'); await h.advance(20000)
+  assert.equal(h.reads(), 4)
+  h.stop()
+})
+
 test('split frames and duplicate reconnects do not refresh an unchanged account', async () => {
   const h = setup(); await flush()
   h.sessions[0].send('data: {"revi'); h.sessions[0].send('sion":""}\n\n'); await h.advance(2000)

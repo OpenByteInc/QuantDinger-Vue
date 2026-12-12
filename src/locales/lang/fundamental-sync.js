@@ -1,4 +1,7 @@
 const locale = {
+  'fundamentalSync.marketMismatch': '{count} failed symbols are outside the current market. Start a new sync to use the current list.',
+  'fundamentalSync.emptyCatalogue': 'No eligible stocks. Sync the market catalogue first.',
+  'fundamentalSync.missingByField': 'Stocks missing each field among partially complete reports',
   'fundamentalSync.executionOptions': 'Refresh options',
   'fundamentalSync.help': 'Refresh rules and task requirements',
   'fundamentalSync.title': 'Fundamental data preparation',
@@ -81,6 +84,9 @@ const locale = {
 const enUSFallback = locale
 const zhCN = {
   ...enUSFallback,
+  'fundamentalSync.marketMismatch': '有 {count} 只失败标的已不在当前市场范围内。请点“立即同步”使用最新目录。',
+  'fundamentalSync.emptyCatalogue': '当前市场没有可同步的股票，请先同步市场目录。',
+  'fundamentalSync.missingByField': '部分字段缺失的股票中，各字段缺失的股票数',
   'fundamentalSync.executionOptions': '更新选项',
   'fundamentalSync.help': '更新规则与任务运行说明',
   'fundamentalSync.title': '基本面数据准备',
@@ -162,6 +168,9 @@ const zhCN = {
 }
 const zhTW = {
   ...zhCN,
+  'fundamentalSync.marketMismatch': '有 {count} 檔失敗標的已不在目前市場範圍內。請立即同步以使用最新目錄。',
+  'fundamentalSync.emptyCatalogue': '目前市場沒有可同步的股票，請先同步市場目錄。',
+  'fundamentalSync.missingByField': '部分欄位缺漏的股票中，各欄位缺漏的股票數',
   'fundamentalSync.executionOptions': '更新選項',
   'fundamentalSync.help': '更新規則與任務執行說明',
   'fundamentalSync.title': '基本面資料準備',
@@ -243,12 +252,52 @@ export default {
   'en-US': locale,
   'zh-CN': zhCN,
   'zh-TW': zhTW,
-  'ar-SA': { 'fundamentalSync.executionOptions': 'خيارات التحديث' },
-  'de-DE': { 'fundamentalSync.executionOptions': 'Aktualisierungsoptionen' },
-  'fr-FR': { 'fundamentalSync.executionOptions': 'Options d’actualisation' },
-  'ja-JP': { 'fundamentalSync.executionOptions': '更新オプション' },
-  'ko-KR': { 'fundamentalSync.executionOptions': '새로고침 옵션' },
-  'ru-RU': { 'fundamentalSync.executionOptions': 'Параметры обновления' },
-  'th-TH': { 'fundamentalSync.executionOptions': 'ตัวเลือกการอัปเดต' },
-  'vi-VN': { 'fundamentalSync.executionOptions': 'Tùy chọn cập nhật' }
+  'ar-SA': {
+    'fundamentalSync.marketMismatch': 'هناك {count} من الرموز المتعثرة خارج السوق الحالي. ابدأ مزامنة جديدة بالقائمة الحالية.',
+    'fundamentalSync.emptyCatalogue': 'لا توجد أسهم مؤهلة. قم بمزامنة دليل السوق أولاً.',
+    'fundamentalSync.missingByField': 'عدد الأسهم التي ينقصها كل حقل ضمن التقارير غير المكتملة',
+    'fundamentalSync.executionOptions': 'خيارات التحديث'
+  },
+  'de-DE': {
+    'fundamentalSync.marketMismatch': '{count} fehlgeschlagene Symbole gehören nicht zum aktuellen Markt. Starten Sie die Synchronisierung mit der aktuellen Liste neu.',
+    'fundamentalSync.emptyCatalogue': 'Keine geeigneten Aktien. Synchronisieren Sie zuerst den Marktkatalog.',
+    'fundamentalSync.missingByField': 'Aktien mit fehlenden Werten je Feld bei unvollständigen Berichten',
+    'fundamentalSync.executionOptions': 'Aktualisierungsoptionen'
+  },
+  'fr-FR': {
+    'fundamentalSync.marketMismatch': '{count} symboles en échec sont hors du marché actuel. Lancez une nouvelle synchronisation avec la liste à jour.',
+    'fundamentalSync.emptyCatalogue': 'Aucune action admissible. Synchronisez d’abord le catalogue du marché.',
+    'fundamentalSync.missingByField': 'Nombre d’actions par champ manquant dans les rapports incomplets',
+    'fundamentalSync.executionOptions': 'Options d’actualisation'
+  },
+  'ja-JP': {
+    'fundamentalSync.marketMismatch': '失敗したうち {count} 銘柄は現在の市場の対象外です。最新の一覧で新たに同期してください。',
+    'fundamentalSync.emptyCatalogue': '対象銘柄がありません。先に市場の銘柄一覧を同期してください。',
+    'fundamentalSync.missingByField': '一部の項目が欠けている銘柄の項目別内訳',
+    'fundamentalSync.executionOptions': '更新オプション'
+  },
+  'ko-KR': {
+    'fundamentalSync.marketMismatch': '실패한 종목 중 {count}개가 현재 시장에 속하지 않습니다. 최신 목록으로 새로 동기화하세요.',
+    'fundamentalSync.emptyCatalogue': '대상 종목이 없습니다. 먼저 시장 목록을 동기화하세요.',
+    'fundamentalSync.missingByField': '일부 항목이 누락된 종목의 항목별 누락 건수',
+    'fundamentalSync.executionOptions': '새로고침 옵션'
+  },
+  'ru-RU': {
+    'fundamentalSync.marketMismatch': 'Символов с ошибкой вне текущего рынка — {count}. Запустите новую синхронизацию с актуальным списком.',
+    'fundamentalSync.emptyCatalogue': 'Нет подходящих акций. Сначала синхронизируйте каталог рынка.',
+    'fundamentalSync.missingByField': 'Число акций по недостающим полям в неполных отчётах',
+    'fundamentalSync.executionOptions': 'Параметры обновления'
+  },
+  'th-TH': {
+    'fundamentalSync.marketMismatch': 'สัญลักษณ์ที่ล้มเหลว {count} รายการอยู่นอกตลาดปัจจุบัน เริ่มซิงค์ใหม่ด้วยรายการล่าสุด',
+    'fundamentalSync.emptyCatalogue': 'ไม่มีหุ้นที่เข้าเกณฑ์ โปรดซิงค์รายชื่อตลาดก่อน',
+    'fundamentalSync.missingByField': 'จำนวนหุ้นที่ขาดแต่ละฟิลด์ในกลุ่มที่มีข้อมูลไม่ครบ',
+    'fundamentalSync.executionOptions': 'ตัวเลือกการอัปเดต'
+  },
+  'vi-VN': {
+    'fundamentalSync.marketMismatch': 'Có {count} mã đồng bộ lỗi nằm ngoài thị trường hiện tại. Hãy đồng bộ lại bằng danh sách mới.',
+    'fundamentalSync.emptyCatalogue': 'Không có cổ phiếu phù hợp. Vui lòng đồng bộ danh mục thị trường trước.',
+    'fundamentalSync.missingByField': 'Số cổ phiếu thiếu từng trường trong nhóm có dữ liệu chưa đầy đủ',
+    'fundamentalSync.executionOptions': 'Tùy chọn cập nhật'
+  }
 }

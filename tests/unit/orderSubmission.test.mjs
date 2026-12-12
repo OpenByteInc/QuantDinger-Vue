@@ -18,6 +18,25 @@ test('double click coalesces while pending and after an immediate acknowledgemen
   assert.equal(submitOrderOnce('double', payload, send), first)
 })
 
+test('the dispatched order remains identical to the click even when the form mutates', async () => {
+  const form = { side: 'buy', quantity: 2, credential_id: 7, reference_price: 99, protection: { stop: 90 } }
+  const accepted = submitOrderOnce('snapshot', form, async body => body)
+  form.credential_id = 9
+  form.quantity = 10
+  form.protection.stop = 80
+  assert.deepEqual(await accepted, { side: 'buy', quantity: 2, credential_id: 7, reference_price: 99, protection: { stop: 90 } })
+})
+
+test('nested price instructions remain distinct while top-level reference quotes coalesce', async () => {
+  const place = (reference, trigger) => submitOrderOnce('protection', {
+    reference_price: reference, trigger: { reference_price: trigger }
+  }, async body => body)
+  const first = place(100, 95)
+  assert.equal(first, place(101, 95))
+  assert.notEqual(first, place(100, 96))
+  await first
+})
+
 test('different account, quantity and side retain independent order intents', async () => {
   const ids = new Set()
   const send = async (data, headers) => { ids.add(headers['Idempotency-Key']); return data }

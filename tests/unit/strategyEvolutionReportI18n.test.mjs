@@ -63,6 +63,6 @@ test('strategy evolution result placeholders are preserved', () => {
 })
 
 test('curated strategy evolution report copy is merged last', () => {
-  const source = fs.readFileSync(new URL('../../src/locales/index.js', import.meta.url), 'utf8')
+  const source = fs.readFileSync(new URL('../../src/locales/overrides.js', import.meta.url), 'utf8')
   assert.ok(source.lastIndexOf('strategyEvolutionReportMessages[lang]') > source.lastIndexOf('agentManagementMessages[lang]'))
 })

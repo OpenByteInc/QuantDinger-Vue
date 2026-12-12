@@ -1,6 +1,6 @@
 // Notifications only trigger reads; order submission never enters this controller.
 export function startAccountChangeStream ({ context, url, headers, refresh, busy = () => false, fetchImpl = fetch, doc = document, schedule = setTimeout, cancel = clearTimeout, now = Date.now }) {
-  let stopped = false; let key = ''; let descriptor = null; let revision; let dirty = false; let running = false
+  let stopped = false; let key = ''; let descriptor = null; let revision; let dirty = false; let running; let retried = false
   let controller; let reader; let retryAt = 0; let lastRefresh = 0; let changedAt = 0; let backoff = 5000; let timer
   let generation = 0
   const watchdogs = new Set()
@@ -36,6 +36,7 @@ export function startAccountChangeStream ({ context, url, headers, refresh, busy
           if (item.revision !== revision && (revision !== undefined || item.revision)) {
             if (!dirty) changedAt = now()
             dirty = true
+            retried = false
           }
           revision = item.revision
         }
@@ -52,27 +53,36 @@ export function startAccountChangeStream ({ context, url, headers, refresh, busy
     }
   }
   const tick = () => {
-    if (stopped) return
+    if (stopped || doc.hidden) return
     const next = context()
     const nextKey = next?.credentialId ? JSON.stringify(next) : ''
     if (nextKey !== key) {
       disconnect(); key = nextKey; descriptor = next; revision = undefined
-      dirty = false; retryAt = 0; lastRefresh = 0; backoff = 5000
+      dirty = false; running = null; retried = false; retryAt = 0; lastRefresh = 0; backoff = 5000
     }
-    if (doc.hidden || !key) {
-      if (controller) disconnect()
-    } else {
+    if (key) {
       if (!controller && now() >= retryAt) connect().catch(() => {})
       if (dirty && !running && !busy() && now() - changedAt >= 750 && now() - lastRefresh >= 5000) {
-        dirty = false; running = true; lastRefresh = now()
-        Promise.resolve().then(refresh).catch(() => {}).finally(() => { running = false })
+        dirty = false
+        lastRefresh = now()
+        const read = Promise.resolve().then(refresh)
+        running = read
+        read.catch(() => {
+          if (running === read && !stopped && !dirty && !retried) {
+            dirty = true
+            retried = true
+          }
+        }).finally(() => {
+          if (running === read) running = null
+        })
       }
     }
     timer = schedule(tick, 500)
   }
   const visibility = () => {
+    cancel(timer)
     if (doc.hidden) disconnect()
-    else { retryAt = 0; cancel(timer); tick() }
+    else { retryAt = 0; tick() }
   }
   doc.addEventListener('visibilitychange', visibility)
   tick()

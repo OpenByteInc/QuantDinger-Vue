@@ -15,17 +15,36 @@ export function createQuoteEventParser (onRows) {
   }
 }
 
+function timestamp (value) {
+  const ms = Number(value)
+  return Number.isFinite(ms) && ms > 0 ? ms : 0
+}
+
+function isFreshStream (row, now) {
+  if (row.source !== 'public_websocket' || row.stale) return false
+  const received = timestamp(row.received_at_ms)
+  const event = timestamp(row.event_at_ms) || received
+  return now - Math.min(received, event) < 15000
+}
+
+function canReplace (previous, row, now) {
+  if (!previous) return true
+  const event = timestamp(row.event_at_ms)
+  const priorEvent = timestamp(previous.event_at_ms)
+  if (event && priorEvent && event !== priorEvent) return event > priorEvent
+  const received = timestamp(row.received_at_ms)
+  if (received && received < timestamp(previous.received_at_ms)) return false
+  return row.source === 'public_websocket' || !isFreshStream(previous, now)
+}
+
 export function mergeQuoteRows (current, rows, now = Date.now()) {
   const merged = { ...current }
   for (const row of rows) {
     if (!row || !Number.isFinite(Number(row.price)) || Number(row.price) <= 0) continue
     const key = String(row.asset_id || `${row.market}:${row.symbol}`)
-    const previous = merged[key]
-    const stamp = Number(row.received_at_ms || 0)
-    const previousStamp = Number(previous?.received_at_ms || 0)
-    if (previous && stamp > 0 && stamp < previousStamp) continue
-    if (previous?.source === 'public_websocket' && !previous.stale && row.source !== 'public_websocket' && now - previousStamp < 15000) continue
-    merged[key] = { ...row, received_at_ms: stamp || now }
+    if (canReplace(merged[key], row, now)) {
+      merged[key] = { ...row, received_at_ms: timestamp(row.received_at_ms) || now }
+    }
   }
   return merged
 }
@@ -36,7 +55,7 @@ export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, i
   let reconnect
   let watchdog
   let fallbackTimer
-  let fallbackBusy = false
+  let fallbackGeneration
   let generation = 0
   let lastQuote = 0
   let backoff = 500
@@ -46,15 +65,22 @@ export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, i
     onQuotes(Object.values(current))
   }
   const fallback = async () => {
-    if (stopped || doc.hidden || fallbackBusy) return
-    fallbackBusy = true
+    if (stopped || doc.hidden || fallbackGeneration === generation) return
     const version = generation
+    fallbackGeneration = version
     try {
       const rows = await snapshot()
       if (!stopped && version === generation) publish(rows)
-    } catch (_) { /* Keep the last snapshot during a temporary outage. */ } finally { fallbackBusy = false }
+    } catch (_) { /* Keep the last snapshot during a temporary outage. */ } finally {
+      if (fallbackGeneration === version) fallbackGeneration = undefined
+    }
+  }
+  const clearWatchdog = () => {
+    if (watchdog !== undefined) clearTimeout(watchdog)
+    watchdog = undefined
   }
   const connect = async () => {
+    reconnect = undefined
     if (stopped || doc.hidden) return
     const version = generation
     const session = new AbortController()
@@ -62,7 +88,13 @@ export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, i
     let reader
     let reconnectAfter = 500
     const alive = () => !stopped && version === generation && !doc.hidden
-    const touch = () => { if (alive()) { clearTimeout(watchdog); watchdog = setTimeout(() => session.abort(), 35000) } }
+    const touch = () => {
+      clearWatchdog()
+      watchdog = setTimeout(() => {
+        watchdog = undefined
+        session.abort()
+      }, 35000)
+    }
     try {
       touch()
       const response = await fetchImpl(url(), { headers: { Accept: 'text/event-stream', ...headers() }, signal: session.signal, credentials: 'include' })
@@ -72,13 +104,13 @@ export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, i
       const decoder = new TextDecoder()
       const parse = createQuoteEventParser(rows => {
         if (!alive()) return
-        if (rows.length) lastQuote = Date.now()
+        if (rows.some(row => row && !row.stale && Number.isFinite(Number(row.price)) && Number(row.price) > 0)) lastQuote = Date.now()
         backoff = 500
         publish(rows)
       })
       while (alive()) {
         const { value, done } = await reader.read()
-        if (done) break
+        if (done || !alive() || session.signal.aborted) break
         touch()
         parse(decoder.decode(value, { stream: true }))
       }
@@ -86,16 +118,23 @@ export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, i
       if (alive()) { fallback().catch(error => console.warn('Watchlist snapshot failed', error)); backoff = Math.min(10000, backoff * 2) }
     } finally {
       if (reader) { try { await reader.cancel() } catch (_) {} }
-      if (controller === session) clearTimeout(watchdog)
+      if (controller === session) {
+        clearWatchdog()
+        controller = undefined
+      }
       if (alive()) reconnect = setTimeout(connect, Math.max(reconnectAfter, backoff))
     }
   }
   const pause = () => {
     generation++
+    lastQuote = 0
     controller?.abort()
-    clearTimeout(reconnect)
-    clearTimeout(watchdog)
-    clearInterval(fallbackTimer)
+    controller = undefined
+    if (reconnect !== undefined) clearTimeout(reconnect)
+    reconnect = undefined
+    clearWatchdog()
+    if (fallbackTimer !== undefined) clearInterval(fallbackTimer)
+    fallbackTimer = undefined
   }
   const resume = () => {
     pause()
