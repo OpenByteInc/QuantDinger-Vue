@@ -1,9 +1,15 @@
 const submissions = new Map()
 
+// Order identity must not depend on the browser's language or collation rules.
+function compareKeys (left, right) {
+  if (left === right) return 0
+  return left < right ? -1 : 1
+}
+
 function stable (value) {
   if (Array.isArray(value)) return value.map(stable)
   if (!value || typeof value !== 'object') return value
-  return Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])]))
+  return Object.fromEntries(Object.keys(value).sort(compareKeys).map(key => [key, stable(value[key])]))
 }
 
 /** One network request per click burst, including an acknowledgement faster than a double click. */

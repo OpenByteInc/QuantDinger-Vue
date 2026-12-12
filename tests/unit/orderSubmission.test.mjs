@@ -18,6 +18,15 @@ test('double click coalesces while pending and after an immediate acknowledgemen
   assert.equal(submitOrderOnce('double', payload, send), first)
 })
 
+test('nested order keys stay distinct even when they collate equally', async () => {
+  const place = options => submitOrderOnce('key-order', { options }, async body => body)
+  const first = place({ '\u00e9': 1, 'e\u0301': 2 })
+  assert.equal(first, place({ 'e\u0301': 2, '\u00e9': 1 }))
+  const changed = place({ 'e\u0301': 1, '\u00e9': 2 })
+  assert.notEqual(first, changed)
+  await Promise.all([first, changed])
+})
+
 test('the dispatched order remains identical to the click even when the form mutates', async () => {
   const form = { side: 'buy', quantity: 2, credential_id: 7, reference_price: 99, protection: { stop: 90 } }
   const accepted = submitOrderOnce('snapshot', form, async body => body)
