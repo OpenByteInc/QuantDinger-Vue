@@ -1,37 +1,45 @@
-<h1 align="center">QuantDinger 桌面端前端</h1>
-
-<p align="center">
-  <strong>QuantDinger AI Trading OS 的桌面 Web 工作台。</strong><br/>
-  在一个浏览器应用中完成行情研究、策略编写与校验、回测、虚拟或实盘运行以及平台管理。
-</p>
-
-<p align="center">
-  <a href="./README.md"><strong>English</strong></a> |
-  <a href="./README_CN.md"><strong>简体中文</strong></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/OpenByteInc/QuantDinger"><img src="https://img.shields.io/badge/Main_Repo-QuantDinger-blue?logo=github" alt="主仓库" /></a>
-  <img src="https://img.shields.io/badge/Vue-2.7-4FC08D?logo=vue.js" alt="Vue 2.7" />
-  <img src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite" alt="Vite 5" />
-  <img src="https://img.shields.io/badge/UI-Ant_Design_Vue-1890ff?logo=ant-design" alt="Ant Design Vue" />
-  <img src="https://img.shields.io/badge/License-Apache%202.0-blue" alt="Apache 2.0" />
-</p>
-
----
+<div align="center">
+  <a id="top"></a>
+  <p><a href="README.md">English</a> · <strong>简体中文</strong></p>
+  <a href="https://ai.quantdinger.com">
+    <img src="docs/desktop.svg" alt="QuantDinger 桌面端" width="100%">
+  </a>
+  <p><strong>QuantDinger 桌面端</strong> · Open Byte Inc.</p>
+  <p>在浏览器里研究行情、编写 Python 策略、复盘回测结果。</p>
+  <p><strong><a href="https://ai.quantdinger.com">体验桌面端</a> &nbsp;·&nbsp; <a href="#deploy">部署</a> &nbsp;·&nbsp; <a href="#develop">本地开发</a> &nbsp;·&nbsp; <a href="#build-client">构建</a> &nbsp;·&nbsp; <a href="#help">常见问题</a></strong></p>
+  <p>
+    <a href="https://github.com/OpenByteInc/QuantDinger-Vue/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Vue?style=flat-square&amp;color=2563eb" alt="最新版本"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square" alt="Apache 2.0"></a>
+    <img src="https://img.shields.io/badge/Vue-2.7-148468?style=flat-square" alt="Vue 2.7">
+    <img src="https://img.shields.io/badge/Vite-6-6854ce?style=flat-square" alt="Vite 6">
+    <img src="https://img.shields.io/badge/UI-Ant_Design_Vue-1970c9?style=flat-square" alt="Ant Design Vue">
+  </p>
+  <p><a href="https://github.com/OpenByteInc/QuantDinger">主仓库</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger-Mobile">移动端</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger/tree/main/docs">文档中心</a></p>
+</div>
 
 ## 仓库范围
 
-本仓库包含 [QuantDinger](https://github.com/OpenByteInc/QuantDinger) 的 Vue 桌面端前端源码。QuantDinger 是 **Open Byte Inc** 的产品。本仓库只负责浏览器客户端；后端 API、Worker、数据库、Docker Compose、迁移和运维文档位于主仓库。
+这里是 [QuantDinger](https://github.com/OpenByteInc/QuantDinger) 的 Vue 桌面客户端。使用本地模拟数据即可预览界面，投研、策略运行、交易和计费需要连接配套后端。
 
-安装或运行完整系统时，请使用：
-
-- [QuantDinger 主仓库](https://github.com/OpenByteInc/QuantDinger)
-- [部署与运维文档](https://github.com/OpenByteInc/QuantDinger/tree/main/docs)
-
-前端需要配套版本的 QuantDinger 后端。单独运行本仓库只能提供 UI 外壳和本地 Mock 能力；行情研究、策略、计费和交易等工作流需要后端 API。
+| 目标 | 从这里开始 |
+| --- | --- |
+| 运行完整平台 | [部署完整系统](#deploy)，通过 8888 端口打开桌面端。 |
+| 修改前端界面 | [启动本地开发服务](#develop)，通过 8000 端口预览并连接后端 API。 |
+| 验证改动 | [构建并预览](#build-client)，再执行[质量检查](#verify)。 |
 
 ## 当前产品能力
+
+| 工作区 | 主要用途 |
+| --- | --- |
+| 资产总览 | 跟踪账户余额和资金流水，手动录入或通过截图导入持仓。 |
+| AI 投研 | 对比市场行情，跟踪自选标的，生成并分享研究报告。 |
+| 策略与指标 | 编写 Python 代码，校验改动，恢复历史版本。 |
+| 回测 | 复盘交易记录，对比因子分组，验证策略参数。 |
+| 运行 | 查看模拟、仅信号和实盘策略的成交记录与账户状态。 |
+| 平台管理 | 管理用户、积分明细、访问令牌和系统设置。 |
+
+<details>
+<summary><strong>展开各工作区的完整功能</strong></summary>
 
 ### 研究与市场上下文
 
@@ -71,6 +79,8 @@
 - Agent Token 与 AI 技能管理
 - 数据提供商、研究源、品牌和运行配置等系统设置
 
+</details>
+
 ## 架构概览
 
 ```text
@@ -84,6 +94,8 @@
 ```
 
 应用使用 Hash 模式的 Vue Router。生产容器通过 Nginx 提供静态文件，并把 `/api/` 转发到 `BACKEND_URL`，使浏览器接口请求保持同源。
+
+<a id="deploy"></a>
 
 ## 生产部署
 
@@ -151,6 +163,10 @@ docker run -d --name quantdinger-frontend \
 
 正式版本标签会发布语义化版本别名和 `latest`；手动运行只发布短 SHA 标签。如果云端在源码推送后仍显示旧页面，应先确认云平台是直接从 Git 构建，还是一直拉取旧的 Docker 标签。
 
+<p align="right"><a href="#top">↑ 返回顶部</a></p>
+
+<a id="develop"></a>
+
 ## 本地开发
 
 ### 环境要求
@@ -217,6 +233,8 @@ pnpm run dev
 
 不要把交易所凭证、服务商密钥或私有 API Key 写入 Vite 环境变量。所有以 `VITE_` 开头的值都会编译进浏览器资源。
 
+<a id="build-client"></a>
+
 ## 构建与预览
 
 ```bash
@@ -245,6 +263,8 @@ docker run --rm -p 8888:80 \
 pnpm run build
 docker build -f Dockerfile.prebuilt -t quantdinger-frontend:local .
 ```
+
+<a id="verify"></a>
 
 ## 质量检查
 
@@ -315,9 +335,13 @@ QuantDinger-Vue/
 | 浏览器 Python | Pyodide、Comlink |
 | 请求 | Axios，以及基于 HTTP 与 WebSocket 的工作流 |
 | 多语言 | vue-i18n，内置 11 种语言 |
-| 构建 | Vite 5、pnpm 10 |
+| 构建 | Vite 6、pnpm 10 |
 | 样式 | Less、Vue Scoped CSS |
 | 测试 | Node.js 内置 Test Runner |
+
+<p align="right"><a href="#top">↑ 返回顶部</a></p>
+
+<a id="help"></a>
 
 ## 常见问题
 
@@ -367,3 +391,5 @@ QuantDinger 仅用于**合法研究、教育和合规交易**。不得用于欺�
 - 官网：[quantdinger.com](https://quantdinger.com)
 - Telegram：[t.me/worldinbroker](https://t.me/worldinbroker)
 - 邮箱：[support@quantdinger.com](mailto:support@quantdinger.com)
+
+<p align="right"><a href="#top">↑ 返回顶部</a></p>

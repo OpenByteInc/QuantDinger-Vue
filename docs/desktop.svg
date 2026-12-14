@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="220" viewBox="0 0 1100 220" role="img" aria-labelledby="title">
+  <title id="title">QuantDinger · DESKTOP WORKSPACE</title>
+  <defs>
+    <radialGradient id="light" cx="80%" cy="50%" r="63%">
+      <stop stop-color="#372785"/><stop offset="1" stop-color="#0a1228"/>
+    </radialGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#a7d6ff" opacity=".23"/>
+    </pattern>
+    <linearGradient id="fade" x2="0" y2="1">
+      <stop stop-color="#b0a3ff" stop-opacity=".5"/><stop offset="1" stop-color="#b0a3ff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1100" height="220" rx="20"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1100" height="220" fill="url(#light)"/>
+    <rect x="504" width="596" height="220" fill="url(#grid)"/>
+    <g fill="none" stroke="#b0a3ff">
+      <path opacity=".18" d="M490 220 589 151H637L732 45H871L930 3M561 220 618 180H733L842 79H979L1066 0M906 220 967 165H1043L1100 103"/>
+      <path opacity=".4" d="M542 183H611L687 109H735M978 70H1030L1100 13M925 153H994L1053 91H1100" stroke-dasharray="5 6"/>
+      <circle cx="862" cy="107" r="207" opacity=".16"/><circle cx="862" cy="107" r="262" opacity=".1"/>
+    </g>
+    <g fill="#b0a3ff"><circle cx="611" cy="183" r="4"/><circle cx="637" cy="151" r="3"/><circle cx="1030" cy="70" r="4"/><circle cx="1053" cy="91" r="3"/></g>
+  </g>
+  <g transform="translate(60 66)">
+    <path d="M4 5Q5 0 10 3L25 16H43L58 3Q64 -1 65 7L68 38Q69 65 34 65Q-1 65 0 38Z" fill="#fff"/>
+    <path d="M60 7 47 20H35Q20 25 32 37Q47 51 36 61Q64 60 64 39Z" fill="#0a1228"/>
+    <rect x="13" y="32" width="9" height="9" rx="2" fill="#0a1228"/>
+    <rect x="45" y="32" width="9" height="9" rx="2" fill="#fff"/>
+  </g>
+  <g font-family="Inter, 'Segoe UI', Arial, sans-serif">
+    <text x="141" y="120" fill="#fff" font-size="67" font-weight="750" letter-spacing="-3">QuantDinger</text>
+    <path d="M62 160H123" stroke="#b0a3ff" stroke-width="4"/>
+    <text x="145" y="166" fill="#b0a3ff" font-size="19" font-weight="700" letter-spacing="4">DESKTOP WORKSPACE</text>
+  </g>
+  <g transform="translate(684 26)">
+    <rect width="344" height="168" rx="13" fill="#121a3c" stroke="#b5adff" stroke-width="2"/>
+    <path d="M0 28H344M58 28V168" stroke="#555385"/>
+    <g fill="#afa5ff"><circle cx="17" cy="14" r="3"/><circle cx="29" cy="14" r="3"/><circle cx="41" cy="14" r="3"/></g>
+    <path d="M15 50H42M15 66H34M15 82H39M15 98H33" stroke="#736bb9" stroke-width="5" stroke-linecap="round"/>
+    <path d="M80 56H321M80 86H321M80 116H321M80 146H321" stroke="#31385f"/>
+    <g transform="translate(84 45)">
+      <path fill="url(#fade)" d="M0 93 15 82 31 87 54 57 71 66 85 52 102 72 117 68 132 41 144 51 162 23 178 36 195 22 208 31 232 6V101H0Z"/>
+      <g stroke="#b0a3ff" stroke-width="3" stroke-linejoin="round" fill="none">
+    <path d="M0 93 15 82 31 87 54 57 71 66 85 52 102 72 117 68 132 41 144 51 162 23 178 36 195 22 208 31 232 6"/>
+    <circle cx="232" cy="6" r="5" fill="#b0a3ff"/>
+    <circle cx="232" cy="6" r="11" opacity=".3"/>
+  </g>
+      <path d="M0 96 26 86 46 89 79 70 103 82 132 63 165 71 190 56 212 59 232 46" fill="none" stroke="#50e5d1" stroke-dasharray="5 4" stroke-width="2"/>
+    </g>
+  </g>
+</svg>

@@ -1,37 +1,45 @@
-<h1 align="center">QuantDinger Web Frontend</h1>
-
-<p align="center">
-  <strong>The desktop web workspace for QuantDinger, an AI Trading OS.</strong><br/>
-  Research markets, build and validate strategies, run backtests, operate virtual or live deployments, and administer the platform from one browser application.
-</p>
-
-<p align="center">
-  <a href="./README.md"><strong>English</strong></a> |
-  <a href="./README_CN.md"><strong>简体中文</strong></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/OpenByteInc/QuantDinger"><img src="https://img.shields.io/badge/Main_Repo-QuantDinger-blue?logo=github" alt="Main repository" /></a>
-  <img src="https://img.shields.io/badge/Vue-2.7-4FC08D?logo=vue.js" alt="Vue 2.7" />
-  <img src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite" alt="Vite 5" />
-  <img src="https://img.shields.io/badge/UI-Ant_Design_Vue-1890ff?logo=ant-design" alt="Ant Design Vue" />
-  <img src="https://img.shields.io/badge/License-Apache%202.0-blue" alt="Apache 2.0" />
-</p>
-
----
+<div align="center">
+  <a id="top"></a>
+  <p><strong>English</strong> · <a href="README_CN.md">简体中文</a></p>
+  <a href="https://ai.quantdinger.com">
+    <img src="docs/desktop.svg" alt="QuantDinger Desktop" width="100%">
+  </a>
+  <p><strong>QuantDinger Desktop</strong> · Open Byte Inc.</p>
+  <p>Research markets, edit Python strategies and review backtests in your browser.</p>
+  <p><strong><a href="https://ai.quantdinger.com">Open desktop</a> &nbsp;·&nbsp; <a href="#deploy">Deploy</a> &nbsp;·&nbsp; <a href="#develop">Develop locally</a> &nbsp;·&nbsp; <a href="#build-client">Build</a> &nbsp;·&nbsp; <a href="#help">Troubleshooting</a></strong></p>
+  <p>
+    <a href="https://github.com/OpenByteInc/QuantDinger-Vue/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Vue?style=flat-square&amp;color=2563eb" alt="Latest release"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square" alt="Apache 2.0"></a>
+    <img src="https://img.shields.io/badge/Vue-2.7-148468?style=flat-square" alt="Vue 2.7">
+    <img src="https://img.shields.io/badge/Vite-6-6854ce?style=flat-square" alt="Vite 6">
+    <img src="https://img.shields.io/badge/UI-Ant_Design_Vue-1970c9?style=flat-square" alt="Ant Design Vue">
+  </p>
+  <p><a href="https://github.com/OpenByteInc/QuantDinger">Main repository</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger-Mobile">Mobile client</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger/tree/main/docs">Documentation</a></p>
+</div>
 
 ## Repository scope
 
-This repository contains the Vue desktop frontend for [QuantDinger](https://github.com/OpenByteInc/QuantDinger), a product of **Open Byte Inc**. It is the browser client only. Backend APIs, workers, databases, Docker Compose definitions, migrations, and operational documentation live in the main repository.
+This repository contains the Vue desktop client for [QuantDinger](https://github.com/OpenByteInc/QuantDinger). You can preview the interface with local mocks. Research, strategy runs, trading and billing require a compatible backend.
 
-Use the main repository when you want to install or operate the complete platform:
-
-- [QuantDinger main repository](https://github.com/OpenByteInc/QuantDinger)
-- [Deployment and operations documentation](https://github.com/OpenByteInc/QuantDinger/tree/main/docs)
-
-The frontend expects a compatible QuantDinger backend. Running this repository by itself provides the UI shell and local mock support, but backend-powered research, strategy, billing, and trading workflows require the API service.
+| Goal | Where to start |
+| --- | --- |
+| Run the full platform | [Install the stack](#deploy) and open the desktop client on port 8888. |
+| Work on the interface | [Start Vite](#develop) on port 8000 and connect it to your API. |
+| Verify a change | [Build and preview](#build-client), then run the [quality checks](#verify). |
 
 ## Current product areas
+
+| Workspace | What you can do |
+| --- | --- |
+| Portfolio | Track balances and cash movements. Enter positions manually or import a screenshot. |
+| AI research | Compare markets, review watchlists and share reports. |
+| Strategies and indicators | Edit Python code, validate changes and restore previous versions. |
+| Backtesting | Examine trades, compare factor groups and test parameter choices. |
+| Operations | Monitor paper, signal-only and live runs, including fills and account health. |
+| Administration | Manage users, credit history, access tokens and platform settings. |
+
+<details>
+<summary><strong>Explore all workspace features</strong></summary>
 
 ### Research and market context
 
@@ -71,6 +79,8 @@ The frontend expects a compatible QuantDinger backend. Running this repository b
 - Agent token and AI skill administration
 - System settings for providers, research sources, branding, and runtime configuration
 
+</details>
+
 ## Architecture at a glance
 
 ```text
@@ -84,6 +94,8 @@ Browser
 ```
 
 The application uses hash-based Vue Router routes. Production containers serve static files through Nginx and proxy `/api/` to `BACKEND_URL`, which keeps browser requests same-origin.
+
+<a id="deploy"></a>
 
 ## Production deployment
 
@@ -151,6 +163,10 @@ Pushing a commit to this repository's `main` branch updates source code, but it 
 
 A release tag publishes semantic-version aliases and `latest`. A manual run publishes a short-SHA image tag. If a cloud deployment still shows old UI after a source push, confirm whether the host builds directly from Git or pulls a previously published Docker tag.
 
+<p align="right"><a href="#top">↑ Back to top</a></p>
+
+<a id="develop"></a>
+
 ## Local development
 
 ### Requirements
@@ -217,6 +233,8 @@ Seeing `http://localhost:8000/api/...` in browser developer tools is expected. V
 
 Do not put exchange credentials, provider secrets, or private API keys in Vite environment variables. Values prefixed with `VITE_` are compiled into browser assets.
 
+<a id="build-client"></a>
+
 ## Build and preview
 
 ```bash
@@ -245,6 +263,8 @@ If `dist/` already exists and pulling a Node builder image is undesirable:
 pnpm run build
 docker build -f Dockerfile.prebuilt -t quantdinger-frontend:local .
 ```
+
+<a id="verify"></a>
 
 ## Quality checks
 
@@ -319,9 +339,13 @@ Dependency overrides and local security patches are documented in
 | Browser Python | Pyodide and Comlink |
 | Networking | Axios with HTTP and WebSocket-backed workflows |
 | Localization | vue-i18n with 11 shipped languages |
-| Build | Vite 5 and pnpm 10 |
+| Build | Vite 6 and pnpm 10 |
 | Styling | Less and scoped Vue CSS |
 | Tests | Node.js built-in test runner |
+
+<p align="right"><a href="#top">↑ Back to top</a></p>
+
+<a id="help"></a>
 
 ## Troubleshooting
 
@@ -379,3 +403,5 @@ arising from use or misuse of the software.
 - Website: [quantdinger.com](https://quantdinger.com)
 - Telegram: [t.me/worldinbroker](https://t.me/worldinbroker)
 - Email: [support@quantdinger.com](mailto:support@quantdinger.com)
+
+<p align="right"><a href="#top">↑ Back to top</a></p>
