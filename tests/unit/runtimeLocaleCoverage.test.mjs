@@ -9,6 +9,7 @@ import { loadCoreLocale, localeTargets, placeholdersMatch, isTranslatableText } 
 import { isInvariantMessage } from '../../scripts/i18n-invariant-messages.mjs'
 import { auditFeedbackSource } from '../../scripts/i18n-feedback-audit.mjs'
 import { buildChartLocale, chartLocaleKeys } from '../../src/utils/chartLocale.mjs'
+import assetHome from '../../src/locales/asset-overview.js'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const compose = await loadRuntimeOverrides()
@@ -93,14 +94,15 @@ function files (dir) {
 }
 
 test('literal translation calls resolve instead of displaying missing keys', () => {
+  const dictionary = { ...flattened['en-US'], ...flattenMessages({ assetHome }) }
   const missing = []
   for (const file of files(join(root, 'src'))) {
     const source = readFileSync(file, 'utf8')
     for (const match of source.matchAll(/(?:\$t|\bt|\btr|\bi18nRender)\(\s*['"]([A-Za-z][\w.-]*\.[\w.-]+)['"]\s*(?=[,)])/g)) {
-      if (!(match[1] in flattened['en-US'])) missing.push(`${relative(root, file)}: ${match[1]}`)
+      if (!(match[1] in dictionary)) missing.push(`${relative(root, file)}: ${match[1]}`)
     }
     for (const match of source.matchAll(/\b(?:labelKey|descriptionKey)\s*:\s*['"]([\w.-]+)['"]/g)) {
-      if (!(match[1] in flattened['en-US'])) missing.push(`${relative(root, file)}: ${match[1]}`)
+      if (!(match[1] in dictionary)) missing.push(`${relative(root, file)}: ${match[1]}`)
     }
   }
   assert.deepEqual(missing, [])

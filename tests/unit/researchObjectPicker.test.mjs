@@ -8,10 +8,13 @@ const source = fs.readFileSync(new URL('../../src/views/ai-analysis/components/R
 const descriptor = compiler.parse({ source })
 const ast = compiler.compileScript(descriptor, { id: 'research-object-picker' }).scriptAst
 const methods = ast.find(node => node.type === 'ExportDefaultDeclaration').declaration.properties.find(node => node.key.name === 'methods').value.properties
-const method = methods.find(node => node.key.name === 'load')
-function workspace (api = async () => ({ code: 1, data: [] })) {
+const pickerMethods = methods.filter(node => ['load', 'scheduleSearch'].includes(node.key.name))
+  .map(node => descriptor.script.content.slice(node.start, node.end)).join(',')
+function workspace (api = async () => ({ code: 1, data: [] }), formatTime = () => '') {
   return {
-    ...new Function('searchAssets', 'getScriptSourceList', 'getStrategyBacktestHistory', `return ({ ${descriptor.script.content.slice(method.start, method.end)} })`)(api, api, api),
+    ...new Function('searchAssets', 'getScriptSourceList', 'getStrategyBacktestHistory', 'formatBacktestTime',
+      `return ({ ${pickerMethods} })`)(api, api, api, formatTime),
+    $i18n: { locale: 'zh-CN' },
     markets: [{ value: 'HKStock' }], $t: key => key,
     kind: 'symbol', query: '', watchlist: [], sequence: 0, results: [], loading: false, error: false
   }
@@ -40,6 +43,34 @@ test('strategy and backtest envelopes preserve typed IDs and support filtering',
   assert.equal(vm.results[0].id, 149)
   assert.equal(vm.results[0].kind, 'strategy')
   assert.equal(vm.results[0].detail, '#149')
+})
+test('backtest references display and match the same date as local history', async () => {
+  const created = '2026-12-13T20:40:51Z'
+  const vm = workspace(async () => ({ code: 1, data: [{ id: 123, created_at: created, timeframe: '4h' }] }), (value, options) => {
+    assert.equal(value, created)
+    assert.equal(options.locale, 'zh-CN')
+    return '2026/12/14 04:40'
+  })
+  vm.kind = 'backtest'
+  vm.query = '12/14'
+  await vm.load()
+  assert.equal(vm.results[0].detail, '4h · 2026/12/14 04:40')
+  assert.equal(vm.results[0].created_at, created)
+})
+test('typing invalidates clickable stale results before the next request starts', async () => {
+  let finish
+  const vm = workspace(() => new Promise(resolve => { finish = resolve }))
+  vm.kind = 'strategy'
+  const pending = vm.load()
+  vm.results = [{ id: 12 }]
+  vm.query = '123'
+  vm.scheduleSearch()
+  clearTimeout(vm.timer)
+  assert.deepEqual(vm.results, [])
+  finish({ code: 1, data: [{ id: 12 }] })
+  await pending
+  assert.deepEqual(vm.results, [])
+  assert.equal(vm.loading, true)
 })
 test('late results cannot overwrite a newer search', async () => {
   let finish

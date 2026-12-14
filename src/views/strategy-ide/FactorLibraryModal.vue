@@ -255,7 +255,7 @@
           <section class="factor-detail__section factor-detail__code-section">
             <div class="factor-detail__section-head">
               <h4>{{ $t('factorLibrary.strategyUsage') }}</h4>
-              <a-button size="small" icon="copy" :disabled="!supportsCurrent(selectedFactor)" @click="copyText(strategySnippet(selectedFactor))">
+              <a-button size="small" icon="copy" :disabled="!supportsCurrent(selectedFactor) || !exampleReady" @click="copyText(strategySnippet(selectedFactor))">
                 {{ $t('factorLibrary.copyExample') }}
               </a-button>
             </div>
@@ -265,7 +265,9 @@
             </div>
             <div class="factor-detail__code-block">
               <span>{{ $t('factorLibrary.fullExample') }}</span>
-              <pre>{{ strategySnippet(selectedFactor) }}</pre>
+              <a-icon v-if="warmupPending" type="loading" />
+              <pre v-else-if="exampleReady">{{ strategySnippet(selectedFactor) }}</pre>
+              <p v-else role="alert">{{ $t('factorLibrary.custom.validationFailed') }}</p>
             </div>
             <p v-if="selectedFactor.direction_hint === 'neutral'" class="factor-detail__muted">
               {{ $t('factorLibrary.neutralHint') }}
@@ -446,6 +448,10 @@ export default {
       familyFilter: 'all',
       scopeFilter: 'current',
       parameterValues: {},
+      snippetWarmup: null,
+      warmupPending: false,
+      warmupSequence: 0,
+      warmupTimer: null,
       listScrollTop: 0,
       factorRowHeight: 84,
       factorWindowSize: 14,
@@ -559,6 +565,9 @@ export default {
     virtualBottomSpacer () {
       return Math.max(0, (this.filteredFactors.length - this.virtualEndIndex) * this.factorRowHeight)
     },
+    exampleReady () {
+      return this.currentContext !== 'cta' || this.snippetWarmup > 0
+    },
     currentContext () {
       return this.assetType === 'portfolio_strategy' ? 'portfolio' : 'cta'
     }
@@ -574,6 +583,7 @@ export default {
     assetType () {
       this.scopeFilter = 'current'
       this.handleFactorFilterChange()
+      this.updateWarmup()
     },
     scopeFilter () {
       this.handleFactorFilterChange()
@@ -595,6 +605,7 @@ export default {
     this.schedulePreload()
   },
   beforeDestroy () {
+    this.cancelWarmup()
     this.cancelPreload()
     if (this.scrollFrameHandle !== null && typeof window !== 'undefined') {
       window.cancelAnimationFrame(this.scrollFrameHandle)
@@ -976,9 +987,11 @@ export default {
     setParameter (key, value) {
       if (value === null || value === undefined) return
       this.$set(this.parameterValues, key, value)
+      this.updateWarmup()
     },
     resetParameters (factor) {
       this.parameterValues = { ...((factor && factor.default_params) || {}) }
+      this.updateWarmup()
     },
     pythonValue (value) {
       if (value === true) return 'True'
@@ -986,40 +999,54 @@ export default {
       if (value === null) return 'None'
       return typeof value === 'string' ? JSON.stringify(value) : String(value)
     },
-    factorCall (factor) {
-      const params = this.parameterEntries(factor)
-        .map(([key]) => `${key}=${this.pythonValue(this.parameterValue(key))}`)
-        .join(', ')
-      if (this.currentContext === 'cta') {
-        return `factor("${factor.factor_id}", "USStock:SPY"${params ? `, ${params}` : ''})`
-      }
-      return `get_factors(g.symbols, ["${factor.factor_id}"]${params ? `, ${params}` : ''})`
+    factorArguments (factor) {
+      return this.parameterEntries(factor)
+        .map(([key]) => `, ${key}=${this.pythonValue(this.parameterValue(key))}`)
+        .join('')
     },
-    estimatedWarmup (factor) {
-      const value = (key, fallback = 1) => Math.max(1, Number(this.parameterValues[key] || fallback))
-      const period = value('period', factor.default_warmup_bars || 1)
-      const factorId = factor.factor_id
-      if (['momentum', 'roc', 'rsi', 'downside_volatility'].includes(factorId)) return period + 1
-      if (factorId === 'ema_slope') return period + value('slope_period')
-      if (factorId === 'macd') return value('slow_period', 26) + value('signal_period', 9)
-      if (factorId === 'stochastic') return period + value('smooth_k') + value('smooth_d') - 2
-      if (factorId === 'trix') return period * 3 + 1
-      if (factorId === 'dema') return period * 2
-      if (factorId === 'tema') return period * 3
-      if (factorId === 'hma') return period + Math.floor(Math.sqrt(period))
-      if (['cmo', 'efficiency_ratio', 'kama', 'ulcer_index', 'choppiness', 'vortex'].includes(factorId)) return period + 1
-      if (['ppo', 'awesome_oscillator'].includes(factorId)) return value('slow_period', period)
-      if (factorId === 'ultimate_oscillator') return value('slow_period', 28) + 1
-      if (factorId === 'tsi') return value('slow_period', 25) + value('fast_period', 13) + 1
-      if (factorId === 'adx') return period * 2
-      if (factorId === 'chaikin_oscillator') return value('slow_period', 10)
-      if (['obv', 'ad_line'].includes(factorId)) return period + 1
-      return period
+    factorCall (factor) {
+      const args = this.factorArguments(factor)
+      if (this.currentContext === 'cta') {
+        return `factor("${factor.factor_id}", "USStock:SPY"${args})`
+      }
+      return `get_factors(g.symbols, ["${factor.factor_id}"]${args})`
+    },
+    cancelWarmup () {
+      this.warmupSequence++
+      clearTimeout(this.warmupTimer)
+      this.warmupPending = false
+    },
+    updateWarmup () {
+      this.cancelWarmup()
+      const factor = this.selectedFactor
+      if (!factor || this.currentContext !== 'cta') return
+      if (this.parameterEntries(factor).every(([key, value]) => this.parameterValue(key) === value)) {
+        this.snippetWarmup = Number(factor.default_warmup_bars) || 1
+        return
+      }
+      this.snippetWarmup = null
+      this.warmupPending = true
+      const sequence = this.warmupSequence
+      const payload = factor.factor_id.startsWith('custom:')
+        ? { expression: factor.expression, defaultParams: { ...this.parameterValues } }
+        : { expression: `factor("${factor.factor_id}"${this.factorArguments(factor)})` }
+      this.warmupTimer = setTimeout(async () => {
+        try {
+          const response = await validateCustomFactor(payload)
+          if (sequence !== this.warmupSequence) return
+          const bars = Number(response?.data?.warmupBars)
+          if (response?.code === 1 && Number.isInteger(bars) && bars > 0) this.snippetWarmup = bars
+        } catch {
+          if (sequence === this.warmupSequence) this.snippetWarmup = null
+        } finally {
+          if (sequence === this.warmupSequence) this.warmupPending = false
+        }
+      }, 250)
     },
     strategySnippet (factor) {
       const call = this.factorCall(factor)
       if (this.currentContext === 'cta') {
-        const warmup = this.estimatedWarmup(factor)
+        const warmup = this.snippetWarmup
         const commentKey = factor.usage_mode === 'model_feature'
           ? 'factorLibrary.snippet.modelFeatureComment'
           : 'factorLibrary.snippet.ruleComment'

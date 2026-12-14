@@ -2,7 +2,7 @@
   <div class="billing-page qd-workspace-page qd-page-frame" :class="{ 'theme-dark': isDarkTheme }">
     <section class="billing-hero">
       <div class="hero-copy">
-        <h2 class="page-title">{{ $t('billing.title') }}</h2>
+        <h2 class="page-title"><a-icon class="qd-page-heading__icon" type="wallet" aria-hidden="true" />{{ $t('billing.title') }}</h2>
         <p class="page-desc">{{ $t('billing.valueDesc') }}</p>
         <div class="hero-rule">
           <span class="rule-label">{{ $t('billing.vipRule.title') }}</span>
@@ -13,7 +13,7 @@
       <div class="account-snapshot">
         <div class="snapshot-block credits-snapshot">
           <div class="snap-label">{{ $t('billing.snapshot.credits') }}</div>
-          <div class="snap-value">{{ formatCredits(billing.credits) }}</div>
+          <div class="snap-value">{{ formatCreditBalance(billing.credits) }}</div>
         </div>
         <div class="snapshot-divider" />
         <div class="snapshot-block vip-snapshot">
@@ -469,6 +469,7 @@
 </template>
 
 <script>
+import { formatCreditBalance } from '@/utils/creditBalance'
 import { mapState } from 'vuex'
 import { getMembershipPlans, getFreeMarketAssetCounts, listCryptoChains, createCryptoOrder, getCryptoOrder, createStripeCheckout } from '@/api/billing'
 
@@ -632,6 +633,7 @@ export default {
     this.stopUsdtPolling()
   },
   methods: {
+    formatCreditBalance,
     tr (key, fallback, params) {
       const translated = this.$t(key, params)
       return translated && translated !== key ? translated : fallback

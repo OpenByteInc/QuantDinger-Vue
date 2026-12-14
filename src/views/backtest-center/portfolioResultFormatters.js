@@ -1,5 +1,11 @@
 const WEIGHT_DISPLAY_SCALE = 10000
 
+export function formatTradeWinRate (value, closedTrades) {
+  if (!(Number(closedTrades) > 0) || value == null || !String(value).trim()) return '-'
+  const rate = Number(value)
+  return Number.isFinite(rate) ? `${rate.toFixed(2)}%` : '-'
+}
+
 export function formatVisibleWeights (value, formatRate) {
   if (!value || typeof value !== 'object') return '-'
 

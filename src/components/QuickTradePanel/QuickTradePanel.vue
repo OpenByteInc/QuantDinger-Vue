@@ -13,7 +13,7 @@
         :trade-mode="tradeMode"
         :select-trade-mode="selectTradeMode"
         :can-switch-market-type="canSwitchMarketType"
-        :connected="normalizedMarket === 'Futures' ? futuresConnected : Boolean(selectedCredentialId)"
+        :connected="normalizedMarket === 'Futures' ? futuresConnected : accountConnected"
       />
       <forthright-futures-panel
         v-if="normalizedMarket === 'Futures'"
@@ -39,8 +39,8 @@
               <a-select-option v-for="c in credentials" :key="c.id" :value="c.id">{{ formatCredentialOptionLabel(c) }}</a-select-option>
             </a-select>
             <a-button class="qtc-icon-button" :title="$t('quickTrade.addAccountInline')" :aria-label="$t('quickTrade.addAccountInline')" @click="handleAddAccountClick"><a-icon type="plus" /></a-button>
-            <div class="qtc-balance"><span>{{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }}</span><strong class="qtc-positive">{{ balanceErrorMessage ? '—' : formatPrice(activeBalanceAvailable) }}</strong><span>{{ accountCurrency }}</span></div>
-            <div class="qtc-balance"><span>{{ $t('quickTrade.totalAssets') }}</span><strong>{{ balanceErrorMessage ? '—' : formatPrice(activeBalanceTotal) }}</strong><span>{{ accountCurrency }}</span></div>
+            <div class="qtc-balance"><span>{{ $t(selectedStockBrokerId === 'forthright' ? 'brokerAccounts.kpi.buyingPower' : 'quickTrade.available') }}</span><strong class="qtc-positive">{{ balanceReady ? formatPrice(activeBalanceAvailable) : '—' }}</strong><span>{{ accountCurrency }}</span></div>
+            <div class="qtc-balance"><span>{{ $t('quickTrade.totalAssets') }}</span><strong>{{ balanceReady ? formatPrice(activeBalanceTotal) : '—' }}</strong><span>{{ accountCurrency }}</span></div>
             <a-button class="qtc-icon-button" :title="$t('common.refresh')" :aria-label="$t('common.refresh')" :loading="dockRefreshing" @click="refreshDockData"><a-icon type="reload" /></a-button>
           </div>
           <crypto-liquidity-arena
@@ -255,8 +255,8 @@
             <div class="qt-side-account-block">
               <div class="qt-side-section-heading">
                 <span>{{ accountLabel }}</span>
-                <span class="qt-dock-status" :class="{ 'is-connected': selectedCredentialId }">
-                  <i></i>{{ selectedCredentialId ? $t('quickTrade.connected') : accountPlaceholder }}
+                <span class="qt-dock-status" :class="{ 'is-connected': accountConnected }">
+                  <i></i>{{ accountStatus }}
                 </span>
               </div>
               <div class="qt-side-account-control">
@@ -367,8 +367,8 @@
               <span>{{ $t('quickTrade.totalAssets') }}</span>
               <strong>${{ balanceErrorMessage ? '—' : formatPrice(activeBalanceTotal) }}</strong>
             </div>
-            <span class="qt-dock-status" :class="{ 'is-connected': selectedCredentialId }">
-              <i></i>{{ selectedCredentialId ? $t('quickTrade.connected') : accountPlaceholder }}
+            <span class="qt-dock-status" :class="{ 'is-connected': accountConnected }">
+              <i></i>{{ accountStatus }}
             </span>
             <a-button class="qt-dock-icon-btn" :title="$t('common.refresh')" :loading="dockRefreshing" @click="refreshDockData"><a-icon type="reload" /></a-button>
           </template>
@@ -392,7 +392,6 @@
               >
                 <a-select-option v-for="c in credentials" :key="c.id" :value="c.id">
                   {{ formatCredentialOptionLabel(c) }}
-                  <a-tag v-if="c.enable_demo_trading" color="orange" size="small" style="margin-left: 6px;">{{ credentialEnvironmentLabel(c) }}</a-tag>
                   <a-tag v-if="c.market_type" size="small" style="margin-left: 6px;">{{ c.market_type }}</a-tag>
                 </a-select-option>
               </a-select>
@@ -945,7 +944,7 @@
                   </a-button>
                 </div>
               </template>
-              <div v-else class="qt-position-empty">
+              <div v-else-if="accountConnected" class="qt-position-empty">
                 <a-icon type="inbox" class="qt-empty-icon" />
                 <span class="qt-empty-desc">{{ $t('quickTrade.noPositionHint') }}</span>
               </div>
@@ -953,6 +952,9 @@
 
             <!-- Trade Records -->
             <div v-if="embeddedDock && ['openOrders', 'tradeRecords'].includes(activeDockTab)" v-show="!floatingConsole || floatingActivityExpanded" class="qt-history-section qt-dock-history">
+              <div v-if="activityFailed && dockTradeRows.length" class="qt-history-source-warning" role="status">
+                {{ $t('tradeSync.failed') }}
+              </div>
               <div v-if="activeDockTab === 'tradeRecords' && historyRecordSource === 'local_fallback'" class="qt-history-source-warning">
                 <a-icon type="exclamation-circle" />
                 <span>{{ $t('quickTrade.historyLocalFallback') }}</span>
@@ -970,7 +972,7 @@
                   <div v-if="floatingConsole" class="qtc-record-grid qtc-record-row">
                     <time :title="formatFullTime(t.created_at)">{{ formatTime(t.created_at) }}</time>
                     <div class="qtc-record-action"><strong :style="{ color: tradeActionColor(t) }">{{ tradeActionLabel(t) }}</strong><small>{{ tradeStatusLabel(t.status) }}</small></div>
-                    <span>{{ activeDockTab === 'openOrders' ? requestedOrderPriceLabel(t) : tradeFillPrice(t) > 0 ? formatPrice(tradeFillPrice(t)) : '—' }}</span>
+                    <span>{{ activeDockTab === 'openOrders' ? requestedOrderPriceLabel(t) : tradeFillPrice(t) > 0 ? formatPrice(tradeFillPrice(t), true) : '—' }}</span>
                     <span>{{ activeDockTab === 'openOrders' ? formatRequestedOrderSize(t) : t.filled_amount > 0 ? formatQuantity(t.filled_amount) : '—' }}</span>
                     <span>{{ activeDockTab === 'openOrders' ? formatQuantity(t.filled_amount) : formatTradeCommission(t) }}</span>
                     <div class="qtc-record-actions">
@@ -1020,9 +1022,9 @@
                       <span>{{ $t(t.is_close && tradeEntryPrice(t) > 0 ? 'quickTrade.entryExitPrice' : 'quickTrade.averageFillPrice') }}</span>
                       <strong class="qt-trade-price-flow">
                         <template v-if="t.is_close && tradeEntryPrice(t) > 0 && tradeFillPrice(t) > 0">
-                          ${{ formatPrice(tradeEntryPrice(t)) }} → ${{ formatPrice(tradeFillPrice(t)) }}
+                          ${{ formatPrice(tradeEntryPrice(t), true) }} → ${{ formatPrice(tradeFillPrice(t), true) }}
                         </template>
-                        <template v-else>{{ tradeFillPrice(t) > 0 ? `$${formatPrice(tradeFillPrice(t))}` : '--' }}</template>
+                        <template v-else>{{ tradeFillPrice(t) > 0 ? `$${formatPrice(tradeFillPrice(t), true)}` : '--' }}</template>
                       </strong>
                     </div>
                     <div class="qt-trade-metric">
@@ -1061,15 +1063,15 @@
                     </div>
                     <div v-if="t.price && (!floatingConsole || t.order_type === 'limit')">
                       <span>{{ $t('quickTrade.requestedPrice') }}</span>
-                      <strong>${{ formatPrice(t.price) }}</strong>
+                      <strong>${{ formatPrice(t.price, true) }}</strong>
                     </div>
                     <div v-if="t.tp_price">
                       <span>{{ $t('quickTrade.tp') }}</span>
-                      <strong>${{ formatPrice(t.tp_price) }}</strong>
+                      <strong>${{ formatPrice(t.tp_price, true) }}</strong>
                     </div>
                     <div v-if="t.sl_price">
                       <span>{{ $t('quickTrade.sl') }}</span>
-                      <strong>${{ formatPrice(t.sl_price) }}</strong>
+                      <strong>${{ formatPrice(t.sl_price, true) }}</strong>
                     </div>
                     <div v-if="t.exchange_order_id" class="qt-trade-detail-wide">
                       <span>{{ $t('quickTrade.exchangeOrderId') }}</span>
@@ -1154,6 +1156,7 @@
 import ForthrightFuturesPanel from './ForthrightFuturesPanel.vue'
 import { mapState } from 'vuex'
 import { listExchangeCredentials } from '@/api/credentials'
+import { normalizeCredentialEnvironment } from '@/utils/exchangeCredentialPresentation'
 import { protectionCapabilities, trailingPayload } from '@/utils/protectionCapabilities'
 import { formatExchangeCredentialLabel, isQuickTradeExchangeCredential, US_STOCK_EXCHANGE_IDS, HK_STOCK_EXCHANGE_IDS } from '@/utils/exchangeCredential'
 import ExchangeAccountModal from '@/components/ExchangeAccountModal/ExchangeAccountModal.vue'
@@ -1270,6 +1273,10 @@ export default {
       recentTrades: [],
       recentOpenOrders: [],
       historyRecordSource: '',
+      historyPendingContext: null,
+      historyLoaded: false,
+      ordersFailed: false,
+      fillsFailed: false,
       marketOrderConfirmations: {},
       historyCollapsed: true,
       activeDockTab: 'positions',
@@ -1372,6 +1379,18 @@ export default {
     },
     accountLabel () {
       return this.isStockMarket ? this.$t('quickTrade.brokerAccount') : this.$t('quickTrade.exchange')
+    },
+    balanceReady () {
+      if (!this.selectedCredentialId || this.balanceErrorMessage) return false
+      return this.balanceSnapshotContext === JSON.stringify([this.selectedCredentialId, this.normalizedMarket, this.effectiveMarketType, this.currentSymbol])
+    },
+    accountConnected () {
+      return Boolean(this.balanceReady && this.positionSyncedAt && !this.positionRefreshFailed)
+    },
+    accountStatus () {
+      if (!this.selectedCredentialId) return this.accountPlaceholder
+      if (this.positionRefreshFailed || this.balanceErrorMessage) return this.$t('tradeSync.unavailable')
+      return this.$t(this.accountConnected ? 'quickTrade.connected' : 'tradeSync.syncing')
     },
     accountPlaceholder () {
       return this.isStockMarket ? this.$t('quickTrade.selectBrokerAccount') : this.$t('quickTrade.selectExchange')
@@ -1509,7 +1528,16 @@ export default {
       if (this.activeDockTab === 'openOrders') return this.openOrderRows
       return this.scopedTradeRows
     },
+    activityFailed () {
+      if (this.activeDockTab === 'openOrders') {
+        return this.ordersFailed || (!this.isStockMarket && this.positionRefreshFailed)
+      }
+      return this.fillsFailed
+    },
     dockEmptyText () {
+      if (!this.selectedCredentialId) return this.accountPlaceholder
+      if (this.activityFailed) return this.$t('tradeSync.unavailable')
+      if (!this.historyLoaded && this.historyPendingContext) return this.$t('tradeSync.syncing')
       return this.$t(this.activeDockTab === 'openOrders' ? 'quickTrade.noOrders' : 'quickTrade.noTradeRecords')
     },
     showNativeOrderActivity () {
@@ -1560,7 +1588,7 @@ export default {
       if (this.isHKStock && !this.stockLotSize) return false
       if (this.floatingConsole && this.supportsNativeProtection && ((this.consoleTpEnabled && !(Number(this.tpPrice) > 0)) || (this.consoleSlEnabled && !(Number(this.slPrice) > 0)))) return false
       if (this.isSwapMode && this.strategyConflict) return false
-      if (this.balanceLoading || this.balanceErrorMessage) return false
+      if (this.balanceLoading || !this.accountConnected) return false
       return Boolean(this.tradableMarketSupported && this.selectedCredentialId && this.selectedCredential && this.currentSymbol && !this.submitting && !this.closingPositionSide)
     },
     canSubmitBuy () {
@@ -1653,7 +1681,9 @@ export default {
       this.positionSyncedAt = 0
       this.tradeFeedback = null
       this.positionEditor = null
-      this.historyRecordSource = ''
+      this.currentPositions = []
+      this.positionRefreshFailed = false
+      this.resetActivity()
       this.limitPrice = 0
       this.trailingPercent = null
       this.trailingActivationPercent = null
@@ -1670,6 +1700,7 @@ export default {
         if (this.selectedCredentialId) {
           this.loadPosition()
           this.loadBalance()
+          this.loadHistory()
         }
         // Emit symbol change to parent
         if (!this.symbolLocked) this.$emit('update:symbol', val)
@@ -1683,9 +1714,7 @@ export default {
       this.resetBalance()
       this.currentPositions = []
       this.positionRefreshFailed = false
-      this.recentTrades = []
-      this.recentOpenOrders = []
-      this.marketOrderConfirmations = {}
+      this.resetActivity()
       this.positionEditor = null
       this.loadCredentials()
       this.loadWatchlistSymbols()
@@ -1722,9 +1751,7 @@ export default {
       this.resetBalance()
       this.currentPositions = []
       this.positionRefreshFailed = false
-      this.recentTrades = []
-      this.recentOpenOrders = []
-      this.marketOrderConfirmations = {}
+      this.resetActivity()
       this.positionEditor = null
       if (val && this.isCryptoMarket) {
         const credential = this.credentials.find(c => c.id === val)
@@ -1781,9 +1808,7 @@ export default {
       }
       this.currentPositions = []
       this.positionRefreshFailed = false
-      this.recentTrades = []
-      this.recentOpenOrders = []
-      this.marketOrderConfirmations = {}
+      this.resetActivity()
       this.positionEditor = null
       this.$nextTick(() => {
         if (this.selectedCredentialId) {
@@ -1916,20 +1941,20 @@ export default {
       if (this.tradeMode !== nextMode) this.tradeMode = nextMode
       this.$emit('market-type-change', nextMode)
     },
-    credentialEnvironmentLabel (credential) {
-      const environment = String((credential && credential.environment) || '').toLowerCase()
-      return this.$t(environment === 'testnet'
-        ? 'profile.exchange.environmentTestnet'
-        : 'profile.exchange.environmentDemo')
-    },
     formatCredentialOptionLabel (cred) {
-      if (cred && cred.type === 'broker') {
-        if (cred.exchange_id === 'forthright') return `${cred.name} · ${this.$t('brokerAccounts.forthright.' + (cred.environment || 'sandbox'))}`
-        return cred.name || this.$t('quickTrade.alpacaAccount')
+      if (!cred) return ''
+      if (cred.type === 'broker' && cred.exchange_id === 'forthright') {
+        return `${cred.name} · ${this.$t('brokerAccounts.forthright.' + (cred.environment || 'sandbox'))}`
       }
-      return formatExchangeCredentialLabel(cred, {
-        unnamed: this.$t('brokerAccounts.cryptoSection.unnamed')
-      })
+      const label = cred.type === 'broker'
+        ? cred.name || this.$t('quickTrade.alpacaAccount')
+        : formatExchangeCredentialLabel(cred, { unnamed: this.$t('brokerAccounts.cryptoSection.unnamed') })
+      const environment = {
+        demo: 'profile.exchange.environmentDemo',
+        live: 'profile.exchange.environmentLive',
+        testnet: 'profile.exchange.environmentTestnet'
+      }[normalizeCredentialEnvironment(cred)]
+      return `${this.$t(environment)} · ${label}`
     },
     qtSelectPopupContainer (triggerNode) {
       if (typeof this.overlayGetContainer === 'function') {
@@ -2433,9 +2458,13 @@ export default {
           const res = await (this.selectedStockBrokerClient || broker.alpaca).account({ credential_id: credentialId, symbol: this.currentSymbol, include_counts: false, ...(this.selectedStockBrokerId === 'forthright' ? { currency: this.orderCurrency } : {}) })
           if (!isCurrent()) return
           const d = this.apiPayload(res)
+          if (res.success === false || res.code === 0 || d.success === false || d.error) {
+            throw new Error(d.error || res.msg || res.message || this.$t('quickTrade.refreshFailed'))
+          }
           const available = this.selectedStockBrokerId === 'forthright'
             ? forthrightBuyingPower(d, this.orderCurrency)
-            : parseFloat(d.buying_power ?? d.buyingPower ?? d.cash ?? 0) || 0
+            : parseFloat(d.buying_power ?? d.buyingPower ?? d.cash)
+          if (available != null && !Number.isFinite(available)) throw new Error(this.$t('quickTrade.refreshFailed'))
           if (available == null) throw new Error('brokerAccounts.forthright.invalidSnapshot')
           const total = parseFloat(d.equity ?? d.portfolio_value ?? d.portfolioValue ?? d.cash ?? available) || 0
           this.balance = {
@@ -2520,12 +2549,16 @@ export default {
             this.positionRefreshFailed = true
             return false
           }
-          this.positionRefreshFailed = false
-          this.positionSyncedAt = Date.now()
           const payload = this.apiPayload(res)
-          const items = Array.isArray(payload) ? payload : (payload.positions || payload.items || payload.data || [])
+          const items = Array.isArray(payload) ? payload : (payload.positions || payload.items || payload.data)
+          if (!Array.isArray(items)) {
+            this.positionRefreshFailed = true
+            return false
+          }
           const matched = items.filter(p => stockSymbolsMatch(p.symbol || p.asset_symbol, symbol, this.normalizedMarket, this.selectedStockBrokerId))
           this.currentPositions = matched.map(p => this.normalizePosition({ ...p, leverage: 1 }, { preferComputedPnl: true }))
+          this.positionRefreshFailed = false
+          this.positionSyncedAt = Date.now()
           return this.currentPositions.length > 0
         }
         const params = {
@@ -2554,11 +2587,22 @@ export default {
       }
       return false
     },
+    resetActivity () {
+      this.historyRequestId = (this.historyRequestId || 0) + 1
+      this.historyPendingContext = null
+      this.historyLoaded = false
+      this.historyRecordSource = ''
+      this.ordersFailed = false
+      this.fillsFailed = false
+      this.recentTrades = []
+      this.recentOpenOrders = []
+      this.marketOrderConfirmations = {}
+    },
     async loadHistory (fresh = false) {
+      if (this.normalizedMarket === 'Futures') { this.stopPolling(); return }
       const pendingContext = [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
       if (!fresh && this.historyPendingContext === pendingContext) return
       this.historyPendingContext = pendingContext
-      if (this.normalizedMarket === 'Futures') { this.stopPolling(); return }
       const credentialId = this.selectedCredentialId
       const requestId = (this.historyRequestId || 0) + 1
       this.historyRequestId = requestId
@@ -2571,7 +2615,8 @@ export default {
           const ordersRequest = client.orders({ limit: 100, status: 'open', credential_id: credentialId }).then(response => {
             if (!isCurrent()) return
             const payload = this.apiPayload(response)
-            const items = Array.isArray(payload) ? payload : (payload.orders || payload.items || payload.data || [])
+            const items = Array.isArray(payload) ? payload : (payload.orders || payload.items || payload.data)
+            if (response.success === false || response.code === 0 || !Array.isArray(items)) return false
             this.recentOpenOrders = (items || []).map(o => {
               const requestedPrice = parseFloat(o.limit_price ?? o.limitPrice ?? 0) || 0
               const fillPrice = parseFloat(o.filled_avg_price ?? o.avgFillPrice ?? 0) || 0
@@ -2600,7 +2645,8 @@ export default {
           const fillsRequest = client.tradeHistory({ limit: 100, symbol, credential_id: credentialId }).then(response => {
           if (!isCurrent()) return
           const fillPayload = this.apiPayload(response)
-          const fills = Array.isArray(fillPayload) ? fillPayload : (fillPayload.fills || fillPayload.items || fillPayload.data || [])
+          const fills = Array.isArray(fillPayload) ? fillPayload : (fillPayload.fills || fillPayload.items || fillPayload.data)
+          if (response.success === false || response.code === 0 || !Array.isArray(fills)) return false
           this.recentTrades = (fills || []).map(o => {
             const fillPrice = parseFloat(o.avg_fill_price || o.filled_avg_price || o.price || 0) || 0
             const filledAmount = parseFloat(o.filled_qty ?? o.qty ?? o.filled_amount ?? 0) || 0
@@ -2629,7 +2675,11 @@ export default {
           })
           this.historyRecordSource = 'exchange'
           })
-          await Promise.allSettled([ordersRequest, fillsRequest])
+          const [orders, fills] = await Promise.allSettled([ordersRequest, fillsRequest])
+          if (isCurrent()) {
+            this.ordersFailed = orders.status === 'rejected' || orders.value === false
+            this.fillsFailed = fills.status === 'rejected' || fills.value === false
+          }
           return
         }
         if (!credentialId || !this.currentSymbol) {
@@ -2650,8 +2700,10 @@ export default {
           this.effectiveMarketType !== marketType ||
           this.historyRequestId !== requestId
         ) return
-        if (res.code === 1 && res.data) {
-          this.recentTrades = res.data.trades || []
+        this.fillsFailed = res.code !== 1 || !Array.isArray(res.data?.trades)
+        this.ordersFailed = this.fillsFailed
+        if (!this.fillsFailed) {
+          this.recentTrades = res.data.trades
           this.historyRecordSource = res.data.source || ''
           if (res.data.protection_alerts && res.data.protection_alerts.length) {
             this.tradeFeedback = { type: 'error', text: this.$t('quickTrade.protection.reviewRequired') }
@@ -2659,10 +2711,16 @@ export default {
           this.pruneMarketOrderConfirmations()
         }
       } catch (e) {
-        if (this.historyRequestId === requestId) this.historyRecordSource = ''
+        if (this.historyRequestId === requestId) {
+          this.ordersFailed = true
+          this.fillsFailed = true
+        }
         console.warn('loadHistory error:', e)
       } finally {
-        if (this.historyRequestId === requestId) this.historyPendingContext = null
+        if (this.historyRequestId === requestId) {
+          this.historyPendingContext = null
+          this.historyLoaded = true
+        }
       }
     },
     canCancelTrade (trade) {
@@ -3204,7 +3262,7 @@ export default {
     requestedOrderPriceLabel (trade) {
       if (String((trade && trade.order_type) || '').toLowerCase() !== 'limit') return this.$t('quickTrade.market')
       const price = parseFloat((trade && trade.price) || 0) || 0
-      return price > 0 ? this.formatPrice(price) : '—'
+      return price > 0 ? this.formatPrice(price, true) : '—'
     },
     formatRequestedOrderSize (trade) {
       const quantity = parseFloat((trade && trade.requested_base_qty) || 0) || 0
@@ -3302,8 +3360,9 @@ export default {
       const sign = pnl > 0 ? '+' : ''
       return `${sign}${this.formatPrice(pnl)} USDT`
     },
-    formatPrice (val) {
+    formatPrice (val, orderPrice = false) {
       const v = parseFloat(val || 0)
+      if (orderPrice) return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 16 })
       if (Math.abs(v) >= 10000) return v.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
       if (Math.abs(v) >= 100) return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       if (Math.abs(v) >= 1) return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })

@@ -42,7 +42,7 @@
           <span class="master-health" :class="{ 'is-warning': loadError }">
             <i></i>
             <span>{{ loadError ? $t('strategyCenter.console.systemDegraded') : $t('strategyCenter.console.systemHealthy') }}</span>
-            <small v-if="refreshedAt">· {{ formatTime(refreshedAt) }}</small>
+            <small v-if="refreshedAt">{{ formatTime(refreshedAt) }}</small>
           </span>
           <div class="master-actions">
             <a-button type="primary" size="small" icon="plus" @click="$emit('open-workspace')">{{ $t('strategyCenter.stats.createLive') }}</a-button>
@@ -62,6 +62,7 @@
             :key="tab.key"
             type="button"
             :class="{ active: statusTab === tab.key }"
+            :aria-pressed="statusTab === tab.key"
             @click="statusTab = tab.key"
           >
             <span class="master-tab__label">{{ tab.label }}</span>
@@ -88,10 +89,11 @@
             type="button"
             class="strategy-row"
             :class="{ selected: selectedId === strategy.id, attention: needsAttention(strategy) }"
+            :aria-pressed="selectedId === strategy.id"
             @click="selectStrategy(strategy)"
           >
             <span class="row-main">
-              <strong>{{ strategy.strategy_name || '-' }}</strong>
+              <strong :title="strategy.strategy_name">{{ strategy.strategy_name || '-' }}</strong>
               <small>{{ strategyTargetLabel(strategy) || '-' }}<template v-if="timeframe(strategy)"> · {{ timeframe(strategy) }}</template><template v-if="liveExchangeName(strategy)"> · {{ liveExchangeName(strategy) }}</template></small>
             </span>
             <span class="row-status">
@@ -140,11 +142,11 @@
               </span>
             </div>
             <p>
-              {{ $t('strategyCenter.console.startedAt') }} · {{ formatTime(health(selectedStrategy).started_at || selectedStrategy.started_at || selectedStrategy.created_at) }}
-              <span>·</span> {{ $t('liveMonitor.heartbeat') }} · {{ formatTime(lastActivity(selectedStrategy)) }}
+              <span>{{ $t('strategyCenter.console.startedAt') }} · {{ formatTime(health(selectedStrategy).started_at || selectedStrategy.started_at || selectedStrategy.created_at) }}</span>
+              <span>{{ $t('liveMonitor.heartbeat') }} · {{ formatTime(lastActivity(selectedStrategy)) }}</span>
             </p>
           </div>
-          <div class="detail-actions">
+          <div :key="selectedStrategy.id" class="detail-actions">
             <a-button
               v-if="!isRunning(selectedStrategy) && !isStopping(selectedStrategy)"
               type="primary"
@@ -165,7 +167,8 @@
                 {{ $t('strategyCenter.console.settleVirtualPositions') }}
               </a-button>
             </a-popconfirm>
-            <div v-if="isRunning(selectedStrategy) || isStopping(selectedStrategy)" class="pause-actions">
+            <a-button v-if="isStopping(selectedStrategy)" disabled loading>{{ $t('liveMonitor.stopping') }}</a-button>
+            <div v-else-if="isRunning(selectedStrategy)" class="pause-actions">
               <a-popconfirm
                 :title="$t('strategyCenter.console.pauseConfirm')"
                 :ok-text="$t('strategyCenter.console.pauseOnly')"
@@ -178,7 +181,7 @@
                 </a-button>
               </a-popconfirm>
               <a-popconfirm
-                :title="$t('strategyCenter.console.stopAndCloseConfirm')"
+                :title="isLiveFinancial ? $t('strategyCenter.console.stopAndCloseConfirm') : $t('strategyCenter.console.confirmVirtualSettlement')"
                 :ok-text="$t('strategyCenter.console.stopAndClose')"
                 :cancel-text="$t('common.cancel')"
                 :overlay-class-name="popconfirmClass"
@@ -191,73 +194,63 @@
               </a-popconfirm>
             </div>
             <a-button icon="edit" :disabled="isRunning(selectedStrategy) || isStopping(selectedStrategy)" @click="$emit('edit', selectedStrategy)">{{ $t('trading-assistant.editStrategy') }}</a-button>
-            <a-popconfirm
-              :title="$t('trading-assistant.messages.deleteConfirmWithName', { name: selectedStrategy.strategy_name || '-' })"
-              :ok-text="$t('trading-assistant.deleteStrategy')"
-              :cancel-text="$t('common.cancel')"
-              :overlay-class-name="popconfirmClass"
-              ok-type="danger"
-              :disabled="isRunning(selectedStrategy) || isStopping(selectedStrategy)"
-              @confirm="$emit('delete', selectedStrategy)"
-            >
-              <a-button
-                class="delete-strategy-button"
-                icon="delete"
-                :disabled="isRunning(selectedStrategy) || isStopping(selectedStrategy)"
-                :loading="controlLoadingId === selectedStrategy.id"
-              >{{ $t('trading-assistant.deleteStrategy') }}</a-button>
-            </a-popconfirm>
+            <a-button
+              class="delete-strategy-button"
+              icon="delete"
+              aria-haspopup="dialog"
+              :disabled="!canDeleteStrategy"
+              :loading="controlLoadingId === selectedStrategy.id"
+              @click="deleteTargetId = selectedStrategy.id"
+            >{{ $t('trading-assistant.deleteStrategy') }}</a-button>
+          </div>
+          <div class="runtime-status-bar" :aria-label="$t('strategyCenter.console.runtimeStatus')">
+            <span>
+              {{ $t('liveMonitor.health') }}
+              <strong :class="healthClass(selectedStrategy)">{{ healthLabel(selectedStrategy) }}</strong>
+            </span>
+            <span>
+              {{ $t('strategyCenter.console.latency') }}
+              <strong>{{ runtimeLatency(selectedStrategy) }} ms</strong>
+            </span>
+            <span>
+              {{ pendingWorkLabel(selectedStrategy) }}
+              <strong>{{ health(selectedStrategy).pending_orders || 0 }}</strong>
+            </span>
+            <span v-if="needsAttention(selectedStrategy)" class="runtime-attention-reason">
+              <a-icon type="info-circle" />
+              {{ attentionReasonLabel(selectedStrategy) }}
+            </span>
+            <span v-else-if="stoppedReasonLabel(selectedStrategy)" class="runtime-stop-reason">
+              <a-icon type="stop" />
+              {{ stoppedReasonLabel(selectedStrategy) }}
+            </span>
           </div>
         </header>
 
-        <div class="runtime-status-bar" :aria-label="$t('strategyCenter.console.runtimeStatus')">
-          <span>
-            {{ $t('liveMonitor.health') }}
-            <strong :class="healthClass(selectedStrategy)">{{ healthLabel(selectedStrategy) }}</strong>
-          </span>
-          <span>
-            {{ $t('strategyCenter.console.latency') }}
-            <strong>{{ runtimeLatency(selectedStrategy) }} ms</strong>
-          </span>
-          <span>
-            {{ pendingWorkLabel(selectedStrategy) }}
-            <strong>{{ health(selectedStrategy).pending_orders || 0 }}</strong>
-          </span>
-          <span v-if="needsAttention(selectedStrategy)" class="runtime-attention-reason">
-            <a-icon type="info-circle" />
-            {{ attentionReasonLabel(selectedStrategy) }}
-          </span>
-          <span v-else-if="stoppedReasonLabel(selectedStrategy)" class="runtime-stop-reason">
-            <a-icon type="stop" />
-            {{ stoppedReasonLabel(selectedStrategy) }}
-          </span>
-        </div>
-
         <section class="metric-section financial-metrics">
           <div class="metric-section-head">
-            <h3>{{ $t('strategyCenter.console.financialOverview') }}</h3>
+            <h3>
+              <a-icon type="wallet" aria-hidden="true" />{{ $t('strategyCenter.console.financialOverview') }}
+              <span class="metric-unit">{{ financialMetricSuffix }}</span>
+            </h3>
             <span>{{ financialMetricContext }}</span>
           </div>
           <div class="financial-strip">
             <div>
               <span>{{ $t('strategyCenter.console.strategyCapital') }}</span>
               <strong>{{ formatLiveMoney(performanceSummary.capital) }}</strong>
-              <small>{{ financialMetricSuffix }}</small>
             </div>
             <div class="primary-financial-card">
               <span>{{ $t('strategyCenter.console.currentEquity') }}</span>
               <strong>{{ formatLiveMoney(performanceSummary.latestEquity) }}</strong>
-              <small>{{ financialMetricSuffix }}</small>
             </div>
             <div>
               <span>{{ $t('strategyCenter.console.cumulativeNetPnl') }}</span>
               <strong :class="hasFinancialLedger ? pnlClass(performanceSummary.netPnl) : ''">{{ formatLiveMoney(performanceSummary.netPnl, true) }}</strong>
-              <small>{{ financialMetricSuffix }}</small>
             </div>
             <div>
               <span :title="$t('strategyCenter.console.currentExposureHint')">{{ $t('strategyCenter.console.currentExposure') }}</span>
               <strong>{{ formatLiveMoney(performanceSummary.grossExposure) }}</strong>
-              <small>{{ financialMetricSuffix }}</small>
             </div>
             <div v-if="isPortfolioStrategy">
               <span>{{ $t('strategyCenter.console.currentPositions') }}</span>
@@ -267,14 +260,14 @@
             <div v-else>
               <span>{{ $t('strategyCenter.console.leverage') }}</span>
               <strong>{{ leverageDisplay }}</strong>
-              <small>{{ leverageMarketLabel }}</small>
+              <small v-if="isLiveFinancial">{{ leverageMarketLabel }}</small>
             </div>
           </div>
         </section>
 
         <section class="metric-section performance-metrics">
           <div class="metric-section-head">
-            <h3>{{ $t('strategyCenter.console.performanceOverview') }}</h3>
+            <h3><a-icon type="line-chart" aria-hidden="true" />{{ $t('strategyCenter.console.performanceOverview') }}</h3>
             <span>{{ $t('strategyCenter.console.realtimeData') }}</span>
           </div>
           <div class="performance-strip">
@@ -296,14 +289,14 @@
             </div>
             <div>
               <span>{{ $t('trading-assistant.performance.winRate') }}</span>
-              <strong>{{ formatLivePercent(performanceSummary.winRate, false) }}</strong>
+              <strong>{{ performanceSummary.completedTrades > 0 ? formatLivePercent(performanceSummary.winRate, false) : '—' }}</strong>
               <small v-if="hasFinancialLedger && performanceSummary.completedTrades">
                 {{ $t('strategyCenter.console.winRateSample', { wins: performanceSummary.wins, total: performanceSummary.completedTrades }) }}
               </small>
             </div>
             <div>
               <span>{{ $t('strategyCenter.console.completedTrades') }}</span>
-              <strong>{{ hasFinancialLedger ? performanceSummary.completedTrades : '—' }}</strong>
+              <strong>{{ hasFinancialLedger && performanceSummary.completedTrades != null ? performanceSummary.completedTrades : '—' }}</strong>
             </div>
           </div>
         </section>
@@ -319,7 +312,7 @@
           <a-tab-pane key="overview" :tab="$t('strategyCenter.tabs.overview')">
             <section class="positions-panel panel-section overview-positions-panel">
               <div class="section-head">
-                <h3>{{ $t('strategyCenter.console.currentPositions') }}</h3>
+                <h3><a-icon type="container" aria-hidden="true" />{{ $t('strategyCenter.console.currentPositions') }}</h3>
                 <span>{{ $t('strategyCenter.console.realtimeData') }}</span>
               </div>
               <position-records
@@ -337,7 +330,7 @@
             </section>
             <section class="equity-panel panel-section overview-equity-panel">
               <div class="section-head">
-                <h3>{{ $t('strategyCenter.console.equityCurve') }}</h3>
+                <h3><a-icon type="area-chart" aria-hidden="true" />{{ $t('strategyCenter.console.equityCurve') }}</h3>
                 <span>{{ $t('strategyCenter.console.realtimeData') }}</span>
               </div>
               <div v-show="hasEquitySeries" ref="equityChart" class="equity-chart"></div>
@@ -369,14 +362,40 @@
         </a-tabs>
       </main>
 
-      <main v-else class="strategy-detail detail-empty"><a-spin :spinning="loading" /></main>
+      <main v-else class="strategy-detail detail-empty">
+        <a-spin v-if="loading && !strategies.length" />
+        <span v-else>{{ $t(filteredStrategies.length ? 'trading-assistant.selectStrategy' : 'strategyCenter.console.noMatches') }}</span>
+      </main>
     </template>
+    <a-modal
+      v-if="selectedStrategy"
+      centered
+      :width="424"
+      :visible="deleteDialogOpen"
+      :wrap-class-name="dark ? 'run-delete-dialog run-delete-dialog--dark' : 'run-delete-dialog'"
+      transition-name="fade"
+      ok-type="danger"
+      :ok-text="$t('trading-assistant.deleteStrategy')"
+      :cancel-text="$t('common.cancel')"
+      @cancel="deleteTargetId = null"
+      @ok="confirmDelete"
+    >
+      <span slot="title" class="run-delete-heading">
+        <span class="run-delete-icon" aria-hidden="true"><a-icon type="delete" /></span>
+        {{ $t('trading-assistant.deleteStrategy') }}
+      </span>
+      <p>{{ $t('trading-assistant.messages.deleteConfirm') }}</p>
+      <div class="run-delete-target">
+        <strong>{{ selectedStrategy.strategy_name || '-' }}</strong>
+        <span>{{ [strategyTargetLabel(selectedStrategy), timeframe(selectedStrategy), executionLabel(selectedStrategy), liveExchangeName(selectedStrategy)].filter(Boolean).join(' · ') }}</span>
+      </div>
+    </a-modal>
     <strategy-review-assistant
       v-if="selectedStrategy"
       :strategy-id="Number(selectedStrategy.id)"
       :strategies="strategies"
       :is-dark="dark"
-      @select-strategy="selectedId = $event"
+      @select-strategy="selectById"
     />
   </section>
 </template>
@@ -415,11 +434,13 @@ export default {
     refreshedAt: { type: [Date, String, Number], default: '' },
     dark: { type: Boolean, default: false },
     initialStrategyId: { type: Number, default: 0 },
-    controlLoadingId: { type: [Number, String], default: null }
+    controlLoadingId: { type: [Number, String], default: null },
+    pendingStopIds: { type: Array, default: () => [] }
   },
   data () {
     return {
       selectedId: null,
+      deleteTargetId: null,
       detailTab: 'overview',
       statusTab: 'all',
       keyword: '',
@@ -437,13 +458,20 @@ export default {
     marketplaceEnabled () {
       return this.$store.state.features.config.marketplace_enabled !== false
     },
+    canDeleteStrategy () {
+      const strategy = this.selectedStrategy
+      return Boolean(strategy && strategy.id && !this.controlLoadingId && !this.isRunning(strategy) && !this.isStopping(strategy))
+    },
+    deleteDialogOpen () {
+      return this.canDeleteStrategy && this.deleteTargetId === this.selectedStrategy.id
+    },
     popconfirmClass () {
       return this.dark
         ? 'live-operation-popconfirm live-operation-popconfirm--dark'
         : 'live-operation-popconfirm'
     },
     selectedStrategy () {
-      return this.strategies.find(item => item.id === this.selectedId) || null
+      return this.paginatedStrategies.find(item => item.id === this.selectedId) || null
     },
     isGridStrategy () {
       const strategy = this.selectedStrategy || {}
@@ -504,7 +532,7 @@ export default {
           strategy: this.selectedStrategy,
           curve: this.curve
         }),
-        ...(this.tradeStats || {}),
+        ...(this.tradeStats || { completedTrades: null, wins: null, winRate: null }),
         grossExposure: Number(this.health(this.selectedStrategy).gross_exposure || 0)
       }
     },
@@ -541,7 +569,6 @@ export default {
       return `${strategyLeverage(this.selectedStrategy).toLocaleString(undefined, { maximumFractionDigits: 2 })}×`
     },
     leverageMarketLabel () {
-      if (!this.isLiveFinancial) return this.$t('strategyCenter.console.virtualAccount')
       const marketType = String(this.tradingConfig(this.selectedStrategy).market_type || this.selectedStrategy.market_type || '').toLowerCase()
       return marketType === 'spot'
         ? this.$t('strategyCenter.console.spotMarket')
@@ -549,32 +576,37 @@ export default {
     }
   },
   watch: {
+    deleteDialogOpen (open) {
+      if (!open) this.deleteTargetId = null
+    },
     strategies: {
       immediate: true,
-      handler (list) {
+      handler (list, previous) {
         if (!Array.isArray(list) || !list.length) {
-          this.selectedId = null
-          this.detailRequestId++
-          this.detailLoading = false
-          this.curve = []
-          this.tradeStats = null
+          this.clearSelection()
           return
         }
-        const preferred = this.initialStrategyId && list.find(item => Number(item.id) === Number(this.initialStrategyId))
-        const current = list.find(item => item.id === this.selectedId)
-        const next = preferred || current || list.find(this.isRunning) || list[0]
-        if (next && next.id !== this.selectedId) this.selectStrategy(next)
         this.clampCurrentPage()
+        if (!previous?.length && !this.keyword && this.statusTab === 'all') {
+          const preferred = this.initialStrategyId && list.find(item => Number(item.id) === Number(this.initialStrategyId))
+          this.selectStrategy(preferred || list.find(this.isRunning) || list[0])
+        }
       }
+    },
+    initialStrategyId (id) {
+      if (id) this.selectById(id)
+    },
+    selectedStrategy (strategy) {
+      if (!strategy && this.selectedId != null) this.clearSelection()
     },
     refreshedAt () {
       if (this.selectedId) this.loadDetails(this.selectedId, { background: true })
     },
     statusTab () {
-      this.currentPage = 1
+      this.handlePageChange(1)
     },
     keyword () {
-      this.currentPage = 1
+      this.handlePageChange(1)
     },
     dark () {
       this.$nextTick(this.renderChart)
@@ -586,12 +618,20 @@ export default {
   mounted () {
     window.addEventListener('resize', this.resizeChart)
   },
+  deactivated () {
+    this.deleteTargetId = null
+  },
   beforeDestroy () {
     this.detailRequestId++
     window.removeEventListener('resize', this.resizeChart)
     if (this.chart) this.chart.dispose()
   },
   methods: {
+    confirmDelete () {
+      if (!this.deleteDialogOpen) return
+      this.deleteTargetId = null
+      this.$emit('delete', this.selectedStrategy)
+    },
     clampCurrentPage () {
       const lastPage = Math.max(1, Math.ceil(this.filteredStrategies.length / this.pageSize))
       this.currentPage = Math.min(this.currentPage, lastPage)
@@ -601,10 +641,31 @@ export default {
       const list = this.$el && this.$el.querySelector('.strategy-list')
       if (list) list.scrollTop = 0
     },
+    clearSelection () {
+      this.selectedId = null
+      this.detailRequestId++
+      this.detailLoading = false
+      this.curve = []
+      this.tradeStats = null
+      if (this.chart) this.chart.dispose()
+      this.chart = null
+    },
+    selectById (id) {
+      const strategy = this.strategies.find(item => Number(item.id) === Number(id))
+      if (!strategy) return
+      if (!this.filteredStrategies.includes(strategy)) {
+        this.keyword = ''
+        this.statusTab = 'all'
+        this.$nextTick(() => this.selectById(id))
+        return
+      }
+      this.selectStrategy(strategy)
+    },
     selectStrategy (strategy) {
       if (!strategy || !strategy.id) return
       const index = this.filteredStrategies.findIndex(item => Number(item.id) === Number(strategy.id))
-      if (index >= 0) this.currentPage = Math.floor(index / this.pageSize) + 1
+      if (index < 0) return
+      this.currentPage = Math.floor(index / this.pageSize) + 1
       this.selectedId = strategy.id
       this.detailTab = 'overview'
       this.positionSummary = { count: 0, cost: 0, marketValue: 0, unrealizedPnl: 0 }
@@ -625,11 +686,16 @@ export default {
             if (isCurrent() && res && res.code === 1 && Array.isArray(res.data)) this.curve = res.data
           }).catch(() => null),
           getStrategyTrades(id, this.$i18n && this.$i18n.locale, { page: 1, page_size: 1 }).then(res => {
+            if (!isCurrent()) return
             const stats = res && res.code === 1 && res.data && res.data.trade_stats
-            if (isCurrent() && stats) {
-              this.tradeStats = { completedTrades: stats.completed_trades, wins: stats.wins, winRate: stats.win_rate }
-            }
-          }).catch(() => null)
+            const completedTrades = stats && stats.completed_trades
+            const wins = stats && stats.wins
+            this.tradeStats = Number.isInteger(completedTrades) && Number.isInteger(wins) && wins >= 0 && wins <= completedTrades
+              ? { completedTrades, wins, winRate: completedTrades ? wins / completedTrades : 0 }
+              : null
+          }).catch(() => {
+            if (isCurrent()) this.tradeStats = null
+          })
         ])
       } finally {
         if (requestId === this.detailRequestId) {
@@ -640,26 +706,34 @@ export default {
     },
     renderChart () {
       const el = this.$refs.equityChart
+      if (this.chart && this.chart.getDom() !== el) {
+        this.chart.dispose()
+        this.chart = null
+      }
       if (!el || !this.hasEquitySeries) {
         if (this.chart) this.chart.clear()
         return
       }
       if (!this.chart) this.chart = echarts.init(el, null, { renderer: 'canvas' })
-      const textColor = this.dark ? '#7f8793' : '#748094'
-      const lineColor = '#e6a817'
+      const styles = getComputedStyle(el)
+      const textColor = styles.getPropertyValue('--sc-muted').trim()
+      const lineColor = styles.getPropertyValue('--primary-color').trim() || '#1890ff'
+      const divider = styles.getPropertyValue('--sc-border').trim()
       this.chart.setOption({
         animation: false,
-        grid: { left: 58, right: 18, top: 20, bottom: 36 },
-        tooltip: { trigger: 'axis', backgroundColor: this.dark ? '#171a1f' : '#fff', borderColor: this.dark ? '#343942' : '#e4e8ef', textStyle: { color: this.dark ? '#e7e9ed' : '#202938' } },
-        xAxis: { type: 'category', boundaryGap: false, data: this.curve.map(item => this.shortTime(item.timestamp || item.time || item.created_at)), axisLine: { lineStyle: { color: this.dark ? '#30343b' : '#dde2e9' } }, axisLabel: { color: textColor, hideOverlap: true }, axisTick: { show: false } },
-        yAxis: { type: 'value', scale: true, splitNumber: 4, axisLabel: { color: textColor }, splitLine: { lineStyle: { color: this.dark ? '#25292f' : '#eceff3' } } },
-        series: [{ type: 'line', data: this.curve.map(item => Number(item.equity || item.value || 0)), symbol: 'none', smooth: 0.22, lineStyle: { width: 2, color: lineColor }, itemStyle: { color: lineColor } }]
+        grid: { left: 14, right: 38, top: 20, bottom: 16, containLabel: true },
+        tooltip: { trigger: 'axis', confine: true, backgroundColor: styles.getPropertyValue('--sc-surface').trim(), borderColor: divider, textStyle: { color: styles.getPropertyValue('--sc-text').trim() } },
+        xAxis: { type: 'category', boundaryGap: false, data: this.curve.map(item => this.shortTime(item.timestamp || item.time || item.created_at)), axisLine: { lineStyle: { color: divider } }, axisLabel: { color: textColor, hideOverlap: true }, axisTick: { show: false } },
+        yAxis: { type: 'value', scale: true, splitNumber: 4, axisLabel: { color: textColor }, splitLine: { lineStyle: { color: divider, type: 'dashed' } } },
+        series: [{ type: 'line', data: this.curve.map(item => Number(item.equity || item.value || 0)), symbol: 'none', smooth: 0.22, lineStyle: { width: 2, color: lineColor }, itemStyle: { color: lineColor }, areaStyle: { color: lineColor, opacity: 0.06 } }]
       }, true)
       this.chart.resize()
     },
     resizeChart () { if (this.chart) this.chart.resize() },
     isRunning (strategy) { return String(strategy && strategy.status || '').toLowerCase() === 'running' },
-    isStopping (strategy) { return strategyIsStopping(strategy) },
+    isStopping (strategy) {
+      return strategyIsStopping(strategy) || this.pendingStopIds.includes(Number(strategy && strategy.id))
+    },
     executionMode (strategy) { return strategyExecutionMode(strategy) },
     pendingWorkLabel (strategy) {
       return this.executionMode(strategy) === 'live'
@@ -880,7 +954,7 @@ export default {
 .strategy-detail { min-width: 0; padding: 18px; background: #fff; }
 .detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid #e6e9ee; }
 .detail-title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }.detail-title-line h2 { margin: 0; color: #151d29; font-size: 21px; font-weight: 700; letter-spacing: -.01em; }.detail-symbol { color: #667085; font-size: 13px; font-weight: 500; }
-.detail-header p { margin: 7px 0 0; color: #778290; font-size: 12px; font-variant-numeric: tabular-nums; }.detail-header p span { margin: 0 6px; }
+.detail-header p { margin: 7px 0 0; color: #778290; font-size: 12px; font-variant-numeric: tabular-nums; display: flex; gap: 2px 16px; flex-wrap: wrap; }
 .status-pill, .execution-pill, .exchange-pill, .portfolio-pill { padding: 2px 7px; border-radius: 3px; font-size: 12px; font-weight: 500; }.status-pill.running { color: #269d58; background: rgba(38, 157, 88, .09); }.status-pill.starting { color: #a66f00; background: rgba(225, 164, 22, .11); }.status-pill.warning { color: #cb5f3f; background: rgba(203, 95, 63, .1); }.status-pill.stopped { color: #66717f; background: #eef0f3; }.execution-pill { border: 1px solid #e1e4e8; color: #66717f; }.execution-pill.live { border-color: rgba(225, 164, 22, .38); color: #a86f00; }.exchange-pill, .portfolio-pill { display: inline-flex; align-items: center; gap: 5px; }.exchange-pill { border: 1px solid rgba(24, 144, 255, .24); color: #1677b8; background: rgba(24, 144, 255, .06); }.portfolio-pill { border: 1px solid color-mix(in srgb, var(--primary-color, #1890ff) 28%, transparent); color: var(--primary-color, #1890ff); background: color-mix(in srgb, var(--primary-color, #1890ff) 8%, transparent); }
 .detail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .pause-actions { display: inline-flex; gap: 8px; }
@@ -897,8 +971,7 @@ export default {
 .metric-section-head h3 { margin: 0; color: #353f4c; font-size: 13px; font-weight: 650; }
 .metric-section-head > span { color: #89929f; font-size: 11px; }
 .financial-strip,.performance-strip { display: grid; gap: 10px; }
-.financial-strip { grid-template-columns: 1.05fr 1.1fr 1.1fr 1fr .8fr; }
-.performance-strip { grid-template-columns: repeat(5, 1fr); }
+.financial-strip, .performance-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .financial-strip > div,.performance-strip > div { min-width: 0; padding: 11px 14px; border: 1px solid #e2e7ee; border-radius: 8px; background: #fff; }
 .financial-strip > div { min-height: 84px; }
 .performance-strip > div { min-height: 72px; }
@@ -916,6 +989,8 @@ export default {
 .overview-positions-panel ::v-deep .strategy-tab-empty { min-height: 132px; border: 0; background: transparent; }
 .workspace-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 620px; padding: 30px; text-align: center; }.workspace-empty > .anticon { margin-bottom: 18px; color: #d19a18; font-size: 42px; }.workspace-empty h2 { margin: 0 0 8px; }.workspace-empty p { max-width: 430px; margin-bottom: 20px; color: #7b8490; }.detail-empty { display: flex; align-items: center; justify-content: center; }
 .theme-dark { border-color: #2d2d2d; background: #111111; color: #e5e7eb; .strategy-master { border-color: #2d2d2d; background: #141414; }.master-tabs,.strategy-master footer { border-color: #2d2d2d; }.master-tabs b { background: #242424; color: #a5abb4; }.strategy-row { border-color: #2a2a2a; }.strategy-row:hover { background: #181818; }.strategy-row.selected { background: #211d13; }.row-main strong { color: #e7e9ed; }.row-main small,.row-status { color: #818995; }.row-status em { border-color: #3a3a3a; color: #959ca6; }.strategy-detail { background: #0d0d0d; }.detail-header,.section-head { border-color: #2d2d2d; }.detail-title-line h2 { color: #f0f1f3; }.status-pill.stopped { background: #262626; color: #9ba2ab; }.execution-pill { border-color: #3b3b3b; }.runtime-status-bar strong { color: #e1e4e8; }.metric-section-head h3 { color: #d8dce2; }.panel-section { border-color: #2d2d2d; background: #141414; }.section-head h3 { color: #e0e3e7; }.master-search ::v-deep .ant-input { border-color: #333333; background: #181818; color: #e4e7eb; }.master-search ::v-deep .ant-input-search-icon,.master-search ::v-deep .ant-input-clear-icon { color: #8f9baa; }.master-search ::v-deep .ant-input-search-icon:hover,.master-search ::v-deep .ant-input-clear-icon:hover { color: #f1f5f9; }.workspace-empty h2 { color: #eceef1; }}
+.theme-dark .execution-pill { color: var(--sc-muted); }
+.theme-dark .execution-pill.live, .theme-dark .row-status em.live { color: var(--sc-warning); border-color: currentColor; }
 .theme-dark .exchange-pill { border-color: rgba(64, 169, 255, .3); color: #69c0ff; background: rgba(24, 144, 255, .1); }
 .theme-dark .portfolio-pill { border-color: color-mix(in srgb, var(--primary-color, #1890ff) 38%, transparent); background: color-mix(in srgb, var(--primary-color, #1890ff) 14%, transparent); }
 
@@ -1232,14 +1307,7 @@ export default {
   .strategy-row.selected { background: color-mix(in srgb, var(--primary-color, #52c41a) 12%, #111); }
   .strategy-detail { background: #080808; }
   .detail-header,
-  .financial-strip > div,
-  .performance-strip > div,
   .panel-section { border-color: rgba(255, 255, 255, 0.1); background: #111; }
-  .financial-strip .primary-financial-card {
-    border-color: color-mix(in srgb, var(--primary-color, #52c41a) 38%, rgba(255, 255, 255, .1));
-    background: color-mix(in srgb, var(--primary-color, #52c41a) 7%, #111);
-  }
-  .runtime-tabs ::v-deep .ant-tabs-bar,
   .runtime-tabs ::v-deep .strategy-tab-pane-inner { border-color: rgba(255, 255, 255, 0.1); background: #111; }
   .runtime-tabs ::v-deep .ant-tabs-nav .ant-tabs-tab { color: #89919c; }
   .runtime-tabs ::v-deep .ant-tabs-nav .ant-tabs-tab-active { color: var(--primary-color, #52c41a); }
@@ -1249,11 +1317,14 @@ export default {
   .section-empty > .anticon { color: var(--primary-color, #52c41a); }
 }
 .runtime-tabs .overview-positions-panel ::v-deep .position-records .strategy-tab-empty.is-compact {
-  min-height: 112px !important;
+  min-height: 66px;
+  padding: 14px;
+  flex-direction: row;
   margin: 0;
   border: 0;
   background: transparent;
 }
+.overview-positions-panel ::v-deep .virtual-account-note:first-child { margin-top: 0; }
 .runtime-tabs .overview-positions-panel ::v-deep .position-records.strategy-tab-pane-inner {
   min-height: 0 !important;
   padding: 0;
@@ -1389,8 +1460,9 @@ export default {
   .master-tabs button.active { background: var(--sc-surface-muted); }
   .master-tabs .master-tab__count { color: var(--sc-subtle); background: transparent; }
   .master-tabs button.active .master-tab__count { color: currentColor; }
-  .master-health { color: var(--sc-positive); }
-  .master-health small { color: var(--sc-subtle); }
+  .master-health:not(.is-warning) { color: var(--sc-positive); }
+  .master-health.is-warning { color: var(--sc-warning); }
+  .master-health small { color: var(--sc-muted); }
   .strategy-list { border-color: var(--sc-border); background: var(--sc-surface); }
   .master-footer ::v-deep .ant-pagination-prev .ant-pagination-item-link,
   .master-footer ::v-deep .ant-pagination-next .ant-pagination-item-link { border-color: var(--sc-border); background: var(--sc-surface); color: var(--sc-muted); }
@@ -1401,14 +1473,7 @@ export default {
   .row-main small, .row-status, .row-pnl { color: var(--sc-muted); }
   .strategy-detail { background: var(--sc-page); }
   .detail-header,
-  .financial-strip > div,
-  .performance-strip > div,
   .panel-section { border-color: var(--sc-border); background: var(--sc-surface); }
-  .financial-strip .primary-financial-card {
-    border-color: color-mix(in srgb, var(--primary-color, #52c41a) 34%, var(--sc-border));
-    background: color-mix(in srgb, var(--primary-color, #52c41a) 6%, var(--sc-surface));
-  }
-  .runtime-tabs ::v-deep .ant-tabs-bar,
   .runtime-tabs ::v-deep .strategy-tab-pane-inner { border-color: var(--sc-border); background: var(--sc-surface); }
   .financial-strip strong,
   .performance-strip strong,
@@ -1422,6 +1487,115 @@ export default {
 </style>
 
 <style lang="less">
+.ant-modal-wrap.run-delete-dialog {
+  --sc-surface: #fff;
+  --sc-surface-muted: #f5f7f9;
+  --sc-border: #e1e6ec;
+  --sc-heading: #182230;
+  --sc-muted: #5f6b7a;
+  --sc-negative: #d14f5a;
+
+  &--dark {
+    --sc-surface: #181818;
+    --sc-surface-muted: #111;
+    --sc-border: rgba(255, 255, 255, .12);
+    --sc-heading: #f2f4f7;
+    --sc-muted: #abb2bd;
+    --sc-negative: #f06f79;
+  }
+
+  .ant-modal {
+    top: 0 !important;
+    max-width: ~"min(424px, calc(100vw - 32px))" !important;
+    padding-bottom: 0;
+  }
+  .ant-modal-content {
+    overflow: hidden;
+    border: 1px solid var(--sc-border);
+    border-radius: 14px;
+    background: var(--sc-surface);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, .22);
+  }
+  .ant-modal-header, .ant-modal-body, .ant-modal-footer {
+    background: transparent;
+    border: 0;
+  }
+  .ant-modal-header { padding: 20px 48px 0 20px; }
+  .ant-modal-close { color: var(--sc-muted); }
+  .ant-modal-close:hover { color: var(--sc-heading); }
+  .run-delete-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--sc-heading);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+  .run-delete-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--sc-negative) 12%, transparent);
+    color: var(--sc-negative);
+    font-size: 18px;
+    .anticon { display: flex; }
+  }
+  .ant-modal-body {
+    padding: 14px 20px 0;
+    color: var(--sc-muted);
+    font-size: 13px;
+    line-height: 21px;
+    p { margin: 0 0 12px; }
+  }
+  .run-delete-target {
+    display: grid;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--sc-border);
+    border-radius: 8px;
+    background: var(--sc-surface-muted);
+    overflow-wrap: anywhere;
+    strong { color: var(--sc-heading); font-size: 14px; font-weight: 600; }
+    span { color: var(--sc-muted); font-size: 12px; line-height: 18px; }
+  }
+  .ant-modal-footer {
+    padding: 20px;
+    > div { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; width: 100%; }
+    .ant-btn {
+      margin: 0;
+      min-width: 80px;
+      height: auto;
+      min-height: 36px;
+      padding: 6px 16px;
+      border-color: var(--sc-border);
+      border-radius: 7px;
+      background: var(--sc-surface);
+      color: var(--sc-heading);
+      box-shadow: none;
+      white-space: normal;
+      font-size: 13px;
+      font-weight: 500;
+      &:hover { background: var(--sc-surface-muted); }
+      &.ant-btn-danger {
+        border-color: transparent;
+        background: #ce3444;
+        color: #fff;
+        &:hover { background: #b82839; }
+      }
+    }
+  }
+  button:focus-visible { outline: 2px solid var(--primary-color, #1890ff); outline-offset: 2px; }
+  @media (max-width: 768px) {
+    .ant-modal-header { padding: 16px 44px 0 16px; }
+    .ant-modal-body { padding-bottom: 6px !important; }
+    .ant-modal-footer .ant-btn { flex: 1; min-height: 42px; }
+  }
+}
+
 .live-operation-popconfirm--dark {
   .ant-popover-inner {
     border: 1px solid #343941;

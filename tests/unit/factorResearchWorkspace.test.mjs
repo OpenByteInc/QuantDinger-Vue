@@ -37,6 +37,51 @@ function lab (overrides = {}) {
 const first = { factorId: 'momentum_20', factorParams: { period: 30 }, direction: -1, weight: 2 }
 const second = { factorId: 'volatility_20', factorParams: { period: 40 }, direction: 1, weight: 3 }
 
+test('running jobs keep their submitted source, reject resubmission and show queued state', async () => {
+  const vm = lab({
+    startStrategyBacktestJob: () => assert.fail('duplicate submission'),
+    getStrategyBacktestJob: async () => ({ data: { status: 'queued', progress: { phase: 'preparing', percent: 2 } } })
+  })
+  vm.mode = 'portfolio'
+  vm.form.sourceId = 7
+  vm.manifest = { codeHash: 'a' }
+  vm.activeJobId = 'pending'
+  vm.running = true
+  vm.$route.query.sourceId = 9
+  assert.equal(vm.runDisabled, true)
+  await vm.syncRouteSource({ fallback: true, forceReload: true })
+  await vm.selectSource(9)
+  await vm.run()
+  await vm.pollBacktestJob()
+  assert.equal(vm.form.sourceId, 7)
+  assert.equal(vm.manifest.codeHash, 'a')
+  assert.equal(vm.currentProgressLabel, 'evolutionAi.phase.queued')
+  assert.equal(vm.runProgressPercent, 0)
+})
+
+test('failed history source preparation cannot relabel an unrelated result', async () => {
+  const vm = lab({
+    getStrategyBacktestRun: async () => ({ data: { source_id: 7, result: { runId: 100 } } }),
+    getScriptSourceDetail: async () => ({ data: { id: 7, name: 'B' } }),
+    compileScriptSource: async () => { throw new Error('compile failed') }
+  })
+  vm.mode = 'portfolio'
+  vm.form.sourceId = 9
+  vm.source = { id: 9, name: 'A' }
+  vm.result = { runId: 99 }
+  await vm.openRun({ id: 100 })
+  assert.equal(vm.source.id, 9)
+  assert.equal(vm.form.sourceId, 9)
+  assert.equal(vm.result.runId, 99)
+  assert.equal(vm.historyDetailLoading, false)
+})
+
+test('strategy labels distinguish identical names within a type only', () => {
+  const vm = lab()
+  vm.sources = [1, 2, 3].map(id => ({ id, name: 'Demo', asset_type: id === 3 ? 'portfolio_strategy' : 'script' }))
+  assert.deepEqual(vm.sources.map(vm.sourceDisplayName), ['Demo #1', 'Demo #2', 'Demo'])
+})
+
 test('one selection list handles single, comparison and empty states without losing active parameters', () => {
   const vm = lab()
   vm.universes = [{ id: 5, member_count: 20 }]

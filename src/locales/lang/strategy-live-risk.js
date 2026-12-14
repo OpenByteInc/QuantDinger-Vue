@@ -971,6 +971,22 @@ const healthReasonLocales = {
   'ar-SA': ['فشل أمر حديث', 'يجب مراجعة ملكية مركز الحساب', 'نبض بيئة التشغيل متأخر', 'نبض بيئة التشغيل غير متصل', 'في انتظار أول نبض لبيئة التشغيل', 'سعر السوق غير متاح مؤقتًا', 'حالة التشغيل تحتاج إلى مراجعة']
 }
 const healthReasonTargets = { 'en-US': locale, 'zh-CN': zhCN, 'zh-TW': zhTW, ...deploymentControlTargets }
+const virtualClosePrompts = {
+  'zh-CN': '是否结算该策略的全部虚拟持仓？只会更新系统内的虚拟账户，不会向交易所或券商发送订单。',
+  'zh-TW': '要結算此策略的全部虛擬持倉嗎？只會更新系統內的虛擬帳戶，不會向交易所或券商傳送訂單。',
+  'en-US': 'Settle all virtual positions for this strategy? Only the built-in virtual account will change. No orders will be sent to an exchange or broker.',
+  'ja-JP': 'この戦略のすべての仮想ポジションを決済しますか？システム内の仮想口座のみが更新され、取引所や証券会社に注文は送信されません。',
+  'ko-KR': '이 전략의 가상 포지션을 모두 청산할까요? 시스템 내 가상 계좌만 업데이트되며 거래소나 증권사로 주문이 전송되지 않습니다.',
+  'de-DE': 'Alle virtuellen Positionen dieser Strategie schließen? Nur das virtuelle Konto wird aktualisiert. Es werden keine Aufträge an Börsen oder Broker gesendet.',
+  'fr-FR': 'Clôturer toutes les positions virtuelles de cette stratégie ? Seul le compte virtuel sera mis à jour. Aucun ordre ne sera transmis à une bourse ou à un courtier.',
+  'ru-RU': 'Закрыть все виртуальные позиции стратегии? Изменится только виртуальный счёт. Заявки не будут отправлены на биржу или брокеру.',
+  'vi-VN': 'Đóng tất cả vị thế ảo của chiến lược này? Chỉ tài khoản ảo trong hệ thống được cập nhật. Không gửi lệnh đến sàn hoặc nhà môi giới.',
+  'th-TH': 'ปิดสถานะจำลองทั้งหมดของกลยุทธ์นี้หรือไม่ ระบบจะอัปเดตเฉพาะบัญชีจำลองและไม่ส่งคำสั่งไปยังตลาดหรือโบรกเกอร์',
+  'ar-SA': 'هل تريد إغلاق جميع المراكز الافتراضية لهذه الاستراتيجية؟ سيُحدّث الحساب الافتراضي فقط، ولن تُرسل أي أوامر إلى البورصة أو الوسيط.'
+}
+Object.entries(virtualClosePrompts).forEach(([lang, prompt]) => {
+  healthReasonTargets[lang]['strategyCenter.console.confirmVirtualSettlement'] = prompt
+})
 const riskStopKeys = ['liquidation', 'adl', 'equityStopLoss', 'equityTakeProfit', 'riskProtection']
 const riskStopLocales = {
   'en-US': ['Stopped after exchange liquidation', 'Stopped after exchange auto-deleveraging', 'Stopped after the strategy loss limit triggered', 'Stopped after the strategy profit target triggered', 'Stopped by runtime risk protection'],

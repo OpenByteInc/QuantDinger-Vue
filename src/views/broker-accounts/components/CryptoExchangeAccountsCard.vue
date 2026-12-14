@@ -29,6 +29,7 @@
           v-for="item in filteredItems"
           :key="item.id"
           class="crypto-item"
+          :class="{ 'is-requested': Number(item.id) === preferredCredentialId }"
         >
           <div class="crypto-item-top">
             <div class="crypto-item-icon" :style="{ background: iconBg(item.exchange_id) }">
@@ -99,9 +100,12 @@
       width="820px"
       :wrap-class-name="snapshotModalWrapClass"
       :body-style="{ paddingTop: '8px' }"
-      @cancel="snapshotModalVisible = false"
+      @cancel="closeSnapshotModal"
     >
-      <a-spin :spinning="snapshotLoading">
+      <div v-if="snapshotLoading" class="snapshot-loading" role="status">
+        <a-spin /> {{ $t('common.loading') }}
+      </div>
+      <div v-else>
         <a-alert
           v-if="snapshotErrors.length"
           :type="snapshotPartial ? 'warning' : 'error'"
@@ -198,7 +202,7 @@
             </a-tabs>
           </a-tab-pane>
         </a-tabs>
-      </a-spin>
+      </div>
     </a-modal>
   </div>
 </template>
@@ -215,6 +219,18 @@ import {
   normalizeCredentialEnvironment
 } from '@/utils/exchangeCredentialPresentation'
 import moment from 'moment'
+
+const snapshotNumber = new Intl.NumberFormat('en-US', {
+  useGrouping: false, minimumFractionDigits: 4, maximumFractionDigits: 18
+})
+
+function formatSnapshotValue (value, price = false) {
+  if (value == null || String(value).trim() === '') return '--'
+  const n = Number(value)
+  if (!Number.isFinite(n) || (price && n <= 0)) return '--'
+  const label = n !== 0 && Math.abs(n) < 1e-18 ? String(n) : snapshotNumber.format(n)
+  return price ? '$' + label : label
+}
 
 const DISPLAY_NAMES = {
   binance: 'Binance',
@@ -238,6 +254,7 @@ export default {
   name: 'CryptoExchangeAccountsCard',
   components: { ExchangeAccountModal, RenameCredentialModal },
   props: {
+    preferredCredentialId: { type: Number, default: 0 },
     isDarkTheme: { type: Boolean, default: false },
     exchangeId: { type: String, default: '' }
   },
@@ -249,6 +266,7 @@ export default {
       renameModalVisible: false,
       renameTarget: null,
       snapshotModalVisible: false,
+      snapshotRequest: 0,
       snapshotLoading: false,
       snapshotTarget: null,
       snapshotActiveTab: 'swap',
@@ -264,7 +282,9 @@ export default {
   },
   computed: {
     filteredItems () {
-      return filterCryptoExchangeCredentials(this.items, this.exchangeId)
+      const items = filterCryptoExchangeCredentials(this.items, this.exchangeId)
+      const requested = items.find(item => Number(item.id) === this.preferredCredentialId)
+      return requested ? [requested, ...items.filter(item => item !== requested)] : items
     },
     snapshotModalTitle () {
       const item = this.snapshotTarget
@@ -336,6 +356,15 @@ export default {
   mounted () {
     this.loadCredentials()
   },
+  watch: {
+    exchangeId: 'closeSnapshotModal'
+  },
+  deactivated () {
+    this.closeSnapshotModal()
+  },
+  beforeDestroy () {
+    this.closeSnapshotModal()
+  },
   methods: {
     snapshotScopeFailed (scope) {
       const spotCode = 'brokerAccounts.snapshotSpotOrdersFailed'
@@ -396,18 +425,16 @@ export default {
     mapPositionRows (rows) {
       return (rows || []).map((r, idx) => {
         const side = String(r.side || '').toLowerCase()
-        const size = parseFloat(r.size || 0)
-        const entry = parseFloat(r.entry_price || 0)
         return {
-          rowKey: r.inst_id || `${r.symbol}-${side}-${idx}`,
+          rowKey: `${r.inst_id || r.symbol}:${side}:${idx}`,
           symbol: r.symbol || '',
           sideLabel: side === 'long'
             ? this.$t('trading-assistant.table.long')
             : side === 'short'
               ? this.$t('trading-assistant.table.short')
               : side,
-          sizeLabel: Number.isFinite(size) ? size.toFixed(4) : '--',
-          entryLabel: entry > 0 ? `$${entry.toFixed(4)}` : '--'
+          sizeLabel: formatSnapshotValue(r.size),
+          entryLabel: formatSnapshotValue(r.entry_price, true)
         }
       })
     },
@@ -416,11 +443,8 @@ export default {
         const side = String(r.side || '').toLowerCase()
         const rawMarketType = String(r.market_type || r.marketType || '').trim().toLowerCase()
         const marketType = rawMarketType === 'spot' || rawMarketType === 'cash' ? 'spot' : 'swap'
-        const px = parseFloat(r.price || 0)
-        const amt = parseFloat(r.amount || 0)
-        const filled = parseFloat(r.filled || 0)
         return {
-          rowKey: `${marketType}:${r.exchange_order_id || `${r.symbol}-${side}-${idx}`}`,
+          rowKey: `${marketType}:${r.inst_id || r.symbol}:${r.exchange_order_id || ''}:${idx}`,
           marketType,
           symbol: r.symbol || '',
           sideLabel: side === 'buy' || side === 'long'
@@ -429,9 +453,9 @@ export default {
               ? this.$t('trading-assistant.table.sell')
               : side,
           orderTypeLabel: String(r.order_type || '--'),
-          priceLabel: px > 0 ? `$${px.toFixed(4)}` : '--',
-          amountLabel: Number.isFinite(amt) ? amt.toFixed(4) : '--',
-          filledLabel: Number.isFinite(filled) ? filled.toFixed(4) : '--',
+          priceLabel: formatSnapshotValue(r.price, true),
+          amountLabel: formatSnapshotValue(r.amount),
+          filledLabel: formatSnapshotValue(r.filled),
           statusLabel: String(r.status || '--')
         }
       })
@@ -478,7 +502,13 @@ export default {
     onCredentialRenamed () {
       this.loadCredentials()
     },
+    closeSnapshotModal () {
+      this.snapshotRequest++
+      this.snapshotModalVisible = false
+      this.snapshotLoading = false
+    },
     async openSnapshotModal (item) {
+      const request = ++this.snapshotRequest
       this.snapshotTarget = item
       this.snapshotModalVisible = true
       this.snapshotActiveTab = 'swap'
@@ -493,10 +523,16 @@ export default {
       this.snapshotPartial = false
       try {
         const res = await getAccountSnapshot({ credential_id: item.id })
-        const data = (res && res.data) ? res.data : {}
-        this.swapRows = this.mapPositionRows(data.swap_positions || [])
-        this.spotRows = this.mapPositionRows(data.spot_positions || [])
-        this.orderRows = this.mapOrderRows(data.open_orders || [])
+        if (request !== this.snapshotRequest) return
+        const data = res && res.data
+        if (!data || res.code !== 1 || ![data.swap_positions, data.spot_positions, data.open_orders].every(Array.isArray)) {
+          throw new Error('Invalid account snapshot')
+        }
+        const swaps = this.mapPositionRows(data.swap_positions)
+        const spots = this.mapPositionRows(data.spot_positions)
+        this.orderRows = this.mapOrderRows(data.open_orders)
+        this.swapRows = swaps
+        this.spotRows = spots
         this.snapshotOrderActiveTab = this.spotOrderRows.length ? 'spot' : 'swap'
         this.snapshotFetchedAt = data.fetched_at || null
         const warnings = Array.isArray(data.warnings) ? data.warnings.filter(Boolean) : []
@@ -515,15 +551,14 @@ export default {
           } else {
             this.$message.error(this.snapshotErrors[0])
           }
-        } else if (res && res.code !== 1 && res.msg) {
-          this.$message.warning(res.msg)
         }
       } catch (e) {
+        if (request !== this.snapshotRequest) return
         this.snapshotWarningCodes = ['trading-assistant.positions.snapshotFailed']
         this.snapshotErrors = [this.$t('trading-assistant.positions.snapshotFailed')]
         this.$message.error(this.$t('trading-assistant.positions.snapshotFailed'))
       } finally {
-        this.snapshotLoading = false
+        if (request === this.snapshotRequest) this.snapshotLoading = false
       }
     },
     async deleteItem (item) {
@@ -620,6 +655,7 @@ export default {
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 12px;
 }
+.crypto-item.is-requested { box-shadow: inset 3px 0 var(--primary-color, #1890ff); }
 .crypto-item {
   display: flex;
   flex-direction: column;
@@ -791,6 +827,7 @@ export default {
     color: #fff;
   }
 }
+.snapshot-loading { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 150px; }
 .snapshot-modal-hint { margin-bottom: 10px; }
 .snapshot-error-alert { margin-bottom: 10px; }
 .snapshot-error-list {

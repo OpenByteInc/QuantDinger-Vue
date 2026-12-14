@@ -1,7 +1,7 @@
 .strategy-center {
-  --sc-radius-sm: 4px;
-  --sc-radius-md: 6px;
-  --sc-radius-lg: 8px;
+  --sc-radius-sm: var(--qd-radius-sm);
+  --sc-radius-md: 8px;
+  --sc-radius-lg: var(--qd-radius);
   --sc-shadow: 0 6px 18px rgba(24, 34, 48, .04);
   font-size: 13px;
 }
@@ -16,14 +16,29 @@
   --sc-shadow: none;
 }
 
-.strategy-center .operations-workspace {
-  grid-template-columns: 330px minmax(0, 1fr);
-  border-radius: var(--sc-radius-lg);
-  box-shadow: var(--sc-shadow);
+.strategy-center .operations-workspace:not(.is-empty) {
+  grid-template-columns: 344px minmax(0, 1fr);
+  gap: var(--qd-space-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: inherit;
+
+  > .ant-alert { grid-column-start: 1; grid-column-end: -1; }
+  &:has(> .ant-alert) { grid-template-rows: auto minmax(0, 1fr); }
+
+  .strategy-master, .detail-header, .metric-section, .panel-section {
+    border: 1px solid var(--sc-border);
+    border-radius: var(--sc-radius-lg);
+    background: var(--sc-surface);
+    box-shadow: var(--sc-shadow);
+  }
 }
 
 .strategy-center .strategy-master {
-  padding: 12px 10px 10px;
+  --list-columns: minmax(0, 1fr) 72px 68px;
+  padding: 14px 12px 10px;
 }
 
 .strategy-center .master-command-bar {
@@ -32,8 +47,13 @@
 }
 
 .strategy-center .master-health {
-  font-size: 11px;
+  display: grid;
+  grid-template-columns: 6px minmax(0, 1fr);
+  gap: 1px 6px;
+  font-size: 12px;
   font-weight: 600;
+
+  small { grid-column: 2; font-size: 11px; color: var(--sc-muted); }
 }
 
 .strategy-center .master-health i {
@@ -45,7 +65,7 @@
 .strategy-center .master-actions .ant-btn {
   height: 32px;
   border-radius: var(--sc-radius-sm);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -53,39 +73,29 @@
   width: 32px;
 }
 
-.strategy-center .master-tabs {
-  padding: 0;
-  border: 1px solid var(--sc-border);
+.strategy-center .operations-workspace .master-tabs {
+  padding: 3px;
+  border: 0;
+  gap: 2px;
   border-radius: var(--sc-radius-md);
-  background: var(--sc-surface);
+  background: var(--sc-surface-muted);
 }
 
 .strategy-center .master-tabs button {
   min-height: 40px;
   flex-direction: row;
-  gap: 6px;
-  padding: 0 8px;
-  border-right: 1px solid var(--sc-border-soft);
+  gap: 5px;
+  padding: 4px;
   color: var(--sc-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.3;
 }
 
-.strategy-center .master-tabs button:last-child {
-  border-right: 0;
-}
-
-.strategy-center .master-tabs button::after {
-  left: 10px;
-  right: 10px;
-  height: 2px;
-}
-
-.strategy-center .master-tabs button.active {
-  color: var(--primary-color, #1890ff);
-  background: var(--sc-surface-muted);
-  font-weight: 650;
+.strategy-center .operations-workspace .master-tabs button.active {
+  color: var(--qd-accent);
+  background: var(--sc-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .09);
 }
 
 .strategy-center .master-tab__label {
@@ -93,8 +103,8 @@
 }
 
 .strategy-center .master-tabs .master-tab__count {
-  color: var(--sc-subtle);
-  font-size: 10px;
+  color: var(--sc-muted);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -108,21 +118,27 @@
   font-size: 12px;
 }
 
+.strategy-center .master-columns, .strategy-center .strategy-row {
+  grid-template-columns: var(--list-columns);
+  gap: 6px;
+}
+
 .strategy-center .master-columns {
-  padding: 0 10px 7px;
-  color: var(--sc-subtle);
-  font-size: 10px;
+  padding: 2px 10px 8px;
+  color: var(--sc-muted);
+  font-size: 11px;
   font-weight: 600;
 }
 
 .strategy-center .strategy-list {
   padding: 0;
-  border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-md);
+  border: 0;
+  border-radius: 0;
+  scrollbar-width: thin;
 }
 
 .strategy-center .strategy-row {
-  min-height: 68px;
+  min-height: 64px;
   padding: 9px 10px;
   border-bottom-color: var(--sc-border-soft);
 }
@@ -143,6 +159,7 @@
 
 .strategy-center .strategy-row.selected,
 .strategy-center .operations-workspace.theme-dark .strategy-row.selected {
+  border-radius: var(--sc-radius-md);
   background: var(--sc-surface-muted);
 }
 
@@ -157,15 +174,17 @@
 
 .strategy-center .row-main strong {
   color: var(--sc-heading);
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1.35;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 
 .strategy-center .row-main small,
 .strategy-center .row-status {
   color: var(--sc-muted);
-  font-size: 10px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
 }
 
 .strategy-center .row-status {
@@ -173,18 +192,21 @@
 }
 
 .strategy-center .row-status em {
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 9px;
+  max-width: 100%;
+  padding: 1px 3px;
+  border-radius: 4px;
+  font-size: 10px;
 }
 
+.strategy-center .row-pnl { overflow-wrap: anywhere; }
+
 .strategy-center .row-pnl strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }
 
 .strategy-center .row-pnl small {
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .strategy-center .master-footer {
@@ -198,17 +220,20 @@
 }
 
 .strategy-center .strategy-detail {
-  padding: 14px;
+  container: run-detail / inline-size;
+  padding: 0 0 54px;
+  scrollbar-width: thin;
   background: var(--sc-page);
 }
 
 .strategy-center .detail-header {
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--sc-border);
-  border-radius: var(--sc-radius-lg);
-  background: var(--sc-surface);
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 14px 16px 10px;
+  margin-bottom: 12px;
+
+  > div:first-child { flex: 1 1 310px; min-width: 0; overflow-wrap: anywhere; }
 }
 
 .strategy-center .detail-title-line {
@@ -217,8 +242,8 @@
 
 .strategy-center .detail-title-line h2 {
   color: var(--sc-heading);
-  font-size: 18px;
-  font-weight: 650;
+  font-size: 17px;
+  font-weight: 600;
   letter-spacing: -.015em;
 }
 
@@ -228,7 +253,7 @@
 
 .strategy-center .detail-header p {
   margin-top: 5px;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .strategy-center .status-pill,
@@ -236,8 +261,8 @@
 .strategy-center .exchange-pill,
 .strategy-center .portfolio-pill {
   padding: 2px 6px;
-  border-radius: 3px;
-  font-size: 10px;
+  border-radius: 5px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -247,86 +272,117 @@
 }
 
 .strategy-center .detail-actions .ant-btn {
-  height: 34px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 10px;
   border-radius: var(--sc-radius-sm);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
-.strategy-center .runtime-status-bar {
-  gap: 6px 16px;
-  margin: 7px 2px 8px;
-  font-size: 10px;
+.strategy-center .operations-workspace {
+  .master-actions, .detail-actions {
+    .ant-btn:not(.ant-btn-primary):not(.ant-btn-danger):not([disabled]) {
+      background: var(--sc-surface);
+      border-color: var(--sc-border);
+      color: var(--sc-text);
+
+      &:hover, &:focus-visible { border-color: var(--qd-accent); color: var(--qd-accent); }
+      &.delete-strategy-button {
+        color: var(--sc-negative);
+        &:hover, &:focus-visible {
+          border-color: currentColor;
+          background: color-mix(in srgb, currentColor 7%, var(--sc-surface));
+        }
+      }
+    }
+  }
+  .pause-actions { flex-wrap: wrap; }
+  .strategy-row:focus-visible, .master-tabs button:focus-visible {
+    outline: 2px solid var(--qd-accent);
+    outline-offset: -2px;
+  }
 }
 
-.strategy-center .runtime-status-bar strong {
-  font-size: 10px;
+.strategy-center .runtime-status-bar {
+  flex: 1 0 100%;
+  min-width: 0;
+  gap: 6px 20px;
+  margin: 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--sc-border-soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+
+  strong { font-size: inherit; font-weight: 600; }
 }
 
 .strategy-center .metric-section {
-  margin-bottom: 8px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
 }
 
 .strategy-center .metric-section-head {
-  min-height: 23px;
-  padding: 0 2px 4px;
+  min-height: 22px;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 12px;
 }
 
-.strategy-center .metric-section-head h3 {
+.strategy-center .metric-section-head h3, .strategy-center .section-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sc-heading);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.strategy-center .metric-unit {
+  padding: 1px 6px;
+  background: var(--sc-surface-muted);
+  border-radius: 4px;
+  color: var(--sc-muted);
   font-size: 11px;
-  font-weight: 650;
+  line-height: 16px;
+  font-weight: 500;
 }
 
-.strategy-center .metric-section-head > span {
-  font-size: 9px;
+.strategy-center .metric-section-head > span, .strategy-center .section-head > span {
+  color: var(--sc-muted);
+  font-size: 11px;
 }
 
 .strategy-center .financial-strip,
 .strategy-center .performance-strip {
-  gap: 6px;
+  gap: 12px 0;
+  margin-inline: -12px;
+
+  > div {
+    padding: 0 12px;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-variant-numeric: tabular-nums;
+
+    + div { border-inline-start: 1px solid var(--sc-border-soft); }
+  }
+
+  span, strong, small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  span { margin-bottom: 4px; font-size: 12px; line-height: 18px; }
+  strong, .primary-financial-card strong { font-size: 17px; font-weight: 600; line-height: 23px; }
+  small { margin-top: 3px; font-size: 11px; color: var(--sc-muted); }
 }
 
-.strategy-center .financial-strip > div,
-.strategy-center .performance-strip > div {
-  padding: 8px 10px;
-  border-radius: var(--sc-radius-md);
-  background: var(--sc-surface);
-}
-
-.strategy-center .financial-strip > div {
-  min-height: 66px;
-}
-
-.strategy-center .performance-strip > div {
-  min-height: 58px;
-}
-
-.strategy-center .financial-strip span,
-.strategy-center .performance-strip span {
-  margin-bottom: 2px;
-  font-size: 10px;
-}
-
-.strategy-center .financial-strip strong,
-.strategy-center .performance-strip strong,
-.strategy-center .financial-strip .primary-financial-card strong {
-  color: var(--sc-text);
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.strategy-center .financial-strip small,
-.strategy-center .performance-strip small {
-  margin-top: 2px;
-  font-size: 9px;
-}
-
-.strategy-center .financial-strip .primary-financial-card,
-.strategy-center .operations-workspace.theme-dark .financial-strip .primary-financial-card {
-  border-color: var(--sc-border);
-  background: var(--sc-surface);
-  box-shadow: inset 2px 0 0 var(--primary-color, #1890ff);
+.strategy-center .operations-workspace .financial-strip .primary-financial-card {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--qd-accent);
 }
 
 .strategy-center .operations-workspace.theme-dark .detail-actions .ant-btn[disabled] {
@@ -336,53 +392,47 @@
 }
 
 .strategy-center .runtime-tabs {
-  margin-top: 8px;
+  margin-top: 0;
 }
 
-.strategy-center .runtime-tabs > .ant-tabs-bar {
-  margin-bottom: 8px;
-  border-radius: var(--sc-radius-md);
+.strategy-center .operations-workspace .runtime-tabs > .ant-tabs-bar {
+  padding: 0 4px;
+  margin-bottom: 12px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--sc-border);
+  background: transparent;
+
+  .ant-tabs-tab {
+    margin: 0 24px 0 0;
+    padding: 0 2px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 38px;
+  }
+  .ant-tabs-ink-bar { height: 2px; }
 }
 
-.strategy-center .runtime-tabs > .ant-tabs-bar .ant-tabs-tab {
-  min-height: 38px;
-  margin: 0 22px 0 0;
-  padding: 0;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 38px;
-}
-
-.strategy-center .runtime-tabs > .ant-tabs-bar .ant-tabs-ink-bar {
-  height: 2px;
-}
-
-.strategy-center .runtime-tabs .strategy-tab-pane-inner,
-.strategy-center .panel-section {
-  border-radius: var(--sc-radius-md);
+.strategy-center .runtime-tabs .strategy-tab-pane-inner {
+  border-radius: var(--sc-radius-lg);
   box-shadow: none;
 }
 
 .strategy-center .section-head {
-  min-height: 40px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  gap: 8px;
 }
 
-.strategy-center .section-head h3 {
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.strategy-center .section-head > span {
-  font-size: 10px;
-}
+.strategy-center .overview-positions-panel .section-head .anticon { color: var(--qd-accent); }
+.strategy-center .overview-equity-panel .section-head .anticon { color: var(--sc-positive); }
 
 .strategy-center .overview-equity-panel {
-  margin-top: 8px;
+  margin-top: 12px;
 }
 
 .strategy-center .equity-chart {
-  height: 250px;
+  height: clamp(220px, 28vh, 320px);
 }
 
 .strategy-center .section-empty,
@@ -688,12 +738,63 @@
 }
 
 @media (max-width: 1180px) {
-  .strategy-center .operations-workspace {
+  .strategy-center .operations-workspace:not(.is-empty) {
     grid-template-columns: 300px minmax(0, 1fr);
   }
+  .strategy-center .strategy-master { --list-columns: minmax(0, 1fr) 70px 58px; }
+}
 
-  .strategy-center .detail-header {
-    align-items: flex-start;
-    flex-direction: column;
+@container run-detail (max-width: 680px) {
+  .strategy-center .financial-strip, .strategy-center .performance-strip {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    > div { grid-column: span 2; }
+    > div:nth-child(-n+2) { grid-column: span 3; }
+    > div:nth-child(3) { border: 0; }
+  }
+}
+
+@container run-detail (max-width: 480px) {
+  .strategy-center .detail-header .detail-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    &:has(> :nth-child(4)), &:has(.pause-actions) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pause-actions {
+      display: grid;
+      grid-column-start: 1;
+      grid-column-end: -1;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ant-btn {
+      height: auto;
+      min-width: 0;
+      min-height: 40px;
+      padding: 6px 4px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.25;
+      > .anticon + span { margin-left: 4px; }
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .strategy-center .operations-workspace:not(.is-empty) {
+    overflow: visible;
+    .strategy-master { margin-bottom: 12px; }
+  }
+  .strategy-center .detail-header { align-items: stretch; }
+  .strategy-center .master-tabs button { padding-inline: 2px; gap: 3px; }
+  .strategy-center .detail-header > div:first-child,
+  .strategy-center .runtime-status-bar { flex-basis: auto; }
+  .strategy-center .detail-actions .ant-btn { min-height: 40px; }
+  .strategy-center .metric-section { padding: 12px; }
+  .strategy-center .financial-strip, .strategy-center .performance-strip {
+    margin-inline: -6px;
+    > div { padding-inline: 6px; }
+    strong, .primary-financial-card strong { font-size: 15px; }
   }
 }

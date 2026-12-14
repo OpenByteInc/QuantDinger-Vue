@@ -3,7 +3,7 @@
     <header class="page-header">
       <div>
         <span class="kicker">{{ t('universeManager.kicker') }}</span>
-        <h1>{{ t('universeManager.title') }}</h1>
+        <h1><a-icon class="qd-page-heading__icon" type="cluster" aria-hidden="true" />{{ t('universeManager.title') }}</h1>
         <p>{{ t('universeManager.subtitle') }}</p>
       </div>
       <div class="header-actions">

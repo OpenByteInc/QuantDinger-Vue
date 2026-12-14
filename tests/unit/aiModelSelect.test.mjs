@@ -3,10 +3,11 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import test from 'node:test'
 import compiler from 'vue-template-compiler'
+import { rememberAiModel, resolveAiModel } from '../../src/utils/aiModelPreference.mjs'
 
 const source = fs.readFileSync(new URL('../../src/components/AiModelSelect.vue', import.meta.url), 'utf8')
 const setup = (response, value = '') => {
-  const sandbox = { AiModelLogo: {}, loadPersonalAiModels: async () => response }
+  const sandbox = { AiModelLogo: {}, rememberAiModel, resolveAiModel, loadPersonalAiModels: async () => response }
   vm.runInNewContext(source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'component ='), sandbox)
   const events = []
   const state = { ...sandbox.component.data(), value, $emit: (...args) => events.push(args) }
@@ -36,6 +37,51 @@ test('failed discovery does not clear the users selection', async () => {
   assert.equal(current.state.error, true)
   assert.equal(current.state.loading, false)
   assert.equal(current.events.length, 0)
+})
+
+test('manual choices follow the user across pickers and reloads, not across accounts', async t => {
+  const saved = new Map()
+  globalThis.localStorage = { getItem: key => saved.get(key), setItem: (key, id) => saved.set(key, id) }
+  t.after(() => { delete globalThis.localStorage })
+  const catalog = { code: 1, data: { models: [{ id: 'a' }, { id: 'b' }], default_model: 'a' } }
+  const first = setup(catalog, 'a')
+  first.state.userId = 42
+  const { selectModel, restoreModel } = first.component.methods
+  selectModel.call(first.state, 'b')
+  assert.equal(saved.size, 0)
+  await first.component.methods.load.call(first.state)
+  selectModel.call(first.state, 'b')
+  assert.deepEqual([...saved.values()], ['b'])
+  const next = setup(catalog)
+  next.state.userId = 42
+  await next.component.methods.load.call(next.state)
+  assert.deepEqual(next.events, [['input', 'b']])
+  next.state.value = 'a'
+  next.state.disabled = true
+  restoreModel.call(next.state)
+  assert.equal(next.events.length, 1)
+  next.state.disabled = false
+  restoreModel.call(next.state)
+  assert.deepEqual(next.events[1], ['input', 'b'])
+  const other = setup(catalog)
+  other.state.userId = 43
+  await other.component.methods.load.call(other.state)
+  assert.deepEqual(other.events, [['input', 'a']])
+  const expired = setup({ code: 1, data: { models: [{ id: 'a' }], default_model: 'a' } })
+  expired.state.userId = 42
+  await expired.component.methods.load.call(expired.state)
+  assert.deepEqual(expired.events, [['input', 'a']])
+  assert.deepEqual([...saved.values()], ['b'])
+})
+
+test('late catalog responses cannot restore a previous account selection', async () => {
+  const { component, state, events } = setup({ code: 1, data: { models: [{ id: 'a' }], default_model: 'a' } })
+  state.userId = 1
+  const loading = component.methods.load.call(state)
+  state.userId = 2
+  await loading
+  assert.deepEqual(events, [])
+  assert.equal(state.models.length, 0)
 })
 
 test('rates omit trailing zeros without losing fractional pricing precision', () => {

@@ -283,7 +283,7 @@
 </template>
 
 <script>
-import { ref, reactive, computed, onMounted, onActivated, onDeactivated, onBeforeUnmount, nextTick, watch, shallowRef, getCurrentInstance } from 'vue'
+import { ref, computed, onMounted, onActivated, onDeactivated, onBeforeUnmount, nextTick, watch, shallowRef, getCurrentInstance } from 'vue'
 import { init, registerIndicator, registerLocale, registerOverlay } from 'klinecharts'
 import request from '@/utils/request'
 import DingerChartLayout from '@/components/DingerChart/DingerChartLayout.vue'
@@ -1233,7 +1233,7 @@ export default {
     const indicatorEditorVisible = ref(false)
     const indicatorEditorSaving = ref(false)
     const indicatorEditorTargetId = ref('')
-    const indicatorEditorForm = reactive({})
+    const indicatorEditorForm = ref({})
 
     const indicatorEditorTarget = computed(() => {
       return activePresetIndicators.value.find(item => (item.instanceId || item.id) === indicatorEditorTargetId.value) || null
@@ -1416,15 +1416,13 @@ export default {
       const indicatorIndex = activePresetIndicators.value.findIndex(item => (item.instanceId || item.id) === (indicator.instanceId || indicator.id))
       const fallbackColor = indicator.style?.color || getIndicatorColor(indicatorIndex >= 0 ? indicatorIndex : 0)
       indicatorEditorTargetId.value = indicator.instanceId || indicator.id
-      const nextParams = normalizeIndicatorParams(template, indicator.params || {})
-      Object.keys(indicatorEditorForm).forEach(key => {
-        delete indicatorEditorForm[key]
-      })
-      Object.keys(nextParams).forEach(key => {
-        indicatorEditorForm[key] = nextParams[key]
-      })
-      indicatorEditorForm._styleColor = normalizeIndicatorStyle(indicator.style || {}, fallbackColor).color
-      indicatorEditorForm._styleLineWidth = normalizeIndicatorStyle(indicator.style || {}, fallbackColor).lineWidth
+      const style = normalizeIndicatorStyle(indicator.style || {}, fallbackColor)
+      // Vue 2 observes dynamic fields when the complete draft is assigned.
+      indicatorEditorForm.value = {
+        ...normalizeIndicatorParams(template, indicator.params || {}),
+        _styleColor: style.color,
+        _styleLineWidth: style.lineWidth
+      }
       indicatorEditorVisible.value = true
     }
 
@@ -1432,9 +1430,7 @@ export default {
       indicatorEditorVisible.value = false
       indicatorEditorTargetId.value = ''
       indicatorEditorSaving.value = false
-      Object.keys(indicatorEditorForm).forEach(key => {
-        delete indicatorEditorForm[key]
-      })
+      indicatorEditorForm.value = {}
     }
 
     const removeIndicatorInstance = (indicator) => {
@@ -1467,7 +1463,8 @@ export default {
         closeIndicatorEditor()
         return
       }
-      const nextParams = normalizeIndicatorParams(template, indicatorEditorForm)
+      const draft = indicatorEditorForm.value
+      const nextParams = normalizeIndicatorParams(template, draft)
       if (Object.prototype.hasOwnProperty.call(nextParams, 'fast') &&
           Object.prototype.hasOwnProperty.call(nextParams, 'slow') &&
           Number(nextParams.fast) >= Number(nextParams.slow)) {
@@ -1475,8 +1472,8 @@ export default {
         return
       }
       const nextStyle = normalizeIndicatorStyle({
-        color: indicatorEditorForm._styleColor,
-        lineWidth: indicatorEditorForm._styleLineWidth
+        color: draft._styleColor,
+        lineWidth: draft._styleLineWidth
       }, indicator.style?.color || getIndicatorColor(0))
       indicatorEditorSaving.value = true
       emit('indicator-toggle', {

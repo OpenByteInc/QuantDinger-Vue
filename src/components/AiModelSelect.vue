@@ -61,6 +61,7 @@
 <script>
 import { loadPersonalAiModels } from '@/api/aiTokenBilling'
 import AiModelLogo from '@/components/AiModelLogo.vue'
+import { modelPreferenceVersion, rememberAiModel, resolveAiModel } from '@/utils/aiModelPreference.mjs'
 
 export default {
   name: 'AiModelSelect',
@@ -68,6 +69,8 @@ export default {
   props: { value: { type: String, default: '' }, disabled: Boolean, allowReasoning: Boolean, reasoning: { type: String, default: '' } },
   data: () => ({ models: [], loading: false, error: false, billed: false, open: false, search: '', detailId: '', buckets: ['input', 'output', 'cache_read', 'cache_write'] }),
   computed: {
+    userId () { return this.$store.state.user.info?.id },
+    preferenceVersion () { return modelPreferenceVersion.value },
     selected () { return this.models.find(item => item.id === this.value) },
     capability () { return this.selected && this.selected.reasoning },
     reasoningOptions () { return ['', ...((this.capability && this.capability.options) || [])] },
@@ -86,8 +89,22 @@ write: this.formatRate(rates.cache_write)
       })
     }
   },
-  watch: { value () { this.$emit('update:reasoning', '') }, disabled (value) { if (value) this.open = false } },
+  watch: {
+    value () { this.$emit('update:reasoning', '') },
+    disabled (value) {
+      if (value) this.open = false
+      else this.restoreModel()
+    },
+    userId (id) {
+      this.open = false
+      this.models = []
+      this.$emit('input', '')
+      if (id) this.load()
+    },
+    preferenceVersion () { this.restoreModel() }
+  },
   mounted () { this.load() },
+  activated () { this.restoreModel() },
   methods: {
     modelName (id) {
       return String(id || '').split('/').pop().split('-').map(part => {
@@ -95,7 +112,17 @@ write: this.formatRate(rates.cache_write)
         return names[part.toLowerCase()] || (part ? part[0].toUpperCase() + part.slice(1) : '')
       }).join(' ')
     },
-    selectModel (id) { if (!this.disabled) this.$emit('input', id) },
+    selectModel (id) {
+      if (this.disabled || !this.models.some(item => item.id === id)) return
+      this.$emit('input', id)
+      rememberAiModel(this.userId, id)
+    },
+    restoreModel () {
+      if (!this.disabled && this.models.length) {
+        const id = resolveAiModel(this.userId, this.models, this.value)
+        if (id && id !== this.value) this.$emit('input', id)
+      }
+    },
     closeMenu () { this.open = false; this.$refs.trigger.focus() },
     onVisibleChange (visible) { if (this.disabled || this.loading || !this.models.length) this.open = false; else if (visible) this.search = '' },
     formatRate (value) {
@@ -105,15 +132,22 @@ write: this.formatRate(rates.cache_write)
       return amount.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 6 })
     },
     async load () {
+      const userId = this.userId
       this.loading = true
       this.error = false
       try {
         const response = await loadPersonalAiModels()
+        if (userId !== this.userId) return
         if (!response || response.code !== 1) throw new Error('models_unavailable')
         this.models = response.data.models || []
         this.billed = response.data.billing_enabled
-        if (!this.models.some(item => item.id === this.value)) this.$emit('input', response.data.default_model || '')
-      } catch (_) { this.error = true } finally { this.loading = false }
+        const id = resolveAiModel(userId, this.models, this.value, response.data.default_model)
+        if (id !== this.value) this.$emit('input', id)
+      } catch (_) {
+        if (userId === this.userId) this.error = true
+      } finally {
+        if (userId === this.userId) this.loading = false
+      }
     }
   }
 }

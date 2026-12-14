@@ -9,7 +9,9 @@ test('broker accounts use the compact workspace polish layer', () => {
   const polish = read('src/views/broker-accounts/broker-accounts-polish.less')
 
   assert.match(page, /@import '\.\/broker-accounts-polish\.less'/)
-  assert.match(page, /ba-health-state" :class="\{ 'is-healthy': connectedCount > 0 \}"/)
+  assert.match(page, /\$router.push\('\/portfolio'\)/)
+  assert.doesNotMatch(page, /connectedCount > 0/)
+  assert.match(page, /selectRequestedAccount\(\)/)
   assert.match(polish, /--ba-radius-sm: 4px;/)
   assert.match(polish, /--ba-radius-md: 6px;/)
   assert.match(polish, /--ba-radius-lg: 8px;/)
@@ -21,5 +23,13 @@ test('broker accounts use the compact workspace polish layer', () => {
   assert.match(polish, /\.account-grid \{[\s\S]*?minmax\(~"min\(100%, 220px\)", 1fr\)/)
   assert.match(polish, /\.metric-card \{[\s\S]*?min-height: 92px;[\s\S]*?border-radius: var\(--ba-radius-md\)/)
   assert.match(polish, /\.ant-table-tbody > tr > td \{[\s\S]*?height: 44px;[\s\S]*?padding: 7px 9px;/)
-  assert.match(polish, /\.broker-accounts\.theme-dark \{[\s\S]*?--ba-surface: #111315;/)
+})
+
+test('dark account workspace uses neutral backgrounds for the page, rail, detail and selection', () => {
+  const polish = read('src/views/broker-accounts/broker-accounts-polish.less')
+  const dark = polish.split('.broker-accounts.theme-dark {')[1]
+  assert.match(dark, /--ba-page: #090909;/)
+  assert.match(dark, /--ba-surface-muted: #0d0d0d;/)
+  assert.match(dark, /--ba-surface: #111111;/)
+  assert.match(dark, /--ba-surface-hover: #181818;/)
 })

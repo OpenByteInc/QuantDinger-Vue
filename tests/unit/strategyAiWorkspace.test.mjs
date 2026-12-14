@@ -109,9 +109,25 @@ test('strategy editor places the official development guide beside code verifica
   assert.match(editor, /\.developer-guide-link \{[\s\S]*font-size: 14px;[\s\S]*font-weight: 600;[\s\S]*line-height: 1\.5;/)
 })
 
-test('strategy toolbar typography keeps related actions in matching pairs', () => {
+test('strategy editing tools share one compact row beside the code title', () => {
   const page = read('src/views/strategy-ide/index.vue')
-  assert.match(page, /\.robot-template-button,\n\.factor-library-button,[\s\S]*font-weight: 700;/)
+  const editor = read('src/views/strategy-ide/components/StrategyEditor.vue')
+  const tools = page.match(/<template #code-tools>([\s\S]*?)<\/template>/)?.[1]
+  assert.match(editor, /class="section-title-wrap"[\s\S]*?<slot name="code-tools"><\/slot>\s*<div class="section-actions">/)
+  for (const name of ['robot-template', 'factor-library', 'indicator-convert', 'universe-library']) {
+    assert.ok(tools.includes(name + '-button'))
+  }
+  assert.match(page, /\.strategy-code-tools \.ant-btn \{[^}]*font-size: var\(--strategy-font-body\);[^}]*font-weight: 500;/)
+})
+
+test('strategy file menu separates infrequent actions from save and deployment', () => {
+  const page = read('src/views/strategy-ide/index.vue')
+  const menu = page.match(/<a-menu slot="overlay" class="strategy-file-menu">([\s\S]*?)<\/a-menu>/)?.[1]
+  for (const action of ['refreshSources', 'openVersionDrawer', 'saveScript(true)', 'openPublishModal', 'deleteCurrentSource']) {
+    assert.ok(menu.includes('@click="' + action + '"'))
+  }
+  assert.doesNotMatch(menu, /saveScript\(false\)|openBacktestCenter|createLiveFromScript/)
+  assert.match(menu, /<a-menu-divider[^>]*>\s*<a-menu-item[^>]*key="delete"/)
 })
 
 test('strategy page keeps only configuration and code columns while the shared editor retains its optional AI slot', () => {

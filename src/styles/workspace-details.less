@@ -1,0 +1,237 @@
+.workspace-glyph(@size: 28px, @radius: 8px) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: @size;
+  height: @size;
+  flex: 0 0 @size;
+  color: #fff !important;
+  border: 0;
+  border-radius: @radius;
+  background: var(--glyph-fill, var(--glyph-blue)) !important;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.25), 0 3px 7px rgba(28,45,70,.09);
+}
+
+.qd-workspace-page, .public-report-page {
+  --glyph-blue: linear-gradient(145deg, #53b7ff, #236bff);
+  --glyph-mint: linear-gradient(145deg, #27dda9, #009ba9);
+  --glyph-cyan: linear-gradient(145deg, #34ccea, #0083c5);
+  --glyph-violet: linear-gradient(145deg, #b48cff, #7446fa);
+  --glyph-orange: linear-gradient(145deg, #ffc045, #ff771d);
+  --glyph-rose: linear-gradient(145deg, #ff839e, #eb3a55);
+  --qd-accent: var(--primary-color, #1890ff);
+  --qd-tint: color-mix(in srgb, var(--qd-accent) 10%, var(--qd-surface));
+  --qd-outline: color-mix(in srgb, var(--qd-accent) 35%, var(--qd-border));
+}
+
+.qd-workspace-page {
+  button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
+    outline: 2px solid var(--qd-accent);
+    outline-offset: 2px;
+  }
+
+  &.asset-home .qd-page-heading__icon { --glyph-fill: linear-gradient(145deg, var(--mint), var(--sky) 90%); }
+
+  &.profile-page {
+    .profile-overview-grid .ant-card {
+      border: 1px solid var(--qd-border);
+      .credits-title > .anticon, .referral-title > .anticon {
+        .workspace-glyph(26px);
+        font-size: 15px;
+      }
+      .referral-title > .anticon { --glyph-fill: var(--glyph-violet); }
+      .credits-amount .amount-value {
+        letter-spacing: -.035em;
+        font-variant-numeric: tabular-nums;
+      }
+      .referral-balance-strip .referral-balance-item span { font-size: 11px; }
+    }
+    .profile-settings-shell .edit-card .ant-tabs-left-bar .ant-tabs-tab {
+      border-radius: var(--qd-radius-sm);
+      &.ant-tabs-tab-active { background: var(--qd-tint); }
+    }
+  }
+
+  &.billing-page {
+    .billing-hero .hero-copy .page-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      .qd-page-heading__icon { --glyph-fill: var(--glyph-mint); }
+    }
+    .account-snapshot .credits-snapshot .snap-value {
+      color: var(--qd-accent);
+      font-weight: 700;
+      letter-spacing: -.025em;
+      font-variant-numeric: tabular-nums;
+    }
+    .billing-hero, .plans-section .plan-card, .custom-topup {
+      border-radius: var(--qd-radius);
+      box-shadow: var(--qd-shadow-card);
+    }
+    .custom-topup .topup-presets button[aria-pressed="true"] {
+      border-color: var(--qd-outline);
+      background: var(--qd-tint);
+      color: var(--qd-text);
+      font-weight: 650;
+    }
+    .plans-grid .plan-card:hover { border-color: var(--qd-outline); }
+  }
+
+  &.broker-accounts {
+    .ba-header .qd-page-heading__icon { --glyph-fill: var(--glyph-mint); }
+    .ba-workbench {
+      border-radius: var(--qd-radius);
+      box-shadow: var(--qd-shadow-card);
+      .ba-rail .ba-provider-row {
+        border-radius: var(--qd-radius-sm);
+        &.active { background: var(--qd-tint); border-color: var(--qd-outline); }
+        .ba-provider-icon { background: var(--qd-surface); border-radius: 8px; }
+      }
+    }
+  }
+
+  &.professional-analysis-page .copilot-workbench.research-layout {
+    .research-tools-panel, .chat-panel {
+      border-radius: var(--qd-radius);
+      box-shadow: var(--qd-shadow-card);
+    }
+    .research-welcome-heading h3 { letter-spacing: -.03em; font-weight: 720; }
+    .research-starters button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 9px;
+      background: var(--qd-surface);
+      border: 1px solid var(--qd-border);
+      color: var(--qd-text);
+      padding: 6px 10px 6px 6px;
+      font-weight: 550;
+      &:hover { background: var(--qd-surface-hover); border-color: var(--qd-outline); }
+      > .anticon { .workspace-glyph(24px, 7px); font-size: 14px; }
+      &:nth-of-type(2) { --glyph-fill: var(--glyph-violet); }
+      &:nth-of-type(3) { --glyph-fill: var(--glyph-mint); }
+      &:nth-of-type(4) { --glyph-fill: var(--glyph-orange); }
+    }
+  }
+
+  &.indicator-community-container {
+    .market-catalog-shell .market-filter-rail, .market-catalog-shell .market-catalog-toolbar {
+      border-radius: var(--qd-radius);
+      box-shadow: var(--qd-shadow-card);
+    }
+    .market-results .indicator-grid .indicator-card {
+      border-color: var(--qd-border);
+      border-radius: var(--qd-radius);
+      box-shadow: var(--qd-shadow-card);
+      transition: border-color .16s ease, box-shadow .16s ease;
+      &:hover { border-color: var(--qd-outline); box-shadow: 0 5px 18px rgba(22,45,90,.08); }
+      .card-content .card-title { font-size: 14px; letter-spacing: -.01em; }
+      .card-kpi { font-variant-numeric: tabular-nums; }
+    }
+  }
+
+  &.strategy-center .operations-workspace {
+    .workspace-empty__content .workspace-empty__icon { .workspace-glyph(50px, 14px); font-size: 26px; }
+    .workspace-empty__choices .run-start-card {
+      border-radius: var(--qd-radius);
+      box-shadow: var(--qd-shadow-card);
+      .run-start-card__icon { --glyph-fill: var(--glyph-orange); .workspace-glyph(34px, 10px); font-size: 18px; }
+      &--primary .run-start-card__icon { --glyph-fill: var(--glyph-mint); }
+      &:hover { border-color: var(--qd-outline); }
+    }
+    .strategy-master .master-tabs button.active .master-tab__count {
+      background: var(--qd-tint); color: var(--qd-text); border-radius: 5px;
+    }
+    .metric-section-head h3 { display: flex; align-items: center; gap: 6px; }
+    .financial-metrics .metric-section-head .anticon { color: var(--qd-accent); }
+    .performance-metrics .metric-section-head .anticon { color: #9166ef; }
+  }
+
+  &.backtest-page {
+    .panel.config-panel, .panel.result-panel, .evolution-config, .evolution-main {
+      border-radius: var(--qd-radius);
+      border-color: var(--qd-border);
+      box-shadow: var(--qd-shadow-card);
+    }
+    .config-section, .evolution-section {
+      .step-badge {
+        .workspace-glyph(21px, 6px);
+        min-width: 21px;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+    .config-scroll > .config-section:first-of-type .step-badge,
+    .evolution-section:first-of-type .step-badge { --glyph-fill: var(--glyph-orange); }
+    .params-section:not(.factor-settings) .step-badge,
+    .factor-selection ~ form .config-section--runtime .step-badge,
+    .evolution-section:nth-of-type(3) .step-badge { --glyph-fill: var(--glyph-violet); }
+    .factor-settings .step-badge,
+    .evolution-section:nth-of-type(4) .step-badge { --glyph-fill: var(--glyph-mint); }
+    .evolution-section:nth-of-type(5) .step-badge { --glyph-fill: var(--glyph-rose); }
+    .result-empty--portfolio .empty-orbit { --glyph-fill: var(--glyph-mint); }
+    .result-empty--factor .empty-orbit { --glyph-fill: var(--glyph-blue); }
+    .result-empty--evolution .empty-orbit { --glyph-fill: var(--glyph-violet); }
+    .result-empty .empty-orbit {
+      .workspace-glyph(40px, 11px);
+      font-size: 22px;
+      @media (max-width: 720px) { width: 34px; height: 34px; }
+    }
+  }
+
+  &.strategy-ide-shell .strategy-ai-header__title > .anticon {
+    --glyph-fill: var(--glyph-violet);
+    .workspace-glyph(23px, 6px);
+    font-size: 14px;
+  }
+  &.executor-page .panel-title .panel-step { .workspace-glyph(21px, 6px); }
+  &.universe-page {
+    .page-header h1 { display: flex; align-items: center; gap: 9px; }
+    .workspace-card .universe-icon { border-radius: 9px; }
+    .summary-card strong { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .summary-card:not(:last-child) strong { color: var(--qd-accent); }
+  }
+  &.settings-page {
+    .settings-nav, .settings-detail { border-radius: var(--qd-radius); box-shadow: var(--qd-shadow-card); }
+    .settings-detail .detail-header .detail-icon { .workspace-glyph(); font-size: 16px; }
+    .settings-menu .ant-menu-item-selected { background: var(--qd-tint); border-radius: 7px; }
+  }
+  &.ai-skill-center .qd-page-heading__icon { --glyph-fill: var(--glyph-violet); }
+  &.agent-tokens-page {
+    .admin-filters {
+      background: var(--qd-surface);
+      padding: 12px;
+      border-radius: var(--qd-radius);
+      border: 1px solid var(--qd-border);
+    }
+    .agent-table-card { border: 1px solid var(--qd-border); }
+  }
+  &.user-manage-page.qd-page-frame .summary-cards .summary-card {
+    .summary-icon {
+      .workspace-glyph(32px, 9px);
+      .anticon { font-size: 17px; }
+    }
+    .summary-icon-active { --glyph-fill: var(--glyph-cyan); }
+    .summary-icon-weekly, .summary-icon-v2, .summary-icon-capital { --glyph-fill: var(--glyph-violet); }
+    .summary-icon-success, .summary-icon-profit, .summary-icon-running { --glyph-fill: var(--glyph-mint); }
+    .summary-icon-warning { --glyph-fill: var(--glyph-orange); }
+    .summary-icon-danger, .summary-icon-loss { --glyph-fill: var(--glyph-rose); }
+  }
+}
+
+.indicator-ide .ide-main .chart-panel-toolbar .chart-tool-button,
+.indicator-ide .code-panel .panel-title .ant-btn,
+.strategy-ide-shell .script-panel .ide-toolbar .ide-icon-btn {
+  border-radius: 7px;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+  &:not(:disabled):hover {
+    color: var(--primary-color, #1890ff);
+    background: color-mix(in srgb, var(--primary-color, #1890ff) 10%, transparent);
+  }
+}
+
+.workspace-not-found.ant-result { padding-block: clamp(48px, 12vh, 160px); }
+.workspace-not-found .ant-btn-primary { border-radius: 8px; min-width: 128px; }

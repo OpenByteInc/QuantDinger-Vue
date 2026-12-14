@@ -5,6 +5,14 @@ import request from '@/utils/request'
 
 // ==================== Admin APIs ====================
 
+export function getUserCreditsLog (params) {
+  return request({
+    url: '/api/users/credits-log',
+    method: 'get',
+    params
+  })
+}
+
 /**
  * Get user list (admin only)
  * @param {Object} params - Pagination, filters, and optional credits sorting

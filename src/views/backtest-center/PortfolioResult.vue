@@ -302,7 +302,7 @@
           </div>
           <div class="overview-card">
             <span>{{ $t('backtest-center.metrics.winRate') }}</span>
-            <strong>{{ formatPercent(result.winRate, false) }}</strong>
+            <strong>{{ formatTradeWinRate(result.winRate, result.totalTrades) }}</strong>
           </div>
           <div class="overview-card">
             <span>{{ $t('backtest-center.metrics.sharpe') }}</span>
@@ -462,7 +462,7 @@
             <span><small>{{ $t('strategyV2.backtest.closedTrades') }}</small><b>{{ item.trades }}</b></span>
             <span>
               <small>{{ $t(item.hasOpenPosition && !item.trades ? 'backtest-center.quantity' : 'backtest-center.metrics.winRate') }}</small>
-              <b>{{ item.hasOpenPosition && !item.trades ? formatNumber(item.positionQuantity, 4) : formatPercent(item.winRate, false) }}</b>
+              <b>{{ item.hasOpenPosition && !item.trades ? formatNumber(item.positionQuantity, 4) : formatTradeWinRate(item.winRate, item.trades) }}</b>
             </span>
             <span>
               <small>{{ $t(item.hasOpenPosition && !item.trades ? 'strategyV2.backtest.unrealizedProfit' : 'strategyV2.backtest.tradeReviewProfit') }}</small>
@@ -546,7 +546,7 @@ import {
   normalizeTradeReviewSymbol
 } from '@/utils/tradeReview'
 import { timestampMillisecondsUtc } from '@/utils/utcInstant'
-import { formatVisibleWeights } from './portfolioResultFormatters'
+import { formatTradeWinRate, formatVisibleWeights } from './portfolioResultFormatters'
 import { formatBacktestTime } from '@/utils/userTime'
 import { translateStrategyRuntimeError } from '@/utils/strategyRuntimeError'
 import { inferMarketPricePrecision } from '@/utils/marketPricePrecision.mjs'
@@ -1322,6 +1322,7 @@ export default {
     if (this.chart) this.chart.dispose()
   },
   methods: {
+    formatTradeWinRate,
     onReviewIndicatorsLoading (loading) {
       this.reviewIndicatorsLoading = loading
       if (loading) this.reviewIndicatorError = ''

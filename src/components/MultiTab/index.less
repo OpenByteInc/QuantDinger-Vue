@@ -1,188 +1,197 @@
 @import '../index';
 
 @multi-tab-prefix-cls: ~"@{ant-pro-prefix}-multi-tab";
-@multi-tab-wrapper-prefix-cls: ~"@{ant-pro-prefix}-multi-tab-wrapper";
 
-/*
-.topmenu .@{multi-tab-prefix-cls} {
-  max-width: 1200px;
-  margin: -23px auto 24px auto;
-}
-*/
 .@{multi-tab-prefix-cls} {
+  --tab-rail: #f5f6f8;
+  --tab-line: #e4e7ec;
+  --tab-divider: #d9dfe6;
+  --tab-label: #576274;
+  --tab-ink: #1e293b;
+  --tab-active: #fff;
+  --tab-hover: rgba(0, 0, 0, .045);
+  --tab-shadow: inset 0 0 0 1px rgba(16, 24, 40, .09), 0 1px 3px rgba(16, 24, 40, .07);
+  --tab-accent: var(--primary-color, #1890ff);
   z-index: 9;
-  height: 36px;
-  margin: 0;
-  border-top: 1px solid #edf1f6;
-  border-bottom: 1px solid #dfe7f0;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+  height: var(--qd-multi-tab-height, 40px);
+  background: var(--tab-rail);
+  border-bottom: 1px solid var(--tab-line);
   overflow: hidden;
+
+  &-wrapper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    height: 100%;
+    gap: 10px;
+    padding: 0 14px;
+  }
+
+  .ant-tabs-bar {
+    margin: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .ant-tabs.ant-tabs-card .ant-tabs-card-bar {
+    .ant-tabs-nav-container {
+      height: 34px;
+      font-size: 13px;
+    }
+
+    .ant-tabs-tab-prev, .ant-tabs-tab-next {
+      z-index: 2;
+      color: var(--tab-label);
+      &:hover { color: var(--tab-ink); }
+      &.ant-tabs-tab-arrow-show.ant-tabs-tab-btn-disabled { opacity: .4; }
+    }
+
+    .ant-tabs-tab {
+      position: relative;
+      margin: 2px;
+      height: 30px;
+      padding: 0 5px 0 13px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      font-weight: 500;
+      line-height: 30px;
+      text-shadow: none;
+      transition: background-color .15s;
+
+      > div {
+        display: flex;
+        align-items: center;
+        height: 100%;
+      }
+
+      .ant-tabs-tab-unclosable { padding-right: 8px; }
+
+      .@{multi-tab-prefix-cls}-label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        color: var(--tab-content, var(--tab-label));
+        transition: color .15s;
+        user-select: none;
+
+        > span {
+          max-width: 15em;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .anticon {
+          margin: 0;
+          font-size: 14px;
+        }
+      }
+
+      .ant-tabs-close-x {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        width: 20px;
+        height: 20px;
+        margin: 0 0 0 4px;
+        border-radius: 5px;
+        font-size: 10px;
+        color: var(--tab-label);
+        transition: opacity .12s, background-color .12s;
+
+        &:hover {
+          background: var(--tab-hover);
+          color: var(--tab-ink);
+        }
+      }
+
+      &:hover {
+        --tab-content: var(--tab-ink);
+        background: var(--tab-hover);
+      }
+
+      &:focus-visible { outline: 2px solid var(--tab-accent); outline-offset: -2px; }
+
+      &.ant-tabs-tab-active {
+        --tab-content: var(--tab-ink);
+        background: var(--tab-active);
+        box-shadow: var(--tab-shadow);
+        font-weight: 600;
+
+        .@{multi-tab-prefix-cls}-label .anticon { color: var(--tab-accent); }
+      }
+    }
+
+    .ant-tabs-tab:not(.ant-tabs-tab-active):not(:hover) + .ant-tabs-tab:not(.ant-tabs-tab-active):not(:hover)::after {
+      content: '';
+      position: absolute;
+      left: -2px;
+      top: 8px;
+      height: 14px;
+      width: 1px;
+      background: var(--tab-divider);
+      pointer-events: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .ant-tabs-tab:not(.ant-tabs-tab-active):not(:hover):not(:focus-within) .ant-tabs-close-x {
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+  }
+
+  &-clear {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 46px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--tab-label);
+    font-size: 15px;
+    cursor: pointer;
+    transition: background-color .15s, color .15s;
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: -5px;
+      width: 1px;
+      height: 16px;
+      background: var(--tab-divider);
+    }
+
+    &:hover, &.ant-dropdown-open {
+      background: var(--tab-hover);
+      color: var(--tab-ink);
+    }
+
+    &:focus-visible { outline: 2px solid var(--tab-accent); }
+    &__arrow { font-size: 10px; }
+  }
+
+  &-action-menu .ant-dropdown-menu-item {
+    min-width: 112px;
+    font-size: 13px;
+  }
 }
 
-.@{multi-tab-wrapper-prefix-cls} {
-  position: relative;
-  max-width: 100%;
-  margin: 0 auto;
-  padding-right: 92px;
-}
-
-.@{multi-tab-wrapper-prefix-cls} .ant-tabs-tab-next,
-.@{multi-tab-wrapper-prefix-cls} .ant-tabs-tab-prev {
-  z-index: 2;
-}
-
-.@{multi-tab-wrapper-prefix-cls} .ant-tabs-nav-wrap {
-  padding-right: 4px;
-}
-
-.@{multi-tab-prefix-cls} .ant-tabs-bar {
-  margin: 0;
-  border-bottom: 0;
-}
-
-.@{multi-tab-prefix-cls} .ant-tabs-nav-container {
-  height: 35px;
-}
-
-.@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab {
-  height: 30px;
-  margin-right: 4px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #64748b;
-  line-height: 30px;
-  padding: 0 12px;
-  transition: background 0.18s, color 0.18s;
-}
-
-.@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab-active {
-  background: color-mix(in srgb, var(--primary-color, #1890ff) 10%, #ffffff);
-  color: var(--primary-color, #1890ff);
-  font-weight: 600;
-}
-
-.@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin-left: 6px;
-  border-radius: 4px;
-  color: #8491a1;
-  font-size: 10px;
-  line-height: 1;
-  transition: color 0.18s, background 0.18s;
-}
-
-.@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x:hover {
-  background: #e8edf3;
-  color: #334155;
-}
-
-.@{multi-tab-prefix-cls}-clear {
-  position: absolute;
-  top: 4px;
-  right: 10px;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid #d9e2ef;
-  border-radius: 7px;
-  background: #fff;
-  color: #475569;
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
-  transition: border-color 0.18s, color 0.18s, background 0.18s, box-shadow 0.18s;
-}
-
-.@{multi-tab-prefix-cls}-clear:hover {
-  border-color: var(--primary-color, #1890ff);
-  color: var(--primary-color, #1890ff);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
-}
-
-.@{multi-tab-prefix-cls}-clear__arrow {
-  font-size: 10px;
-  opacity: 0.72;
-}
-
-.@{multi-tab-prefix-cls}-action-menu .ant-dropdown-menu-item {
-  min-width: 112px;
-  font-size: 13px;
-}
-
-body.dark .@{multi-tab-prefix-cls},
-body.realdark .@{multi-tab-prefix-cls},
 .dark .@{multi-tab-prefix-cls},
 .realdark .@{multi-tab-prefix-cls} {
-  border-top-color: #1f1f1f;
-  border-bottom-color: #262626;
-  background: #0d0d0d;
-  box-shadow: none;
-}
-
-body.dark .@{multi-tab-prefix-cls} .ant-tabs-bar,
-body.realdark .@{multi-tab-prefix-cls} .ant-tabs-bar,
-.dark .@{multi-tab-prefix-cls} .ant-tabs-bar,
-.realdark .@{multi-tab-prefix-cls} .ant-tabs-bar {
-  background: #0d0d0d;
-}
-
-body.dark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab,
-body.realdark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab,
-.dark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab,
-.realdark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab {
-  background: transparent;
-  color: #8f8f8f;
-}
-
-body.dark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab-active,
-body.realdark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab-active,
-.dark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab-active,
-.realdark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab-active {
-  background: color-mix(in srgb, var(--primary-color, #1890ff) 12%, #181818);
-  color: var(--primary-color, #1890ff);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-color, #1890ff) 18%, transparent);
-}
-
-body.dark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x,
-body.realdark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x,
-.dark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x,
-.realdark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x {
-  color: #7f7f7f;
-}
-
-body.dark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x:hover,
-body.realdark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x:hover,
-.dark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x:hover,
-.realdark .@{multi-tab-prefix-cls} .ant-tabs.ant-tabs-card .ant-tabs-card-bar .ant-tabs-tab .ant-tabs-close-x:hover {
-  background: #242424;
-  color: #f1f5f9;
-}
-
-body.dark .@{multi-tab-prefix-cls}-clear,
-body.realdark .@{multi-tab-prefix-cls}-clear,
-.dark .@{multi-tab-prefix-cls}-clear,
-.realdark .@{multi-tab-prefix-cls}-clear {
-  border-color: #2d2d2d;
-  background: #141414;
-  color: #a3a3a3;
-  box-shadow: none;
-}
-
-body.dark .@{multi-tab-prefix-cls}-clear:hover,
-body.realdark .@{multi-tab-prefix-cls}-clear:hover,
-.dark .@{multi-tab-prefix-cls}-clear:hover,
-.realdark .@{multi-tab-prefix-cls}-clear:hover {
-  border-color: var(--primary-color, #1890ff);
-  color: var(--primary-color, #1890ff);
-  background: color-mix(in srgb, var(--primary-color, #1890ff) 8%, #181818);
+  --tab-rail: #0f0f10;
+  --tab-line: #242424;
+  --tab-divider: #333;
+  --tab-label: #b2b2b2;
+  --tab-ink: #f5f5f5;
+  --tab-active: #252525;
+  --tab-hover: rgba(255, 255, 255, .065);
+  --tab-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 1px 3px rgba(0, 0, 0, .18);
 }

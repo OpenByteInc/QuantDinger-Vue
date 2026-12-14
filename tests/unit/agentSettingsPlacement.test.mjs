@@ -42,7 +42,7 @@ function guideHarness ({ secure = true, write = async () => {}, fallback = true 
   const context = { window: { location: { origin: 'https://example.test' }, isSecureContext: secure }, navigator: { clipboard: { writeText: write } }, document: { execCommand: () => fallback } }
   vm.runInNewContext(script, context)
   let selections = 0
-  const instance = { ...context.component.data(), $refs: { promptText: { focus () {}, select () { selections++ } } }, $t: (key, params) => messages['en-US'][key].replace('{instance}', params.instance) }
+  const instance = { ...context.component.data.call({ initialCli: false }), $refs: { promptText: { focus () {}, select () { selections++ } } }, $t: (key, params) => messages['en-US'][key].replace('{instance}', params.instance) }
   Object.defineProperty(instance, 'prompt', { get: () => context.component.computed.prompt.call(instance) })
   return { instance, copy: () => context.component.methods.copyPrompt.call(instance), selections: () => selections }
 }
@@ -58,6 +58,47 @@ test('copy sends the selected prompt with instance address but never a token', a
   guide.instance.selected = 'research'
   await guide.copy()
   assert.equal(copied, messages['en-US']['agentConnect.researchPrompt'])
+})
+
+test('CLI deep links reuse the research modal and the same scoped token settings', () => {
+  const workbench = read('views/ai-analysis/components/CopilotWorkbench.vue')
+  assert.match(workbench, /this\.openAgentConnect\(query\.agentGuide === 'cli'\)/)
+  assert.match(workbench, /delete query\.agentGuide/)
+  assert.match(workbench, /<profile-agent-tokens :initial-cli="showCliGuide"/)
+  assert.match(read('views/profile/components/ProfileAgentTokens.vue'), /<agent-usage-guide :initial-cli="initialCli"/)
+  assert.match(read('views/profile/components/AgentUsageGuide.vue'), /https:\/\/pypi.org\/project\/quantdinger-cli\//)
+})
+
+test('CLI setup copies shell-specific commands without embedding a token or trading', async () => {
+  let copied
+  const guide = guideHarness({ write: async text => { copied = text } })
+  guide.instance.cli = true
+  for (const shell of ['PowerShell', 'Bash']) {
+    guide.instance.shell = shell
+    await guide.copy()
+    assert.match(copied, /^python -m pip install -U quantdinger-cli\n/)
+    assert.match(copied, /QUANTDINGER_BASE_URL ?= ?'https:\/\/example\.test'/)
+    assert.match(copied, shell === 'PowerShell' ? /Read-Host .* -AsSecureString/ : /read -rsp /)
+    assert.match(copied, /qd health[\s\S]+qd whoami/)
+    assert.doesNotMatch(copied, /qd_agent_|qd trade|qd strategy start/)
+    assert.equal(guide.instance.feedback, 'agentConnect.cliCopied')
+  }
+  guide.instance.shell = 'examples'
+  await guide.copy()
+  assert.match(copied, /qd portfolio positions --overview/)
+  assert.doesNotMatch(copied, /QUANTDINGER_AGENT_TOKEN|--key|--confirm-live/)
+})
+
+test('CLI examples keep loopback HTTP and omit unusable or unsafe addresses', () => {
+  const { instance } = guideHarness()
+  instance.cli = true
+  instance.instance = 'http://127.0.0.1:8898'
+  assert.ok(instance.prompt.includes(instance.instance))
+  for (const origin of ['http://example.org', "https://a'b", 'https://a$(test)', 'https://a/login']) {
+    instance.instance = origin
+    assert.ok(!instance.prompt.includes(origin))
+    assert.match(instance.prompt, /QUANTDINGER_BASE_URL \(HTTPS\)/)
+  }
 })
 
 test('clipboard errors provide manual selection without a false success', async () => {

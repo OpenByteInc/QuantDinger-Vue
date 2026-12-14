@@ -54,7 +54,7 @@ test('Traditional Chinese navigation uses the compact product terminology', () =
     '策略',
     '回測',
     '實盤',
-    '帳戶'
+    '帳戶連線'
   ])
 })
 

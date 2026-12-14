@@ -13,7 +13,9 @@ test('dark account and live controls keep labels and icons readable', () => {
   const operations = read('src/views/strategy-center/components/LiveOperationsTable.vue')
 
   assert.match(brokerPanel, /theme-dark \.bp-account-selector > label/)
-  assert.match(multiTab, /body\.realdark \.@\{multi-tab-prefix-cls\}[^{]+\.ant-tabs-close-x/)
+  assert.match(multiTab, /\.realdark \.@\{multi-tab-prefix-cls\}\s*\{[^}]*--tab-label:/)
+  assert.match(multiTab, /\.ant-tabs-close-x\s*\{[^}]*color: var\(--tab-label\)/)
+  assert.match(multiTab, /:not\(\.ant-tabs-tab-active\):not\(:hover\):not\(:focus-within\) \.ant-tabs-close-x/)
   assert.match(operations, /master-search ::v-deep \.ant-input-search-icon/)
   assert.match(operations, /:overlay-class-name="popconfirmClass"/)
   assert.match(operations, /live-operation-popconfirm--dark[\s\S]*?ant-popover-message-title \{ color: #f2f4f7; \}/)

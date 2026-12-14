@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { formatCreditBalance } from '../../src/utils/creditBalance.js'
 import messages from '../../src/locales/credit-topup.js'
 
 const source = readFileSync(new URL('../../src/views/billing/index.vue', import.meta.url), 'utf8')
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm, '').replace('export default', 'result =')
-const component = vm.runInNewContext(script, { result: null, mapState: () => ({}) })
+const component = vm.runInNewContext(script, { result: null, formatCreditBalance, mapState: () => ({}) })
 
 function state(amount) {
   const context = { topup: { enabled: true, min_usd: 10, max_usd: 1000, credits_per_usd: 500 }, topupAmount: amount }
@@ -61,4 +62,11 @@ test('all product and top-up labels are available in every desktop language', ()
     assert.deepEqual(Object.keys(copy).sort(), keys)
     assert.ok(Object.values(copy).every(value => typeof value === 'string' && value.trim()))
   }
+})
+
+test('credit balances display exactly two decimals with thousands separators', () => {
+  assert.equal(component.methods.formatCreditBalance('3463.369'), '3,463.37')
+  assert.equal(component.methods.formatCreditBalance(0), '0.00')
+  assert.equal(component.methods.formatCreditBalance(32.5), '32.50')
+  assert.equal(component.methods.formatCreditBalance(-12.345), '-12.35')
 })

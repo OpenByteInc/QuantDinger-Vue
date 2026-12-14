@@ -9,6 +9,7 @@
       :dark="isDarkTheme"
       :initial-strategy-id="initialStrategyId"
       :control-loading-id="controlLoadingId"
+      :pending-stop-ids="pendingStopIds"
       @start="handleStart"
       @stop="handleStop"
       @edit="openEditLive"
@@ -34,8 +35,9 @@
 <script>
 import { mapState } from 'vuex'
 import { deleteStrategy, getStrategyCommandStatus, getStrategyList, startStrategy, stopStrategy } from '@/api/strategy'
-import { waitForStrategyCommand } from '@/utils/strategyCommandPolling'
+import { strategyStartError, waitForStrategyCommand } from '@/utils/strategyCommandPolling'
 import { strategyStopFeedback } from '@/utils/strategyStopFeedback'
+import { strategyIsStopping } from '@/utils/strategyRuntime'
 import LiveOperationsTable from './components/LiveOperationsTable.vue'
 import LiveStrategyEditor from './components/LiveStrategyEditor.vue'
 
@@ -56,7 +58,7 @@ export default {
       editorInstanceKey: 0,
       editorRouteSignature: '',
       strategyLoadPromise: null,
-      stopCommandTrackers: new Set()
+      pendingStopIds: []
     }
   },
   computed: {
@@ -123,8 +125,12 @@ export default {
       this.strategyLoadPromise = loadPromise
       return loadPromise
     },
+    controlBlocked (strategy) {
+      return !strategy || !strategy.id || Boolean(this.controlLoadingId) ||
+        this.pendingStopIds.includes(Number(strategy.id)) || strategyIsStopping(strategy)
+    },
     async handleStart (strategy) {
-      if (!strategy || !strategy.id || this.controlLoadingId) return
+      if (this.controlBlocked(strategy)) return
       this.controlLoadingId = strategy.id
       try {
         const res = await startStrategy(strategy.id)
@@ -132,21 +138,23 @@ export default {
           const status = String((res.data && res.data.status) || '')
           if (status === 'starting') {
             this.$message.info(this.$t('strategyV2.startQueued'))
-          } else {
+          } else if (status === 'running') {
             this.$message.success(this.$t('trading-assistant.messages.startSuccess'))
+          } else {
+            this.$message.error(this.$t('trading-assistant.messages.startFailed'))
           }
           await this.loadStrategies()
         } else {
-          this.$message.error((res && res.msg) || this.$t('trading-assistant.messages.startFailed'))
+          this.$message.error(strategyStartError(res && res.msg, key => this.$t(key)))
         }
       } catch (error) {
-        this.$message.error(error.backendMessage || error.message || this.$t('trading-assistant.messages.startFailed'))
+        this.$message.error(strategyStartError(error.backendMessage || error.message, key => this.$t(key)))
       } finally {
         this.controlLoadingId = null
       }
     },
     async handleStop (strategy, options = {}) {
-      if (!strategy || !strategy.id || this.controlLoadingId) return
+      if (this.controlBlocked(strategy)) return
       this.controlLoadingId = strategy.id
       const closePositions = Boolean(options && options.closePositions)
       try {
@@ -166,9 +174,9 @@ export default {
       }
     },
     async trackStopCommand (strategyId, commandId, closePositions) {
-      const trackerKey = `${strategyId}:${commandId}`
-      if (this.stopCommandTrackers.has(trackerKey)) return
-      this.stopCommandTrackers.add(trackerKey)
+      const id = Number(strategyId)
+      if (this.pendingStopIds.includes(id)) return
+      this.pendingStopIds.push(id)
       try {
         let result = null
         try {
@@ -184,7 +192,7 @@ export default {
         }
         await this.loadStrategies({ force: true })
       } finally {
-        this.stopCommandTrackers.delete(trackerKey)
+        this.pendingStopIds = this.pendingStopIds.filter(item => item !== id)
       }
     },
     openCreateLive () {
@@ -194,7 +202,7 @@ export default {
       this.editorOpen = true
     },
     openEditLive (strategy) {
-      if (!strategy || !strategy.id) return
+      if (this.controlBlocked(strategy)) return
       this.editorMode = 'edit'
       this.editorStrategyId = Number(strategy.id)
       this.editorInstanceKey += 1
@@ -256,7 +264,7 @@ export default {
       this.$router.replace({ path: '/strategy-center', query }).catch(() => {})
     },
     async handleDelete (strategy) {
-      if (!strategy || !strategy.id || this.controlLoadingId) return
+      if (this.controlBlocked(strategy)) return
       this.controlLoadingId = strategy.id
       try {
         const res = await deleteStrategy(strategy.id)
@@ -323,7 +331,7 @@ export default {
   --sc-shadow: 0 8px 24px rgba(24, 34, 48, .05);
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 64px);
+  height: var(--qd-route-viewport-height, calc(100vh - 64px));
   min-height: 0;
   overflow: hidden;
   padding: var(--qd-page-gutter, 16px) !important;
@@ -354,7 +362,7 @@ export default {
   background: var(--sc-page);
   color: var(--sc-text);
 }
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .strategy-center { height: auto; min-height: calc(100vh - 64px); overflow: visible; padding: 12px !important; }
 }
 </style>

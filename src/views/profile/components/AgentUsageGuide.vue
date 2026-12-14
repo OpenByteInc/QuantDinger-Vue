@@ -1,66 +1,151 @@
 <template>
-  <section class="agent-guide" :class="{ 'theme-dark': isDarkTheme }" :aria-label="$t('agentConnect.guideTitle')">
-    <div class="guide-columns">
-      <div class="guide-instructions">
-        <header class="guide-heading">
-          <span class="guide-eyebrow">{{ $t('agentConnect.guideEyebrow') }}</span>
-          <h2 class="guide-title">
-            {{ $t('agentConnect.guideTitle') }}
-            <a-tooltip placement="top" :title="$t('agentConnect.cost')">
-              <a-icon class="guide-info" type="info-circle" :aria-label="$t('agentConnect.cost')" />
-            </a-tooltip>
-          </h2>
-          <p>{{ $t('agentConnect.guideIntro') }}</p>
-        </header>
-        <ol class="guide-steps">
-          <li v-for="(step, index) in ['authorize', 'connect', 'ask']" :key="step">
-            <span class="step-number" aria-hidden="true">{{ index + 1 }}</span>
-            <div><h3>{{ $t('agentConnect.' + step + 'Title') }}</h3><p>{{ $t('agentConnect.' + step + 'Text') }}</p></div>
-          </li>
-        </ol>
+  <section class="agent-guide" :aria-label="$t('agentConnect.title')">
+    <div class="guide-instructions">
+      <div class="guide-modes" role="group" :aria-label="$t('agentConnect.title')">
+        <button type="button" :aria-pressed="!cli" @click="cli = false">
+          <a-icon type="api" aria-hidden="true" /> MCP
+        </button>
+        <button type="button" :aria-pressed="cli" @click="cli = true">
+          <a-icon type="code" aria-hidden="true" /> CLI
+        </button>
       </div>
-      <div class="prompt-panel">
-        <div class="prompt-heading">
-          <div>
-            <span class="prompt-eyebrow">{{ $t('agentConnect.promptEyebrow') }}</span>
-            <h3>{{ $t('agentConnect.promptTitle') }}</h3>
-          </div>
-          <span>{{ $t('agentConnect.promptHint') }}</span>
-        </div>
-        <div class="prompt-choices" role="group" :aria-label="$t('agentConnect.promptTitle')">
-          <button v-for="kind in ['setup', 'research', 'strategy']" :key="kind" type="button" :aria-pressed="selected === kind" @click="selected = kind">
-            {{ $t('agentConnect.' + kind + 'Label') }}
+      <h2 class="guide-title">
+        {{ $t(cli ? 'agentConnect.cliTitle' : 'agentConnect.guideTitle') }}
+        <a-tooltip v-if="!cli" placement="top" :title="$t('agentConnect.cost')">
+          <button type="button" class="guide-info" :aria-label="$t('agentConnect.cost')">
+            <a-icon type="info-circle" />
           </button>
+        </a-tooltip>
+      </h2>
+      <p>{{ $t(cli ? 'agentConnect.cliIntro' : 'agentConnect.guideIntro') }}</p>
+      <ol class="guide-steps">
+        <li v-for="(step, index) in steps" :key="step">
+          <span class="step-number" aria-hidden="true">{{ index + 1 }}</span>
+          <div>
+            <h3>{{ $t('agentConnect.' + step + 'Title') }}</h3>
+            <p>
+              {{ $t('agentConnect.' + step + 'Text') }}
+              <a v-if="step === 'cliInstall'" href="https://pypi.org/project/quantdinger-cli/" target="_blank" rel="noopener noreferrer">PyPI ↗</a>
+            </p>
+          </div>
+        </li>
+      </ol>
+    </div>
+    <div class="prompt-panel" :key="cli ? 'cli' : 'mcp'">
+      <div class="prompt-heading">
+        <h3>{{ $t(panelTitle) }}</h3>
+        <span v-if="cli" dir="ltr">{{ instance }}</span>
+        <span v-else>{{ $t('agentConnect.promptHint') }}</span>
+      </div>
+      <div class="prompt-editor">
+        <div class="prompt-choices" role="group" :aria-label="$t(panelTitle)">
+          <template v-if="cli">
+            <button v-for="kind in ['PowerShell', 'Bash', 'examples']" :key="kind" type="button" :aria-pressed="shell === kind" @click="shell = kind">
+              {{ kind === 'examples' ? $t('agentConnect.cliExamples') : kind }}
+            </button>
+          </template>
+          <template v-else>
+            <button v-for="kind in ['setup', 'research', 'strategy']" :key="kind" type="button" :aria-pressed="selected === kind" @click="selected = kind">
+              {{ $t('agentConnect.' + kind + 'Label') }}
+            </button>
+          </template>
         </div>
         <textarea
           ref="promptText"
           class="prompt-text"
+          :dir="cli ? 'ltr' : 'auto'"
+          :class="{ 'cli-text': cli }"
           :value="prompt"
-          :aria-label="$t('agentConnect.promptTitle')"
+          :aria-label="$t(panelTitle)"
           readonly
           spellcheck="false"
         />
-        <div class="prompt-footer">
-          <span class="copy-feedback" role="status" aria-live="polite">{{ feedback ? $t(feedback) : $t('agentConnect.noToken') }}</span>
-          <a-button class="prompt-copy" icon="copy" :loading="copying" @click="copyPrompt">{{ $t('agentConnect.copyPrompt') }}</a-button>
-        </div>
+      </div>
+      <div class="prompt-footer">
+        <span class="copy-feedback" role="status" aria-live="polite">
+          <a-icon :type="feedbackIcon" aria-hidden="true" />
+          {{ $t(feedback || (cli ? 'agentConnect.cliHint' : 'agentConnect.noToken')) }}
+        </span>
+        <a-button :loading="copying" icon="copy" @click="copyPrompt">{{ $t(cli ? 'agentConnect.cliCopy' : 'agentConnect.copyPrompt') }}</a-button>
       </div>
     </div>
   </section>
 </template>
 
 <script>
+function cliCommands (shell, origin) {
+  if (shell === 'examples') {
+    return [
+      'qd capabilities --json',
+      'qd market kline BTC/USDT --interval 1h --limit 5 --json',
+      'qd portfolio positions --overview',
+      'qd strategy list',
+      'qd backtest history'
+    ].join('\n')
+  }
+
+  const install = 'python -m pip install -U quantdinger-cli'
+  const address = /^(?:https:\/\/(?:[a-z0-9._-]+|\[[a-f0-9:]+\])|http:\/\/(?:localhost|127\.\d+\.\d+\.\d+|\[::1\]))(?::\d+)?$/i.test(origin)
+    ? origin
+    : null
+  if (shell === 'PowerShell') {
+    return [
+      install,
+      address
+        ? "$env:QUANTDINGER_BASE_URL = '" + address + "'"
+        : "$env:QUANTDINGER_BASE_URL = Read-Host 'QUANTDINGER_BASE_URL (HTTPS)'",
+      'qd health',
+      'if ($LASTEXITCODE -eq 0) {',
+      "  $env:QUANTDINGER_AGENT_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'QUANTDINGER_AGENT_TOKEN' -AsSecureString)).Password",
+      '  qd whoami',
+      '}'
+    ].join('\n')
+  }
+  return [
+    install,
+    address
+      ? "export QUANTDINGER_BASE_URL='" + address + "'"
+      : "read -rp 'QUANTDINGER_BASE_URL (HTTPS): ' QUANTDINGER_BASE_URL </dev/tty && export QUANTDINGER_BASE_URL",
+    "if qd health && read -rsp 'QUANTDINGER_AGENT_TOKEN: ' QUANTDINGER_AGENT_TOKEN </dev/tty; then",
+    '  echo',
+    '  export QUANTDINGER_AGENT_TOKEN',
+    '  qd whoami',
+    'fi'
+  ].join('\n')
+}
+
 export default {
   name: 'AgentUsageGuide',
-  props: { isDarkTheme: { type: Boolean, default: false } },
+  props: {
+    initialCli: { type: Boolean, default: false }
+  },
   data () {
-    return { selected: 'setup', instance: window.location.origin, feedback: '', copying: false }
+    return {
+      cli: this.initialCli,
+      shell: /Windows/i.test(navigator.userAgent) ? 'PowerShell' : 'Bash',
+      selected: 'setup',
+      instance: window.location.origin,
+      feedback: '',
+      copying: false
+    }
   },
   computed: {
-    prompt () { return this.$t('agentConnect.' + this.selected + 'Prompt', { instance: this.instance }) }
+    feedbackIcon () {
+      if (!this.feedback) return 'lock'
+      return this.feedback === 'agentConnect.copyFailed' ? 'exclamation-circle' : 'check-circle'
+    },
+    panelTitle () { return this.cli ? 'agentConnect.cliCommands' : 'agentConnect.promptTitle' },
+    steps () {
+      return this.cli ? ['authorize', 'cliInstall', 'cliVerify'] : ['authorize', 'connect', 'ask']
+    },
+    prompt () {
+      if (this.cli) return cliCommands(this.shell, this.instance)
+      return this.$t('agentConnect.' + this.selected + 'Prompt', { instance: this.instance })
+    }
   },
   watch: {
-    selected () { this.feedback = '' },
+    initialCli (value) { this.cli = value },
+    prompt () { this.feedback = '' },
     '$i18n.locale' () { this.feedback = '' }
   },
   methods: {
@@ -68,18 +153,20 @@ export default {
       if (this.copying) return
       this.copying = true
       this.feedback = ''
-      const selection = this.selected
+      const text = this.prompt
       try {
         if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(this.prompt)
+          await navigator.clipboard.writeText(text)
         } else {
           this.$refs.promptText.focus()
           this.$refs.promptText.select()
           if (!document.execCommand('copy')) throw new Error('Clipboard unavailable')
         }
-        if (!this._isDestroyed && selection === this.selected) this.feedback = 'agentConnect.copied'
+        if (!this._isDestroyed && text === this.prompt) {
+          this.feedback = this.cli ? 'agentConnect.cliCopied' : 'agentConnect.copied'
+        }
       } catch (_) {
-        if (!this._isDestroyed) {
+        if (!this._isDestroyed && text === this.prompt) {
           this.$refs.promptText.focus()
           this.$refs.promptText.select()
           this.feedback = 'agentConnect.copyFailed'
@@ -94,62 +181,159 @@ export default {
 
 <style lang="less" scoped>
 .agent-guide {
-  --guide-text: #1f2937;
-  --guide-secondary: #667085;
-  --guide-border: #e4e9f0;
-  --guide-surface: #f7f9fc;
-  --guide-active: #fff;
-  --guide-accent: var(--primary-color, #3151ed);
-  color: var(--guide-text);
-  margin: -4px 0 16px;
-  padding: 16px;
-  border: 1px solid var(--guide-border);
-  border-radius: 12px;
-  background: var(--guide-surface);
-  &.theme-dark {
-    --guide-text: #f1f3f5;
-    --guide-secondary: #a8b0bb;
-    --guide-border: rgba(255, 255, 255, 0.12);
-    --guide-surface: #191b1f;
-    --guide-active: #24272c;
+  display: grid;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  gap: 28px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--agent-line);
+
+  h2, h3, p { margin: 0; color: inherit; }
+  h2, h3 { font-weight: 600; }
+  h3 { font-size: 14px; line-height: 22px; }
+  p { margin-top: 3px; font-size: 13px; line-height: 1.55; text-wrap: pretty; color: var(--agent-secondary); }
+  a { color: var(--agent-accent); white-space: nowrap; }
+  button:not(.ant-btn) { border: none; background: transparent; cursor: pointer; color: var(--agent-secondary); }
+  button:not(.ant-btn):hover { color: var(--agent-text); }
+  button:focus-visible, a:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--agent-accent);
+    outline-offset: -2px;
   }
-  h2, h3, p { margin: 0; }
-  h2, h3 { color: var(--guide-text); font-weight: 600; }
-  .guide-heading { display: block; }
-  .guide-eyebrow, .prompt-eyebrow { display: block; color: var(--guide-accent); font-size: 10px; font-weight: 600; letter-spacing: 0.12em; line-height: 16px; }
-  .guide-heading h2 { margin-top: 2px; font-size: 18px; line-height: 24px; letter-spacing: -0.01em; }
-  .guide-title { display: flex; align-items: center; gap: 6px; }
-  .guide-info { color: var(--guide-accent); font-size: 14px; cursor: help; }
-  .guide-heading p { margin-top: 2px; color: var(--guide-secondary); font-size: 12px; line-height: 18px; }
-  .guide-columns { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); gap: 16px; margin-top: 0; align-items: start; }
-  .guide-instructions { padding: 0 4px 0 0; }
-  .guide-steps { position: relative; list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
-  .guide-steps::before { content: ''; position: absolute; top: 14px; bottom: 14px; left: 12px; width: 1px; background: var(--guide-border); }
-  .guide-steps li { position: relative; display: flex; gap: 12px; }
-  .step-number { position: relative; z-index: 1; flex: 0 0 24px; height: 24px; border: 1px solid var(--guide-border); background: var(--guide-active); border-radius: 50%; text-align: center; line-height: 22px; font-variant-numeric: tabular-nums; color: var(--guide-accent); font-size: 12px; font-weight: 600; }
-  .guide-steps h3, .prompt-heading h3 { font-size: 14px; line-height: 24px; }
-  .guide-steps p { font-size: 12px; line-height: 18px; color: var(--guide-secondary); margin-top: 2px; }
-  .prompt-panel { min-width: 0; padding: 14px; border: 1px solid var(--guide-border); border-radius: 10px; background: var(--guide-active); box-shadow: 0 6px 18px rgba(16, 24, 40, 0.04); }
-  .prompt-heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
-  .prompt-heading > span { color: var(--guide-secondary); font-size: 12px; }
-  .prompt-heading h3 { margin-top: 1px; }
-  .prompt-choices { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 10px 0 8px; padding: 3px; border: 1px solid var(--guide-border); border-radius: 7px; background: var(--guide-surface); }
-  .prompt-choices button { font: inherit; font-size: 12px; line-height: 18px; padding: 4px 9px; border: 0; border-radius: 5px; color: var(--guide-secondary); background: transparent; cursor: pointer; }
-  .prompt-choices button[aria-pressed="true"] { color: var(--guide-text); background: var(--guide-active); box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12); font-weight: 500; }
-  .prompt-choices button:hover { color: var(--guide-accent); }
-  .prompt-choices button:focus-visible, summary:focus-visible, .prompt-text:focus-visible { outline: 2px solid var(--guide-accent); outline-offset: 2px; }
-  .prompt-text { width: 100%; height: 132px; padding: 10px 12px; border: 1px solid var(--guide-border); border-radius: 7px; background: var(--guide-surface); color: var(--guide-text); font: 12px/19px Consolas, 'SFMono-Regular', monospace; resize: none; display: block; scrollbar-gutter: stable; }
-  .prompt-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
-  .copy-feedback { color: var(--guide-secondary); font-size: 12px; line-height: 20px; }
-  .prompt-copy { border-color: var(--guide-border); color: var(--guide-text); }
-  .prompt-copy:hover, .prompt-copy:focus { border-color: var(--guide-accent); color: var(--guide-accent); }
-  @media (max-width: 700px) {
-    padding: 14px;
-    .guide-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-    .guide-heading { display: block; }
-    .prompt-panel { padding: 12px; }
-    .prompt-text { height: 144px; }
+
+  .guide-modes {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    background: var(--agent-subtle);
+    border-radius: 8px;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-width: 88px;
+      height: 30px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    button[aria-pressed="true"] {
+      background: var(--agent-raised);
+      color: var(--agent-text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+      font-weight: 600;
+    }
+  }
+
+  .guide-title { margin-top: 16px; font-size: 17px; line-height: 24px; }
+  .guide-info { width: 22px; height: 22px; padding: 0; font-size: 14px; vertical-align: middle; }
+  .guide-steps { margin: 18px 0 0; padding: 0; list-style: none; }
+  .guide-steps li { display: flex; gap: 12px; position: relative; }
+  .guide-steps li:not(:last-child) { padding-bottom: 14px; }
+  .guide-steps li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 26px;
+    bottom: 4px;
+    inset-inline-start: 11px;
+    width: 1px;
+    background: var(--agent-line);
+  }
+  .step-number {
+    flex: 0 0 23px;
+    height: 23px;
+    border-radius: 50%;
+    border: 1px solid var(--agent-line);
+    background: var(--agent-subtle);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 21px;
+    text-align: center;
+  }
+
+  .prompt-panel { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .prompt-heading, .prompt-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+  }
+  .prompt-heading { min-height: 36px; flex-wrap: wrap; }
+  .prompt-heading h3 { font-size: 15px; }
+  .prompt-heading span, .copy-feedback {
+    color: var(--agent-secondary);
+    font-size: 12px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+  .prompt-editor {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--agent-line);
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--agent-inset);
+  }
+  .prompt-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+    padding: 0 14px;
+    background: var(--agent-subtle);
+    border-bottom: 1px solid var(--agent-line);
+    button {
+      position: relative;
+      padding: 9px 0;
+      font-size: 13px;
+      line-height: 20px;
+    }
+    button[aria-pressed="true"] { color: var(--agent-text); font-weight: 600; }
+    button[aria-pressed="true"]::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 -1px;
+      height: 2px;
+      background: var(--primary-color, #1890ff);
+    }
+  }
+  .prompt-text {
+    display: block;
+    width: 100%;
+    flex: 1 0 186px;
+    border: 0;
+    resize: none;
+    background: transparent;
+    color: var(--agent-text);
+    padding: 12px 14px;
+    font: inherit;
+    font-size: 13px;
+    line-height: 21px;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  .cli-text { font: 12px/19px Consolas, 'SFMono-Regular', monospace; text-align: left; }
+  .copy-feedback .anticon { margin-inline-end: 3px; }
+  .prompt-footer .ant-btn { flex-shrink: 0; }
+  @media (min-width: 801px) and (max-height: 780px) {
+    padding-bottom: 16px;
+    .guide-title { margin-top: 12px; }
+    .guide-steps { margin-top: 14px; }
+    .guide-steps li:not(:last-child) { padding-bottom: 10px; }
+    .prompt-panel { gap: 8px; }
+  }
+  @media (max-width: 800px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding-bottom: 18px;
+    .prompt-heading { min-height: 0; }
+    .prompt-choices { gap: 0 14px; padding: 0 12px; }
     .prompt-footer { flex-wrap: wrap; }
+    .prompt-footer .ant-btn { margin-inline-start: auto; }
+    .prompt-text { flex-basis: 210px; }
+    .guide-modes button { height: 34px; }
   }
 }
 </style>

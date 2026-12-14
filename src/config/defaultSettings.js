@@ -8,7 +8,7 @@ export default {
   primaryColor: '#52C41A', // primary color of ant design
   layout: 'sidemenu', // nav menu position: `sidemenu` or `topmenu`
   contentWidth: 'Fluid', // layout of content: `Fluid` or `Fixed`, only works when layout is topmenu
-  fixedHeader: true, // sticky header - 固定顶部导航栏
+  fixedHeader: true,
   fixSiderbar: true, // sticky sidebar
   multiTab: true, // keep page workspaces available while switching top navigation
   colorWeak: false,

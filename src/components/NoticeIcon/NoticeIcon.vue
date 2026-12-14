@@ -440,7 +440,7 @@ export default {
     },
     goToPortfolio () {
       this.detailVisible = false
-      this.$router.push({ path: '/strategy-center' }).catch(() => {})
+      this.$router.push({ path: '/portfolio' }).catch(() => {})
     },
     async markAsRead (id) {
       const item = this.notifications.find(n => n.id === id)

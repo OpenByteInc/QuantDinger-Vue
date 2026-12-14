@@ -1,5 +1,5 @@
 <template>
-  <a-result status="404" title="404" :sub-title="$t('exception.404.subtitle')">
+  <a-result class="workspace-not-found" status="404" title="404" :sub-title="$t('exception.404.subtitle')">
     <template #extra>
       <a-button type="primary" @click="toHome">
         {{ $t('exception.backHome') }}

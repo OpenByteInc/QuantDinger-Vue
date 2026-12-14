@@ -13,3 +13,11 @@ export async function waitForStrategyCommand (
   }
   return null
 }
+
+export function strategyStartError (reason, translate) {
+  const fallback = translate('trading-assistant.messages.startFailed')
+  if (!reason || reason === 'strategyV2.startFailed') return fallback
+  if (!String(reason).startsWith('strategyV2.')) return reason
+  const translated = translate(reason)
+  return translated === reason ? fallback : translated
+}

@@ -149,12 +149,15 @@ export default {
         </a-menu>
       )
     },
-    renderTabPane (title, keyPath) {
+    renderTabPane (title, keyPath, icon) {
       const menu = this.renderTabPaneMenu(keyPath)
 
       return (
         <a-dropdown overlay={menu} trigger={['contextmenu']}>
-          <span style={{ userSelect: 'none' }}>{ title }</span>
+          <span class="ant-pro-multi-tab-label" title={title}>
+            {typeof icon === 'string' && icon ? <a-icon type={icon} aria-hidden="true" /> : null}
+            <span>{title}</span>
+          </span>
         </a-dropdown>
       )
     },
@@ -200,7 +203,7 @@ export default {
       return (
         <a-tab-pane
           style={{ height: 0 }}
-          tab={this.renderTabPane(title, pageKey)}
+          tab={this.renderTabPane(title, pageKey, page.meta.icon)}
           key={pageKey} closable={pages.length > 1}
         >
         </a-tab-pane>)
@@ -213,15 +216,13 @@ export default {
             hideAdd
             type={'editable-card'}
             v-model={this.activeKey}
-            tabBarStyle={{ margin: 0, paddingLeft: '16px', paddingTop: '1px' }}
             {...{ on: { edit: onEdit } }}>
             {panes}
           </a-tabs>
           <a-dropdown overlay={this.renderClearMenu()} trigger={['click']} placement="bottomRight">
-            <button type="button" class="ant-pro-multi-tab-clear">
-              <a-icon type="delete" />
-              <span>{this.tabText('clear')}</span>
-              <a-icon type="down" class="ant-pro-multi-tab-clear__arrow" />
+            <button type="button" class="ant-pro-multi-tab-clear" aria-label={this.tabText('clear')} title={this.tabText('clear')} aria-haspopup="menu">
+              <a-icon type="unordered-list" aria-hidden="true" />
+              <a-icon type="down" aria-hidden="true" class="ant-pro-multi-tab-clear__arrow" />
             </button>
           </a-dropdown>
         </div>

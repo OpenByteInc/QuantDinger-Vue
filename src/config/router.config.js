@@ -1,5 +1,6 @@
 // eslint-disable-next-line
 import { UserLayout, BasicLayout, BlankLayout } from '@/layouts'
+import { assetStart } from '@/utils/assetStart'
 
 export const asyncRouterMap = [
   {
@@ -7,7 +8,7 @@ export const asyncRouterMap = [
     name: 'index',
     component: BasicLayout,
     meta: { title: 'menu.home' },
-    redirect: '/ai-asset-analysis',
+    redirect: () => assetStart(),
     children: [
       // AI asset analysis landing page.
       // keepAlive: true so the heavy market-data fetches (sentiment / indices /
@@ -92,13 +93,11 @@ export const asyncRouterMap = [
         hidden: true,
         meta: { title: 'menu.dashboard.analysis', keepAlive: false, icon: 'thunderbolt', permission: ['dashboard'] }
       },
-      // Legacy portfolio bookmarks now open the unified live workspace.
       {
         path: '/portfolio',
         name: 'Portfolio',
-        redirect: '/strategy-center',
-        hidden: true,
-        meta: { title: 'menu.dashboard.portfolio', keepAlive: false, icon: 'fund', permission: ['dashboard'] }
+        component: () => import('@/views/asset-overview'),
+        meta: { title: 'menu.dashboard.portfolio', keepAlive: false, icon: 'pie-chart', permission: ['dashboard'] }
       },
       // Billing.
       {

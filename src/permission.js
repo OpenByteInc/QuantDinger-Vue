@@ -2,6 +2,7 @@ import router, {
   resetRouter
 } from './router'
 import store from './store'
+import { assetStart } from '@/utils/assetStart'
 import storage from 'store'
 import NProgress from 'nprogress' // progress bar
 import '@/components/NProgress/nprogress.less' // progress bar custom style
@@ -23,7 +24,6 @@ NProgress.configure({
 
 const allowList = ['login', 'PublicProfessionalReport'] // no redirect allowList
 const loginRoutePath = '/user/login'
-const defaultRoutePath = '/ai-asset-analysis'
 
 router.beforeEach((to, from, next) => {
   NProgress.start() // start progress bar
@@ -39,7 +39,7 @@ router.beforeEach((to, from, next) => {
 
   if (token) {
     if (to.path === loginRoutePath) {
-      next({ path: defaultRoutePath })
+      next({ path: assetStart() })
       NProgress.done()
     } else {
       if (store.getters.roles.length === 0) {
@@ -48,7 +48,7 @@ router.beforeEach((to, from, next) => {
             // const roles = res && res.role
             promptChangeInitialPassword()
             store.dispatch('GenerateRoutes', { token }).then(() => {
-              resetRouter() // 重置路由
+              resetRouter()
               store.getters.addRouters.forEach(r => {
                 router.addRoute(r)
               })
@@ -86,7 +86,7 @@ router.beforeEach((to, from, next) => {
         const addRouters = store.getters.addRouters
         if (!addRouters || addRouters.length === 0) {
           store.dispatch('GenerateRoutes', { token }).then(() => {
-            resetRouter() // 重置路由 防止退出重新登录或者 token 过期后页面未刷新，导致的路由重复添加
+            resetRouter() // Avoid duplicate routes after reauthentication without a page reload.
             store.getters.addRouters.forEach(r => {
               router.addRoute(r)
             })

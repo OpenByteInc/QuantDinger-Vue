@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatVisibleWeights } from '../../src/views/backtest-center/portfolioResultFormatters.js'
+import { formatTradeWinRate, formatVisibleWeights } from '../../src/views/backtest-center/portfolioResultFormatters.js'
+
+test('win rate distinguishes missing observations from completed losses', () => {
+  assert.equal(formatTradeWinRate(0, 0), '-')
+  assert.equal(formatTradeWinRate(null, 3), '-')
+  assert.equal(formatTradeWinRate(0, 2), '0.00%')
+  assert.equal(formatTradeWinRate(200 / 3, 3), '66.67%')
+})
 
 const formatRate = value => `${(Number(value) * 100).toFixed(2)}%`
 

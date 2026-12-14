@@ -240,7 +240,7 @@ test('indicator AI cannot open when the code panel or source is hidden', () => {
     open.call(context)
     assert.equal(context.aiPanelExpanded, false)
   }
-  assert.match(viewSource, /v-if="codeDrawerVisible && !selectedIndicatorCodeHidden"[\s\S]*?ref="indicatorAiLauncher"/)
+  assert.match(viewSource, /v-if="codeDrawerVisible && !selectedIndicatorCodeHidden && \(!liveTradingEnabled \|\| !quickTradeDrawerVisible \|\| quickTradeMinimized\)"[\s\S]*?ref="indicatorAiLauncher"/)
   assert.match(viewSource, /v-show="codeDrawerVisible && !selectedIndicatorCodeHidden && aiPanelExpanded"/)
 })
 

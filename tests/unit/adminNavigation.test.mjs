@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
+import { formatCreditBalance } from '../../src/utils/creditBalance.js'
 
 const read = path => fs.readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8')
 const routerSource = read('config/router.config.js')
@@ -26,7 +27,7 @@ test('legacy admin links redirect into their parent pages without sidebar entrie
 })
 
 const userSource = read('views/user-manage/index.vue')
-const context = { baseMixin: {}, mapGetters: () => ({}) }
+const context = { formatCreditBalance, baseMixin: {}, mapGetters: () => ({}) }
 const script = userSource.match(/<script>([\s\S]*?)<\/script>/)[1]
 vm.runInNewContext(script.replace(/^import .*$/gm, '').replace('export default', 'var component ='), context)
 const options = context.component

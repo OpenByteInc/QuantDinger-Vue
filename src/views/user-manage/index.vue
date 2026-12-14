@@ -22,7 +22,7 @@
               </div>
             </div>
             <div class="summary-card">
-              <div class="summary-icon summary-icon-primary">
+              <div class="summary-icon summary-icon-success">
                 <a-icon type="user-add" />
               </div>
               <div class="summary-info">
@@ -37,7 +37,7 @@
               </div>
             </div>
             <div class="summary-card">
-              <div class="summary-icon summary-icon-primary">
+              <div class="summary-icon summary-icon-weekly">
                 <a-icon type="rise" />
               </div>
               <div class="summary-info">
@@ -49,7 +49,7 @@
               </div>
             </div>
             <div class="summary-card">
-              <div class="summary-icon summary-icon-primary">
+              <div class="summary-icon summary-icon-active">
                 <a-icon type="thunderbolt" />
               </div>
               <div class="summary-info">
@@ -73,7 +73,7 @@
               </div>
             </div>
             <div class="summary-card">
-              <div class="summary-icon summary-icon-neutral">
+              <div class="summary-icon summary-icon-danger">
                 <a-icon type="stop" />
               </div>
               <div class="summary-info">
@@ -276,8 +276,16 @@
             </template>
 
             <!-- Credits Column -->
-            <template slot="credits" slot-scope="text">
-              <span class="credits-value">{{ formatCredits(text) }}</span>
+            <template slot="credits" slot-scope="text, record">
+              <a-tooltip :title="$t('adminLedger.title')">
+                <button
+                  type="button"
+                  class="credits-value"
+                  :aria-label="[$t('adminLedger.title'), record.username, formatCredits(text)].join(' · ')"
+                  @click.stop="ledgerUser = record">
+                  {{ formatCredits(text) }} <a-icon type="history" />
+                </button>
+              </a-tooltip>
             </template>
 
             <!-- VIP Column -->
@@ -1369,6 +1377,13 @@
       </a-form>
     </a-modal>
 
+    <UserCreditLedger
+      v-if="ledgerUser"
+      :key="ledgerUser.id"
+      :user="ledgerUser"
+      :wrap-class="userManageModalWrapClass"
+      @close="ledgerUser = null" />
+
     <!-- Adjust Credits Modal -->
     <a-modal
       v-model="creditsModalVisible"
@@ -1382,7 +1397,12 @@
       </div>
       <a-form layout="vertical" class="credits-form">
         <div class="current-credits-info" v-if="creditsEditingUser">
-          <span class="label">{{ $t('userManage.currentCredits') }}</span>
+          <div class="credit-summary-header">
+            <span class="label">{{ $t('userManage.currentCredits') }}</span>
+            <a-button type="link" size="small" icon="history" @click="ledgerUser = creditsEditingUser">
+              {{ $t('adminLedger.title') }}
+            </a-button>
+          </div>
           <span class="value">{{ formatCredits(creditsEditingUser.credits) }}</span>
         </div>
         <a-form-item :label="$t('userManage.newCredits')" html-for="user-new-credits">
@@ -1453,6 +1473,7 @@
 </template>
 
 <script>
+import { formatCreditBalance } from '@/utils/creditBalance'
 import { getUserList, exportUsers, createUser, updateUser, deleteUser, resetUserPassword, getRoles, setUserCredits, setUserVip, getSystemStrategies, adminToggleStrategy, adminDeleteStrategy, getAdminOrders, manualConfirmOrder, getAdminAiStats, getUserAdminStats } from '@/api/user'
 import { getAdminReferralWithdrawals, reviewAdminReferralWithdrawal } from '@/api/billing'
 import { baseMixin } from '@/store/app-mixin'
@@ -1462,7 +1483,11 @@ import { getExchangeDisplayName } from '@/utils/exchangeCredential'
 
 export default {
   name: 'UserManage',
-  components: { AgentTokens: () => import('@/views/agent-tokens'), AiUsageAdmin: () => import('./AiUsageAdmin.vue') },
+  components: {
+    AgentTokens: () => import('@/views/agent-tokens'),
+    AiUsageAdmin: () => import('./AiUsageAdmin.vue'),
+    UserCreditLedger: () => import('./UserCreditLedger.vue')
+  },
   mixins: [baseMixin],
   data () {
     return {
@@ -1509,6 +1534,7 @@ export default {
       creditsModalVisible: false,
       creditsLoading: false,
       creditsEditingUser: null,
+      ledgerUser: null,
       newCredits: 0,
       creditsRemark: '',
       // VIP Modal
@@ -1738,7 +1764,7 @@ export default {
           title: this.$t('userManage.credits') || 'Credits',
           dataIndex: 'credits',
           key: 'credits',
-          width: 100,
+          width: 124,
           sorter: true,
           sortOrder: this.userSortBy === 'credits'
             ? (this.userSortOrder === 'asc' ? 'ascend' : 'descend')
@@ -3103,10 +3129,7 @@ export default {
       return date.toLocaleString()
     },
 
-    formatCredits (credits) {
-      if (!credits && credits !== 0) return '0'
-      return Number(credits).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-    },
+    formatCredits: formatCreditBalance,
 
     formatDate (dateStr) {
       if (!dateStr) return ''
@@ -3462,7 +3485,7 @@ export default {
         paid: 'green',
         confirmed: 'green',
         pending: 'orange',
-        expired: 'grey', // 改为灰色，确保文字可见
+        expired: 'grey',
         cancelled: 'default',
         failed: 'red'
       }
@@ -3677,12 +3700,6 @@ export default {
         border-color: color-mix(in srgb, #e5484d 20%, transparent);
         background: color-mix(in srgb, #e5484d 9%, transparent);
         color: #cf3036;
-      }
-
-      .summary-icon-neutral {
-        border-color: color-mix(in srgb, var(--qd-text-secondary) 18%, transparent);
-        background: color-mix(in srgb, var(--qd-text-secondary) 8%, transparent);
-        color: var(--qd-text-secondary);
       }
 
       .summary-info {
@@ -4357,8 +4374,20 @@ export default {
 
   // Credits value style
   .credits-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    overflow-wrap: anywhere;
     font-weight: 600;
-    color: #722ed1;
+    color: var(--primary-color, #1890ff);
+    &:hover { text-decoration: underline; }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   }
 
   // Current info styles
@@ -4878,6 +4907,13 @@ export default {
   }
 
   .current-credits-info {
+    .credit-summary-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     display: flex;
     flex-direction: column;
     gap: 8px;

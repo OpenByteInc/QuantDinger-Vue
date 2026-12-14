@@ -9,13 +9,9 @@
         <div class="ba-subtitle qd-page-heading__description">{{ $t('brokerAccounts.commandCenterSubtitle') }}</div>
       </div>
       <div class="ba-header-actions">
-        <div class="ba-health">
-          <span class="ba-health-label">{{ $t('brokerAccounts.connectionHealth') }}</span>
-          <span class="ba-health-state" :class="{ 'is-healthy': connectedCount > 0 }">
-            <i class="ba-health-dot" />
-            {{ connectedCount > 0 ? $t('brokerAccounts.allHealthy') : $t('brokerAccounts.notConnected') }}
-          </span>
-        </div>
+        <a-button @click="$router.push('/portfolio')">
+          <a-icon type="arrow-left" /> {{ $t('menu.dashboard.portfolio') }}
+        </a-button>
         <a-button :loading="refreshing" @click="refreshAll">
           <a-icon type="reload" /> {{ $t('brokerAccounts.refreshAll') }}
         </a-button>
@@ -127,6 +123,7 @@
         <crypto-exchange-accounts-card
           v-else
           ref="cryptoCard"
+          :preferred-credential-id="Number($route.query.credential) || 0"
           :is-dark-theme="isDarkTheme"
           :exchange-id="selectedCryptoExchangeId"
           @summary-change="handleCryptoSummary"
@@ -213,9 +210,11 @@ export default {
       return String(this.activeProvider || '').startsWith(prefix)
         ? this.activeProvider.slice(prefix.length).trim().toLowerCase()
         : ''
-    },
-    connectedCount () {
-      return this.availableBrokers.filter(item => this.isBrokerConnected(item.id)).length + this.cryptoCredentialItems.length
+    }
+  },
+  watch: {
+    '$route' (route) {
+      if (route.path === '/broker-accounts' && this.selectRequestedAccount()) this.refreshAll()
     }
   },
   async mounted () {
@@ -224,9 +223,22 @@ export default {
     // intentionally return a long bilingual rejection message which used to
     // surface as a misleading toast/console error during the initial load.
     await Promise.all([this.loadDesktopPolicy(), this.loadTradingVenueConfig()])
+    this.selectRequestedAccount()
     this.refreshAll()
   },
   methods: {
+    selectRequestedAccount () {
+      const { provider, credential } = this.$route.query
+      const id = Number(credential)
+      if (!provider || !Number.isSafeInteger(id) || id <= 0) return false
+      if (this.availableBrokers.some(b => b.id === provider)) {
+        this.activeProvider = this.activeBroker = provider
+        this.$set(this.brokerCredentialIds, provider, id)
+      } else if (this.cryptoProviders.some(b => b.id === provider)) {
+        this.activeProvider = 'crypto:' + provider
+      } else return false
+      return true
+    },
     async loadTradingVenueConfig () {
       try {
         const res = await getPublicSettingsConfig()
@@ -515,37 +527,6 @@ export default {
   flex-shrink: 0;
 }
 
-.ba-health {
-  padding-right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-right: 1px solid #e6eaf0;
-  white-space: nowrap;
-}
-
-.ba-health-label {
-  font-size: 12px;
-  color: #8490a3;
-}
-
-.ba-health-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--primary-color-active, #389e0d);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.ba-health-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--primary-color, #52c41a);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-color, #52c41a) 12%, transparent);
-}
-
 .ba-workbench {
   min-height: 0;
   flex: 1 1 auto;
@@ -725,13 +706,8 @@ export default {
     color: rgba(255, 255, 255, 0.93);
   }
 
-  .ba-subtitle,
-  .ba-health-label {
+  .ba-subtitle {
     color: rgba(255, 255, 255, 0.48);
-  }
-
-  .ba-health {
-    border-right-color: #2c3036;
   }
 
   .ba-workbench {
@@ -796,8 +772,7 @@ export default {
     align-items: center;
   }
 
-  .ba-subtitle,
-  .ba-health {
+  .ba-subtitle {
     display: none;
   }
 
@@ -823,10 +798,17 @@ export default {
 
   .ba-header-actions {
     width: 100%;
+    flex-wrap: wrap;
 
     > .ant-btn,
     > .ant-dropdown-trigger {
-      flex: 1;
+      flex: 1 1 45%;
+      min-width: 0;
+      min-height: 36px;
+      height: auto;
+      padding: 6px 8px;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
   }
 

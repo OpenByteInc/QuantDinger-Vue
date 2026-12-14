@@ -840,6 +840,8 @@
 </template>
 
 <script>
+import { formatCreditBalance } from '@/utils/creditBalance'
+import { creditActionLabel, ledgerAmount } from '@/utils/creditLedger'
 import { getProfile, updateProfile, getLoginLogs, getMyCreditsLog, getMyReferrals, getNotificationSettings, updateNotificationSettings, testNotificationSettings, getMfaStatus, startMfaSetup, confirmMfaSetup, disableMfa } from '@/api/user'
 import { createReferralWithdrawal, getReferralRewards } from '@/api/billing'
 import { getSettingsValues } from '@/api/settings'
@@ -1315,10 +1317,7 @@ export default {
       this.$router.push('/billing')
     },
 
-    formatCredits (credits) {
-      if (!credits && credits !== 0) return '0'
-      return Number(credits).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-    },
+    formatCredits: formatCreditBalance,
 
     formatDate (dateStr) {
       if (!dateStr) return ''
@@ -1582,8 +1581,7 @@ export default {
 
     // Credits log methods
     formatLedgerCredits (value) {
-      if (value == null || !Number.isFinite(Number(value))) return '—'
-      return Number(value).toLocaleString(this.$i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+      return ledgerAmount(value, this.$i18n.locale)
     },
     async loadCreditsLog () {
       this.creditsLogLoading = true
@@ -1806,30 +1804,7 @@ export default {
     },
 
     getActionLabel (action) {
-      const labels = {
-        ai_charge: this.$t('aiToken.ai_charge'),
-        ai_pending: this.$t('aiToken.ai_pending'),
-        ai_no_charge: this.$t('aiToken.ai_no_charge'),
-        ai_hold: this.$t('aiToken.ai_hold'),
-        ai_release: this.$t('aiToken.ai_release'),
-        consume: this.$t('profile.creditsLog.actionConsume') || '消费',
-        recharge: this.$t('profile.creditsLog.actionRecharge') || '充值',
-        admin_adjust: this.$t('profile.creditsLog.actionAdjust') || '调整',
-        refund: this.$t('profile.creditsLog.actionRefund') || '退款',
-        vip_grant: this.$t('profile.creditsLog.actionVipGrant') || 'VIP授予',
-        vip_revoke: this.$t('profile.creditsLog.actionVipRevoke') || 'VIP取消',
-        register_bonus: this.$t('profile.creditsLog.actionRegisterBonus') || '注册奖励',
-        referral_bonus: this.$t('profile.creditsLog.actionReferralBonus') || '邀请奖励',
-        // Membership (kept for historical rows; new purchases no longer
-        // emit a separate `membership_purchase` row — see billing_service.)
-        membership_purchase: this.$t('profile.creditsLog.actionMembershipPurchase') || '购买会员',
-        credits_topup: this.$t('creditTopup.title'),
-        membership_bonus: this.$t('profile.creditsLog.actionMembershipBonus') || '会员赠送积分',
-        membership_monthly: this.$t('profile.creditsLog.actionMembershipMonthly') || '会员月度积分',
-        indicator_purchase: this.$t('profile.creditsLog.actionIndicatorPurchase') || '购买指标',
-        indicator_sale: this.$t('profile.creditsLog.actionIndicatorSale') || '出售指标'
-      }
-      return labels[action] || action
+      return creditActionLabel(action, key => this.$t(key))
     },
 
     // Notification settings methods
@@ -4656,7 +4631,7 @@ export default {
 
 .referral-balance-strip {
   display: grid;
-  grid-template-columns: minmax(145px, 1fr) minmax(112px, auto) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -4669,7 +4644,7 @@ export default {
     flex-direction: column;
     gap: 2px;
     min-width: 0;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 
     > span {
       color: var(--qd-text-muted);

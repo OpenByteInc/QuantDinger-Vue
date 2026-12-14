@@ -42,6 +42,18 @@ test('document evidence cannot select symbols or trigger keyword searches', asyn
   assert.equal(context.mentioned_symbol, '')
 })
 
+test('a selected holding contributes its scope only for the matching instrument', () => {
+  const vm = {
+    ...loadMethods(['buildChatContext', 'normalizeSymbolOption'], { splitPastedText, researchResponseContract: () => '' }),
+    context: { market: 'USStock', symbol: 'XYZ', holdingScope: 'paper' },
+    inferSymbolFromText: () => null, priceFor: () => null, macroContextForMessage: () => ({ events: [], enabled: false }),
+    symbolContextMode: () => 'selected', pendingAgentTaskContext: () => null, i18nText: () => '', activeResearchMode: 'market'
+  }
+  assert.equal(vm.buildChatContext('Review this position').holding_scope, 'paper')
+  assert.equal(vm.buildChatContext('Switch', { market: 'Crypto', symbol: 'XYZ' }).holding_scope, undefined)
+  assert.equal(vm.buildChatContext('Switch', { market: 'USStock', symbol: 'ABC' }).holding_scope, undefined)
+})
+
 test('agent answer follows the latest message only when the reader is near the bottom', () => {
   const message = { content: 'Checking', isThinking: true }
   let scrolls = 0
@@ -194,21 +206,25 @@ test('a throttled partial answer retains the existing text, usage and a localize
 test('feedback sends only the saved message ID and rating and preserves the last confirmed rating', async () => {
   const calls = []
   const vm = {
-    ...loadMethods(['canRateReply', 'rateReply'], { trackCopilotEvent: async p => {
+    ...loadMethods(['canRateReply', 'replyRating', 'rateReply'], { trackCopilotEvent: async p => {
       calls.push(p)
-      return { code: calls.length === 1 ? 1 : 0 }
+      return { code: calls.length === 2 ? 0 : 1 }
     } }),
     $set: (target, key, value) => { target[key] = value },
     $t: key => key, $message: { success () {}, error () {} }
   }
   const reply = { role: 'assistant', id: 9, content: 'private answer' }
-  const select = { value: 'helpful' }
-  await vm.rateReply(reply, select)
+  assert.equal(vm.replyRating({ feedback: 'slow' }), 'unhelpful')
+  const saving = vm.rateReply(reply, 'helpful')
+  await vm.rateReply(reply, 'unhelpful')
+  await saving
+  await vm.rateReply(reply, 'helpful')
   assert.deepEqual(calls, [{ event_type: 'answer_feedback', message_id: 9, rating: 'helpful' }])
-  select.value = 'slow'
-  await vm.rateReply(reply, select)
-  assert.equal(select.value, 'helpful')
+  await vm.rateReply(reply, 'unhelpful')
   assert.equal(reply.feedback, 'helpful')
+  await vm.rateReply(reply, 'unhelpful')
+  assert.deepEqual(calls[2], { event_type: 'answer_feedback', message_id: 9, rating: 'unhelpful' })
+  assert.equal(reply.feedback, 'unhelpful')
   assert.equal(vm.canRateReply({ ...reply, intent: 'interrupted' }), false)
 })
 

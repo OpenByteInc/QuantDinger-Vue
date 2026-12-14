@@ -32,6 +32,7 @@
 </template>
 
 <script>
+import { formatCreditBalance } from '@/utils/creditBalance'
 import { Modal } from 'ant-design-vue'
 import { getMembershipPlans } from '@/api/billing'
 
@@ -71,7 +72,7 @@ export default {
       const value = this.credits !== null && typeof this.credits !== 'undefined'
         ? this.credits
         : (this.currentUser.credits || 0)
-      return Number(value).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+      return formatCreditBalance(value)
     }
   },
   mounted () {

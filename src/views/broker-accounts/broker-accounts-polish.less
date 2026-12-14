@@ -56,36 +56,6 @@
     }
   }
 
-  .ba-health {
-    gap: 7px;
-    padding-right: 12px;
-    border-color: var(--ba-border);
-  }
-
-  .ba-health-label,
-  .ba-health-state {
-    font-size: 11px;
-  }
-
-  .ba-health-state {
-    color: var(--ba-text-muted);
-
-    &.is-healthy {
-      color: var(--ba-success);
-    }
-  }
-
-  .ba-health-dot {
-    width: 7px;
-    height: 7px;
-    background: var(--ba-text-muted);
-    box-shadow: none;
-  }
-
-  .ba-health-state.is-healthy .ba-health-dot {
-    background: var(--ba-success);
-  }
-
   .ba-workbench {
     grid-template-columns: 284px minmax(0, 1fr);
     border-color: var(--ba-border);
@@ -513,16 +483,28 @@
 }
 
 .broker-accounts.theme-dark {
-  --ba-page: #08090a;
-  --ba-surface: #111315;
-  --ba-surface-muted: #0d0f10;
-  --ba-surface-hover: #181b1e;
+  --ba-page: #090909;
+  --ba-surface: #111111;
+  --ba-surface-muted: #0d0d0d;
+  --ba-surface-hover: #181818;
   --ba-border: rgba(255, 255, 255, 0.1);
   --ba-border-strong: rgba(255, 255, 255, 0.17);
   --ba-text: rgba(255, 255, 255, 0.9);
   --ba-text-secondary: rgba(255, 255, 255, 0.62);
   --ba-text-muted: rgba(255, 255, 255, 0.4);
   --ba-success: #55b985;
+
+  .ba-header-actions > .ant-btn:not(.ant-btn-primary):not([disabled]) {
+    background: var(--ba-surface);
+    border-color: var(--ba-border-strong);
+    color: var(--ba-text);
+
+    &:hover, &:focus-visible {
+      background: var(--ba-surface-hover);
+      border-color: var(--qd-accent);
+      color: var(--qd-accent);
+    }
+  }
 
   .ba-workbench,
   .ba-detail,

@@ -38,7 +38,7 @@ function getToken () {
 const request = axios.create({
   baseURL: '/',
   timeout: 30000, // Default request timeout 30s (can be overridden per request)
-  withCredentials: true // 允许携带 cookies
+  withCredentials: true
 })
 
 // Extended timeout for long-running AI analysis APIs

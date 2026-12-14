@@ -15,3 +15,7 @@ export function getEconomicCalendar (params = {}) {
     params
   })
 }
+
+export function getMarketOverview () {
+  return request({ url: `${BASE_URL}/overview`, method: 'get' })
+}

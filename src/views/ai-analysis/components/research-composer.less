@@ -44,7 +44,6 @@
   .routing-failure strong { font-weight: 600; }
   .routing-failure p { margin: 4px 0 0; color: var(--qd-text-muted); }
   .routing-failure-message .message-footer:empty { display: none; }
-  .research-toolbar { flex: none; }
   .research-rail-toggle { display: none; }
   .research-intro { padding: 32px 28px 24px; margin-top: auto; }
   .research-intro .research-welcome-heading {
@@ -135,10 +134,28 @@ body.realdark,
 @media (max-width: 600px) {
   .copilot-workbench.research-layout { --research-composer-gutter: 12px; }
 }
+@container (max-width: 540px) {
+  .copilot-workbench.research-layout .research-toolbar {
+    gap: 6px;
+    padding: 8px;
+    .ant-btn { padding: 0 6px; height: 34px; font-size: 12px; }
+  }
+}
+@container (max-width: 460px) {
+  .copilot-workbench.research-layout .research-toolbar .ant-btn {
+    flex: 1 0 auto;
+    ::v-deep > .anticon { display: none; }
+  }
+}
+@container (max-width: 350px) {
+  .copilot-workbench.research-layout .research-toolbar:has(.research-agent-btn) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    .research-rail-toggle { margin-right: 0; }
+  }
+}
 @media (max-width: 480px) {
   .copilot-workbench.research-layout {
-    .research-toolbar { flex-wrap: wrap; gap: 6px; padding: 8px; }
-    .research-toolbar .ant-btn { padding: 0 8px; font-size: 12px; }
     .research-intro .research-welcome-heading { .quant-cat { width: 44px; } h3 { font-size: 20px; } p { font-size: 12px; } }
     .composer .composer-box textarea { font-size: 14px; padding: 16px 16px 8px; }
     .composer .composer-foot { padding: 6px 8px 10px; }

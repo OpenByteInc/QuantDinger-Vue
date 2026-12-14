@@ -11,6 +11,42 @@ const sandbox = {}
 vm.runInNewContext(script, sandbox)
 const component = sandbox.component
 
+test('CTA snippets use validated parameter lookbacks and discard out-of-order replies', async () => {
+  const scheduled = []
+  const requests = []
+  const scope = {
+    setTimeout: fn => scheduled.push(fn),
+    clearTimeout: () => {},
+    validateCustomFactor: payload => new Promise(resolve => requests.push({ payload, resolve }))
+  }
+  vm.runInNewContext(script, scope)
+  const factor = { factor_id: 'talib:ADX', default_params: { timeperiod: 14 }, default_warmup_bars: 28 }
+  const state = {
+    ...scope.component.methods, currentContext: 'cta', selectedFactor: factor, warmupSequence: 0,
+    $set: (obj, k, value) => { obj[k] = value }, $t: key => key
+  }
+  state.resetParameters(factor)
+  assert.match(state.strategySnippet(factor), /set_warmup\(28\)/)
+  state.setParameter('timeperiod', 45)
+  const slow = scheduled.shift()()
+  state.setParameter('timeperiod', 60)
+  const fast = scheduled.shift()()
+  assert.equal(scope.component.computed.exampleReady.call(state), false)
+  assert.equal(requests[1].payload.expression, 'factor("talib:ADX", timeperiod=60)')
+  requests[1].resolve({ code: 1, data: { warmupBars: 120 } })
+  await fast
+  requests[0].resolve({ code: 1, data: { warmupBars: 90 } })
+  await slow
+  assert.match(state.strategySnippet(factor), /set_warmup\(120\)/)
+  state.setParameter('timeperiod', 1)
+  const invalid = scheduled.shift()()
+  requests[2].resolve({ code: 0 })
+  await invalid
+  assert.equal(scope.component.computed.exampleReady.call(state), false)
+  state.resetParameters(factor)
+  assert.equal(state.snippetWarmup, 28)
+})
+
 test('validation errors show localized contract guidance instead of backend keys', () => {
   const state = { $te: key => Boolean(messages['zh-CN'][key]), $t: key => messages['zh-CN'][key] }
   assert.equal(component.methods.customFactorErrorMessage.call(state, new Error('factor.customArgumentCount'), 'factorLibrary.custom.validationFailed'), messages['zh-CN']['factor.customArgumentCount'])

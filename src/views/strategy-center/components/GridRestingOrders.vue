@@ -73,6 +73,7 @@
 
 <script>
 import { getGridRestingOrders } from '@/api/strategy'
+import { formatUserDateTime } from '@/utils/userTime'
 
 export default {
   name: 'GridRestingOrders',
@@ -198,9 +199,7 @@ export default {
       return number.toLocaleString(undefined, { maximumFractionDigits: 8 })
     },
     formatTime (value) {
-      if (!value) return '-'
-      const date = new Date(value)
-      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString()
+      return formatUserDateTime(value, { locale: this.$i18n.locale })
     }
   }
 }

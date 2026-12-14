@@ -9,6 +9,12 @@ const DETAIL_KEYS = Object.freeze({
 
 export function translateStrategyRuntimeError (message, translate) {
   const raw = String(message || '').trim()
+  const marketData = raw.match(/^marketData\.([a-z_]+)$/)
+  if (marketData) {
+    const key = `trading-assistant.logs.marketData.reason.${marketData[1]}`
+    const reason = translate(key)
+    return reason && reason !== key ? reason : raw
+  }
   const match = raw.match(/^((?:strategyV2|strategyRuntime|brokerAccounts)\.[\w.]+)(?::(.*))?$/s)
   if (!match) return raw
 

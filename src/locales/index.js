@@ -1,4 +1,5 @@
 import Vue from 'vue'
+import assetHome from './asset-overview'
 import VueI18n from 'vue-i18n'
 import { guardLocaleMutations, normalizeLocale } from './localeSecurity.mjs'
 import storage from 'store'
@@ -9,7 +10,7 @@ import { englishOverrides, loadOverrides } from './overrides'
 Vue.use(VueI18n)
 
 export const defaultLang = 'en-US'
-const packs = new Map([[defaultLang, englishOverrides]])
+const packs = new Map([[defaultLang, { ...englishOverrides, assetHome }]])
 const localeOverrides = lang => packs.get(lang)
 let languageRequest = 0
 
@@ -95,14 +96,14 @@ export async function loadLanguageAsync (lang = defaultLang) {
 
     let loaded
     try {
-      loaded = await Promise.all([loadLocale(), loadOverrides(lang)])
+      loaded = await Promise.all([loadLocale(), loadOverrides(lang), import(`./asset-overview/${lang}.js`)])
     } catch {
       if (request === languageRequest) setI18nLanguage(i18n.locale)
       return null
     }
     if (request !== languageRequest) return null
-    const [msg, overrides] = loaded
-    packs.set(lang, overrides)
+    const [msg, overrides, assets] = loaded
+    packs.set(lang, { ...overrides, assetHome: assets.default })
     const locale = sanitizeLocaleMessage({
       ...msg.default,
       ...localeOverrides(lang)

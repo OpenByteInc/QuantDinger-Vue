@@ -5,6 +5,13 @@ import strategyMessages from '../../src/locales/lang/strategy-v2.js'
 import brokerMessages from '../../src/locales/lang/forthright.js'
 import { translateStrategyRuntimeError } from '../../src/utils/strategyRuntimeError.js'
 
+test('runtime market data codes use the same reason as structured logs', () => {
+  const translate = key => key === 'trading-assistant.logs.marketData.reason.region_restricted' ? 'Region restricted' : key
+  assert.equal(translateStrategyRuntimeError('marketData.region_restricted', translate), 'Region restricted')
+  assert.equal(translateStrategyRuntimeError('marketData.unknown', translate), 'marketData.unknown')
+  assert.equal(translateStrategyRuntimeError('marketData.invalidRange', translate), 'marketData.invalidRange')
+})
+
 for (const [locale, dictionary] of Object.entries(brokerMessages)) {
   test(`localizes broker deployment validation in ${locale}`, () => {
     const key = 'brokerAccounts.forthright.canonicalSymbolRequired'

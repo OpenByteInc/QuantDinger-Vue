@@ -178,6 +178,7 @@ test('translates strategy log controls in every supported locale', () => {
 
 test('stopped intent stays busy until runtime and stop command finish', () => {
   assert.equal(strategyIsStopping(null), false)
+  assert.equal(strategyIsStopping({ status: 'stopping' }), true)
   assert.equal(strategyIsStopping({ status: 'stopped' }), false)
   assert.equal(strategyIsStopping({ status: 'running', runtime_health: { runtime_lease_active: true } }), false)
   for (const health of [

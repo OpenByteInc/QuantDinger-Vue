@@ -68,7 +68,7 @@
             @change="$emit('select-strategy', $event)">
             <a-select-option v-for="item in strategies" :key="Number(item.id)" :value="Number(item.id)">{{ strategyLabel(item) }}</a-select-option>
           </a-select>
-          <a-select v-model="lookbackDays" :disabled="loading" :aria-label="$t('reviewChat.scope')" class="review-scope">
+          <a-select v-model="lookbackDays" :disabled="loading || historyLoading" :aria-label="$t('reviewChat.scope')" class="review-scope">
             <a-select-option v-for="days in [7, 30, 90]" :key="days" :value="days">{{ $t('reviewChat.days', { days }) }}</a-select-option>
           </a-select>
           <a-tooltip :title="$t('reviewChat.contextHelp')"><a-icon type="info-circle" tabindex="0" :aria-label="$t('reviewChat.contextHelp')" /></a-tooltip>
@@ -86,6 +86,7 @@
         <article v-for="(message, index) in messages" :key="index" class="review-message" :class="message.role">
           <div class="review-message-role">
             {{ message.role === 'user' ? $t('strategyIde.aiWorkspace.you') : 'AI' }}
+            <span v-if="!adapter && message.role === 'assistant'">{{ reviewPeriodLabel(message) }}</span>
             <span v-if="message.role !== 'user' && message.content" class="review-message-badge">{{ $t('strategyIde.aiWorkspace.discussionBadge') }}</span>
           </div>
           <div v-if="message.role === 'user'" class="review-question">{{ message.content }}</div>
@@ -110,9 +111,9 @@
               <details v-if="message.context || references(message).length" class="review-evidence">
                 <summary>{{ $t('reviewChat.evidence') }}<template v-if="message.context"> · {{ $t('reviewChat.version') }} {{ message.context.source_version_id || '—' }}</template></summary>
                 <template v-if="message.context">
-                  <p>{{ formatTime(message.context.window.start) }} — {{ formatTime(message.context.window.end) }}</p>
-                  <p>{{ $t('reviewChat.coverage', { included: message.context.coverage.trade_rows_included, total: message.context.coverage.trade_rows_total, logs: message.context.coverage.log_rows_included }) }}</p>
-                  <p v-if="message.context.coverage.gaps.length">{{ $t('reviewChat.gaps') }}: {{ message.context.coverage.gaps.map(gap => $t('strategyReviewV2.gap.' + gap)).join(' · ') }}</p>
+                  <p v-if="message.context.window">{{ formatTime(message.context.window.start) }} — {{ formatTime(message.context.window.end) }}</p>
+                  <p v-if="message.context.coverage">{{ $t('reviewChat.coverage', { included: message.context.coverage.trade_rows_included, total: message.context.coverage.trade_rows_total, logs: message.context.coverage.log_rows_included }) }}</p>
+                  <p v-if="message.context.coverage && Array.isArray(message.context.coverage.gaps) && message.context.coverage.gaps.length">{{ $t('reviewChat.gaps') }}: {{ message.context.coverage.gaps.map(gap => $t('strategyReviewV2.gap.' + gap)).join(' · ') }}</p>
                   <code v-if="message.context.source_hash">{{ message.context.source_hash.slice(0, 12) }}</code>
                 </template>
                 <p v-if="references(message).length" class="review-reference-ids">{{ references(message).join(' · ') }}</p>
@@ -180,6 +181,16 @@ export default {
     markdown (text) { return highlightReviewValues(renderSafeMarkdown(this.answerText(text))) },
     highlightText (text) { return highlightReviewValues(escapeMarkdownHtml(reviewAnswer(text).text)) },
     references: reviewReferences,
+    reviewPeriodLabel (message) {
+      if (message.role !== 'assistant') return ''
+      const window = message.context?.window
+      const elapsed = window?.start != null && window?.end != null ? window.end - window.start : 0
+      const days = elapsed > 0 ? elapsed / 86400 : Number(message.lookback_days)
+      const period = Number.isInteger(days) && days > 0 && days <= 365 ? this.$t('reviewChat.days', { days }) : ''
+      const timestamp = message.created_at ?? window?.end
+      const time = timestamp != null ? this.formatTime(timestamp) : ''
+      return [period, time].filter(Boolean).join(' · ')
+    },
     strategyLabel (item) {
       const config = item.trading_config && typeof item.trading_config === 'object' ? item.trading_config : {}
       const exchange = item.exchange_config && typeof item.exchange_config === 'object' ? item.exchange_config.exchange_id : ''
@@ -198,6 +209,7 @@ export default {
     async loadHistory (restore = false) {
       const seq = this.sequence
       this.historyLoading = true
+      if (this.error === 'reviewChat.historyFailed') this.error = ''
       try {
         const res = await (this.adapter ? this.adapter.history : getStrategyReviewReportHistory)(this.strategyId, { limit: 50 })
         if (seq !== this.sequence) return
@@ -222,7 +234,7 @@ export default {
         this.historyId = report.history_id
         this.unsaved = false
         this.lookbackDays = report.lookback_days || 30
-        this.messages = report.conversation || [{ role: 'assistant', content: [report.ai && report.ai.summary, ...((report.ai && report.ai.issues) || []).map(item => [item.interpretation, item.proposed_change, item.tradeoff].filter(Boolean).join('\n\n'))].filter(Boolean).join('\n\n'), ai_usage: report.ai_usage }]
+        this.messages = Array.isArray(report.conversation) && report.conversation.length ? report.conversation : [{ role: 'assistant', lookback_days: report.lookback_days, created_at: report.generated_at, content: [report.ai && report.ai.summary, ...((report.ai && report.ai.issues) || []).map(item => [item.interpretation, item.proposed_change, item.tradeoff].filter(Boolean).join('\n\n'))].filter(Boolean).join('\n\n'), ai_usage: report.ai_usage }]
         this.scroll()
       } catch (err) { if (seq === this.sequence) this.error = 'reviewChat.historyFailed' } finally { if (seq === this.sequence) this.historyLoading = false }
     },

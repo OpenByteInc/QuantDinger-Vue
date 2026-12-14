@@ -2047,9 +2047,9 @@ export default {
     min-width: 0;
     padding: 26px 30px 24px;
     background: #fff;
-    border: 1px solid #dededb;
-    border-radius: 10px;
-    box-shadow: 0 18px 50px rgba(16, 16, 16, 0.08);
+    border: 1px solid #e3e8ef;
+    border-radius: 14px;
+    box-shadow: 0 4px 10px rgba(26, 44, 72, .025), 0 16px 48px rgba(26, 44, 72, .065);
 
     ::v-deep .ant-tabs-bar {
       margin-bottom: 24px;
@@ -2188,8 +2188,8 @@ export default {
     gap: 4px;
     margin-bottom: 20px;
     padding: 4px;
-    background: #f2f2f0;
-    border-radius: 7px;
+    background: #f2f5f9;
+    border-radius: 9px;
 
     .ant-divider {
       display: none;
@@ -2198,7 +2198,7 @@ export default {
     a {
       flex: 1 1 0;
       padding: 8px 10px;
-      color: #7d7d79;
+      color: #566479;
       line-height: 20px;
       text-align: center;
       border: 0;
@@ -2669,6 +2669,8 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
 
   .submit-button {
     min-height: 46px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--login-accent, #1890ff) 18%, transparent);
     font-weight: 650;
   }
 

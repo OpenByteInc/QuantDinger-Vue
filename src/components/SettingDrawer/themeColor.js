@@ -166,7 +166,7 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
   color: ${color} !important;
 }
 
-.ant-btn-primary,
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)),
 .ant-switch-checked,
 .ant-checkbox-checked .ant-checkbox-inner,
 .ant-radio-checked .ant-radio-inner::after,
@@ -189,9 +189,9 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
   background-color: ${color} !important;
 }
 
-.ant-btn-primary,
-.ant-btn-primary:hover,
-.ant-btn-primary:focus,
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)),
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):hover,
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):focus,
 .ant-checkbox-checked .ant-checkbox-inner,
 .ant-checkbox-wrapper:hover .ant-checkbox-inner,
 .ant-checkbox:hover .ant-checkbox-inner,
@@ -226,13 +226,13 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
   background-color: ${color} !important;
 }
 
-.ant-btn-primary:hover,
-.ant-btn-primary:focus {
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):hover,
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):focus {
   background-color: ${hover} !important;
   border-color: ${hover} !important;
 }
 
-.ant-btn-primary:active {
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):active {
   background-color: ${active} !important;
   border-color: ${active} !important;
 }

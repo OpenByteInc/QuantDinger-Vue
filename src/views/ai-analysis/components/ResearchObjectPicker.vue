@@ -47,6 +47,7 @@
 <script>
 import { searchAssets } from '@/api/market'
 import { getScriptSourceList, getStrategyBacktestHistory } from '@/api/strategy'
+import { formatBacktestTime } from '@/utils/userTime'
 import AssetLogo from '@/components/AssetLogo.vue'
 export default {
   components: { AssetLogo },
@@ -74,8 +75,16 @@ export default {
       return selected.symbol === item.symbol && selected.market === item.market &&
         String(selected.asset_id || selected.product_type || '') === String(item.asset_id || item.product_type || '')
     },
-    scheduleSearch () { clearTimeout(this.timer); this.timer = setTimeout(this.load, 250) },
+    scheduleSearch () {
+      clearTimeout(this.timer)
+      this.sequence++
+      this.results = []
+      this.error = false
+      this.loading = true
+      this.timer = setTimeout(this.load, 250)
+    },
     async load () {
+      clearTimeout(this.timer)
       const sequence = ++this.sequence
       const kind = this.kind
       const query = this.query.trim()
@@ -105,7 +114,9 @@ export default {
             ? [this.$t(`dashboard.analysis.market.${item.market}`), item.name, item.product_type && this.$t(`marketContext.product.${item.product_type}`)].filter(Boolean).join(' · ')
             : kind === 'strategy'
             ? [`#${item.id}`, item.strategy_type || item.source_type].filter(Boolean).join(' · ')
-              : [item.market, item.timeframe, item.created_at].filter(Boolean).join(' · ')
+              : [item.market, item.timeframe, formatBacktestTime(item.created_at, {
+                locale: this.$i18n.locale, fallback: ''
+              })].filter(Boolean).join(' · ')
         })).filter(item => kind === 'symbol' || `${item.label} ${item.detail}`.toLowerCase().includes(query.toLowerCase()))
       } catch (_) { if (sequence === this.sequence) this.error = true } finally { if (sequence === this.sequence) this.loading = false }
     }

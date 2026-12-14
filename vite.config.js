@@ -185,6 +185,7 @@ export default defineConfig(({ mode }) => {
       format: 'es'
     },
     optimizeDeps: {
+      include: ['fast-xml-parser', 'pdfjs-dist'],
       exclude: ['pyodide']
     },
     build: {

@@ -16,7 +16,7 @@ const messages = {
     "minimum": "Minimum purchase (USD)",
     "maximum": "Maximum purchase (USD)",
     "configHint": "Enter an amount within the configured range. Credits are calculated at checkout.",
-    "pageTitle": "Plans & Credits",
+    "pageTitle": "Subscriptions & Credits",
     "pageDescription": "Buy credits to use paid features, or choose a VIP plan to unlock the member toolkit."
   },
   "zh-CN": {
@@ -36,7 +36,7 @@ const messages = {
     "minimum": "最低购买金额（美元）",
     "maximum": "最高购买金额（美元）",
     "configHint": "用户在设置的范围内填写金额，到账积分按下单时的比例计算。",
-    "pageTitle": "套餐与积分",
+    "pageTitle": "订阅与积分",
     "pageDescription": "按需购买积分使用付费功能，或订阅 VIP 套餐解锁会员工具库。"
   },
   "zh-TW": {
@@ -56,7 +56,7 @@ const messages = {
     "minimum": "最低購買金額（美元）",
     "maximum": "最高購買金額（美元）",
     "configHint": "使用者在設定範圍內填寫金額，入帳積分按下單時的比例計算。",
-    "pageTitle": "方案與積分",
+    "pageTitle": "訂閱與積分",
     "pageDescription": "依需求購買積分使用付費功能，或訂閱 VIP 方案解鎖會員工具庫。"
   },
   "ja-JP": {
@@ -76,7 +76,7 @@ const messages = {
     "minimum": "最低購入金額（米ドル）",
     "maximum": "最高購入金額（米ドル）",
     "configHint": "設定範囲内の金額を入力します。クレジットは注文時のレートで計算されます。",
-    "pageTitle": "プランとクレジット",
+    "pageTitle": "サブスクとクレジット",
     "pageDescription": "クレジットを購入して有料機能を使うか、VIP プランに登録して会員向けツールを利用できます。"
   },
   "ko-KR": {
@@ -96,7 +96,7 @@ const messages = {
     "minimum": "최소 구매 금액 (USD)",
     "maximum": "최대 구매 금액 (USD)",
     "configHint": "설정된 범위 내에서 금액을 입력합니다. 주문 시점의 비율로 크레딧을 계산합니다.",
-    "pageTitle": "요금제 및 크레딧",
+    "pageTitle": "구독 및 크레딧",
     "pageDescription": "유료 기능에 사용할 크레딧을 구매하거나 VIP 요금제를 구독해 회원 도구를 이용하세요."
   },
   "de-DE": {
@@ -116,7 +116,7 @@ const messages = {
     "minimum": "Mindestkaufbetrag (USD)",
     "maximum": "Höchstkaufbetrag (USD)",
     "configHint": "Betrag im festgelegten Bereich eingeben. Die Credits werden zum Kurs bei der Bestellung berechnet.",
-    "pageTitle": "Tarife & Credits",
+    "pageTitle": "Abos & Credits",
     "pageDescription": "Kaufen Sie Credits für kostenpflichtige Funktionen oder wählen Sie einen VIP-Tarif für Zugriff auf die Mitglieder-Werkzeuge."
   },
   "fr-FR": {
@@ -136,7 +136,7 @@ const messages = {
     "minimum": "Achat minimum (USD)",
     "maximum": "Achat maximum (USD)",
     "configHint": "Saisissez un montant dans la plage définie. Le taux de la commande détermine les crédits.",
-    "pageTitle": "Offres et crédits",
+    "pageTitle": "Abonnements et crédits",
     "pageDescription": "Achetez des crédits pour les fonctions payantes ou choisissez une offre VIP pour accéder aux outils réservés aux membres."
   },
   "ru-RU": {
@@ -156,7 +156,7 @@ const messages = {
     "minimum": "Минимальная сумма покупки (USD)",
     "maximum": "Максимальная сумма покупки (USD)",
     "configHint": "Введите сумму в заданном диапазоне. Кредиты рассчитываются по курсу на момент заказа.",
-    "pageTitle": "Тарифы и кредиты",
+    "pageTitle": "Подписки и кредиты",
     "pageDescription": "Покупайте кредиты для платных функций или выберите VIP-тариф для доступа к инструментам участников."
   },
   "vi-VN": {
@@ -176,7 +176,7 @@ const messages = {
     "minimum": "Số tiền mua tối thiểu (USD)",
     "maximum": "Số tiền mua tối đa (USD)",
     "configHint": "Nhập số tiền trong phạm vi đã đặt. Điểm được tính theo tỷ lệ khi tạo đơn.",
-    "pageTitle": "Gói và điểm",
+    "pageTitle": "Đăng ký và điểm",
     "pageDescription": "Mua điểm để dùng tính năng trả phí hoặc đăng ký gói VIP để mở khóa bộ công cụ thành viên."
   },
   "ar-SA": {
@@ -196,7 +196,7 @@ const messages = {
     "minimum": "الحد الأدنى للشراء (دولار)",
     "maximum": "الحد الأقصى للشراء (دولار)",
     "configHint": "أدخل مبلغًا ضمن النطاق المحدد. تُحسب النقاط وفق السعر وقت إنشاء الطلب.",
-    "pageTitle": "الباقات والرصيد",
+    "pageTitle": "الاشتراكات والرصيد",
     "pageDescription": "اشترِ رصيدًا لاستخدام الميزات المدفوعة أو اختر باقة VIP للوصول إلى أدوات الأعضاء."
   },
   "th-TH": {
@@ -216,9 +216,17 @@ const messages = {
     "minimum": "ยอดซื้อขั้นต่ำ (USD)",
     "maximum": "ยอดซื้อสูงสุด (USD)",
     "configHint": "กรอกจำนวนเงินภายในช่วงที่กำหนด เครดิตคำนวณตามอัตราขณะสร้างคำสั่งซื้อ",
-    "pageTitle": "แพ็กเกจและเครดิต",
+    "pageTitle": "การสมัครสมาชิกและเครดิต",
     "pageDescription": "ซื้อเครดิตเพื่อใช้ฟีเจอร์แบบชำระเงิน หรือสมัครแพ็กเกจ VIP เพื่อเข้าถึงเครื่องมือสำหรับสมาชิก"
   }
+}
+
+const compactMenuTitles = {
+  'en-US': 'VIP & Credits',
+  'fr-FR': 'VIP et crédits',
+  'ru-RU': 'VIP и кредиты',
+  'th-TH': 'VIP และเครดิต',
+  'ja-JP': 'VIPとクレジット'
 }
 
 export default Object.fromEntries(Object.entries(messages).map(([lang, copy]) => {
@@ -229,7 +237,7 @@ export default Object.fromEntries(Object.entries(messages).map(([lang, copy]) =>
     flat[`settings.desc.${field}`] = copy.configHint
   })
   Object.assign(flat, {
-    'menu.billing': copy.pageTitle,
+    'menu.billing': compactMenuTitles[lang] || copy.pageTitle,
     'billing.title': copy.pageTitle,
     'billing.valueDesc': copy.pageDescription,
     'profile.credits.recharge': copy.title,

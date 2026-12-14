@@ -3,9 +3,7 @@ const supportedLocales = [
   'ru-RU', 'th-TH', 'vi-VN', 'zh-CN', 'zh-TW'
 ]
 
-// Product names and API brands are identifiers, not prose. Keeping one
-// canonical spelling prevents machine translations such as “地图云” or
-// “十二个数据” from making provider setup harder to recognise and search.
+// Keep provider names consistent across locales so users can search for them.
 const canonicalNames = {
   'settings.option.LLM_PROVIDER.openrouter': 'OpenRouter',
   'settings.option.LLM_PROVIDER.openai': 'OpenAI',
@@ -60,7 +58,7 @@ const canonicalNames = {
   'settings.agent.section.validation': 'Historical result validation',
   'settings.agent.section.validationDesc': 'Compares matured analysis decisions with actual returns and stores the outcomes for later calibration.',
   'settings.trading.agentPermissionSection': 'Agent order permission',
-  'settings.trading.agentPermissionSectionDesc': 'Global safety switch for real orders submitted through Agent tokens. Paper trading remains available when disabled.',
+  'settings.trading.agentPermissionSectionDesc': 'Enabled by default. Turning this off blocks new Agent live orders and live strategy starts. Simulations and running strategies continue.',
   'settings.trading.agentPermissionBadge': 'Real-order gate',
   'settings.field.SEARCH_GOOGLE_CX': 'Google Programmable Search Engine ID (CX)',
   'settings.market.sourceLabel.coinglass': 'CoinGlass',
@@ -662,7 +660,7 @@ Object.assign(messages['zh-CN'], {
   'settings.agent.section.calibration': '置信度校准',
   'settings.agent.section.calibrationDesc': '使用已验证样本修正置信度；达到最小样本数之前会继续保留原始置信度。',
   'settings.trading.agentPermissionSection': 'Agent 下单权限',
-  'settings.trading.agentPermissionSectionDesc': 'Agent 令牌提交真实订单的全局安全开关；关闭后模拟交易仍然可用。',
+  'settings.trading.agentPermissionSectionDesc': '默认开启。关闭后，Agent 不能提交新的实盘订单或启动实盘策略。模拟交易和已运行的策略不受影响。',
   'settings.trading.agentPermissionBadge': '真实订单总闸',
   'settings.desc.ENABLE_AI_ENSEMBLE': '仅用于快速分析。开启后调用多个模型并按最终决策投票，不影响代码生成和 Agent API。',
   'settings.desc.AI_ENSEMBLE_MODELS': '填写至少两个不同且当前供应商可用的模型 ID，使用英文逗号分隔；留空时仍为单模型分析。',
@@ -738,7 +736,7 @@ Object.assign(messages['zh-TW'], {
   'settings.agent.section.calibration': '信心校準',
   'settings.agent.section.calibrationDesc': '使用已驗證樣本修正信心；達到最小樣本數之前會保留原始信心。',
   'settings.trading.agentPermissionSection': 'Agent 下單權限',
-  'settings.trading.agentPermissionSectionDesc': 'Agent 權杖提交真實訂單的全域安全開關；關閉後模擬交易仍然可用。',
+  'settings.trading.agentPermissionSectionDesc': '預設開啟。關閉後，Agent 無法提交新的實盤訂單或啟動實盤策略。模擬交易與執行中的策略不受影響。',
   'settings.trading.agentPermissionBadge': '真實訂單總閘',
   'settings.agent.badge.shared': '跨市場共用',
   'settings.agent.badge.needsSamples': '需要歷史樣本',

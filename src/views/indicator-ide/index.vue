@@ -685,7 +685,7 @@
         </div>
 
         <button
-          v-if="codeDrawerVisible && !selectedIndicatorCodeHidden"
+          v-if="codeDrawerVisible && !selectedIndicatorCodeHidden && (!liveTradingEnabled || !quickTradeDrawerVisible || quickTradeMinimized)"
           v-show="!aiPanelExpanded"
           ref="indicatorAiLauncher"
           class="indicator-ai-launcher"
@@ -1655,7 +1655,7 @@ export default {
           left: `${this.quickTradePosition.x}px`,
           top: `${this.quickTradePosition.y}px`
         }
-        : { top: '96px', right: '16px' }
+        : { top: '10px', right: '12px' }
       if (!this.quickTradeMinimized && this.quickTradeSize) {
         style.width = `${this.quickTradeSize.width}px`
         style.height = `${this.quickTradeSize.height}px`
@@ -1790,6 +1790,8 @@ export default {
     await this.loadWatchlist()
     this.restoreIdeUiState()
     this.restoreIdeSelectionPreference()
+    this.applyPortfolioSymbol()
+    this._portfolioReady = true
     this.initializeChartWorkspace()
     await this.refreshCryptoSymbolCapabilities()
     this.applyIndicatorRouteSelection()
@@ -1827,6 +1829,7 @@ export default {
     if (this._saveShortcutListener) {
       window.addEventListener('keydown', this._saveShortcutListener)
     }
+    if (this._portfolioReady && this.applyPortfolioSymbol()) await this.refreshCryptoSymbolCapabilities()
     this.refreshIndicatorRouteSelection()
   },
   deactivated () {
@@ -2513,6 +2516,19 @@ export default {
       this.selectedIndicatorId = targetId
       this.chartVisibleIndicatorIds = [targetId]
       this.onIndicatorChange(targetId)
+    },
+    applyPortfolioSymbol () {
+      const q = this.$route?.query || {}
+      if (q.fromPortfolio !== '1' || !['Crypto', 'HKStock', 'USStock', 'CNStock', 'Forex', 'Futures'].includes(q.market) ||
+          typeof q.symbol !== 'string' || !/^[A-Z0-9^][A-Z0-9. /_:=+^-]{0,49}$/.test(q.symbol)) return false
+      this.currentAssetId = 0
+      this.market = q.market
+      this.symbol = q.symbol
+      this.qtSymbol = q.symbol
+      if (q.market === 'Crypto') this.cryptoMarketType = q.market_type === 'swap' ? 'swap' : 'spot'
+      this.applyCurrentProductContext({ market_type: this.cryptoMarketType })
+      this.selectedWatchlistKey = this.toolbarSelectedKey
+      return true
     },
     async refreshIndicatorRouteSelection () {
       const query = this.$route && this.$route.query ? this.$route.query : {}
@@ -4320,8 +4336,8 @@ export default {
         if (!panel || !container) return
         if (this.quickTradeSize && !this.quickTradeMinimized) {
           const position = this.quickTradePosition || {
-            x: Math.max(10, container.clientWidth - panel.offsetWidth - 16),
-            y: 96
+            x: Math.max(10, container.clientWidth - panel.offsetWidth - 12),
+            y: 10
           }
           const maxWidth = Math.max(320, container.clientWidth - position.x - 10)
           const maxHeight = Math.max(360, container.clientHeight - position.y - 10)
@@ -5756,11 +5772,12 @@ body.dark .ide-signal-alert-modal-wrap {
   }
 }
 .ide-tf-seg {
+  font-variant-numeric: tabular-nums;
   ::v-deep .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
-    background: linear-gradient(135deg, var(--primary-color, #1890ff) 0%, var(--primary-color-active, #096dd9) 100%);
+    background: var(--primary-color, #1890ff);
     border-color: var(--primary-color-active, #096dd9) !important;
     color: #fff !important;
-    box-shadow: 0 1px 4px rgba(24, 144, 255, 0.35);
+    box-shadow: 0 2px 5px color-mix(in srgb, var(--primary-color, #1890ff) 18%, transparent);
     z-index: 1;
   }
 }
@@ -6026,6 +6043,7 @@ body.dark .ide-signal-alert-modal-wrap {
 .fade-enter, .fade-leave-to { opacity: 0; }
 
 .panel-title {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -6062,14 +6080,18 @@ body.dark .ide-signal-alert-modal-wrap {
   gap: 6px;
   flex: 1;
   min-width: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .panel-title-icon-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
-  min-width: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+}
+@container (max-width: 302px) {
+  .panel-title-icon-actions { gap: 2px; }
+  .panel-title-actions { gap: 4px; }
 }
 .panel-title__collapse,
 .panel-title-icon-actions {
@@ -6088,7 +6110,12 @@ body.dark .ide-signal-alert-modal-wrap {
     &[disabled] { opacity: 0.35; }
   }
 }
-.panel-title-actions ::v-deep .ide-save-button {
+.panel-title__collapse ::v-deep .anticon > svg,
+.panel-title-icon-actions ::v-deep .anticon > svg,
+.chart-panel-toolbar-top-actions ::v-deep .anticon > svg {
+  display: block;
+}
+.panel-title-actions ::v-deep .ant-btn.ide-save-button {
   flex: 0 0 auto;
   min-width: 54px;
   height: 26px;
@@ -8769,9 +8796,9 @@ body.dark .ide-signal-alert-modal-wrap {
 /* Shared typography hierarchy for the indicator workspace. */
 .indicator-ide {
   --ide-font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --ide-radius-icon: 4px;
-  --ide-radius-control: 6px;
-  --ide-radius-floating-action: 8px;
+  --ide-radius-icon: 6px;
+  --ide-radius-control: 7px;
+  --ide-radius-floating-action: 10px;
   --ide-type-title: 13px;
   --ide-type-body: 12px;
   --ide-type-caption: 11px;
@@ -8780,7 +8807,7 @@ body.dark .ide-signal-alert-modal-wrap {
   --ide-weight-semibold: 600;
   --ide-text-primary: #1f2937;
   --ide-text-secondary: #5f6b7a;
-  --ide-text-muted: #8a94a3;
+  --ide-text-muted: #707d90;
   font-family: var(--ide-font-ui);
   font-size: var(--ide-type-body);
   font-weight: var(--ide-weight-regular);
@@ -8821,7 +8848,7 @@ body.dark .ide-signal-alert-modal-wrap {
   }
 
   .chart-panel-action-btn,
-  .panel-title-actions ::v-deep .ide-save-button,
+  .panel-title-actions ::v-deep .ant-btn.ide-save-button,
   .code-quality-top-button,
   .ide-guide-link,
   .ai-quick-prompts button {
@@ -8884,7 +8911,7 @@ body.dark .ide-signal-alert-modal-wrap {
     border-radius: var(--ide-radius-icon) !important;
   }
 
-  .panel-title-actions ::v-deep .ide-save-button,
+  .panel-title-actions ::v-deep .ant-btn.ide-save-button,
   .code-quality-top-button,
   .ide-guide-link,
   .ide-market-type-fixed,
@@ -8899,7 +8926,7 @@ body.dark .ide-signal-alert-modal-wrap {
     border-radius: var(--ide-radius-control) !important;
   }
 
-  .panel-title-actions ::v-deep .ide-save-button {
+  .panel-title-actions ::v-deep .ant-btn.ide-save-button {
     height: 26px !important;
     box-sizing: border-box;
   }

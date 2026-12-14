@@ -1,5 +1,8 @@
 <template>
-  <div :class="['basic-layout-wrapper', settings.theme, { 'basic-layout-wrapper--multi-tab': multiTab }]">
+  <div
+    :class="['basic-layout-wrapper', settings.theme, { 'basic-layout-wrapper--multi-tab': multiTab }]"
+    :style="{ '--qd-sider-width': proLayoutSettings.siderWidth + 'px' }"
+  >
     <pro-layout
       :menus="menus"
       :collapsed="collapsed"
@@ -155,7 +158,7 @@
     </pro-layout>
 
     <button
-      v-if="isMobile && isDrawerOpen"
+      v-if="isMobile && !collapsed"
       type="button"
       class="mobile-menu-close"
       :aria-label="$t('common.close')"
@@ -601,6 +604,7 @@ export default {
     },
     buildSideMenu (routes) {
       const order = [
+        '/portfolio',
         '/ai-asset-analysis',
         '/indicator-community',
         '/indicator-ide',
@@ -633,6 +637,14 @@ export default {
           !accountMenuPaths.includes(route.path)
       })
       const groups = [
+        {
+          name: 'MenuGroupAssets',
+          path: '/menu-group/assets',
+          title: this.$t('menu.dashboard.portfolio'),
+          icon: 'pie-chart',
+          paths: ['/portfolio'],
+          singleAsItem: true
+        },
         {
           name: 'MenuGroupAI',
           path: '/menu-group/ai-workspace',
@@ -684,7 +696,7 @@ export default {
         {
           name: 'MenuGroupTrading',
           path: '/menu-group/auto-trading',
-          title: this.$t('menu.dashboard.brokerAccounts') || 'Broker Accounts',
+          title: this.$t('menu.dashboard.brokerAccounts'),
           icon: 'bank',
           paths: ['/broker-accounts'],
           singleAsItem: true
@@ -927,7 +939,7 @@ export default {
       this.$nextTick(() => {
         setTimeout(() => {
           this.updateMenuFooterPosition()
-        }, 300) // 等待 drawer 动画完成
+        }, 300) // Wait for the drawer animation to finish.
       })
     },
     handleSettingChange ({ type, value }) {
@@ -1038,7 +1050,7 @@ export default {
     bottom: 0;
     left: 0;
     z-index: 100;
-    width: 256px; /* 统一固定宽度 256px */
+    width: 256px;
     background: #111111;
     border-top: 1px solid #1c1c1c;
     transition: left 0.3s cubic-bezier(0.78, 0.14, 0.15, 0.86),
@@ -1046,16 +1058,16 @@ export default {
                 max-width 0.3s cubic-bezier(0.78, 0.14, 0.15, 0.86),
                 opacity 0.3s cubic-bezier(0.78, 0.14, 0.15, 0.86);
     max-width: 256px;
-    display: block; /* 默认显示 */
+    display: block;
     opacity: 1;
 
     &.collapsed {
-      width: 80px; /* 折叠时菜单宽度 */
+      width: 80px;
       max-width: 80px;
     }
 
     @media (max-width: 768px) {
-      z-index: 1001; /* drawer 的 z-index 通常是 1000 */
+      z-index: 1001; /* Keep the menu above the drawer at z-index 1000. */
 
       &:not(.drawer-open) {
         display: none !important;
@@ -1072,7 +1084,7 @@ export default {
         transition: left 0.3s cubic-bezier(0.78, 0.14, 0.15, 0.86),
                     width 0.3s cubic-bezier(0.78, 0.14, 0.15, 0.86),
                     max-width 0.3s cubic-bezier(0.78, 0.14, 0.15, 0.86),
-                    opacity 0.3s cubic-bezier(0.78, 0.14, 0.15, 0.86) 0.1s; /* 延迟 0.1s 显示，确保 drawer 先出现 */
+                    opacity 0.3s cubic-bezier(0.78, 0.14, 0.15, 0.86) 0.1s; /* Let the drawer appear first. */
       }
     }
 
@@ -1520,7 +1532,7 @@ body.realdark {
   .basic-layout-wrapper .ant-pro-sider-menu-sider .ant-menu-submenu-title {
     margin: 3px 0 !important;
     border: 1px solid transparent;
-    border-radius: 4px !important;
+    border-radius: 9px !important;
     color: rgba(226, 232, 226, 0.68) !important;
     transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease,
       box-shadow 0.16s ease !important;
@@ -1546,7 +1558,8 @@ body.realdark {
     background-color: color-mix(in srgb, var(--primary-color, #1890ff) 6%, #111411) !important;
     background-image: none !important;
     color: #f4f7f4 !important;
-    box-shadow: inset 2px 0 0 var(--primary-color, #1890ff) !important;
+    box-shadow: none !important;
+    font-weight: 650;
   }
 
   .basic-layout-wrapper .ant-pro-sider-menu-sider ul.ant-menu.ant-menu-dark.ant-menu-root li.ant-menu-item.ant-menu-item-selected {
@@ -1566,7 +1579,7 @@ body.light {
   .basic-layout-wrapper .ant-pro-sider-menu-sider .ant-layout-sider-children,
   .basic-layout-wrapper .ant-pro-sider-menu-sider .ant-menu-root,
   .basic-layout-wrapper .ant-pro-sider-menu-logo {
-    background: #f7f8f6 !important;
+    background: #fbfcfe !important;
   }
 
   .basic-layout-wrapper .ant-pro-sider,
@@ -1583,8 +1596,8 @@ body.light {
   .basic-layout-wrapper .ant-pro-sider-menu-sider .ant-menu-submenu-title {
     margin: 3px 0 !important;
     border: 1px solid transparent;
-    border-radius: 4px !important;
-    color: #5f6861 !important;
+    border-radius: 9px !important;
+    color: #566479 !important;
   }
 
   .basic-layout-wrapper .ant-pro-sider-menu-sider .ant-menu-item > a,
@@ -1598,15 +1611,16 @@ body.light {
   .basic-layout-wrapper .ant-pro-sider-menu-sider .ant-menu-item:hover,
   .basic-layout-wrapper .ant-pro-sider-menu-sider .ant-menu-submenu-title:hover {
     border-color: rgba(25, 35, 28, 0.065) !important;
-    background: #eef0ed !important;
+    background: #f0f4fa !important;
     color: #252c27 !important;
   }
 
   .basic-layout-wrapper .ant-pro-sider-menu-sider .ant-menu-item-selected {
     border-color: color-mix(in srgb, var(--primary-color, #1890ff) 22%, rgba(25, 35, 28, 0.08)) !important;
-    background: color-mix(in srgb, var(--primary-color, #1890ff) 7%, #f5f7f4) !important;
-    color: #1f2621 !important;
-    box-shadow: inset 2px 0 0 var(--primary-color, #1890ff) !important;
+    background: color-mix(in srgb, var(--primary-color, #1890ff) 7%, #f7faff) !important;
+    color: #172942 !important;
+    box-shadow: none !important;
+    font-weight: 650;
   }
 
   .basic-layout-wrapper .ant-pro-sider-menu-sider .ant-menu-item-selected .anticon {

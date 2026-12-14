@@ -22,6 +22,60 @@ function setup () {
   return { vm, requests }
 }
 
+test('unavailable net fill stats never fall back to gross wins from the strategy list', async () => {
+  const { vm } = setup()
+  vm.health = () => ({})
+  vm.selectedStrategy = { id: 111, initial_capital: 100, completed_trades: 2, wins: 2, win_rate: 1 }
+  const summarize = method('performanceSummary', { summarizeStrategyPerformance }).bind(vm)
+  assert.equal(summarize().completedTrades, null)
+  assert.equal(summarize().winRate, null)
+  vm.tradeStats = { completedTrades: 2, wins: 1, winRate: 0.5 }
+  assert.equal(summarize().winRate, 0.5)
+  vm.loadDetails = method('loadDetails', {
+    getStrategyEquityCurve: async () => ({ code: 1, data: [{ equity: 105 }] }),
+    getStrategyTrades: async () => { throw new Error('offline') }
+  })
+  await vm.loadDetails(111, { background: true })
+  assert.equal(summarize().completedTrades, null)
+  assert.equal(summarize().latestEquity, 105)
+})
+
+test('hidden and paged-out strategies cannot keep runtime actions or late detail responses', async () => {
+  const { vm, requests } = setup()
+  const selected = method('selectedStrategy')
+  vm.paginatedStrategies = [{ id: 111 }]
+  assert.equal(selected.call(vm).id, 111)
+  const pending = vm.loadDetails(111)
+  vm.paginatedStrategies = [{ id: 112 }]
+  assert.equal(selected.call(vm), null)
+  let disposed = false
+  vm.chart = { dispose: () => { disposed = true } }
+  method('clearSelection').call(vm)
+  requests[0].resolve({ code: 1, data: [{ equity: 200 }] })
+  await pending
+  assert.equal(vm.selectedId, null)
+  assert.equal(vm.tradeStats, null)
+  assert.equal(vm.detailLoading, false)
+  assert.equal(disposed, true)
+  assert.deepEqual(vm.curve, [])
+})
+
+test('review selection loads the selected strategy on its own page with fresh risk data', () => {
+  const strategies = [{ id: 7 }, { id: 8 }]
+  const loads = []
+  const state = {
+    pageSize: 1, strategies, filteredStrategies: strategies, selectedId: 7,
+    selectStrategy: method('selectStrategy'), loadDetails: id => loads.push(id)
+  }
+  method('selectById').call(state, '8')
+  assert.equal(state.currentPage, 2)
+  assert.equal(state.selectedId, 8)
+  assert.equal(state.positionSummary.unrealizedPnl, 0)
+  assert.deepEqual(loads, [8])
+  method('selectById').call(state, 999)
+  assert.deepEqual(loads, [8])
+})
+
 test('successful list refresh updates selected strategy equity without clearing the chart', async () => {
   const { vm, requests } = setup()
   vm.refreshedAt()
@@ -100,4 +154,32 @@ test('equity is visible while trade statistics load and late statistics cannot c
   statsRequests[0].resolve({ code: 1, data: { trade_stats: { completed_trades: 50, wins: 50, win_rate: 1 } } })
   await oldRefresh
   assert.deepEqual(vm.tradeStats, { completedTrades: 1, wins: 0, winRate: 0 })
+})
+
+test('delete confirmation only submits once for the same stopped strategy after refresh', () => {
+  const events = []
+  const state = {
+    deleteTargetId: 7,
+    isRunning: item => item.status === 'running',
+    isStopping: item => item.status === 'stopping',
+    $emit: (...args) => events.push(args)
+  }
+  Object.defineProperties(state, {
+    canDeleteStrategy: { get: method('canDeleteStrategy') },
+    deleteDialogOpen: { get: method('deleteDialogOpen') }
+  })
+  const confirm = method('confirmDelete').bind(state)
+  for (const item of [null, { id: 8 }, { id: 7, status: 'running' }, { id: 7, status: 'stopping' }]) {
+    state.selectedStrategy = item
+    confirm()
+  }
+  state.selectedStrategy = { id: 7, status: 'stopped' }
+  state.controlLoadingId = 7
+  confirm()
+  assert.deepEqual(events, [])
+  state.controlLoadingId = null
+  confirm()
+  confirm()
+  assert.deepEqual(events, [['delete', state.selectedStrategy]])
+  assert.equal(state.deleteDialogOpen, false)
 })

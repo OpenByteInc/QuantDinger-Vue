@@ -1,10 +1,22 @@
 <template>
-  <div class="evolution-shell" :class="{ 'theme-dark': isDarkTheme }" data-testid="strategy-evolution">
-    <header class="evolution-toolbar">
-      <span>{{ $t('strategyEvolution.tab') }}</span>
-      <a-button icon="history" data-testid="evolution-history-toggle" @click="historyVisible = true">{{ $t('strategyEvolution.historyTitle') }}</a-button>
+  <div class="evolution-shell" :class="{ 'theme-dark': isDarkTheme, 'settings-closed': !showSettings }" data-testid="strategy-evolution">
+    <header class="workspace-toolbar evolution-toolbar">
+      <div class="workspace-toolbar__primary">
+        <span class="workspace-toolbar__context">{{ $t('backtest-center.title') }} · {{ $t('strategyEvolution.workspace') }}</span>
+      </div>
+      <div class="hero-actions">
+        <a-button
+          class="toolbar-theme-button"
+          icon="control"
+          :type="showSettings ? 'primary' : 'default'"
+          :aria-expanded="showSettings"
+          :disabled="running"
+          @click="settingsVisible = !settingsVisible"
+        >{{ $t(showSettings ? 'backtestWorkbench.hideSettings' : 'backtestWorkbench.advancedSettings') }}</a-button>
+        <a-button class="toolbar-theme-button" icon="history" data-testid="evolution-history-toggle" @click="historyVisible = true">{{ $t('strategyEvolution.historyTitle') }}</a-button>
+      </div>
     </header>
-    <aside class="evolution-rail evolution-config">
+    <aside v-show="showSettings" class="evolution-rail evolution-config">
       <div class="evolution-scroll" :inert="running ? '' : null">
         <section class="evolution-section">
           <div class="evolution-section__heading">
@@ -257,16 +269,37 @@
           <span v-if="progress.failure.actualBacktestRuns !== null && progress.failure.actualBacktestRuns !== undefined"><b>{{ progress.failure.actualBacktestRuns }}</b>{{ $t('strategyEvolution.actualRuns') }}</span>
         </div>
       </div>
-      <div v-else-if="!result && !running" class="evolution-empty evolution-empty--setup">
-        <span class="empty-icon"><a-icon type="experiment" /></span>
-        <h2>{{ $t(form.evaluationMode === 'full' ? 'evolutionAi.fullEmptyTitle' : 'strategyEvolution.emptyTitle') }}</h2>
-        <p>{{ $t(form.evaluationMode === 'full' ? 'evolutionAi.fullEmptyHint' : 'strategyEvolution.emptyHint') }}</p>
-        <div class="empty-flow">
-          <span>{{ $t('strategyEvolution.flow.search') }}</span><a-icon type="arrow-right" />
-          <span>{{ $t(form.evaluationMode === 'full' ? 'evolutionAi.fullPeriod' : 'strategyEvolution.flow.walkForward') }}</span><a-icon type="arrow-right" />
-          <span>{{ $t('strategyEvolution.flow.robustness') }}</span>
+      <template v-else-if="!result && !running">
+        <div class="panel-heading result-heading">
+          <div>
+            <h2>{{ $t('strategyEvolution.tab') }}</h2>
+            <span v-if="source && !loadingSource" class="result-source-name" :title="source.name">{{ source.name }}</span>
+          </div>
         </div>
-      </div>
+        <workspace-intro
+          mode="evolution"
+          :heading="$t(form.evaluationMode === 'full' ? 'evolutionAi.fullEmptyTitle' : 'strategyEvolution.emptyTitle')"
+          :description="$t(form.evaluationMode === 'full' ? 'evolutionAi.fullEmptyHint' : 'strategyEvolution.emptyHint')"
+        >
+          <template #checks>
+            <span><a-icon type="search" />{{ $t('strategyEvolution.flow.search') }}</span>
+            <span><a-icon type="bar-chart" />{{ $t(form.evaluationMode === 'full' ? 'evolutionAi.fullPeriod' : 'strategyEvolution.flow.walkForward') }}</span>
+            <span><a-icon type="safety-certificate" />{{ $t('strategyEvolution.flow.robustness') }}</span>
+          </template>
+          <div class="empty-preview-card">
+            <span>{{ $t('strategyEvolution.searchMethod') }}</span>
+            <strong>{{ $t('strategyEvolution.method.' + form.method) }}</strong>
+          </div>
+          <div class="empty-preview-card">
+            <span>{{ $t('evolutionAi.optimizationGoal') }}</span>
+            <strong>{{ $t('evolutionAi.objective.' + form.objective) }}</strong>
+          </div>
+          <div class="empty-preview-card">
+            <span>{{ $t('strategyEvolution.trials') }}</span>
+            <strong>{{ form.trials }}</strong>
+          </div>
+        </workspace-intro>
+      </template>
       <div v-else-if="running" class="evolution-empty evolution-live-progress">
         <a-icon type="loading" class="running-spinner" />
         <h2>{{ $t('evolutionAi.phase.' + (progress.phase || 'queued')) }}</h2>
@@ -551,6 +584,7 @@ import moment from 'moment'
 import { mapState } from 'vuex'
 import sha256 from 'crypto-js/sha256'
 import EvolutionResearch from './EvolutionResearch.vue'
+import WorkspaceIntro from './WorkspaceIntro.vue'
 import EvolutionInfo from './EvolutionInfo.vue'
 import { evolutionObjective, rankEvolutionCandidates, evolutionIsFullPeriod, evolutionCandidateMetrics } from '@/utils/evolutionCandidates.mjs'
 import { cancelStrategyEvolutionJob, compileScriptSource, estimateStrategyEvolution, getScriptSourceList, getScriptSourceDetail, getStrategyEvolutionJob, getStrategyEvolutionJobs, getStrategyEvolutionParameterSpace, preflightStrategyEvolution, runStrategyEvolution, updateScriptSource } from '@/api/strategy'
@@ -559,7 +593,7 @@ import { buildScriptCodeWithParamValues } from '@/views/strategy-ide/components/
 
 export default {
   name: 'StrategyEvolution',
-  components: { EvolutionResearch, EvolutionInfo },
+  components: { EvolutionResearch, EvolutionInfo, WorkspaceIntro },
   props: { initialSourceId: { type: [Number, String], default: null }, applying: { type: Boolean, default: false } },
   data () {
     const end = moment().subtract(1, 'day').startOf('day')
@@ -596,6 +630,7 @@ export default {
       preflightRequestId: 0,
       history: [],
       historyLoading: false,
+      settingsVisible: true,
       historyVisible: false,
       historyRequestId: 0,
       candidateDetailVisible: false,
@@ -619,6 +654,7 @@ export default {
       primaryColor: state => state.app.color || '#52C41A'
     }),
     isDarkTheme () { return this.navTheme === 'dark' || this.navTheme === 'realdark' },
+    showSettings () { return this.settingsVisible || this.running },
     selectedParameterCount () { return Object.values(this.parameterEnabled).filter(Boolean).length },
     parameterSelectionLimit () { return Number(this.parameterContract && this.parameterContract.maxSelectedParameters) || 8 },
     searchableParameterCount () { return this.parameterDefinitions.filter(this.searchableParameter).length },
@@ -907,6 +943,7 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
     parameterEnabled: { handler: 'scheduleEstimate', deep: true },
     preflight: { handler: 'scheduleEstimate', deep: true },
     preflightSignature: 'schedulePreflight',
+    showSettings () { this.$nextTick(this.resizeCharts) },
     isDarkTheme () { this.refreshChartsForTheme() },
     primaryColor () { this.refreshChartsForTheme() }
   },
@@ -1821,13 +1858,9 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
 .method-card:focus-visible { outline: 2px solid var(--evo-accent); outline-offset: 2px; }
 .evolution-ai-setup /deep/ .ant-select { width: 100%; margin-bottom: 10px; }
 .evolution-ai-setup p { margin: 8px 0 0; color: var(--evo-muted); font-size: 12px; line-height: 1.6; }
-.evolution-empty--setup { height: auto; min-height: 0; align-items: stretch; justify-content: flex-start; padding: 18px; border: 1px solid var(--evo-border); border-radius: 10px; background: var(--evo-surface); text-align: left; }
 .empty-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--evo-border); border-radius: 8px; background: var(--evo-panel); color: var(--evo-accent); font-size: 18px; box-shadow: none; }
 .evolution-empty h2 { margin: 14px 0 4px; color: var(--evo-heading); font-size: 15px; line-height: 1.45; }
 .evolution-empty p { max-width: 680px; margin: 0; font-size: 12px; line-height: 1.6; }
-.empty-flow { display: grid; grid-template-columns: repeat(5, auto); align-items: center; justify-content: start; gap: 8px; margin-top: 14px; }
-.empty-flow span { padding: 7px 10px; border: 1px solid var(--evo-border); border-radius: 7px; color: var(--evo-text); background: var(--evo-panel); font-size: 11px; }
-.empty-flow > i { color: var(--evo-faint); }
 .running-spinner { color: var(--evo-accent); font-size: 42px; }
 .evolution-progress { width: 80%; max-width: 520px; margin-top: 16px; }
 .evolution-progress /deep/ .ant-progress-text { color: var(--evo-text) !important; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2052,7 +2085,6 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
 @media (max-width: 1280px) { .evolution-shell { grid-template-columns: 310px minmax(0, 1fr); }.evolution-validation { display: none; }.chart-grid, .chart-grid--hero { grid-template-columns: 1fr; } }
 @media (max-width: 800px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .empty-flow { display: flex; flex-wrap: wrap; }
 }
 
 .evolution-result-tabs /deep/ .ant-tabs-bar { position: sticky; top: -20px; z-index: 3; margin-bottom: 12px; background: var(--evo-panel); border-color: var(--evo-border); }

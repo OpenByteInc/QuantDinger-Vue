@@ -1,7 +1,7 @@
 <template>
   <div class="backtest-page qd-workspace-page qd-page-frame" :class="{ 'theme-dark': isDarkTheme }" data-testid="backtest-center">
     <nav class="workspace-navigation">
-      <a-radio-group v-model="mode" class="workspace-mode-tabs" button-style="solid" data-testid="research-mode-switch">
+      <a-radio-group v-model="mode" :disabled="workspaceBusy" class="workspace-mode-tabs" button-style="solid" data-testid="research-mode-switch">
         <a-radio-button value="portfolio">{{ $t('strategyV2.backtest.mode.portfolio') }}</a-radio-button>
         <a-radio-button value="factor">{{ $t('strategyV2.backtest.mode.factor') }}</a-radio-button>
         <a-radio-button value="evolution">{{ $t('strategyEvolution.tab') }}</a-radio-button>
@@ -10,7 +10,7 @@
     <section v-if="mode !== 'evolution'" class="workspace-toolbar">
       <div class="workspace-toolbar__primary">
         <span v-if="mode !== 'factor'" class="workspace-toolbar__context">{{ $t('backtest-center.title') }} · {{ modeContextLabel }}</span>
-        <span v-else class="workspace-toolbar__context" data-testid="factor-research-lab">{{ $t('factorLab.title') }}</span>
+        <span v-else class="workspace-toolbar__context" data-testid="factor-research-lab">{{ $t('backtest-center.title') }} · {{ modeContextLabel }}</span>
       </div>
       <div v-if="mode !== 'evolution'" class="hero-actions">
         <span v-if="mode !== 'factor'" class="hero-stat"><strong>{{ availableSources.length }}</strong>{{ $t('strategyV2.backtest.sources') }}</span>
@@ -21,10 +21,18 @@
             icon="control"
             :type="settingsVisible ? 'primary' : 'default'"
             :aria-label="settingsToggleLabel"
+            :aria-expanded="settingsVisible"
             @click="settingsVisible = !settingsVisible"
           >{{ settingsToggleLabel }}</a-button>
         </a-tooltip>
-        <a-button v-if="mode !== 'factor'" class="toolbar-theme-button" icon="reload" :loading="historyLoading" @click="refreshPage">
+        <a-button
+          v-if="mode !== 'factor'"
+          class="toolbar-theme-button"
+          icon="reload"
+          :disabled="workspaceBusy"
+          :loading="historyLoading"
+          @click="refreshPage"
+        >
           {{ $t('backtest-center.refreshHistory') }}
         </a-button>
         <a-button class="toolbar-theme-button" icon="history" @click="openHistoryDrawer">
@@ -37,7 +45,7 @@
     <template v-else>
       <div class="workspace-grid" :class="{ 'settings-open': settingsVisible }">
         <section v-show="settingsVisible" class="panel config-panel">
-          <div class="config-scroll">
+          <div class="config-scroll" :inert="workspaceBusy ? '' : null" :aria-busy="workspaceBusy">
             <factor-selection
               v-if="mode === 'factor'"
               :value="factorSpecifications"
@@ -60,6 +68,7 @@
               <a-radio-group
                 v-if="mode === 'portfolio'"
                 v-model="sourceCategory"
+                :disabled="workspaceBusy"
                 class="source-category-switch"
                 button-style="solid"
                 size="small"
@@ -97,13 +106,14 @@
                 show-search
                 option-filter-prop="children"
                 data-testid="backtest-source-select"
+                :disabled="workspaceBusy"
                 :loading="sourcesLoading"
                 :placeholder="$t('backtest-center.strategyPlaceholder')"
                 @change="selectSource"
                 @dropdownVisibleChange="onSourceDropdownVisibleChange"
               >
                 <a-select-option v-for="item in availableSources" :key="item.id" :value="item.id">
-                  {{ item.name }} · {{ sourceTypeLabel(item) }}
+                  {{ sourceDisplayName(item) }} · {{ sourceTypeLabel(item) }}
                 </a-select-option>
               </a-select>
               <a-alert
@@ -246,7 +256,7 @@
               <section v-if="mode === 'portfolio' && paramDefinitions.length" class="config-section params-section">
                 <div class="panel-heading config-section__heading config-step-heading">
                   <div>
-                    <span class="step-badge">4</span>
+                    <span class="step-badge">3</span>
                     <h2>
                       {{ $t('backtest-center.codeParams') }}
                       <a-tooltip :title="$t('strategyBuilder.sourceContractHint')">
@@ -379,7 +389,7 @@
           <div class="panel-heading result-heading">
             <div>
               <h2>{{ mode === 'factor' ? $t('strategyV2.factorResearch.workspace') : $t('backtest-center.resultOverview') }}</h2>
-              <span v-if="mode === 'factor' ? selectedUniverse || factorResult : source" class="result-source-name">{{ mode === 'factor' ? factorResultUniverseLabel : source.name }}</span>
+              <span v-if="mode === 'factor' ? selectedUniverse || factorResult : source" class="result-source-name">{{ mode === 'factor' ? factorResultUniverseLabel : sourceDisplayName(source) }}</span>
             </div>
             <span v-if="selectedRun" class="run-id">{{ selectedRunLabel }}</span>
           </div>
@@ -397,25 +407,24 @@
             </div>
           </div>
 
-          <div v-else-if="!activeResult" class="result-empty" data-testid="backtest-empty">
-            <div class="empty-hero-card">
-              <div class="empty-orbit"><a-icon type="line-chart" /></div>
-              <h3>{{ emptyResultTitle }}</h3>
-              <p>{{ emptyResultDescription }}</p>
-              <div class="empty-checks">
-                <span :class="{ done: mode === 'factor' ? selectedUniverse : manifest }"><a-icon :type="(mode === 'factor' ? selectedUniverse : manifest) ? 'check-circle' : 'clock-circle'" />{{ mode === 'factor' ? $t('strategyV2.factorResearch.universeCheck') : $t('strategyV2.backtest.sourceCheck') }}</span>
-                <span><a-icon type="safety-certificate" />{{ mode === 'factor' ? $t('strategyV2.factorResearch.crossSectionCheck') : $t('strategyV2.backtest.safeFill') }}</span>
-                <span><a-icon type="database" />{{ $t('strategyV2.backtest.persisted') }}</span>
-              </div>
-            </div>
-            <div v-if="mode === 'factor' ? selectedUniverse : manifest" class="empty-preview-grid">
+          <workspace-intro
+            v-else-if="!activeResult"
+            data-testid="backtest-empty"
+            :mode="mode"
+            :heading="emptyResultTitle"
+            :description="emptyResultDescription"
+          >
+            <template #checks>
+              <span :class="{ done: mode === 'factor' ? selectedUniverse : manifest }"><a-icon :type="(mode === 'factor' ? selectedUniverse : manifest) ? 'check-circle' : 'clock-circle'" />{{ mode === 'factor' ? $t('strategyV2.factorResearch.universeCheck') : $t('strategyV2.backtest.sourceCheck') }}</span>
+              <span><a-icon type="safety-certificate" />{{ mode === 'factor' ? $t('strategyV2.factorResearch.crossSectionCheck') : $t('strategyV2.backtest.safeFill') }}</span>
+              <span><a-icon type="database" />{{ $t('strategyV2.backtest.persisted') }}</span>
+            </template>
+            <template v-if="mode === 'factor' ? selectedUniverse : manifest">
               <div class="empty-preview-card">
-                <a-icon :type="mode === 'factor' ? 'global' : 'code'" />
                 <span>{{ mode === 'factor' ? $t('strategyV2.factorResearch.universe') : $t('strategyV2.sourceTitle') }}</span>
                 <strong>{{ mode === 'factor' ? factorUniverseLabel : (source && source.name) }}</strong>
               </div>
               <div class="empty-preview-card">
-                <a-icon type="global" />
                 <span>{{ mode === 'factor' ? $t('strategyV2.markets') : $t('strategyV2.universe') }}</span>
                 <universe-preview
                   v-if="mode === 'portfolio' && manifest && manifest.universe && manifest.universe.reference"
@@ -430,12 +439,11 @@
                 <strong v-else>{{ mode === 'factor' ? (selectedUniverse && selectedUniverse.market) : universeLabel }}</strong>
               </div>
               <div class="empty-preview-card">
-                <a-icon type="clock-circle" />
                 <span>{{ $t('strategyV2.frequency') }}</span>
                 <strong>{{ manifestFrequency }}</strong>
               </div>
-            </div>
-          </div>
+            </template>
+          </workspace-intro>
 
           <template v-else>
             <div v-if="mode === 'factor' && factorConditionsChanged" class="factor-context-notice" role="status">
@@ -593,9 +601,11 @@ import {
   updateScriptSource
 } from '@/api/strategy'
 import PortfolioResult from './PortfolioResult.vue'
+import { formatTradeWinRate } from './portfolioResultFormatters'
 import BacktestAssistant from './BacktestAssistant.vue'
 import FactorResearchWorkspace from './FactorResearchWorkspace.vue'
 import FactorSelection from './FactorSelection.vue'
+import WorkspaceIntro from './WorkspaceIntro.vue'
 import StrategyEvolution from './StrategyEvolution.vue'
 import UniversePreview from './UniversePreview.vue'
 import { createUniverseMemberLoader } from '@/utils/backtestUniverse'
@@ -624,7 +634,7 @@ function storedFactorId () {
 
 export default {
   name: 'BacktestCenter',
-  components: { PortfolioResult, FactorResearchWorkspace, FactorSelection, StrategyEvolution, UniversePreview, BacktestAssistant },
+  components: { WorkspaceIntro, PortfolioResult, FactorResearchWorkspace, FactorSelection, StrategyEvolution, UniversePreview, BacktestAssistant },
   data () {
     const latestCompleteDate = moment().subtract(1, 'day').startOf('day')
     return {
@@ -751,6 +761,7 @@ export default {
       return Number.isFinite(percent) ? Math.max(0, Math.min(100, Math.round(percent))) : 0
     },
     currentProgressLabel () {
+      if (this.runProgress?.phase === 'queued') return this.$t('evolutionAi.phase.queued')
       if (this.mode === 'factor') return this.$t(`strategyV2.factorResearch.stage.${(['loading_universe', 'computing_factors', 'validating', 'saving'].includes((this.runProgress || {}).phase) ? this.runProgress.phase : 'computing_factors')}`)
       const phase = String((this.runProgress && this.runProgress.phase) || 'preparing')
       const key = `backtestWorkbench.stage.${phase}`
@@ -764,6 +775,14 @@ export default {
     availableSources () {
       if (this.sourceCategory === 'all') return this.sources
       return this.sources.filter(item => item.asset_type === this.sourceCategory)
+    },
+    sourceNameCounts () {
+      const counts = new Map()
+      for (const item of this.sources) {
+        const key = this.sourceNameKey(item)
+        counts.set(key, (counts.get(key) || 0) + 1)
+      }
+      return counts
     },
     ctaSources () {
       return this.sources.filter(item => item.asset_type !== 'portfolio_strategy')
@@ -978,7 +997,11 @@ export default {
         maxBars: Number(this.backtestRangePolicy && this.backtestRangePolicy.maxBars || 0).toLocaleString()
       })
     },
+    workspaceBusy () {
+      return this.running || this.historyDetailLoading
+    },
     runDisabled () {
+      if (this.workspaceBusy) return true
       if (this.mode === 'factor') {
         const factorSelectionInvalid = !this.selectedFactorIds.length
         return this.universesLoading || this.backtestRangeExceeded || !this.factorCompatible || factorSelectionInvalid
@@ -1037,7 +1060,7 @@ export default {
         { key: 'drawdown', label: this.$t('backtest-center.metrics.maxDrawdown'), value: this.formatPercent(this.result.maxDrawdown), tone: 'negative' },
         { key: 'executions', label: this.$t('strategyV2.backtest.executions'), value: Number(this.result.totalExecutions || 0), tone: '' },
         { key: 'trades', label: this.$t('strategyV2.backtest.closedTrades'), value: Number(this.result.totalTrades || 0), tone: '' },
-        { key: 'win', label: this.$t('backtest-center.metrics.winRate'), value: this.formatPercent(this.result.winRate, false), tone: '' },
+        { key: 'win', label: this.$t('backtest-center.metrics.winRate'), value: formatTradeWinRate(this.result.winRate, this.result.totalTrades), tone: '' },
         { key: 'sharpe', label: this.$t('backtest-center.metrics.sharpe'), value: this.formatNumber(this.result.sharpeRatio), tone: '' }
       ]
     },
@@ -1131,6 +1154,7 @@ export default {
       this.handleModeChange(value)
     },
     '$route.query.mode' (value) {
+      if (this.workspaceBusy) return
       if (['portfolio', 'factor', 'evolution'].includes(value) && this.mode !== value) this.mode = value
     },
     '$route.query.sourceId' () {
@@ -1158,6 +1182,8 @@ export default {
     }
   },
   beforeDestroy () {
+    this.activeJobId = null
+    this.running = false
     window.removeEventListener('resize', this.resizeEquityChart)
     this.stopRunTimer()
     this.stopJobPolling()
@@ -1420,6 +1446,7 @@ export default {
       return `FR-${item.id}`
     },
     async syncRouteSource ({ fallback = false, forceReload = false, preserveParams = false } = {}) {
+      if (this.workspaceBusy) return
       const routeSourceId = Number(this.$route.query.sourceId)
       const routeSource = Number.isFinite(routeSourceId) && routeSourceId > 0
         ? this.sources.find(item => Number(item.id) === routeSourceId)
@@ -1533,6 +1560,7 @@ export default {
       }
     },
     async selectSource (sourceId, { preserveParams = false } = {}) {
+      if (this.workspaceBusy) return
       const requestSequence = ++this.sourceLoadSequence
       const previousSourceId = Number(this.source && this.source.id)
       const previousCodeHash = String((this.manifest && this.manifest.codeHash) || '')
@@ -1546,6 +1574,7 @@ export default {
       this.manifest = null
       this.backtestRangePolicy = null
       this.sourceContractLoading = true
+      this.params = {}
       this.result = null
       this.factorResult = null
       this.selectedRun = null
@@ -1581,6 +1610,12 @@ export default {
       } finally {
         if (requestSequence === this.sourceLoadSequence) this.sourceContractLoading = false
       }
+    },
+    sourceNameKey (item) {
+      return `${this.sourceTypeLabel(item)}:${item.name}`
+    },
+    sourceDisplayName (item) {
+      return this.sourceNameCounts.get(this.sourceNameKey(item)) > 1 ? `${item.name} #${item.id}` : item.name
     },
     sourceTypeLabel (item) {
       if (String(item.template_key || '').startsWith('robot_v2_')) return this.$t('strategyV2.robot')
@@ -1745,15 +1780,20 @@ export default {
       this.jobPollTimer = null
     },
     scheduleJobPoll () {
+      if (!this.running || !this.activeJobId) return
       this.stopJobPolling()
       this.jobPollTimer = window.setTimeout(() => this.pollBacktestJob(), 900)
     },
+    jobProgress (job = {}) {
+      return job.status === 'queued' ? { phase: 'queued', percent: 0 } : { ...(job.progress || {}) }
+    },
     async pollBacktestJob () {
       if (!this.activeJobId || !this.running) return
+      const jobId = this.activeJobId
       try {
         const response = await getStrategyBacktestJob(this.activeJobId)
+        if (jobId !== this.activeJobId) return
         const job = response.data || {}
-        this.runProgress = { ...(job.progress || {}) }
         if (job.status === 'succeeded') {
           const result = job.result || {}
           if (job.kind === 'factor_research' || job.kind === 'factor_benchmark_human') {
@@ -1775,19 +1815,21 @@ export default {
           this.activeJobId = null
           this.stopRunTimer()
           this.stopJobPolling()
-          await this.loadHistory({
+          this.loadHistory({
             mode: job.kind === 'factor_research' || job.kind === 'factor_benchmark_human'
               ? 'factor'
               : 'portfolio',
             force: true
-          })
+          }).catch(() => {})
           return
         }
         if (job.status === 'failed' || job.status === 'cancelled') {
           throw new Error(translateStrategyRuntimeError(job.error, key => this.$t(key)) || this.$t('strategyV2.backtest.runFailed'))
         }
+        this.runProgress = this.jobProgress(job)
         this.scheduleJobPoll()
       } catch (error) {
+        if (jobId !== this.activeJobId) return
         this.running = false
         this.activeJobId = null
         this.stopRunTimer()
@@ -1796,6 +1838,7 @@ export default {
       }
     },
     async run () {
+      if (this.workspaceBusy || this.sourceContractLoading || !this.manifest) return
       if (!this.form.sourceId) {
         this.$message.warning(this.$t('strategyV2.sourceContractRequired'))
         return
@@ -1812,7 +1855,6 @@ export default {
       }
       if (!this.ensureBacktestRangeAllowed()) return
       this.running = true
-      this.selectedRun = null
       this.runProgress = { phase: 'preparing', percent: 2 }
       this.startRunTimer()
       try {
@@ -1828,7 +1870,7 @@ export default {
           params: this.params
         })
         this.activeJobId = response.data && response.data.jobId
-        this.runProgress = { ...((response.data && response.data.progress) || this.runProgress) }
+        this.runProgress = this.jobProgress(response.data)
         const billing = response.data && response.data.billing
         if (billing && typeof billing.remaining !== 'undefined') {
           this.$root.$emit('credits-updated', billing.remaining)
@@ -1844,7 +1886,7 @@ export default {
       }
     },
     async runFactorResearch () {
-      if (this.running || !this.factorSpecifications.length) return
+      if (this.workspaceBusy || !this.factorSpecifications.length) return
       if (!this.factorForm.universeId) {
         this.$message.warning(this.$t('strategyV2.factorResearch.universeRequired'))
         return
@@ -1886,7 +1928,7 @@ export default {
             direction: this.factorSpecifications[0].direction
           })
         this.activeJobId = response.data && response.data.jobId
-        this.runProgress = { ...((response.data && response.data.progress) || this.runProgress) }
+        this.runProgress = this.jobProgress(response.data)
         if (!this.activeJobId) throw new Error(this.$t('strategyV2.factorResearch.runFailed'))
         this.scheduleJobPoll()
       } catch (error) {
@@ -1901,7 +1943,7 @@ export default {
       return this.mode === 'portfolio' ? this.run() : this.runFactorResearch()
     },
     async openRun (item) {
-      if (this.historyDetailLoading || this.running) return
+      if (this.workspaceBusy || this.sourceContractLoading) return
       if (this.mode === 'factor') {
         return item.history_type === 'benchmark'
           ? this.openFactorBenchmarkRun(item)
@@ -1912,6 +1954,19 @@ export default {
       try {
         const response = await getStrategyBacktestRun(item.id)
         const run = response.data || {}
+        if (run.source_id && Number(this.form.sourceId) !== Number(run.source_id)) {
+          const [detail, compiled] = await Promise.all([
+            getScriptSourceDetail(run.source_id),
+            compileScriptSource({ sourceId: run.source_id })
+          ])
+          this.form.sourceId = Number(run.source_id)
+          this.source = detail.data
+          this.manifest = compiled.data && compiled.data.manifest
+          this.backtestRangePolicy = compiled.data && compiled.data.backtestRangePolicy
+        }
+        this.sourceCategory = this.source && this.source.asset_type === 'portfolio_strategy'
+          ? 'portfolio_strategy'
+          : 'script'
         this.selectedRun = run
         this.result = run.result || null
         const assumptions = (run.result && run.result.executionAssumptions) || {}
@@ -1933,21 +1988,6 @@ export default {
         if (run.start_date || assumptions.startDate) this.form.startDate = moment(run.start_date || assumptions.startDate)
         if (run.end_date || assumptions.endDate) this.form.endDate = moment(run.end_date || assumptions.endDate)
         this.params = run.params || {}
-        if (run.source_id && Number(this.form.sourceId) !== Number(run.source_id)) {
-          this.form.sourceId = Number(run.source_id)
-          const detail = await getScriptSourceDetail(run.source_id)
-          this.source = detail.data
-          this.sourceCategory = this.source && this.source.asset_type === 'portfolio_strategy'
-            ? 'portfolio_strategy'
-            : 'script'
-          const compiled = await compileScriptSource({ sourceId: run.source_id })
-          this.manifest = compiled.data && compiled.data.manifest
-          this.backtestRangePolicy = compiled.data && compiled.data.backtestRangePolicy
-        } else if (this.source) {
-          this.sourceCategory = this.source.asset_type === 'portfolio_strategy'
-            ? 'portfolio_strategy'
-            : 'script'
-        }
         this.historyVisible = false
       } catch (error) {
         this.$message.error((error && error.backendMessage) || this.$t('strategyV2.backtest.historyLoadFailed'))
@@ -2247,10 +2287,6 @@ export default {
 .trade-profit { font-weight: 700; font-variant-numeric: tabular-nums; }
 .neutral { color: #94a3b8 !important; }
 .run-id { color: #8a97aa; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.result-empty { min-height: calc(100vh - 265px); display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 18px 0; text-align: left; }
-.result-empty::before, .result-empty::after { display: none; }
-.empty-hero-card { display: grid; width: 100%; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 18px; border: 1px solid var(--workspace-border); border-radius: 10px; background: var(--workspace-surface); box-shadow: none; }
-.empty-hero-card::before { display: none; }
 .result-running { min-height: 390px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 30px; text-align: center; color: #718096; }
 .result-running h3 { margin: 4px 0 0; color: #17233d; font-size: 18px; }
 .result-running p { max-width: 620px; margin: 0; line-height: 1.6; }
@@ -2258,21 +2294,6 @@ export default {
 .running-icon { display: inline-flex; width: 64px; height: 64px; align-items: center; justify-content: center; border: 1px solid color-mix(in srgb, var(--primary-color, #52c41a) 28%, transparent); border-radius: 22px; color: var(--primary-color, #52c41a); background: color-mix(in srgb, var(--primary-color, #52c41a) 9%, transparent); font-size: 27px; }
 .running-contract { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 7px; }
 .running-contract span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #e4e9ef; border-radius: 999px; color: #64748b; font-size: 11px; }
-.empty-orbit { display: inline-flex; width: 40px; height: 40px; grid-column: 1; grid-row: 1 / 4; align-items: center; justify-content: center; border: 1px solid var(--workspace-border); border-radius: 8px; color: var(--primary-color, #52c41a); background: #fff; box-shadow: none; font-size: 17px; }
-.empty-orbit > .anticon { transform: none; }
-.result-empty h3 { grid-column: 2; margin: 0 0 4px; color: var(--workspace-heading); font-size: 15px; line-height: 1.45; }
-.result-empty p { grid-column: 2; max-width: none; margin: 0; color: var(--workspace-muted); font-size: 12px; line-height: 1.6; }
-.empty-checks { grid-column: 2; display: flex; justify-content: flex-start; gap: 8px 18px; flex-wrap: wrap; margin-top: 12px; }
-.empty-checks span { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; color: var(--workspace-muted); background: transparent; font-size: 11px; }
-.empty-checks span .anticon { color: var(--workspace-faint); }
-.empty-checks span.done { color: var(--workspace-text); border: 0; background: transparent; }
-.empty-checks span.done .anticon { color: var(--primary-color, #52c41a); }
-.empty-preview-grid { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-.empty-preview-card { display: grid; min-width: 0; grid-template-columns: 32px 1fr; grid-template-rows: auto auto; column-gap: 10px; padding: 13px 14px; border: 1px solid var(--workspace-border); border-radius: 9px; background: #fff; box-shadow: none; text-align: left; }
-.empty-preview-card:hover { border-color: var(--workspace-border); box-shadow: none; transform: none; }
-.empty-preview-card > .anticon { display: inline-flex; width: 34px; height: 34px; grid-row-start: 1; grid-row-end: 3; align-items: center; justify-content: center; align-self: center; border-radius: 10px; color: var(--primary-color, #52c41a); background: color-mix(in srgb, var(--primary-color, #52c41a) 9%, transparent); font-size: 17px; }
-.empty-preview-card span { grid-column: 2; overflow: hidden; color: var(--workspace-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.empty-preview-card strong { display: -webkit-box; min-width: 0; min-height: 30px; grid-column: 2; overflow: hidden; color: var(--workspace-heading); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; word-break: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .result-trustbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid; border-radius: 9px; }
 .result-trustbar > div:first-child { display: flex; min-width: 0; align-items: center; gap: 8px; }
 .result-trustbar strong { white-space: nowrap; }
@@ -2330,7 +2351,7 @@ export default {
 .theme-dark .result-progress-strip { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 34%, #2d2d2d); background: color-mix(in srgb, var(--primary-color, #52c41a) 7%, #111111); }
 .theme-dark .workspace-toolbar__context { color: rgba(255, 255, 255, 0.42); }
 .theme-dark .run-action-bar { border-color: #2d2d2d; background: #111111; box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.28); }
-.theme-dark .panel-heading h2, .theme-dark .history-title-row h2, .theme-dark .subheading h3, .theme-dark .history-header h3, .theme-dark .result-empty h3, .theme-dark .result-running h3 { color: #f3f4f6; }
+.theme-dark .panel-heading h2, .theme-dark .history-title-row h2, .theme-dark .subheading h3, .theme-dark .history-header h3, .theme-dark .result-running h3 { color: #f3f4f6; }
 .theme-dark .config-section { border-color: #2d2d2d; background: #151515; }
 .theme-dark .config-section__heading h2, .theme-dark .config-section__heading h3 { color: #f3f4f6; }
 .theme-dark .config-section /deep/ .ant-form-item-label > label { color: rgba(255, 255, 255, 0.68); }
@@ -2352,14 +2373,8 @@ export default {
 .theme-dark .run-card:hover, .theme-dark .run-card.active { border-color: var(--primary-color, #52c41a); background: color-mix(in srgb, var(--primary-color, #52c41a) 10%, #111); }
 .theme-dark .history-kind-pill { border-color: #303030; color: rgba(255, 255, 255, .58); background: #151515; }
 .theme-dark .history-kind-pill--benchmark { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 40%, #303030); color: var(--primary-color, #52c41a); background: color-mix(in srgb, var(--primary-color, #52c41a) 9%, #111); }
-.theme-dark .empty-hero-card { border-color: var(--workspace-border); background: var(--workspace-surface); box-shadow: none; }
-.theme-dark .empty-preview-card { border-color: var(--workspace-border); background: #111111; }
-.theme-dark .empty-preview-card strong { color: #e5e7eb; }
 .theme-dark .result-running > strong { color: var(--primary-color, #52c41a); }
 .theme-dark .running-icon { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 38%, transparent); background: color-mix(in srgb, var(--primary-color, #52c41a) 9%, #0d0d0d); }
-.theme-dark .empty-orbit { border-color: var(--workspace-border); background: #111111; }
-.theme-dark .empty-checks span.done { background: transparent; }
-.theme-dark .empty-preview-card > .anticon { background: color-mix(in srgb, var(--primary-color, #52c41a) 10%, #111111); }
 .theme-dark .running-contract span { border-color: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.58); background: #0d0d0d; }
 .theme-dark .runtime-heading, .theme-dark .params-section, .theme-dark .result-heading { border-color: #2d2d2d; }
 .theme-dark .date-range-card { border-color: #303030; background: #181818; }
@@ -2387,8 +2402,8 @@ export default {
 .theme-dark /deep/ .ant-form-item-label > label, .theme-dark /deep/ .ant-table { color: rgba(255, 255, 255, 0.72); }
 .theme-dark /deep/ .ant-table-thead > tr > th { border-color: rgba(255, 255, 255, 0.1); background: #0d0d0d; color: rgba(255, 255, 255, 0.68); }
 .theme-dark /deep/ .ant-table-tbody > tr > td { border-color: rgba(255, 255, 255, 0.08); background: #111; color: rgba(255, 255, 255, 0.72); }
-@media (max-width: 1100px) { .workspace-toolbar { flex-wrap: wrap; }.workspace-grid, .workspace-grid.settings-open { grid-template-columns: 1fr; } .config-panel { position: static; overflow: visible; height: auto; min-height: 0; max-height: none; } .config-scroll { overflow: visible; } .result-panel { min-height: 560px; } .result-empty { min-height: 480px; } }
-@media (max-width: 720px) { .backtest-page { padding: var(--qd-page-gutter, 12px); } .workspace-toolbar { top: 0; width: 100%; align-items: flex-start; flex-direction: column; margin-right: 0; margin-left: 0; padding-right: 12px; padding-left: 12px; } .workspace-toolbar__primary { width: 100%; align-items: flex-start; flex-direction: column; }.hero-actions { justify-content: flex-start; } .result-progress-strip { grid-template-columns: 1fr; }.result-empty { padding: 12px 0; }.empty-hero-card { grid-template-columns: 34px minmax(0, 1fr); padding: 14px; }.empty-orbit { width: 34px; height: 34px; }.empty-checks { grid-column: 1 / 3; }.form-grid, .manifest-grid, .metrics-grid, .assumption-strip, .empty-preview-grid { grid-template-columns: 1fr; }.range-presets__buttons { width: 100%; }.range-preset-wrap /deep/ .ant-btn { width: 100%; } }
+@media (max-width: 1100px) { .workspace-toolbar { flex-wrap: wrap; }.workspace-grid, .workspace-grid.settings-open { grid-template-columns: 1fr; } .config-panel { position: static; overflow: visible; height: auto; min-height: 0; max-height: none; } .config-scroll { overflow: visible; } .result-panel { min-height: 560px; } }
+@media (max-width: 720px) { .backtest-page { padding: var(--qd-page-gutter, 12px); } .workspace-toolbar { top: 0; width: 100%; align-items: flex-start; flex-direction: column; margin-right: 0; margin-left: 0; padding-right: 12px; padding-left: 12px; } .workspace-toolbar__primary { width: 100%; align-items: flex-start; flex-direction: column; }.hero-actions { justify-content: flex-start; } .result-progress-strip { grid-template-columns: 1fr; }.form-grid, .manifest-grid, .metrics-grid, .assumption-strip { grid-template-columns: 1fr; }.range-presets__buttons { width: 100%; }.range-preset-wrap /deep/ .ant-btn { width: 100%; } }
 </style>
 
 <style lang="less">

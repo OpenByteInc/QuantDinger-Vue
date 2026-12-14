@@ -1,44 +1,36 @@
 <template>
-  <span class="asset-logo" :class="{ 'has-logo': loaded }" aria-hidden="true">
-    <span v-if="!loaded" class="asset-logo__monogram" :class="{ 'is-long': monogram.length > 3 }">{{ monogram }}</span>
+  <span class="asset-logo" :class="{ 'has-logo': !!source }" aria-hidden="true">
+    <span v-if="!source" class="asset-logo__monogram" :class="{ 'is-long': monogram.length > 3 }">{{ monogram }}</span>
     <img
       v-if="source"
-      :key="source"
       :src="source"
-      :class="{ 'is-loaded': loaded }"
+      class="is-loaded"
       alt=""
-      loading="lazy"
-      decoding="async"
-      referrerpolicy="no-referrer"
       draggable="false"
-      @load="handleLoad"
-      @error="nextSource">
+      @error="source = ''">
   </span>
 </template>
 
 <script>
 import { assetLogoSources, assetMonogram } from '@/utils/assetLogo'
+import { observeLogo } from '@/utils/assetLogoCache.mjs'
 
 export default {
   name: 'AssetLogo',
   props: { asset: { type: Object, required: true } },
-  data: () => ({ sourceIndex: 0, loaded: false }),
+  data: () => ({ source: '' }),
   computed: {
     sourceKey () { return assetLogoSources(this.asset).join('\n') },
-    source () { return this.sourceKey.split('\n')[this.sourceIndex] || '' },
     monogram () { return assetMonogram(this.asset) }
   },
-  watch: {
-    sourceKey () { this.sourceIndex = 0; this.loaded = false }
-  },
+  watch: { sourceKey: 'refreshLogo' },
+  mounted () { this.refreshLogo() },
+  beforeDestroy () { this._stopLogo?.() },
   methods: {
-    handleLoad (event) {
-      if (event.target.getAttribute('src') === this.source) this.loaded = true
-    },
-    nextSource (event) {
-      if (event.target.getAttribute('src') !== this.source) return
-      this.loaded = false
-      this.sourceIndex++
+    refreshLogo () {
+      this._stopLogo?.()
+      this.source = ''
+      if (this.sourceKey) this._stopLogo = observeLogo(this.$el, this.sourceKey.split('\n'), data => { this.source = data })
     }
   }
 }
@@ -76,6 +68,6 @@ export default {
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
-  &.is-long { font-size: 9px; }
+  &.is-long { font-size: 8px; }
 }
 </style>

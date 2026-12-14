@@ -6,6 +6,22 @@ import vm from 'node:vm'
 import { stockQuantityPrecision, forthrightErrorMessage } from '../../src/utils/forthright.js'
 import { quantityFromAmount } from '../../src/utils/orderQuantity.mjs'
 import { stockSymbolsMatch } from '../../src/utils/stockSymbol.mjs'
+import { normalizeCredentialEnvironment } from '../../src/utils/exchangeCredentialPresentation.js'
+
+test('compact order tickets show account environment and retain submitted price precision', () => {
+  const { methods } = options('components/QuickTradePanel/QuickTradePanel.vue', {
+    normalizeCredentialEnvironment, formatExchangeCredentialLabel: c => c.name
+  })
+  const state = { $t: key => key, formatPrice: methods.formatPrice }
+  for (const [exchange, demo, label] of [['okx', true, 'Demo'], ['gate', true, 'Testnet'], ['okx', false, 'Live']]) {
+    const credential = { name: 'Test', enable_demo_trading: demo, exchange_id: exchange }
+    assert.equal(methods.formatCredentialOptionLabel.call(state, credential), 'profile.exchange.environment' + label + ' · Test')
+  }
+  const limit = price => methods.requestedOrderPriceLabel.call(state, { order_type: 'limit', price })
+  assert.equal(limit('43821.70'), '43,821.70')
+  assert.equal(limit('0.00000001234'), '0.00000001234')
+  assert.equal(limit(null), '—')
+})
 
 test('broker history keeps allocated fees in their native currency', async () => {
   const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
@@ -430,6 +446,100 @@ test('position history ignores a late response after switching instruments', asy
   assert.equal(state.loading, false)
 })
 
+test('a selected account is not connected until positions sync, and failed history is not empty history', async () => {
+  let result = { code: 1, data: {} }
+  const { methods, computed } = options('components/QuickTradePanel/QuickTradePanel.vue', {
+    getQuickTradeHistory: async () => result
+  })
+  const state = {
+    $t: key => key, isStockMarket: false, selectedCredentialId: 7,
+    currentSymbol: 'BTC/USDT', effectiveMarketType: 'spot', activeDockTab: 'openOrders',
+    positionSyncedAt: 0, positionRefreshFailed: false, pruneMarketOrderConfirmations: () => {}
+  }
+  methods.resetActivity.call(state)
+  assert.equal(computed.accountConnected.call(state), false)
+  assert.equal(computed.accountStatus.call(state), 'tradeSync.syncing')
+  state.positionRefreshFailed = true
+  assert.equal(computed.accountStatus.call(state), 'tradeSync.unavailable')
+  await methods.loadHistory.call(state)
+  assert.equal(state.fillsFailed, true)
+  state.activityFailed = computed.activityFailed.call(state)
+  assert.equal(computed.dockEmptyText.call(state), 'tradeSync.unavailable')
+  state.positionRefreshFailed = false
+  state.positionSyncedAt = Date.now()
+  assert.equal(computed.accountConnected.call(state), false)
+  state.balanceReady = true
+  assert.equal(computed.accountConnected.call(state), true)
+  result = { code: 1, data: { trades: [{ id: 42 }] } }
+  await methods.loadHistory.call(state)
+  assert.equal(state.ordersFailed, false)
+  result = { code: 0, data: { trades: [] } }
+  await methods.loadHistory.call(state)
+  assert.equal(state.recentTrades[0].id, 42)
+  assert.equal(state.ordersFailed, true)
+  result = { code: 1, data: { trades: [] } }
+  await methods.loadHistory.call(state)
+  state.activityFailed = computed.activityFailed.call(state)
+  assert.equal(computed.dockEmptyText.call(state), 'quickTrade.noOrders')
+})
+
+test('stock open orders and fills can fail independently and switching account drops stale results', async () => {
+  const { methods } = options('components/QuickTradePanel/QuickTradePanel.vue')
+  const state = {
+    isStockMarket: true, selectedCredentialId: 7, currentSymbol: 'AAPL',
+    apiPayload: r => r.data, normalizeBrokerSymbol: x => x,
+    recentOpenOrders: [{ id: 'old' }], recentTrades: [{ id: 'fill' }],
+    selectedStockBrokerClient: {
+      orders: async () => ({ success: false, data: { orders: [] } }),
+      tradeHistory: async () => ({ success: true, data: [] })
+    }
+  }
+  await methods.loadHistory.call(state)
+  assert.equal(state.ordersFailed, true)
+  assert.equal(state.fillsFailed, false)
+  assert.equal(state.recentOpenOrders[0].id, 'old')
+  assert.equal(state.recentTrades.length, 0)
+  const pending = methods.loadHistory.call(state)
+  methods.resetActivity.call(state)
+  await pending
+  assert.equal(state.recentOpenOrders.length, 0)
+  assert.equal(state.ordersFailed, false)
+  assert.equal(state.historyLoaded, false)
+})
+
+test('positions alone cannot enable stock orders when buying power is missing, stale or failed', async () => {
+  const { methods, computed } = options('components/QuickTradePanel/QuickTradePanel.vue')
+  let result = { buying_power: 10, currency: 'USD' }
+  const state = {
+    selectedCredentialId: 9, selectedCredential: { id: 9 }, isStockMarket: true, currentSymbol: 'AAPL',
+    selectedStockBrokerId: 'alpaca', selectedStockBrokerClient: { account: async () => result },
+    apiPayload: r => r, balance: {}, $t: key => key, tradableMarketSupported: true,
+    positionSyncedAt: 100, positionRefreshFailed: false, normalizedMarket: 'USStock', effectiveMarketType: 'spot'
+  }
+  const ready = () => {
+    state.balanceErrorMessage = computed.balanceErrorMessage.call(state)
+    state.balanceReady = computed.balanceReady.call(state)
+    state.accountConnected = computed.accountConnected.call(state)
+    return computed.submitContextReady.call(state)
+  }
+  assert.equal(ready(), false)
+  await methods.loadBalance.call(state)
+  assert.equal(ready(), true)
+  state.currentSymbol = 'MSFT'
+  assert.equal(ready(), false)
+  for (result of [{ success: false, cash: 100 }, {}, { buying_power: 'invalid' }]) {
+    await methods.loadBalance.call(state)
+    assert.equal(ready(), false)
+    assert.equal(computed.accountStatus.call(state), 'tradeSync.unavailable')
+  }
+  result = { buying_power: 0, currency: 'USD' }
+  await methods.loadBalance.call(state)
+  assert.equal(ready(), true)
+  assert.equal(state.balance.available, 0)
+  state.positionRefreshFailed = true
+  assert.equal(ready(), false)
+})
+
 test('trade history keeps the authoritative source returned by the backend', async () => {
   const component = options('components/QuickTradePanel/QuickTradePanel.vue', {
     getQuickTradeHistory: async () => ({
@@ -578,7 +688,7 @@ test('enabled protection must have a price and empty limit prices cannot submit'
     floatingConsole: true, supportsNativeProtection: true, protectionCapabilities: protectionCapabilities('binance','swap'), consoleTpEnabled: true,
     consoleSlEnabled: false, tpPrice: null, tradableMarketSupported: true,
     selectedCredentialId: 7, selectedCredential: { id: 7 }, currentSymbol: 'BTC/USDT',
-    submitting: false
+    submitting: false, accountConnected: true
   }
   assert.equal(component.computed.submitContextReady.call(state), false)
   state.tpPrice = 85000
@@ -1164,9 +1274,11 @@ test('periodic balance refresh stays interactive only after a successful matchin
   const state = { selectedCredentialId: 7, selectedCredential: {}, normalizedMarket: 'Crypto',
     effectiveMarketType: 'swap', currentSymbol: 'BTC/USDT', leverage: 5, marginMode: 'cross',
     tradableMarketSupported: true, isSwapMode: true, balance: {}, $t: key => key }
-  const ready = () => component.computed.submitContextReady.call({
-    ...state, balanceErrorMessage: state.balance.error || ''
-  })
+  const ready = () => {
+    const balanceReady = component.computed.balanceReady.call({ ...state, balanceErrorMessage: state.balance.error || '' })
+    const accountConnected = component.computed.accountConnected.call({ ...state, balanceReady, positionSyncedAt: 100 })
+    return component.computed.submitContextReady.call({ ...state, accountConnected })
+  }
   const result = available => ({ code: 1, data: { swap: { available }, total: 500 } })
   let pending = component.methods.loadBalance.call(state, false, true)
   assert.equal(ready(), false)
@@ -1393,7 +1505,7 @@ test('spot hides position history and returning from swap history selects holdin
   assert.equal(component.computed.dockTabItems.call(state).length, 3)
   state.isSwapMode = true
   assert.equal(component.computed.dockTabItems.call(state).length, 4)
-  Object.assign(state, { activeDockTab: 'positionHistory', $nextTick: () => {} })
+  Object.assign(state, { activeDockTab: 'positionHistory', resetActivity: component.methods.resetActivity, $nextTick: () => {} })
   component.watch.tradeMode.call(state, 'spot')
   assert.equal(state.activeDockTab, 'positions')
 })

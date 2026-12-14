@@ -20,10 +20,11 @@
               <a-tag v-if="selectedTemplate" color="blue" class="current-template-tag">
                 {{ getTemplateTitle(selectedTemplate) }}
               </a-tag>
-              <a-tag v-else-if="isBlankScript" color="default" class="current-template-tag">
+              <a-tag v-else-if="isBlankScript && !hiddenSource && !(value || '').trim()" color="default" class="current-template-tag">
                 {{ $t('trading-assistant.editor.blankTemplate') }}
               </a-tag>
             </div>
+            <slot name="code-tools"></slot>
             <div class="section-actions">
               <span
                 v-if="lastVerificationState"
@@ -37,21 +38,25 @@
                 type="link"
                 size="small"
                 @click="handleVerify"
+                :title="$t('trading-assistant.editor.verify')"
+                :aria-label="$t('trading-assistant.editor.verify')"
                 :loading="verifying"
                 :disabled="hiddenSource || readonly"
                 class="verify-btn"
               >
                 <a-icon type="check-circle" />
-                {{ $t('trading-assistant.editor.verify') }}
+                <span class="verify-label">{{ $t('trading-assistant.editor.verify') }}</span>
               </a-button>
               <a
                 class="developer-guide-link"
+                :title="$t('dashboard.indicator.editor.guide')"
+                :aria-label="$t('dashboard.indicator.editor.guide')"
                 href="https://www.quantdinger.com/doc/trading/STRATEGY_DEV_GUIDE.html"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 <a-icon type="book" />
-                {{ $t('dashboard.indicator.editor.guide') }}
+                <span class="developer-guide-label">{{ $t('dashboard.indicator.editor.guide') }}</span>
               </a>
             </div>
           </div>
@@ -1300,15 +1305,21 @@ export default {
     },
 
     async handleVerify () {
-      if (this.readonly || this.hiddenSource) return
+      if (this.readonly || this.hiddenSource || this.verifying) return
+      const code = this.getCode()
+      if (!String(code || '').trim()) {
+        this.lastVerificationState = 'failed'
+        message.warning(this.$t('strategyIde.codeRequired'))
+        return
+      }
       this.verifying = true
       try {
-        const code = this.getCode()
         const res = await request({
           url: '/api/strategies/verify',
           method: 'post',
           data: { code }
         })
+        if (code !== this.getCode()) return
         if (res && res.code === 1 && res.data && res.data.valid) {
           this.lastVerificationState = 'passed'
           message.success(this.$t('trading-assistant.editor.verifySuccess'))
@@ -1318,6 +1329,7 @@ export default {
           message.error((res && res.data && res.data.error) || (res && res.msg) || this.$t('trading-assistant.editor.verifyFailed'))
         }
       } catch (e) {
+        if (code !== this.getCode()) return
         this.lastVerificationState = 'failed'
         message.error(this.$t('trading-assistant.editor.verifyFailed') + ': ' + (e.message || ''))
       } finally {
@@ -1480,10 +1492,17 @@ export default {
   min-width: 0;
 }
 
+.code-section--first-run {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+
+  .code-editor-container, .strategy-first-run { grid-area: 2 / 1; }
+}
+
 .strategy-first-run {
-  position: absolute;
+  position: relative;
   z-index: 4;
-  inset: 41px 0 0;
   display: flex;
   align-items: flex-start;
   justify-content: center;

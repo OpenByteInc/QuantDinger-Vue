@@ -23,7 +23,7 @@ const app = {
   state: {
     sideCollapsed: false,
     isMobile: false,
-    theme: storage.get(TOGGLE_NAV_THEME, 'realdark'), // 从 localStorage 读取主题，默认 'realdark'
+    theme: storage.get(TOGGLE_NAV_THEME, 'realdark'),
     layout: '',
     contentWidth: '',
     fixedHeader: false,

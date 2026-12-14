@@ -18,7 +18,7 @@ const SIDEBAR_LAYOUT_VERSION_KEY = 'qd-sidebar-layout-version'
 const SIDEBAR_LAYOUT_VERSION = 1
 
 export default function Initializer () {
-  printANSI() // 请自行移除该行.  please remove this line
+  printANSI()
 
   const nextLayout = defaultSettings.layout
   const savedTheme = storage.get(TOGGLE_NAV_THEME)

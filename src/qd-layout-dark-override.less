@@ -16,12 +16,12 @@
 }
 
 /**
- * 必须在 main.js 中于 global.less 之后引入，确保覆盖 Ant Design Vue / Pro Layout 默认 #001529 等。
- * 选择器以 .basic-layout-wrapper.{dark|realdark|light} 为准（与 BasicLayout 根节点 settings.theme 同步），
- * 不依赖 body.dark，避免不同步时顶栏、侧栏底部 footer 仍是浅灰/深蓝。
+ * Import after global.less in main.js to override Ant Design Vue and Pro Layout.
+ * Scope styles to the BasicLayout theme class because body.dark can lag behind
+ * the header and sidebar when the theme changes.
  */
 
-/* ========== 顶栏：亮黑 #111 + 顶缘高光 ========== */
+/* Dark header with a highlighted top edge. */
 .basic-layout-wrapper.dark .ant-layout-header,
 .basic-layout-wrapper.realdark .ant-layout-header,
 body.dark .basic-layout-wrapper .ant-layout-header,
@@ -42,7 +42,7 @@ body.realdark .basic-layout-wrapper .ant-pro-global-header {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
-/* 页面容器（例如 dashboard / settings 等）去蓝灰 */
+/* Use neutral backgrounds on dashboard and settings pages. */
 .basic-layout-wrapper.dark .ant-pro-page-header-wrap,
 .basic-layout-wrapper.realdark .ant-pro-page-header-wrap,
 .basic-layout-wrapper.dark .ant-pro-page-header-wrap-children-content,
@@ -67,7 +67,7 @@ body.realdark .basic-layout-wrapper .ant-layout-header .ant-menu {
   background-color: #0f0f10 !important;
 }
 
-/* ========== 侧栏底部「联系我们」：深黑底 + 区块亮一层（去掉 opacity 发灰）========== */
+/* Keep the contact panel distinct from the sidebar without reducing opacity. */
 .basic-layout-wrapper.dark .custom-menu-footer,
 .basic-layout-wrapper.realdark .custom-menu-footer,
 body.dark .basic-layout-wrapper .custom-menu-footer,
@@ -132,7 +132,7 @@ body.realdark .basic-layout-wrapper .custom-menu-footer {
   color: rgba(255, 255, 255, 0.75) !important;
 }
 
-/* ========== 浅色主题 footer（显式覆盖，避免残留暗色）========== */
+/* Reset the footer colors when switching to the light theme. */
 .basic-layout-wrapper.light .custom-menu-footer {
   background: #ffffff !important;
   background-color: #ffffff !important;
@@ -145,7 +145,7 @@ body.realdark .basic-layout-wrapper .custom-menu-footer {
   opacity: 0.75;
 }
 
-/* ========== Modal.confirm（退出登录等全局确认框）：暗黑下文字/背景 ========== */
+/* Global confirmation dialogs in dark mode. */
 body.dark .ant-modal-confirm,
 body.realdark .ant-modal-confirm {
   .ant-modal-content {
@@ -250,7 +250,7 @@ body.realdark .ant-empty-footer,
   color: rgba(255, 255, 255, 0.52) !important;
 }
 
-/* ========== USDT / 充值支付弹窗：暗黑下避免黑字顺色 ========== */
+/* Preserve text contrast in dark payment dialogs. */
 body.dark .ant-modal-wrap [class*='usdt'],
 body.realdark .ant-modal-wrap [class*='usdt'],
 body.dark .ant-modal-wrap [class*='billing'],
@@ -495,43 +495,4 @@ body.realdark .ant-drawer .ant-table-bordered .ant-table-tbody > tr > td {
 body.dark .ant-drawer .ant-table-tbody > tr:hover > td,
 body.realdark .ant-drawer .ant-table-tbody > tr:hover > td {
   background: #1a1a1a !important;
-}
-
-/* Keep the Agent/MCP table on the same surface as its management card. */
-body.dark .profile-agent-tokens .ant-table,
-body.realdark .profile-agent-tokens .ant-table,
-.theme-dark .profile-agent-tokens .ant-table,
-body.dark .profile-agent-tokens .ant-table-wrapper,
-body.realdark .profile-agent-tokens .ant-table-wrapper,
-.theme-dark .profile-agent-tokens .ant-table-wrapper,
-body.dark .profile-agent-tokens .ant-table-content,
-body.realdark .profile-agent-tokens .ant-table-content,
-.theme-dark .profile-agent-tokens .ant-table-content,
-body.dark .profile-agent-tokens .ant-table-body,
-body.realdark .profile-agent-tokens .ant-table-body,
-.theme-dark .profile-agent-tokens .ant-table-body {
-  background: #17191c !important;
-}
-
-body.dark .profile-agent-tokens .ant-table-thead > tr > th,
-body.realdark .profile-agent-tokens .ant-table-thead > tr > th,
-.theme-dark .profile-agent-tokens .ant-table-thead > tr > th {
-  background: #20242a !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
-}
-
-body.dark .profile-agent-tokens .ant-table-tbody > tr > td,
-body.realdark .profile-agent-tokens .ant-table-tbody > tr > td,
-.theme-dark .profile-agent-tokens .ant-table-tbody > tr > td,
-body.dark .profile-agent-tokens .ant-table-tbody > tr:nth-child(even) > td,
-body.realdark .profile-agent-tokens .ant-table-tbody > tr:nth-child(even) > td,
-.theme-dark .profile-agent-tokens .ant-table-tbody > tr:nth-child(even) > td {
-  background: #17191c !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-}
-
-body.dark .profile-agent-tokens .ant-table-tbody > tr:hover > td,
-body.realdark .profile-agent-tokens .ant-table-tbody > tr:hover > td,
-.theme-dark .profile-agent-tokens .ant-table-tbody > tr:hover > td {
-  background: #28313b !important;
 }

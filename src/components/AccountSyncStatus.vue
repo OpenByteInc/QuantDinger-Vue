@@ -1,7 +1,7 @@
 <template>
   <div class="account-sync-status" role="status" aria-live="polite">
     <span v-if="loading">{{ $t('tradeSync.syncing') }}</span>
-    <span v-else-if="failed">{{ $t('tradeSync.failed') }}</span>
+    <span v-else-if="failed">{{ $t(updatedAt ? 'tradeSync.failed' : 'tradeSync.unavailable') }}</span>
     <span v-else-if="!updatedAt">{{ $t('tradeSync.waiting') }}</span>
     <time v-if="updatedAt" :datetime="new Date(updatedAt).toISOString()">{{ $t('tradeSync.' + scope, { time: new Date(updatedAt).toLocaleTimeString() }) }}</time>
   </div>

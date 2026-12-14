@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import messages from '../../src/locales/lang/strategy-launch.js'
+import { strategyStartError } from '../../src/utils/strategyCommandPolling.js'
 
 const source = readFileSync(new URL('../../src/views/strategy-center/components/LiveStrategyEditor.vue', import.meta.url), 'utf8')
 const saveCode = source.slice(source.indexOf('    async save () {'), source.indexOf('    close () {'))
@@ -23,8 +24,8 @@ function editor (overrides = {}) {
     calls.push(['update', id, payload])
     return { code: 1, data: { id } }
   }
-  const methods = new Function('createStrategy', 'startStrategy', 'updateStrategy', 'notificationTargets',
-    `return ({${validationCode}${saveCode}})`)(create, start, update, () => ({}))
+  const methods = new Function('createStrategy', 'startStrategy', 'updateStrategy', 'notificationTargets', 'strategyStartError',
+    `return ({${validationCode}${saveCode}})`)(create, start, update, () => ({}), strategyStartError)
   const vm = {
     saving: false,
     isEdit: false,
@@ -144,6 +145,14 @@ test('start rejection or timeout retains the new strategy and never retries crea
     assert.deepEqual(events, [['saved', { id: 123, mode: 'create' }]])
     assert.equal(vm.saving, false)
   }
+})
+
+test('untranslated startup errors do not leak internal keys', async () => {
+  const { vm, notices } = editor({ start: async () => { throw new Error('strategyV2.startFailed') } })
+  await vm.save()
+  assert.equal(notices[0][1], 'strategyCenter.launch.createdStartUnconfirmed:trading-assistant.messages.startFailed')
+  assert.equal(strategyStartError('strategyV2.unknown', key => key), 'trading-assistant.messages.startFailed')
+  assert.equal(strategyStartError('strategyV2.known', key => key === 'strategyV2.known' ? 'Known error' : key), 'Known error')
 })
 
 test('confirmed running state receives success rather than the queued message', async () => {

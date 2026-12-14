@@ -143,6 +143,20 @@ const tw = {
   comparePrompt: '比較所選回測的參數、成本、收益和回撤，先判斷是否具備可比性。',
   improvePrompt: '結合所選策略和結果，提出一個具體調整及對照驗證方案，先不要套用。'
 }
-export default Object.fromEntries(Object.entries({ 'en-US': en, 'zh-CN': zh, 'zh-TW': tw }).map(([locale, copy]) => [locale,
-  Object.fromEntries(Object.entries(copy).map(([key, value]) => [`researchComposer.${key}`, value]))
-]))
+const review = {
+  'en-US': ['Wait for the current reply to finish before opening the review.', 'Replace your unsent draft and attachments with a portfolio review?'],
+  'zh-CN': ['请等当前回复结束后，再打开组合诊断。', '要用组合诊断问题替换未发送的草稿和附件吗？'],
+  'zh-TW': ['請等目前的回覆結束後，再開啟組合診斷。', '要用組合診斷問題取代未傳送的草稿與附件嗎？'],
+  'de-DE': ['Warte auf das Ende der Antwort, bevor du die Analyse öffnest.', 'Entwurf und Anhänge durch eine Portfolioanalyse ersetzen?'],
+  'fr-FR': ['Attendez la fin de la réponse avant de lancer le bilan.', 'Remplacer le brouillon et les pièces jointes par un bilan du portefeuille ?'],
+  'ja-JP': ['現在の回答が完了してから診断を開いてください。', '未送信の下書きと添付ファイルをポートフォリオ診断の質問に置き換えますか？'],
+  'ko-KR': ['현재 답변이 끝나면 진단을 여세요.', '보내지 않은 초안과 첨부 파일을 포트폴리오 진단 질문으로 바꿀까요?'],
+  'ar-SA': ['انتظر انتهاء الرد الحالي قبل فتح المراجعة.', 'هل تريد استبدال المسودة والمرفقات غير المرسلة بسؤال عن المحفظة؟'],
+  'ru-RU': ['Дождитесь конца ответа, затем откройте анализ.', 'Заменить черновик и вложения запросом на анализ портфеля?'],
+  'th-TH': ['รอให้ตอบเสร็จก่อนเปิดการวิเคราะห์', 'แทนที่แบบร่างและไฟล์แนบที่ยังไม่ส่งด้วยคำถามวิเคราะห์พอร์ตหรือไม่'],
+  'vi-VN': ['Hãy đợi câu trả lời hoàn tất trước khi mở phân tích.', 'Thay bản nháp và tệp đính kèm chưa gửi bằng yêu cầu phân tích danh mục?']
+}
+export default Object.fromEntries(Object.entries(review).map(([locale, [reviewBusy, reviewConflict]]) => {
+  const copy = { 'zh-CN': zh, 'zh-TW': tw }[locale] || en
+  return [locale, Object.fromEntries(Object.entries({ ...copy, reviewBusy, reviewConflict }).map(([key, value]) => [`researchComposer.${key}`, value]))]
+}))

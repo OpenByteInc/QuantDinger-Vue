@@ -8,8 +8,8 @@
               size="small"
               type="link"
               :aria-label="$t('common.refresh')"
-              :loading="rightRailTab === 'watchlist' ? loadingWatchlist : loadingMonitors"
-              @click="rightRailTab === 'watchlist' ? loadWatchlist() : loadMonitors()"
+              :loading="rightRailTab === 'holdings' ? loadingHoldings : rightRailTab === 'watchlist' ? loadingWatchlist : loadingMonitors"
+              @click="refreshRail"
             ><a-icon type="reload" /></a-button>
 
           </div>
@@ -84,6 +84,53 @@
               </div>
             </section>
           </a-tab-pane>
+          <a-tab-pane key="holdings" :tab="$t('assetHome.myHoldings')">
+            <section class="watch-panel holdings-panel" :aria-busy="loadingHoldings">
+              <a-input v-model="holdingSearch" allow-clear :placeholder="$t('assetHome.search')" :aria-label="$t('assetHome.search')">
+                <a-icon slot="prefix" type="search" />
+              </a-input>
+              <div class="watch-market-tabs" role="group" :aria-label="$t('assetHome.myHoldings')">
+                <button
+                  v-for="scope in holdingScopes"
+                  :key="scope.key"
+                  type="button"
+                  :aria-pressed="holdingScope === scope.key"
+                  @click="holdingScope = scope.key">
+                  {{ $t('assetHome.' + scope.key) }}<span>{{ scope.count }}</span>
+                </button>
+              </div>
+              <div v-if="holdingStatus || (!holdingsHidden && visibleHoldings.length)" class="holding-status" role="status">
+                <span v-if="holdingStatus">{{ $t('assetHome.' + holdingStatus) }}</span>
+                <span v-if="!holdingsHidden && visibleHoldings.length" class="holding-profit">{{ $t('assetHome.profit') }} · USD</span>
+              </div>
+              <div v-if="visibleHoldings.length" :key="holdingScope + ':' + holdingSearch" class="watch-list">
+                <div
+                  v-for="item in visibleHoldings"
+                  :key="item.key"
+                  class="watch-card"
+                  :class="{ active: selectedHolding === item.key && symbolOptionValue(item) === selectedSymbolValue }">
+                  <button type="button" class="watch-main" @click="selectWatch(item)">
+                    <span class="watch-heading">
+                      <span class="watch-market-tag" :class="marketPillClass(item.market)">{{ watchMarketLabel(item.market) }}</span>
+                      <strong :title="item.symbol">{{ item.symbol }}</strong>
+                    </span>
+                    <em class="watch-name" :title="holdingLabel(item)">{{ holdingLabel(item) }}</em>
+                    <span v-if="!holdingsHidden" class="watch-market-data">
+                      <strong class="watch-price" :title="$t('assetHome.quantity')">
+                        <span class="holding-unit">{{ $t('assetHome.quantity') }}</span>
+                        {{ holdingNumber(item.quantity, item.quantity < 0.000001 ? 18 : 8) }}
+                      </strong>
+                      <em class="watch-change" :class="{ up: item.pnl > 0, down: item.pnl < 0 }" :title="$t('assetHome.profit')">
+                        {{ item.pnl > 0 ? '+' : '' }}{{ holdingNumber(item.pnl, 2) }}
+                      </em>
+                    </span>
+                    <a-icon v-else type="message" class="watch-market-data" />
+                  </button>
+                </div>
+              </div>
+              <div v-else-if="!holdingStatus || holdingStatus === 'cached'" class="empty-mini">{{ $t('assetHome.noMatch') }}</div>
+            </section>
+          </a-tab-pane>
           <a-tab-pane key="monitors" :tab="text.monitors">
             <section class="monitor-panel">
               <div v-if="monitors.length === 0" class="empty-mini">{{ text.noMonitors }}</div>
@@ -108,7 +155,7 @@
     <main class="chat-panel" :class="{ 'chat-panel--empty': !messages.length }">
       <header class="research-toolbar">
         <a-button class="research-rail-toggle" icon="star" :aria-expanded="researchWatchlistOpen" @click="researchWatchlistOpen = !researchWatchlistOpen">{{ $t('researchComposer.watchlist') }}</a-button>
-        <a-button v-if="agentGatewayEnabled" icon="api" @click="agentConnectVisible = true">{{ $t('agentConnect.title') }}</a-button>
+        <a-button v-if="agentGatewayEnabled" class="research-agent-btn" icon="api" @click="openAgentConnect(false)">{{ $t('agentConnect.title') }}</a-button>
         <a-button icon="plus" @click="newSession">{{ text.newChat }}</a-button>
         <a-button icon="history" :aria-expanded="historyVisible" @click="historyVisible = !historyVisible">{{ text.sessions }}</a-button>
       </header>
@@ -232,19 +279,21 @@
             <div class="message-footer" :class="{ 'message-footer--assistant': msg.role === 'assistant' }">
               <AiUsageReceipt v-if="msg.role !== 'user'" compact :usage="messageAiUsage(msg)" />
               <div v-if="msg.role === 'assistant' && !msg.isThinking && !msg.routingFailed" class="message-actions">
-                <select
-                  v-if="canRateReply(msg)"
-                  class="answer-rating"
-                  :disabled="msg.savingFeedback"
-                  :value="msg.feedback || ''"
-                  :aria-label="$t('researchTask.answerRating')"
-                  @change="rateReply(msg, $event.target)"
-                >
-                  <option disabled value="">{{ $t('researchTask.answerRating') }}</option>
-                  <option v-for="rating in ['helpful', 'inaccurate', 'off_topic', 'incomplete', 'slow']" :key="rating" :value="rating">
-                    {{ $t('researchTask.' + (rating === 'incomplete' ? 'incompleteAnswer' : rating)) }}
-                  </option>
-                </select>
+                <div v-if="canRateReply(msg)" class="answer-rating" role="group" :aria-label="$t('researchTask.answerRating')">
+                  <button
+                    v-for="rating in ['helpful', 'unhelpful']"
+                    :key="rating"
+                    class="message-action--icon"
+                    type="button"
+                    :disabled="msg.savingFeedback"
+                    :title="$t('researchTask.' + rating)"
+                    :aria-label="$t('researchTask.' + rating)"
+                    :aria-pressed="replyRating(msg) === rating"
+                    @click="rateReply(msg, rating)"
+                  >
+                    <a-icon :type="rating === 'helpful' ? 'like' : 'dislike'" :theme="replyRating(msg) === rating ? 'filled' : 'outlined'" aria-hidden="true" />
+                  </button>
+                </div>
                 <a-tooltip v-if="msg.content" :title="text.copyAnswer">
                   <button class="message-action--icon" type="button" :aria-label="text.copyAnswer" @click="copyMessageContent(msg)">
                     <a-icon type="copy" />
@@ -674,7 +723,7 @@
       :maskClosable="false"
       @cancel="agentConnectVisible = false"
     >
-      <profile-agent-tokens :is-dark-theme="['dark', 'realdark'].includes($store.state.app.theme)" />
+      <profile-agent-tokens :initial-cli="showCliGuide" :is-dark-theme="['dark', 'realdark'].includes($store.state.app.theme)" />
     </a-modal>
   </div>
 </template>
@@ -731,6 +780,8 @@ import DocumentAttachments from './DocumentAttachments.vue'
 import { documentPayloads, DOCUMENT_LIMITS } from './documentChunks.mjs'
 import { isLongPaste, appendPastedText, splitPastedText } from './pastedText.mjs'
 import { sortCopilotMarkets } from './copilotWatchlistPresets.mjs'
+import { query as queryPortfolio } from '@/views/asset-overview/platform'
+import { researchHoldings } from './researchHoldings.mjs'
 import AddWatchlistModal from '@/components/Watchlist/AddWatchlistModal.vue'
 import { groupWatchlistAssets, watchlistContextLabel, watchlistDisplayName, watchlistPayload, watchlistMarketCounts, filterWatchlistMarket } from '@/utils/watchlistAssets'
 import { formatMarketPrice } from '@/utils/marketPricePrecision.mjs'
@@ -786,7 +837,16 @@ export default {
       sessionId: null,
       historyVisible: false,
       agentConnectVisible: false,
+      showCliGuide: false,
       rightRailTab: 'watchlist',
+      holdingAccounts: [],
+      selectedHolding: '',
+      holdingScope: 'all',
+      holdingSearch: '',
+      holdingState: '',
+      loadingHoldings: false,
+      holdingsHidden: false,
+      holdingRequest: 0,
       savedPromptsVisible: false,
       savedPromptSelected: false,
       sending: false,
@@ -839,6 +899,10 @@ export default {
     }
   },
   watch: {
+    rightRailTab (tab) {
+      if (tab === 'holdings') this.loadHoldings()
+      else this.stopHoldings()
+    },
     watchlistMarkets (tabs) {
       if (!tabs.some(tab => tab.market === this.watchlistMarket)) this.watchlistMarket = 'all'
     },
@@ -1327,6 +1391,25 @@ export default {
     groupedWatchlist () {
       return filterWatchlistMarket(this.watchlist, this.watchlistMarket)
     },
+    holdings () { return researchHoldings(this.holdingAccounts) },
+    holdingStatus () {
+      if (this.holdingState) return this.holdingState
+      if (this.holdings.some(item => this.holdingScope === 'all' || item.scope === this.holdingScope)) return ''
+      const partial = this.holdingAccounts.some(a =>
+        (this.holdingScope === 'all' || !!a.paper === (this.holdingScope === 'signal')) &&
+        (a.stale || a.partial || a.reason))
+      return partial ? 'unavailable' : ''
+    },
+    holdingScopes () {
+      return ['all', 'live', 'signal'].map(key => ({
+        key, count: this.holdings.filter(item => key === 'all' || item.scope === key).length
+      }))
+    },
+    visibleHoldings () {
+      const q = this.holdingSearch.trim().toLowerCase()
+      const rows = q ? researchHoldings(this.holdingAccounts, q) : this.holdings
+      return rows.filter(item => this.holdingScope === 'all' || this.holdingScope === item.scope)
+    },
     watchlistMarkets () {
       return watchlistMarketCounts(this.watchlist)
     },
@@ -1385,15 +1468,19 @@ export default {
     this.scheduleMarkdownCharts()
   },
   activated () {
+    if (this.rightRailTab === 'holdings') this.loadHoldings()
+    if (this.$route?.query?.fromPortfolio) this.applyIncomingCopilotPrompt()
     this.reloadWatchlistOnly()
     this.openIncomingAgentConnect()
   },
   deactivated () {
+    this.stopHoldings()
     this.stopWatchlistQuotes()
     this.watchlistRequestVersion++
     this.agentConnectVisible = false
   },
   beforeDestroy () {
+    this.stopHoldings()
     this.stopWatchlistQuotes()
     this.watchlistRequestVersion++
     if (this.symbolSearchTimer) clearTimeout(this.symbolSearchTimer)
@@ -1420,11 +1507,16 @@ export default {
       button.focus()
       button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     },
+    openAgentConnect (cli) {
+      this.showCliGuide = cli
+      this.agentConnectVisible = true
+    },
     openIncomingAgentConnect () {
       if (!this.agentGatewayEnabled || this.$route.query.connectAI !== '1') return
-      this.agentConnectVisible = true
       const query = { ...this.$route.query }
+      this.openAgentConnect(query.agentGuide === 'cli')
       delete query.connectAI
+      delete query.agentGuide
       this.$router.replace({ query }).catch(() => {})
     },
     applyIncomingCopilotPrompt () {
@@ -1447,13 +1539,27 @@ export default {
         }
       }
       if (!prompt.trim()) return
+      if (key.startsWith('qd_copilot_review_')) {
+        if (this.sending || this.generatingStrategy || this.messages.some(item => item.reportLoading)) {
+          this.$message.info(this.$t('researchComposer.reviewBusy'))
+          return
+        }
+        const unsent = this.draft || this.pastedTexts.length || this.documentAttachments.length || this.attachments.length || this.researchReferences.length || this.draftReferencedReportId
+        if (unsent && !window.confirm(this.$t('researchComposer.reviewConflict'))) return
+        this.newSession()
+        this.activeResearchMode = 'research'
+        if (query.fromPortfolio === '1' && ['paper', 'live'].includes(query.holdingScope)) {
+          this.context.portfolioReview = { prompt: prompt.trim(), scope: query.holdingScope }
+        }
+      }
       const target = this.normalizeSymbolOption({
         market: query.market || '',
+        market_type: query.market_type || '',
         symbol: query.symbol || ''
       })
       if (target) {
-        this.context.market = target.market
-        this.context.symbol = target.symbol
+        this.context = { ...target }
+        if (query.fromPortfolio && ['paper', 'live'].includes(query.holdingScope)) this.context.holdingScope = query.holdingScope
         this.selectedSymbolValue = this.symbolOptionValue(target)
         this.symbolOptions = [target].concat(this.symbolOptions || [])
       }
@@ -1461,6 +1567,10 @@ export default {
       const nextQuery = { ...query }
       delete nextQuery.copilotPrompt
       delete nextQuery.copilotPromptKey
+      if (key.startsWith('qd_copilot_review_')) {
+        delete nextQuery.fromPortfolio
+        delete nextQuery.holdingScope
+      }
       if (this.$router) this.$router.replace({ path: this.$route.path, query: nextQuery }).catch(() => {})
     },
     quickTaskPromptKey (id) {
@@ -1659,6 +1769,55 @@ export default {
         this.loadingCalendar = false
       }
     },
+    refreshRail () {
+      if (this.rightRailTab === 'holdings') return this.loadHoldings()
+      return this.rightRailTab === 'watchlist' ? this.loadWatchlist() : this.loadMonitors()
+    },
+    stopHoldings () {
+      clearTimeout(this._holdingsTimer)
+      this.holdingRequest++
+      this.loadingHoldings = false
+      this.holdingAccounts = []
+    },
+    async loadHoldings (attempt = 0) {
+      clearTimeout(this._holdingsTimer)
+      const version = ++this.holdingRequest
+      this.holdingsHidden = localStorage.getItem('qd.asset.hidden') === '1'
+      this.loadingHoldings = true
+      this.holdingState = 'loading'
+      try {
+        const res = await queryPortfolio()
+        if (version !== this.holdingRequest) return
+        if (res?.code !== 1 || !res.data) throw new Error()
+        const { snapshot, pending, needsSync } = res.data
+        if (pending) {
+          this.holdingAccounts = []
+          this.holdingState = attempt < 5 ? 'pending' : 'unavailable'
+          if (attempt < 5) this._holdingsTimer = setTimeout(() => this.loadHoldings(attempt + 1), 3000)
+          return
+        }
+        this.holdingAccounts = snapshot?.accounts || []
+        const cached = needsSync || (snapshot?.at && Date.now() / 1000 - snapshot.at > 900)
+        this.holdingState = cached ? 'cached' : ''
+      } catch {
+        if (version !== this.holdingRequest) return
+        this.holdingAccounts = []
+        this.holdingState = 'unavailable'
+      } finally {
+        if (version === this.holdingRequest) this.loadingHoldings = false
+      }
+    },
+    holdingLabel (item) {
+      const labels = [this.$t('assetHome.' + item.scope)]
+      if (item.market === 'Crypto') labels.push(this.cryptoProductLabel(item))
+      if (item.contract || item.side === 'short') labels.push(this.$t('assetHome.' + item.side))
+      if (item.owner) labels.push(item.owner)
+      return labels.join(' · ')
+    },
+    holdingNumber (value, digits) {
+      if (!Number.isFinite(value)) return '—'
+      return value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: digits, minimumFractionDigits: digits === 2 ? 2 : 0 })
+    },
     async loadWatchlist () {
       return this.refreshWatchlist()
     },
@@ -1832,6 +1991,8 @@ export default {
       this.symbolSearchKeyword = String(keyword || '').trim().toLowerCase()
     },
     handleSymbolChange (value) {
+      this.selectedHolding = ''
+      delete this.context.holdingScope
       if (!value) {
         this.context.market = ''
         this.context.symbol = ''
@@ -1871,8 +2032,10 @@ export default {
       }
     },
     selectWatch (item) {
+      this.selectedHolding = item.key || ''
       const normalized = this.normalizeSymbolOption(item)
       this.context = { ...normalized }
+      if (item.key && ['signal', 'live'].includes(item.scope)) this.context.holdingScope = item.scope === 'signal' ? 'paper' : 'live'
       this.selectedSymbolValue = this.symbolOptionValue(normalized)
       this.seedSymbolOptions()
       this.draftContextLock = null
@@ -2967,6 +3130,10 @@ export default {
       }
     },
     buildChatContext (message = '', resolvedSymbol = null) {
+      const review = this.context?.portfolioReview
+      if (review && !resolvedSymbol && message.trim() === review.prompt) {
+        return { portfolio_review_scope: review.scope }
+      }
       const request = splitPastedText(message)
       const locked = resolvedSymbol && resolvedSymbol.locked ? this.normalizeSymbolOption(resolvedSymbol) : null
       const selected = this.normalizeSymbolOption(this.context)
@@ -2985,6 +3152,9 @@ export default {
         instrument_id: active ? (active.instrument_id || '') : '',
         selected_market: selected ? selected.market : '',
         selected_symbol: selected ? selected.symbol : '',
+        ...(this.context?.holdingScope && selected && active && active.symbol === selected.symbol && active.market === selected.market
+          ? { holding_scope: this.context.holdingScope }
+          : {}),
         mentioned_market: !locked && (mentioned || resolved) ? (mentioned || resolved).market : '',
         mentioned_symbol: !locked && (mentioned || resolved) ? (mentioned || resolved).symbol : '',
         ignored_mentioned_market: locked && mentioned ? mentioned.market : '',
@@ -3599,7 +3769,9 @@ export default {
       ].filter(Boolean).join('\n')
     },
     async classifyAgentPlan (content, attachments, contextLock = null) {
-      const resolvedSymbol = contextLock || await this.resolveMessageSymbol(content)
+      const review = this.context?.portfolioReview
+      const isReview = review && !attachments.length && content.trim() === review.prompt
+      const resolvedSymbol = contextLock || (isReview ? null : await this.resolveMessageSymbol(content))
       const context = this.buildChatContext(content, resolvedSymbol)
       const res = await classifyAgentIntent({
         session_id: this.sessionId,
@@ -3645,17 +3817,17 @@ export default {
         !msg.loading && !msg.isThinking && !msg.report && !msg.reportError && !msg.streamWarning &&
         !msg.failureCode && !msg.routingFailed && !['interrupted', 'platform_agent', 'setup_guide'].includes(msg.intent)
     },
-    async rateReply (msg, select) {
-      const rating = select.value
-      if (msg.savingFeedback || !this.canRateReply(msg) || rating === msg.feedback) return
+    replyRating (msg) {
+      return ['inaccurate', 'off_topic', 'incomplete', 'slow'].includes(msg.feedback) ? 'unhelpful' : msg.feedback
+    },
+    async rateReply (msg, rating) {
+      if (msg.savingFeedback || !this.canRateReply(msg) || rating === this.replyRating(msg)) return
       this.$set(msg, 'savingFeedback', true)
       try {
         const result = await trackCopilotEvent({ event_type: 'answer_feedback', message_id: msg.id, rating })
         if (result?.code !== 1) throw new Error('feedback')
         this.$set(msg, 'feedback', rating)
-        this.$message.success(this.$t('researchTask.rated'))
       } catch (_) {
-        select.value = msg.feedback || ''
         this.$message.error(this.$t('researchTask.ratingFailed'))
       } finally {
         msg.savingFeedback = false
@@ -3702,8 +3874,7 @@ export default {
         })
         return { handled: true, plan, resolvedSymbol }
       }
-      this.context.market = target.market
-      this.context.symbol = target.symbol
+      this.context = { ...target }
       this.selectedSymbolValue = this.symbolOptionValue(target)
       this.symbolOptions = [target].concat(this.symbolOptions || [])
       const targetType = this.strategyTargetTypeFromPlan(plan)
@@ -4221,6 +4392,7 @@ export default {
       if (resolvedSymbol) {
         const normalized = this.normalizeSymbolOption(resolvedSymbol)
         if (normalized) {
+          if (normalized.market !== this.context.market || normalized.symbol !== this.context.symbol) delete this.context.holdingScope
           this.context.market = normalized.market
           this.context.symbol = normalized.symbol
           this.selectedSymbolValue = this.symbolOptionValue(normalized)
@@ -4228,6 +4400,7 @@ export default {
         }
       }
       const chatContext = this.buildChatContext(content, resolvedSymbol)
+      delete this.context.portfolioReview
       if (routing.plan) chatContext.routing_ticket = routing.plan.routing_ticket
       const preferJsonResponse = this.isMonitorIntent(content)
       assistantMsg.billingRequestId = assistantMsg.billingRequestId || Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('')
@@ -6284,8 +6457,7 @@ export default {
   margin-top: 6px;
 }
 
-.reply-issue button,
-.answer-rating {
+.reply-issue button {
   background: transparent;
   color: inherit;
   font: inherit;
@@ -6300,14 +6472,18 @@ export default {
 }
 
 .answer-rating {
-  font-size: 12px;
-  width: auto;
-  max-width: 11em;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.answer-rating option {
-  background: Canvas;
-  color: CanvasText;
+.answer-rating button[aria-pressed="true"] .anticon {
+  color: var(--qd-accent);
+}
+
+.answer-rating button:disabled {
+  cursor: wait;
+  opacity: .6;
 }
 
 .stream-warning {
@@ -9745,7 +9921,7 @@ body.light .copilot-workbench .composer,
       cursor: pointer;
       white-space: nowrap;
       span { margin-left: 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
-      &[aria-selected="true"] { color: var(--qd-accent); background: var(--qd-accent-weak); font-weight: 600; }
+      &[aria-selected="true"], &[aria-pressed="true"] { color: var(--qd-accent); background: var(--qd-accent-weak); font-weight: 600; }
       &:hover { color: var(--qd-accent); }
       &:focus-visible { outline: 2px solid var(--qd-accent); outline-offset: -2px; }
     }
@@ -9764,13 +9940,13 @@ body.light .copilot-workbench .composer,
 
   ::v-deep .ant-tabs-bar {
     flex: none;
-    margin-bottom: 12px;
+    margin-bottom: 16px;
   }
 
   ::v-deep .ant-tabs-tab {
-    margin-right: 16px;
+    margin-right: 0;
     padding: 10px 0;
-    font-size: 13px;
+    &:not(:last-child) { margin-right: 26px; }
   }
 
   ::v-deep .ant-tabs-extra-content {
@@ -9798,6 +9974,23 @@ body.light .copilot-workbench .composer,
   }
 
   .add-watch { flex: none; }
+
+  .holdings-panel {
+    .watch-market-tabs { margin-top: 10px; }
+    .holding-status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding-bottom: 8px;
+      font-size: 12px;
+      color: var(--qd-text-muted);
+      .holding-profit { margin-inline-start: auto; }
+    }
+    .holding-unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .watch-main { grid-template-columns: minmax(0, 1fr) fit-content(48%); }
+    .watch-price, .watch-change { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+    .watch-main:focus-visible { outline: 2px solid var(--qd-accent); outline-offset: -2px; }
+  }
 
   .watch-list,
   .monitor-list {

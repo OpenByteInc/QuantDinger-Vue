@@ -136,3 +136,77 @@ test('credential submission clears the retained form but preserves the in-flight
   component.deactivated.call(state)
   assert.equal(form.privateKey, '')
 })
+
+function snapshotCard (getAccountSnapshot) {
+  const component = options('views/broker-accounts/components/CryptoExchangeAccountsCard.vue', { getAccountSnapshot })
+  const notices = []
+  const state = {
+    ...component.data(), notices, $te: () => false, $t: key => key,
+    $message: { error: msg => notices.push(msg), warning: msg => notices.push(msg) }
+  }
+  for (const [name, method] of Object.entries(component.methods)) state[name] = method.bind(state)
+  Object.defineProperty(state, 'spotOrderRows', { get: component.computed.spotOrderRows.bind(state) })
+  return state
+}
+
+const snapshotWith = symbol => ({ code: 1, data: { swap_positions: [{ symbol }], spot_positions: [], open_orders: [] } })
+
+test('a delayed account response cannot replace the newer snapshot or finish its spinner', async () => {
+  const replies = []
+  const card = snapshotCard(() => new Promise(resolve => replies.push(resolve)))
+  const old = card.openSnapshotModal({ id: 1 })
+  const next = card.openSnapshotModal({ id: 2 })
+  replies[0](snapshotWith('OLD'))
+  await old
+  assert.equal(card.snapshotLoading, true)
+  assert.equal(card.swapRows.length, 0)
+  replies[1](snapshotWith('NEW'))
+  await next
+  assert.equal(card.swapRows[0].symbol, 'NEW')
+  assert.equal(card.snapshotLoading, false)
+})
+
+test('same-account retry and closing the snapshot ignore stale errors', async () => {
+  const rejectors = []
+  const card = snapshotCard(() => new Promise((resolve, reject) => rejectors.push(reject)))
+  const first = card.openSnapshotModal({ id: 1 })
+  const second = card.openSnapshotModal({ id: 1 })
+  rejectors[0](new Error())
+  await first
+  assert.equal(card.notices.length, 0)
+  card.closeSnapshotModal()
+  rejectors[1](new Error())
+  await second
+  assert.equal(card.notices.length, 0)
+  assert.equal(card.snapshotModalVisible, false)
+})
+
+test('missing snapshot fields never mean a successfully read empty account', async () => {
+  for (const response of [null, { code: 0, data: snapshotWith('X').data }, { code: 1, data: {} }]) {
+    const card = snapshotCard(async () => response)
+    await card.openSnapshotModal({ id: 1 })
+    assert.equal(card.snapshotScopeFailed('spotPositions'), true)
+    assert.equal(card.snapshotScopeFailed('swapOrders'), true)
+  }
+  const valid = snapshotWith('X')
+  valid.data.warnings = ['brokerAccounts.snapshotSpotOrdersFailed']
+  const card = snapshotCard(async () => valid)
+  await card.openSnapshotModal({ id: 1 })
+  assert.equal(card.snapshotScopeFailed('spotPositions'), false)
+  assert.equal(card.snapshotScopeFailed('spotOrders'), true)
+  assert.equal(card.swapRows.length, 1)
+})
+
+test('hedged positions, same-id instruments and small amounts remain distinct', () => {
+  const card = snapshotCard()
+  const positions = card.mapPositionRows(['long', 'short'].map(side => ({ inst_id: 'A', side, size: '0.00000013' })))
+  assert.notEqual(positions[0].rowKey, positions[1].rowKey)
+  assert.equal(Number(positions[0].sizeLabel), 0.00000013)
+  const orders = card.mapOrderRows(['A', 'B'].map(symbol => ({ symbol, exchange_order_id: '8', amount: '0.00000003', price: '0.00000021' })))
+  assert.notEqual(orders[0].rowKey, orders[1].rowKey)
+  assert.equal(Number(orders[0].amountLabel), 0.00000003)
+  assert.equal(orders[0].priceLabel, '$0.00000021')
+  assert.equal(orders[0].filledLabel, '--')
+  const mixed = card.mapOrderRows([{ symbol: 'A', exchange_order_id: '1' }, { symbol: 'A' }])
+  assert.notEqual(mixed[0].rowKey, mixed[1].rowKey)
+})

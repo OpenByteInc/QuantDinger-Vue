@@ -17,42 +17,41 @@
       </template>
     </a-alert>
 
-    <agent-usage-guide :is-dark-theme="isDarkTheme" />
+    <agent-usage-guide :initial-cli="initialCli" />
 
     <section class="manage-section" :aria-label="$t('agentConnect.manageLabel')">
-      <div class="manage-section-head">
-        <div>
-          <span class="manage-eyebrow">{{ $t('agentConnect.manageEyebrow') }}</span>
-          <h3>{{ $t('agentConnect.manageTitle') }}</h3>
+      <a-tabs v-model="activeTab" class="manage-tabs" :animated="false">
+        <div slot="tabBarExtraContent" class="manage-section-actions">
+          <a-button v-if="activeTab === 'tokens'" type="primary" icon="plus" @click="openIssueModal">
+            {{ $t('agentTokens.issueToken') }}
+          </a-button>
+          <a-tooltip :title="$t('common.refresh')">
+            <a-button
+              icon="reload"
+              :aria-label="$t('common.refresh')"
+              :loading="activeTab === 'tokens' ? loadingTokens : loadingAudit"
+              @click="refreshActiveTab"
+            />
+          </a-tooltip>
         </div>
-        <div class="manage-section-actions">
-          <span class="manage-caption">
-            {{ loadingTokens ? ($t('common.loading') || 'Loading...') : $t('agentConnect.tokenCount', { count: tokens.length }) }}
+        <a-tab-pane key="tokens">
+          <span slot="tab" class="token-tab">
+            {{ $t('agentTokens.tabTokens') }}
+            <span v-if="!loadingTokens" class="token-count" :title="$t('agentConnect.tokenCount', { count: tokens.length })">{{ tokens.length }}</span>
           </span>
-          <div class="toolbar">
-            <a-button v-if="activeTab === 'tokens'" type="primary" @click="openIssueModal">
-              <a-icon type="plus" />
-              {{ $t('agentTokens.issueToken') || 'Issue Token' }}
-            </a-button>
-            <a-button :loading="activeTab === 'tokens' ? loadingTokens : loadingAudit" @click="refreshActiveTab">
-              <a-icon type="reload" />
-              {{ $t('common.refresh') || 'Refresh' }}
-            </a-button>
-          </div>
-        </div>
-      </div>
-      <a-tabs v-model="activeTab" class="manage-tabs">
-        <a-tab-pane key="tokens" :tab="$t('agentTokens.tabTokens') || 'Tokens'">
           <a-table
+            class="token-table"
             :columns="tokenColumns"
             :dataSource="tokens"
             :loading="loadingTokens"
-            :pagination="{ pageSize: 10, showSizeChanger: false }"
+            :pagination="{ pageSize: 10, showSizeChanger: false, hideOnSinglePage: true }"
             :rowKey="r => r.id"
             :rowClassName="tokenRowClassName"
             size="middle"
-            :scroll="{ x: 900 }"
           >
+            <template slot="prefix" slot-scope="text">
+              <span class="token-prefix" dir="ltr">{{ text }}</span>
+            </template>
             <template slot="scopes" slot-scope="text">
               <span class="scope-list">
                 <a-tooltip
@@ -60,17 +59,17 @@
                   :key="s"
                   :title="scopeHint(s)"
                 >
-                  <a-tag class="scope-tag" :color="scopeColor(s)">{{ $t('agentTokens.scopeLabel.' + s) }}</a-tag>
+                  <span class="scope-tag" :class="{ 'live-mode': s === 'T' }">{{ $t('agentTokens.scopeLabel.' + s) }}</span>
                 </a-tooltip>
               </span>
             </template>
             <template slot="paper" slot-scope="text">
-              <a-tag :color="text ? 'green' : 'red'">
-                {{ text ? ($t('agentTokens.paperOnly') || 'paper-only') : ($t('agentTokens.live') || 'live-eligible') }}
-              </a-tag>
+              <span :class="{ 'live-mode': !text }">
+                {{ text ? $t('agentTokens.paperOnly') : $t('agentTokens.live') }}
+              </span>
             </template>
             <template slot="status" slot-scope="text">
-              <a-tag :color="tokenStatusTagColor(text)">{{ tokenStatusLabel(text) }}</a-tag>
+              <span class="agent-status" :data-status="String(text || '').toLowerCase()">{{ tokenStatusLabel(text) }}</span>
             </template>
             <template slot="ts" slot-scope="text">
               <span v-if="text">{{ formatTs(text) }}</span>
@@ -82,7 +81,7 @@
                 :title="$t('agentTokens.revokeConfirm') || 'Revoke this token?'"
                 @confirm="confirmRevoke(record.id)"
               >
-                <a-button type="link" size="small" style="color: #ff4d4f">
+                <a-button class="token-revoke" type="link" size="small">
                   {{ $t('agentTokens.revoke') || 'Revoke' }}
                 </a-button>
               </a-popconfirm>
@@ -93,19 +92,19 @@
 
         <a-tab-pane key="audit" :tab="$t('agentTokens.tabAudit') || 'Audit log'">
           <a-table
+            class="audit-table"
             :columns="auditColumns"
             :dataSource="audit"
             :loading="loadingAudit"
-            :pagination="{ pageSize: 15 }"
+            :pagination="{ pageSize: 15, hideOnSinglePage: true }"
             :rowKey="r => r.id"
-            size="small"
-            :scroll="{ x: 720 }"
+            size="middle"
           >
             <template slot="scope" slot-scope="text">
-              <a-tag :color="scopeColor(text)">{{ text }}</a-tag>
+              <span class="scope-tag" :class="{ 'live-mode': text === 'T' }">{{ text }}</span>
             </template>
             <template slot="status" slot-scope="text">
-              <a-tag :color="statusColor(text)">{{ text }}</a-tag>
+              <span class="agent-status" :data-status="auditStatus(text)">{{ text }}</span>
             </template>
             <template slot="ts" slot-scope="text">
               <span v-if="text">{{ formatTs(text) }}</span>
@@ -218,6 +217,7 @@ export default {
   name: 'ProfileAgentTokens',
   components: { AgentUsageGuide },
   props: {
+    initialCli: { type: Boolean, default: false },
     isDarkTheme: {
       type: Boolean,
       default: false
@@ -289,19 +289,19 @@ export default {
     },
     tokenColumns () {
       return [
-        { title: 'ID', dataIndex: 'id', width: 60 },
-        { title: this.$t('agentTokens.name') || 'Name', dataIndex: 'name', width: 140 },
-        { title: this.$t('agentTokens.prefix') || 'Prefix', dataIndex: 'token_prefix', width: 160 },
+        { title: 'ID', dataIndex: 'id', width: 52 },
+        { title: this.$t('agentTokens.name') || 'Name', dataIndex: 'name', width: 110 },
+        { title: this.$t('agentTokens.prefix') || 'Prefix', dataIndex: 'token_prefix', width: 160, scopedSlots: { customRender: 'prefix' } },
         { title: this.$t('agentTokens.scopes') || 'Scopes', dataIndex: 'scopes', scopedSlots: { customRender: 'scopes' } },
         { title: this.$t('agentTokens.paperOnly') || 'Paper', dataIndex: 'paper_only', scopedSlots: { customRender: 'paper' }, width: 110 },
         { title: this.$t('agentTokens.status') || 'Status', dataIndex: 'status', scopedSlots: { customRender: 'status' }, width: 90 },
         { title: this.$t('agentTokens.lastUsed') || 'Last used', dataIndex: 'last_used_at', scopedSlots: { customRender: 'ts' }, width: 150 },
-        { title: this.$t('common.actions') || 'Actions', scopedSlots: { customRender: 'actions' }, width: 90 }
+        { title: this.$t('common.actions') || 'Actions', scopedSlots: { customRender: 'actions' }, width: 86, align: 'right' }
       ]
     },
     auditColumns () {
       return [
-        { title: 'ID', dataIndex: 'id', width: 60 },
+        { title: 'ID', dataIndex: 'id', width: 52 },
         { title: this.$t('agentTokens.col.route') || 'Route', dataIndex: 'route', ellipsis: true },
         { title: this.$t('agentTokens.col.method') || 'Method', dataIndex: 'method', width: 70 },
         { title: this.$t('agentTokens.col.class') || 'Class', dataIndex: 'scope_class', scopedSlots: { customRender: 'scope' }, width: 70 },
@@ -340,25 +340,15 @@ export default {
       if (s === 'revoked') return 'token-row-revoked'
       return ''
     },
-    tokenStatusTagColor (status) {
-      const s = String(status || '').toLowerCase()
-      if (s === 'active') return 'blue'
-      if (s === 'revoked') return 'red'
-      return 'default'
-    },
     tokenStatusLabel (status) {
       const value = String(status || '').toLowerCase()
       return ['active', 'expired', 'revoked'].includes(value) ? this.$t('agentConnect.status.' + value) : status
     },
-    scopeColor (s) {
-      return ({ R: 'blue', W: 'cyan', B: 'geekblue', N: 'gold', T: 'red' })[s] || 'default'
-    },
-    statusColor (code) {
-      const c = Number(code) || 0
-      if (c >= 500) return 'red'
-      if (c >= 400) return 'volcano'
-      if (c >= 200) return 'green'
-      return 'default'
+    auditStatus (code) {
+      if (code >= 500) return 'error'
+      if (code >= 400) return 'warning'
+      if (code >= 200) return 'success'
+      return ''
     },
     scopeHint (s) {
       const m = {
@@ -486,277 +476,226 @@ export default {
 
 <style lang="less" scoped>
 .profile-agent-tokens {
-  .scope-list { display: flex; flex-wrap: wrap; gap: 4px; }
-  .scope-tag { margin: 0; border-radius: 4px; font-size: 12px; line-height: 20px; padding: 0 6px; }
-  .manage-section {
-    margin-top: 20px;
-    padding: 16px;
-    border: 1px solid #edf0f4;
-    border-radius: 10px;
-    background: #fbfcfe;
+  --agent-text: var(--qd-text, #1f2937);
+  --agent-secondary: var(--qd-text-secondary, #5f6b7a);
+  --agent-line: var(--qd-border, #e7ecf3);
+  --agent-surface: #fff;
+  --agent-subtle: #f4f5f7;
+  --agent-inset: #fafafa;
+  --agent-raised: #fff;
+  --agent-hover: #f7f7f7;
+  --agent-accent: var(--primary-color, #1890ff);
+  --agent-danger: #cf1322;
+  color: var(--agent-text);
+
+  &.theme-dark {
+    color-scheme: dark;
+    --agent-text: #f2f2f2;
+    --agent-secondary: #b5b5b5;
+    --agent-line: #363636;
+    --agent-surface: #1c1c1c;
+    --agent-subtle: #242424;
+    --agent-inset: #151515;
+    --agent-raised: #373737;
+    --agent-hover: #222;
+    --agent-accent: var(--primary-color-hover, #69c0ff);
+    --agent-danger: #ff9292;
   }
 
-  .manage-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 6px;
-
-    h3 { margin: 2px 0 0; color: inherit; font-size: 16px; font-weight: 600; line-height: 24px; }
-  }
-
-  .manage-section-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-  }
-
-  .manage-eyebrow {
-    color: var(--primary-color, #3151ed);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    line-height: 16px;
-  }
-
-  .manage-caption { color: rgba(0, 0, 0, 0.4); font-size: 12px; line-height: 20px; }
-  .manage-tabs { padding-top: 0; }
-  .manage-tabs ::v-deep .ant-tabs-bar { margin-bottom: 10px; }
-  .manage-tabs ::v-deep .ant-tabs-tab { padding: 8px 2px 10px; margin-right: 24px; }
-  .manage-tabs ::v-deep .ant-tabs-nav .ant-tabs-ink-bar { height: 2px; }
-  .risk-banner {
-    margin-bottom: 16px;
-  }
-
-  .risk-list {
-    margin: 8px 0 0;
-    padding-left: 20px;
-
-    &.compact {
-      margin-bottom: 0;
-    }
-  }
-
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0;
-  }
-
-  .toolbar ::v-deep .ant-btn { border-radius: 7px; }
-  .toolbar ::v-deep .ant-btn-primary { box-shadow: 0 3px 8px rgba(49, 81, 237, 0.18); }
-
-  .hint {
-    margin-top: 4px;
-    font-size: 12px;
-    color: rgba(0, 0, 0, 0.45);
-
-    &.danger {
-      color: #cf1322;
-    }
-  }
-
-  .text-muted {
-    color: rgba(0, 0, 0, 0.35);
-  }
-
-  ::v-deep .ant-table-tbody > tr.token-row-revoked > td {
-    background: #fff2f0 !important;
-  }
-
-  ::v-deep .ant-table-wrapper {
-    border: 1px solid #edf0f4;
-    border-radius: 9px;
-    overflow: hidden;
-  }
-
-  ::v-deep .ant-table {
-    background: transparent;
-  }
-
-  ::v-deep .ant-table-thead > tr > th {
-    background: #f7f9fc;
-    border-bottom-color: #edf0f4;
-    color: #667085;
+  .risk-banner { margin-bottom: 18px; }
+  .manage-section { margin-top: 14px; min-width: 0; }
+  .manage-section-actions { display: flex; align-items: center; gap: 8px; }
+  .token-tab { display: inline-flex; align-items: center; gap: 7px; }
+  .token-count {
+    min-width: 20px;
+    border-radius: 6px;
+    padding: 0 6px;
+    text-align: center;
+    color: var(--agent-secondary);
+    background: var(--agent-subtle);
     font-size: 12px;
     font-weight: 500;
-    padding: 10px 14px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
   }
 
-  ::v-deep .ant-table-tbody > tr > td {
-    border-bottom-color: #f0f2f5;
-    color: #344054;
-    padding: 12px 14px;
+  ::v-deep .ant-btn:not(.ant-btn-link) {
+    border-radius: 7px;
+    box-shadow: none;
+    text-shadow: none;
+    font-size: 13px;
+  }
+  ::v-deep .ant-btn:not(.ant-btn-primary):not(.ant-btn-link) {
+    background: var(--agent-surface);
+    border-color: var(--agent-line);
+    color: var(--agent-text);
+    &:hover, &:focus { border-color: var(--agent-accent); color: var(--agent-accent); }
   }
 
-  ::v-deep .ant-table-tbody > tr:hover:not(.ant-table-expanded-row) > td { background: #f8faff; }
+  .scope-list { display: flex; flex-wrap: wrap; gap: 4px; }
+  .scope-tag {
+    padding: 1px 6px;
+    background: var(--agent-subtle);
+    border-radius: 4px;
+    color: var(--agent-secondary);
+    font-size: 12px;
+    line-height: 19px;
+  }
+  .token-prefix { font: 12px/20px Consolas, 'SFMono-Regular', monospace; color: var(--agent-secondary); }
+  .text-muted { color: var(--agent-secondary); }
+  .agent-status { display: inline-flex; align-items: center; gap: 6px; }
+  .agent-status::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--agent-secondary);
+  }
+  .agent-status[data-status="warning"]::before { background: #e39528; }
+  .agent-status[data-status="success"]::before,
+  .agent-status[data-status="active"]::before { background: #28ad76; }
+  .agent-status[data-status="error"]::before,
+  .agent-status[data-status="revoked"]::before { background: var(--agent-danger); }
+  .live-mode, .token-revoke.ant-btn-link { color: var(--agent-danger); }
+  .token-revoke.ant-btn-link { padding: 0; font-size: 13px; }
+  .token-revoke:hover, .token-revoke:focus { text-decoration: underline; }
 
-  @media (max-width: 700px) {
-    .manage-section-head { align-items: flex-start; flex-direction: column; gap: 8px; }
-    .manage-section-actions { width: 100%; justify-content: space-between; }
+  .manage-tabs {
+    color: inherit;
+
+    ::v-deep .ant-tabs-bar {
+      border-bottom-color: var(--agent-line);
+      margin: 0 0 12px;
+    }
+    ::v-deep .ant-tabs-extra-content { line-height: 1; padding-top: 3px; }
+    ::v-deep .ant-tabs-tab {
+      color: var(--agent-secondary);
+      font-weight: 500;
+      margin-right: 24px;
+      padding: 8px 1px 12px;
+      line-height: 22px;
+      &:hover { color: var(--agent-accent); }
+    }
+    ::v-deep .ant-tabs-tab-active { color: var(--agent-text); font-weight: 600; }
+
+    ::v-deep .ant-table-wrapper {
+      border: 1px solid var(--agent-line);
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    ::v-deep .ant-table { min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+    ::v-deep .ant-table-body { overflow-x: auto; scrollbar-width: thin; }
+    ::v-deep .ant-table-empty .ant-table-body { display: none; }
+    .token-table ::v-deep table { min-width: 960px; table-layout: fixed; }
+    .audit-table ::v-deep table { min-width: 720px; }
+    ::v-deep .ant-table,
+    ::v-deep .ant-table-content,
+    ::v-deep .ant-table-body,
+    ::v-deep .ant-table-placeholder,
+    ::v-deep .ant-table-tbody > tr > td {
+      color: var(--agent-text) !important;
+      background: var(--agent-surface) !important;
+      border-color: var(--agent-line) !important;
+    }
+    ::v-deep .ant-table-thead > tr > th {
+      background: var(--agent-subtle) !important;
+      color: var(--agent-secondary) !important;
+      border-color: var(--agent-line) !important;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 10px 12px;
+    }
+    ::v-deep .ant-table-tbody > tr > td {
+      padding: 12px;
+      overflow-wrap: anywhere;
+    }
+    ::v-deep .ant-table-tbody > tr:last-child > td { border-bottom: 0; }
+    ::v-deep .ant-table-tbody > tr:hover > td { background: var(--agent-hover) !important; }
+    ::v-deep .ant-table-tbody > tr.token-row-revoked > td { color: var(--agent-secondary) !important; }
+    ::v-deep .ant-table-pagination.ant-pagination { margin: 12px; }
   }
 
   &.theme-dark {
-    .hint {
-      color: rgba(255, 255, 255, 0.45);
-    }
-
-    .text-muted {
-      color: rgba(255, 255, 255, 0.35);
-    }
-
-    .manage-caption { color: rgba(255, 255, 255, 0.42); }
-
-    .manage-section { border-color: rgba(255, 255, 255, 0.1); background: #17191c; }
-
-    .manage-section-actions .toolbar ::v-deep .ant-btn-primary {
-      box-shadow: 0 3px 10px rgba(82, 196, 26, 0.18);
-    }
-
-    ::v-deep .ant-alert {
-      background: color-mix(in srgb, var(--primary-color, #1890ff) 8%, transparent);
-      border-color: color-mix(in srgb, var(--primary-color, #1890ff) 22%, transparent);
-      color: rgba(255, 255, 255, 0.78);
-
-      .ant-alert-message,
-      .ant-alert-description {
-        color: rgba(255, 255, 255, 0.86);
-      }
-    }
-
-    ::v-deep .ant-tabs-bar {
-      border-bottom-color: rgba(255, 255, 255, 0.1);
-    }
-
-    ::v-deep .ant-tabs-tab {
-      color: rgba(255, 255, 255, 0.62);
-
-      &:hover {
-        color: var(--primary-color-hover, #40a9ff);
-      }
-    }
-
-    ::v-deep .ant-tabs-tab-active {
-      color: var(--primary-color-hover, #40a9ff);
-      background: transparent;
-    }
-
-    ::v-deep .ant-btn:not(.ant-btn-primary):not(.ant-btn-link) {
-      background: #1f1f1f;
-      border-color: rgba(255, 255, 255, 0.16);
-      color: rgba(255, 255, 255, 0.86);
-
-      &:hover,
-      &:focus {
-        border-color: var(--primary-color-hover, #40a9ff);
-        color: var(--primary-color-hover, #40a9ff);
-      }
-    }
-
-    ::v-deep .ant-table {
-      color: rgba(255, 255, 255, 0.82);
-      background: #1b1e23;
-    }
-
-    ::v-deep .ant-table-wrapper { border-color: rgba(255, 255, 255, 0.1); background: #1b1e23; }
-
-    ::v-deep .ant-table-container,
-    ::v-deep .ant-table-content,
-    ::v-deep .ant-table-body { background: #1b1e23; }
-
-    ::v-deep .ant-table-thead > tr > th {
-      background: #24282e;
-      border-bottom-color: rgba(255, 255, 255, 0.12);
-      color: rgba(255, 255, 255, 0.68);
-      padding: 10px 14px;
-    }
-
-    ::v-deep .ant-table-tbody > tr > td {
-      background: #1b1e23;
-      border-bottom-color: rgba(255, 255, 255, 0.08);
-      color: rgba(255, 255, 255, 0.78);
-      padding: 12px 14px;
-    }
-
-    ::v-deep .ant-table-tbody > tr:nth-child(even) > td { background: #1b1e23; }
-
-    ::v-deep .ant-tag:not(.ant-tag-has-color) {
-      background: rgba(255, 255, 255, 0.06);
-      border-color: rgba(255, 255, 255, 0.16);
-      color: rgba(255, 255, 255, 0.72);
-    }
-
-    ::v-deep .ant-tag-blue,
-    ::v-deep .ant-tag-geekblue,
-    ::v-deep .ant-tag-cyan,
-    ::v-deep .ant-tag-gold,
-    ::v-deep .ant-tag-green,
-    ::v-deep .ant-tag-red {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    ::v-deep .ant-tag-blue { border-color: rgba(105, 192, 255, 0.45); color: #69c0ff; }
-    ::v-deep .ant-tag-geekblue { border-color: rgba(133, 165, 255, 0.45); color: #adc6ff; }
-    ::v-deep .ant-tag-cyan { border-color: rgba(54, 207, 201, 0.45); color: #5cdbd3; }
-    ::v-deep .ant-tag-gold { border-color: rgba(255, 214, 102, 0.45); color: #ffd666; }
-    ::v-deep .ant-tag-green { border-color: rgba(149, 222, 100, 0.45); color: #b7eb8f; }
-    ::v-deep .ant-tag-red { border-color: rgba(255, 120, 117, 0.45); color: #ff9c99; }
-
-    ::v-deep .ant-table-tbody > tr:hover:not(.ant-table-expanded-row) > td {
-      background: #1f2630;
-    }
-
-    ::v-deep .ant-table-tbody > tr.token-row-revoked > td {
-      background: rgba(255, 77, 79, 0.08) !important;
-      color: rgba(255, 255, 255, 0.62);
-    }
-
-    ::v-deep .ant-table-tbody > tr.token-row-revoked:hover:not(.ant-table-expanded-row) > td {
-      background: rgba(255, 77, 79, 0.13) !important;
-    }
-
-    ::v-deep .ant-table-placeholder {
-      background: #161616;
-      border-color: rgba(255, 255, 255, 0.1);
-      color: rgba(255, 255, 255, 0.45);
-    }
-
     ::v-deep .ant-pagination-item,
     ::v-deep .ant-pagination-prev .ant-pagination-item-link,
     ::v-deep .ant-pagination-next .ant-pagination-item-link {
-      background: #141414;
-      border-color: rgba(255, 255, 255, 0.16);
-      color: rgba(255, 255, 255, 0.72);
+      color: var(--agent-secondary);
+      border-color: var(--agent-line);
+      background: var(--agent-surface);
+      a { color: inherit; }
     }
+    ::v-deep .ant-pagination-item-active { border-color: var(--agent-accent); color: var(--agent-accent); }
+  }
 
-    ::v-deep .ant-pagination-item a {
-      color: rgba(255, 255, 255, 0.72);
+  @media (max-width: 700px) {
+    .manage-tabs ::v-deep .ant-tabs-extra-content {
+      float: none !important;
+      padding-bottom: 6px;
     }
-
-    ::v-deep .ant-pagination-item-active {
-      border-color: var(--primary-color, #1890ff);
-      background: color-mix(in srgb, var(--primary-color, #1890ff) 16%, transparent);
-
-      a {
-        color: #fff;
-      }
-    }
+    .manage-section-actions { justify-content: flex-end; }
+    .manage-section-actions .ant-btn { min-height: 36px; }
   }
 }
+
+.risk-list { margin: 8px 0 0; padding-inline-start: 20px; }
+.hint { margin-top: 4px; font-size: 12px; line-height: 18px; color: rgba(0, 0, 0, 0.55); }
+.hint.danger { color: #cf1322; }
 </style>
 
 <style lang="less">
-.agent-settings-dialog {
-  .ant-modal { top: 32px; max-width: calc(100vw - 32px); padding-bottom: 32px; }
+.agent-settings-dialog,
+.profile-agent-tokens-modal {
+  --dialog-offset: 32px;
+  --dialog-chrome: 64px;
+  @supports (height: 100dvh) {
+    --dialog-offset: clamp(32px, calc(50dvh - 390px), 100px);
+  }
+  .ant-modal {
+    top: var(--dialog-offset);
+    max-width: calc(100vw - 32px);
+    margin: 0 auto;
+    padding-bottom: var(--dialog-offset);
+  }
   .ant-modal-content { border-radius: 12px; overflow: hidden; }
-  .ant-modal-header { padding: 20px 24px; }
-  .ant-modal-body { max-height: calc(100vh - 144px); overflow-y: auto; padding: 18px 20px; }
+  .ant-modal-header { padding: 17px 56px 17px 24px; }
+  .ant-modal-title { font-size: 17px; font-weight: 600; line-height: 24px; }
+  .ant-modal-close-x { height: 58px; line-height: 58px; }
+  .ant-modal-body {
+    padding: 20px 24px;
+    max-height: calc(100vh - 2 * var(--dialog-offset) - var(--dialog-chrome));
+    max-height: calc(100dvh - 2 * var(--dialog-offset) - var(--dialog-chrome));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  @media (min-width: 701px) and (max-height: 780px) {
+    --dialog-offset: 16px;
+    .ant-modal-body { padding-block: 16px; }
+  }
   @media (max-width: 700px) {
-    .ant-modal { top: 16px; max-width: calc(100vw - 24px); }
-    .ant-modal-body { padding: 14px; max-height: calc(100vh - 112px); }
+    --dialog-offset: 12px;
+    .ant-modal { max-width: calc(100vw - 24px); }
+    .ant-modal-header { padding-inline-start: 16px; }
+    .ant-modal-title { font-size: 16px; }
+    .ant-modal-body { padding: 16px; }
+  }
+}
+.profile-agent-tokens-modal:not(.agent-settings-dialog) {
+  --dialog-chrome: 124px;
+  .ant-form-item { margin-bottom: 16px; }
+  .ant-form-item:last-child { margin-bottom: 0; }
+  .ant-form-item-label { white-space: normal; }
+  .ant-form-item-label > label { display: inline-block; line-height: 20px; vertical-align: middle; }
+  .ant-checkbox-group { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; vertical-align: middle; }
+  .ant-checkbox-group .ant-checkbox-wrapper { margin: 0; }
+  .ant-checkbox-group .ant-checkbox + span { padding-inline-end: 0; }
+  .ant-modal-footer { padding: 12px 24px; }
+  .ant-btn { border-radius: 7px; text-shadow: none; box-shadow: none; }
+  @media (max-width: 575px) {
+    .ant-form-item-label, .ant-form-item-control-wrapper { width: 100%; margin-left: 0; }
+    .ant-form-item-label { padding-bottom: 2px; text-align: start; }
+    .ant-modal-footer { padding-inline: 16px; }
   }
 }
 .profile-agent-tokens-modal.theme-dark {
@@ -774,6 +713,12 @@ export default {
 
   .ant-modal-footer {
     border-top-color: rgba(255, 255, 255, 0.1);
+    .ant-btn:not(.ant-btn-primary) {
+      color: #f2f2f2;
+      background: #242424;
+      border-color: #414141;
+      &:hover, &:focus { border-color: var(--primary-color, #1890ff); }
+    }
   }
 
   .ant-modal-title,
@@ -818,7 +763,7 @@ export default {
 
   .hint,
   .ant-form-extra {
-    color: rgba(255, 255, 255, 0.5);
+    color: #b5b5b5;
   }
 
   .hint.danger {
@@ -843,7 +788,12 @@ export default {
     background: var(--primary-color, #1890ff);
   }
 
-  .ant-alert {
+  .ant-alert-warning {
+    background: rgba(250, 173, 20, 0.08);
+    border-color: rgba(250, 173, 20, 0.26);
+  }
+
+  .ant-alert-error {
     background: rgba(255, 77, 79, 0.08);
     border-color: rgba(255, 77, 79, 0.26);
   }

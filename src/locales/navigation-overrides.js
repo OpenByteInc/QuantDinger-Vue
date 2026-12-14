@@ -6,7 +6,7 @@ const messages = {
     'menu.dashboard.strategyIde': 'Strategy',
     'menu.dashboard.backtestCenter': 'Backtest',
     'menu.dashboard.strategyCenter': 'Live',
-    'menu.dashboard.brokerAccounts': 'Account'
+    'menu.dashboard.brokerAccounts': 'Connections'
   },
   'ar-SA': {
     'menu.dashboard.aiAssetAnalysis': 'أبحاث AI',
@@ -15,7 +15,7 @@ const messages = {
     'menu.dashboard.strategyIde': 'الاستراتيجيات',
     'menu.dashboard.backtestCenter': 'الاختبار',
     'menu.dashboard.strategyCenter': 'التداول',
-    'menu.dashboard.brokerAccounts': 'الحسابات'
+    'menu.dashboard.brokerAccounts': 'الاتصالات'
   },
   'de-DE': {
     'menu.dashboard.aiAssetAnalysis': 'KI-Research',
@@ -24,7 +24,7 @@ const messages = {
     'menu.dashboard.strategyIde': 'Strategie',
     'menu.dashboard.backtestCenter': 'Backtest',
     'menu.dashboard.strategyCenter': 'Live',
-    'menu.dashboard.brokerAccounts': 'Konten'
+    'menu.dashboard.brokerAccounts': 'Verbindungen'
   },
   'fr-FR': {
     'menu.dashboard.aiAssetAnalysis': 'Recherche IA',
@@ -33,7 +33,7 @@ const messages = {
     'menu.dashboard.strategyIde': 'Stratégie',
     'menu.dashboard.backtestCenter': 'Backtest',
     'menu.dashboard.strategyCenter': 'Live',
-    'menu.dashboard.brokerAccounts': 'Comptes'
+    'menu.dashboard.brokerAccounts': 'Connexions'
   },
   'ja-JP': {
     'menu.dashboard.aiAssetAnalysis': 'AIリサーチ',
@@ -42,7 +42,7 @@ const messages = {
     'menu.dashboard.strategyIde': 'ストラテジー',
     'menu.dashboard.backtestCenter': 'バックテスト',
     'menu.dashboard.strategyCenter': 'ライブ',
-    'menu.dashboard.brokerAccounts': '口座'
+    'menu.dashboard.brokerAccounts': '口座接続'
   },
   'ko-KR': {
     'menu.dashboard.aiAssetAnalysis': 'AI 리서치',
@@ -51,7 +51,7 @@ const messages = {
     'menu.dashboard.strategyIde': '전략',
     'menu.dashboard.backtestCenter': '백테스트',
     'menu.dashboard.strategyCenter': '실전',
-    'menu.dashboard.brokerAccounts': '계정'
+    'menu.dashboard.brokerAccounts': '계좌 연결'
   },
   'ru-RU': {
     'menu.dashboard.aiAssetAnalysis': 'AI-исследования',
@@ -60,7 +60,7 @@ const messages = {
     'menu.dashboard.strategyIde': 'Стратегии',
     'menu.dashboard.backtestCenter': 'Бэктест',
     'menu.dashboard.strategyCenter': 'Торговля',
-    'menu.dashboard.brokerAccounts': 'Счета'
+    'menu.dashboard.brokerAccounts': 'Подключения'
   },
   'th-TH': {
     'menu.dashboard.aiAssetAnalysis': 'วิจัย AI',
@@ -69,7 +69,7 @@ const messages = {
     'menu.dashboard.strategyIde': 'กลยุทธ์',
     'menu.dashboard.backtestCenter': 'แบ็กเทสต์',
     'menu.dashboard.strategyCenter': 'เทรดสด',
-    'menu.dashboard.brokerAccounts': 'บัญชี'
+    'menu.dashboard.brokerAccounts': 'การเชื่อมต่อ'
   },
   'vi-VN': {
     'menu.dashboard.aiAssetAnalysis': 'Nghiên cứu AI',
@@ -78,7 +78,7 @@ const messages = {
     'menu.dashboard.strategyIde': 'Chiến lược',
     'menu.dashboard.backtestCenter': 'Backtest',
     'menu.dashboard.strategyCenter': 'Giao dịch',
-    'menu.dashboard.brokerAccounts': 'Tài khoản'
+    'menu.dashboard.brokerAccounts': 'Kết nối'
   },
   'zh-CN': {
     'menu.dashboard.aiAssetAnalysis': 'AI投研',
@@ -87,7 +87,7 @@ const messages = {
     'menu.dashboard.strategyIde': '策略',
     'menu.dashboard.backtestCenter': '回测',
     'menu.dashboard.strategyCenter': '实盘',
-    'menu.dashboard.brokerAccounts': '账户'
+    'menu.dashboard.brokerAccounts': '账户连接'
   },
   'zh-TW': {
     'menu.dashboard.aiAssetAnalysis': 'AI 投研',
@@ -96,7 +96,7 @@ const messages = {
     'menu.dashboard.strategyIde': '策略',
     'menu.dashboard.backtestCenter': '回測',
     'menu.dashboard.strategyCenter': '實盤',
-    'menu.dashboard.brokerAccounts': '帳戶'
+    'menu.dashboard.brokerAccounts': '帳戶連線'
   }
 }
 

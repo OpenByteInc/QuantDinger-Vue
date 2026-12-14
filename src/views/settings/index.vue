@@ -1068,14 +1068,26 @@
               <div class="license-body">
                 <strong>{{ $t('settings.commercialLicense.title') }}</strong>
                 <p>{{ $t('settings.commercialLicense.body') }}</p>
-                <a
-                  href="https://www.quantdinger.com/#license"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="contact-link"
-                >
-                  <a-icon type="link" /> {{ $t('settings.commercialLicense.applyLink') }}
-                </a>
+                <p>{{ $t('settings.commercialLicense.brand') }}</p>
+                <p>{{ $t('settings.commercialLicense.compliance') }}</p>
+                <details>
+                  <summary>{{ $t('settings.commercialLicense.legal') }}</summary>
+                  <p>{{ $t('settings.commercialLicense.risk') }}</p>
+                  <p>{{ $t('settings.commercialLicense.liability') }}</p>
+                </details>
+                <div class="license-links">
+                  <a
+                    :href="officialSite + '#license'"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="contact-link"
+                  >
+                    <a-icon type="link" /> {{ $t('settings.commercialLicense.applyLink') }}
+                  </a>
+                  <a :href="officialSite + '#services'" target="_blank" rel="noopener noreferrer" class="contact-link">
+                    <a-icon type="customer-service" /> {{ $t('settings.commercialLicense.contactLabel') }}
+                  </a>
+                </div>
               </div>
             </section>
           </div>
@@ -1242,6 +1254,10 @@ export default {
     }
   },
   computed: {
+    officialSite () {
+      const locale = this.$i18n.locale
+      return ['en-US', 'ru-RU'].includes(locale) ? 'https://quantdinger.com/' : `https://quantdinger.com/index-${locale}.html`
+    },
     isDarkTheme () {
       return this.navTheme === 'dark' || this.navTheme === 'realdark'
     },
@@ -2908,12 +2924,12 @@ export default {
         const res = await getOpenRouterBalance()
         if (res.code === 1 && res.data) {
           this.openrouterBalance = res.data
-          this.$message.success(this.$t('settings.balanceQuerySuccess') || '余额查询成功')
+          this.$message.success(this.$t('settings.balanceQuerySuccess'))
         } else {
-          this.$message.error(res.msg || this.$t('settings.balanceQueryFailed') || '余额查询失败')
+          this.$message.error(res.msg || this.$t('settings.balanceQueryFailed'))
         }
       } catch (error) {
-        this.$message.error(this.$t('settings.balanceQueryFailed') || '余额查询失败')
+        this.$message.error(this.$t('settings.balanceQueryFailed'))
       } finally {
         this.balanceLoading = false
       }
@@ -3616,6 +3632,17 @@ export default {
       p {
         margin: 0 0 6px;
       }
+    }
+
+    details { margin-top: 10px; }
+    summary { cursor: pointer; font-weight: 600; }
+    details[open] summary { margin-bottom: 6px; }
+
+    .license-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+      margin-top: 12px;
     }
 
     .contact-link {

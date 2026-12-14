@@ -60,9 +60,9 @@ test('backtest center visual accents follow the configured system theme color', 
   assert.doesNotMatch(source, /<a-tag v-if="manifest" color="green"/)
   assert.match(source, /primaryColor: state => state\.app\.color/)
   assert.match(source, /color: \[this\.primaryColor, '#94a3b8'\]/)
-  for (const selector of ['\\.step-badge', '\\.empty-orbit', '\\.empty-preview-card > \\.anticon']) {
-    assert.match(source, new RegExp(`${selector} \\{[^}]*var\\(--primary-color`))
-  }
+  assert.match(source, /\.step-badge \{[^}]*var\(--primary-color/)
+  const workspace = fs.readFileSync(new URL('../../src/views/backtest-center/backtest-workspace.less', import.meta.url), 'utf8')
+  assert.match(workspace, /\.empty-checks \.done \.anticon \{ color: var\(--primary-color\)/)
 })
 
 test('backtest workspaces and reports share one compact visual system', () => {

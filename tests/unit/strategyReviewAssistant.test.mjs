@@ -22,6 +22,28 @@ function create(api = {}) {
   return { view, component }
 }
 
+test('saved review labels stay tied to each evidence window when the next question changes range', () => {
+  const { view } = create()
+  view.$t = (key, values) => String(values.days)
+  view.formatTime = value => String(value)
+  const message = { role: 'assistant', created_at: 123, context: { window: { start: 1000, end: 1000 + 86400 * 90 } } }
+  view.lookbackDays = '7'
+  assert.equal(view.reviewPeriodLabel(message), '90 · 123')
+  assert.equal(view.reviewPeriodLabel({ role: 'assistant', lookback_days: 30 }), '30')
+  assert.equal(view.reviewPeriodLabel({ role: 'assistant', context: {} }), '')
+  assert.equal(view.reviewPeriodLabel({ role: 'user', created_at: 123 }), '')
+})
+
+test('retrying history after a temporary failure clears the error even for an empty list', async () => {
+  let calls = 0
+  const { view } = create({ history: async () => ++calls === 1 ? { code: 0 } : { code: 1, data: [] } })
+  await view.loadHistory(true)
+  assert.equal(view.error, 'reviewChat.historyFailed')
+  await view.loadHistory(true)
+  assert.equal(view.error, '')
+  assert.equal(view.loaded, true)
+})
+
 test('floating review compiles without statistics panels or runtime mutations', () => {
   assert.deepEqual(compiler.compile(parsed.template.content).errors, [])
   assert.doesNotMatch(source, /updateStrategy|startStrategy|stopStrategy|<svg|echarts|overview-metrics/)

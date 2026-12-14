@@ -465,6 +465,7 @@ import {
   strategyParameterOptionLabel,
   strategyParameterOptions
 } from '@/utils/strategyParameterPresentation'
+import { strategyStartError } from '@/utils/strategyCommandPolling'
 import { ratioPercentInputFormatter, ratioPercentInputParser } from '@/utils/numberFormat'
 
 const PLATFORM_MAX_LEVERAGE = 100
@@ -1565,8 +1566,8 @@ export default {
               throw new Error(this.$t('trading-assistant.messages.startFailed'))
             }
           } catch (error) {
-            const reason = error.backendMessage || error.message || 'trading-assistant.messages.startFailed'
-            this.$message.warning(this.$t('strategyCenter.launch.createdStartUnconfirmed', { reason: this.$t(reason) }))
+            const reason = strategyStartError(error.backendMessage || error.message, key => this.$t(key))
+            this.$message.warning(this.$t('strategyCenter.launch.createdStartUnconfirmed', { reason }))
           }
         }
         this.$emit('saved', {

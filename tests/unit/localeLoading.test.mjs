@@ -27,6 +27,7 @@ function loadRuntime () {
       body: { setAttribute () {}, classList: { toggle () {} } }
     },
     enUS: { base: 'en-US' },
+    assetHome: { title: 'en-US' },
     bases: Object.fromEntries(languages.map(lang => [lang, {
       base: lang, momentName: lang, momentLocale: { week: { dow: 1 } }
     }]))
@@ -40,6 +41,7 @@ function loadRuntime () {
     }
     return ''
   }).replace(/import\('\.\/lang\/([^']+)\.js'\)/g, (_, lang) => `Promise.resolve({ default: bases['${lang}'] })`)
+    .replace('import(`./asset-overview/${lang}.js`)', 'Promise.resolve({ default: { title: lang } })')
     .replace(/export default i18n/, '')
     .replace(/export (async function|function|const) /g, '$1 ')
 
@@ -70,6 +72,7 @@ test('all eleven locales use the same overrides on initial, lazy and cached load
     await loadLanguageAsync(lang)
     const first = plain(i18n.getLocaleMessage(lang))
     assert.equal(first.base, lang)
+    assert.equal(first.assetHome.title, lang)
     for (const name of bundles) {
       const fallback = lang === 'fr-FR' && ['forthrightMessages', 'researchTaskMessages'].includes(name)
       assert.equal(first[name], fallback ? 'en-US' : lang, `${lang}: ${name}`)

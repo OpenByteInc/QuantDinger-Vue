@@ -10,6 +10,30 @@ import {
   setCodeMirrorValueWithHighlight
 } from '../../src/utils/codeEdits.js'
 
+test('verification rejects blank scripts and ignores late results for edited code', async () => {
+  const source = readFileSync('src/views/strategy-ide/components/StrategyEditor.vue', 'utf8')
+  const body = source.split('async handleVerify () {')[1].split('\n    }')[0]
+  let calls = 0
+  let code = '  '
+  const warnings = []
+  const verify = new Function('request', 'message', 'return async function () {' + body + '}')(
+    async () => { calls++; return { code: 1, data: { valid: true } } },
+    { warning: text => warnings.push(text) }
+  )
+  const vm = { getCode: () => code, $t: key => key }
+  await verify.call(vm)
+  assert.equal(calls, 0)
+  assert.deepEqual(warnings, ['strategyIde.codeRequired'])
+  code = 'first'
+  vm.lastVerificationState = ''
+  const pending = verify.call(vm)
+  code = 'edited'
+  await pending
+  assert.equal(calls, 1)
+  assert.equal(vm.lastVerificationState, '')
+  assert.equal(vm.verifying, false)
+})
+
 test('applies multiple exact code edits without replacing unrelated source', () => {
   const source = 'fast = 20\nslow = 60\nvalue = fast + slow\n'
   const result = applyExactCodeEdits(source, [

@@ -24,8 +24,9 @@ export const strategyTradingConfig = strategy => asObject(strategy && strategy.t
 
 export const strategyIsStopping = strategy => {
   const health = asObject(strategy && strategy.runtime_health)
-  if (health.health === 'stopping' || health.stop_pending === true) return true
-  return String(strategy && strategy.status || '').toLowerCase() === 'stopped' &&
+  const status = String(strategy && strategy.status || '').toLowerCase()
+  if (status === 'stopping' || health.health === 'stopping' || health.stop_pending === true) return true
+  return status === 'stopped' &&
     (health.runtime_lease_active === true || health.runtime_command_active === true)
 }
 

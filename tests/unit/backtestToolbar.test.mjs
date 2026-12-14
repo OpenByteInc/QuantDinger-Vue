@@ -29,6 +29,16 @@ test('backtest tab names both strategy types without changing the existing route
   }
 })
 
+test('source parameters are step three while factor settings remain step four', () => {
+  const template = compiler.parseComponent(view).template.content
+  const sections = template.match(/<section [^>]*class="config-section params-section[^"]*">[\s\S]*?<\/section>/g)
+  assert.equal(sections.length, 2)
+  const source = sections.find(section => section.includes('paramDefinitions.length'))
+  const factor = sections.find(section => section.includes('factor-settings'))
+  assert.match(source, /<span class="step-badge">3<\/span>/)
+  assert.match(factor, /<span class="step-badge">4<\/span>/)
+})
+
 test('strategy evolution has one navigation entry, not a duplicate toolbar action', () => {
   const template = compiler.parseComponent(view).template.content
   assert.deepEqual(compiler.compile(template).errors, [])
@@ -43,4 +53,19 @@ test('toolbar statistics center their contents with a shared text line height', 
 
 test('empty-state universe link sits below its label instead of creating a second column', () => {
   assert.match(styles, /\.empty-preview-card > \.backtest-universe-preview \{[^}]*grid-column: 1;[^}]*grid-row: 2;/)
+})
+
+test('backtest, factor research and evolution share one intro with distinct icons', () => {
+  const intro = readFileSync(new URL('../../src/views/backtest-center/WorkspaceIntro.vue', import.meta.url), 'utf8')
+  const evolution = readFileSync(new URL('../../src/views/backtest-center/StrategyEvolution.vue', import.meta.url), 'utf8')
+  for (const component of [intro, view, evolution]) {
+    assert.deepEqual(compiler.compile(compiler.parseComponent(component).template.content).errors, [])
+  }
+  assert.match(view, /<workspace-intro[^>]*:mode="mode"/)
+  assert.match(evolution, /<workspace-intro[^>]*mode="evolution"/)
+  assert.match(intro, /:type="icons\[mode\]"/)
+  assert.match(intro, /portfolio: 'line-chart', factor: 'experiment', evolution: 'branches'/)
+  for (const key of ['form.method', 'form.objective', 'form.trials']) {
+    assert.ok(evolution.split('<workspace-intro')[1].split('</workspace-intro>')[0].includes(key))
+  }
 })
