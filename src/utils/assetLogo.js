@@ -40,5 +40,9 @@ export function assetLogoSources (asset = {}) {
 export function assetMonogram (asset = {}) {
   let symbol = String(asset.symbol || '').trim().toUpperCase().replace(/^[A-Z]+:/, '').split('@')[0]
   if (String(asset.market || '').toLowerCase() === 'futures') symbol = symbol.replace(/[FGHJKMNQUVXZ]\d{1,4}(?:\.[A-Z]+)?$/, '').replace(/=F$/, '')
+  if (/^(hkstock|hstock)$/i.test(asset.market)) {
+    const code = symbol.replace(/^HK\.?/, '').replace(/\.HK$/, '')
+    if (/^\d{1,5}$/.test(code)) return code.padStart(5, '0')
+  }
   return symbol.split(/[/:_.-]/)[0].slice(0, 4) || '—'
 }
