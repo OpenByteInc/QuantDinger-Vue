@@ -210,7 +210,7 @@ test('portfolio drawdown chart uses initial capital and backend drawdown points'
 })
 
 test('portfolio chart reserves separate vertical space for the legend and first plot', () => {
-  assert.match(portfolioResultSource, /legend: \[[\s\S]*?data: \[strategyName, benchmarkName\],[\s\S]*?top: 4,[\s\S]*?itemGap: 14/)
+  assert.match(portfolioResultSource, /legend: \[[\s\S]*?data: benchmark\.length \? \[strategyName, benchmarkName\] : \[strategyName\],[\s\S]*?top: 4,[\s\S]*?itemGap: 14/)
   assert.match(portfolioResultSource, /\{ show: true, left: 54, right: 64, top: '11%', height: '39%'/)
 })
 
@@ -293,7 +293,8 @@ test('portfolio diagnostics share the workspace with the chart without changing 
   assert.doesNotMatch(portfolioResultSource, /<small>\{\{ item\.detail \}\}<\/small>/)
   assert.match(portfolioResultSource, /@container \(max-width: 920px\) \{\s*\.analysis-workspace \{ grid-template-columns: 1fr; \}/)
   assert.match(portfolioResultSource, /\.analysis-workspace \.portfolio-chart \{[^}]*min-height: 440px/)
-  assert.match(portfolioResultSource, /data: \[strategyName, benchmarkName\]/)
+  assert.match(portfolioResultSource, /v-if="benchmarkScopeLabel && effectiveBenchmarkStatus !== 'available'"[^>]*>{{ benchmarkCaption }}/)
+  assert.match(portfolioResultSource, /benchmark\.length \? \[{\s*name: benchmarkName/)
   assert.match(portfolioResultSource, /data: \[grossExposureName, netExposureName, cashAllocationName\]/)
   assert.match(portfolioResultSource, /const benchmarkColor = this\.isDark \? '#94a3b8' : '#7b8798'/)
   assert.match(portfolioResultSource, /smooth: 0\.08,[\s\S]*?lineStyle: \{ width: 2\.4, color: strategyColor \}/)

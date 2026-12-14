@@ -215,6 +215,7 @@
               <span>{{ $t('strategyV2.backtest.strategyScope', { symbol: strategyScopeLabel }) }}</span>
               <span v-if="benchmarkScopeLabel">{{ $t('strategyV2.backtest.benchmarkScope', { symbol: benchmarkScopeLabel }) }}</span>
               <span>{{ chartFrequency }}</span>
+              <span v-if="benchmarkScopeLabel && effectiveBenchmarkStatus !== 'available'" class="benchmark-note">{{ benchmarkCaption }}</span>
             </div>
           </div>
           <a-radio-group
@@ -1493,11 +1494,11 @@ export default {
       this.chart.setOption({
         animationDuration: 180,
         animationEasing: 'cubicOut',
-        color: [strategyColor, benchmarkColor, drawdownColor, grossColor, netColor, cashColor],
+        color: [strategyColor, ...(benchmark.length ? [benchmarkColor] : []), drawdownColor, grossColor, netColor, cashColor],
         legend: [
           {
             type: 'plain',
-            data: [strategyName, benchmarkName],
+            data: benchmark.length ? [strategyName, benchmarkName] : [strategyName],
             top: 4,
             left: 54,
             itemWidth: 16,
@@ -1560,7 +1561,7 @@ export default {
         ],
         series: [
           { name: strategyName, type: 'line', data: normalized, xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, smooth: 0.08, sampling: 'lttb', lineStyle: { width: 2.4, color: strategyColor }, areaStyle: { opacity: 0.055, color: strategyColor }, endLabel: { show: true, color: strategyColor, fontSize: 10, fontWeight: 600, formatter: params => Number(params.value[1]).toFixed(1) }, labelLayout: { moveOverlap: 'shiftY' }, markLine: { silent: true, symbol: 'none', label: { show: false }, lineStyle: { width: 1, color: grid, type: 'dashed' }, data: [{ yAxis: 100 }] }, emphasis: { lineStyle: { width: 3 } } },
-          { name: benchmarkName, type: 'line', data: benchmark, xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, smooth: 0.08, sampling: 'lttb', lineStyle: { width: 1.4, type: 'dashed', color: benchmarkColor }, endLabel: { show: true, color: benchmarkColor, fontSize: 10, fontWeight: 600, formatter: params => Number(params.value[1]).toFixed(1) }, labelLayout: { moveOverlap: 'shiftY' }, emphasis: { lineStyle: { width: 2 } } },
+          ...(benchmark.length ? [{ name: benchmarkName, type: 'line', data: benchmark, xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, smooth: 0.08, sampling: 'lttb', lineStyle: { width: 1.4, type: 'dashed', color: benchmarkColor }, endLabel: { show: true, color: benchmarkColor, fontSize: 10, fontWeight: 600, formatter: params => Number(params.value[1]).toFixed(1) }, labelLayout: { moveOverlap: 'shiftY' }, emphasis: { lineStyle: { width: 2 } } }] : []),
           { name: drawdownName, type: 'line', data: drawdown, xAxisIndex: 1, yAxisIndex: 1, showSymbol: false, smooth: 0.05, sampling: 'lttb', areaStyle: { opacity: 0.13, color: drawdownColor }, lineStyle: { width: 1.35, color: drawdownColor } },
           { name: grossExposureName, type: 'line', data: grossExposure, xAxisIndex: 2, yAxisIndex: 2, showSymbol: false, step: 'end', sampling: 'lttb', lineStyle: { width: 1.35, color: grossColor }, areaStyle: { opacity: 0.045, color: grossColor }, markLine: { silent: true, symbol: 'none', label: { show: false }, lineStyle: { width: 1, color: grid }, data: [{ yAxis: 0 }] } },
           { name: netExposureName, type: 'line', data: netExposure, xAxisIndex: 2, yAxisIndex: 2, showSymbol: false, step: 'end', sampling: 'lttb', lineStyle: { width: 1.35, color: netColor } },
@@ -1812,6 +1813,7 @@ export default {
 .chart-title-group { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
 .chart-context { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: #718096; font-size: var(--type-caption); line-height: 1.25; }
 .chart-context span { position: relative; white-space: nowrap; }
+.chart-context .benchmark-note { white-space: normal; }
 .chart-context span + span::before { position: absolute; left: -7px; color: #c2cad4; content: '·'; }
 .chart-scale-toggle { display: inline-flex; flex: none; padding: 2px; border: 1px solid #d9e0e8; border-radius: 7px; background: #f5f7fa; }
 .chart-scale-toggle /deep/ .ant-radio-button-wrapper { height: 24px; padding: 0 10px; border: 0 !important; border-radius: 5px !important; background: transparent; box-shadow: none !important; color: #64748b; font-size: var(--type-caption); line-height: 24px; transition: color .15s ease, background-color .15s ease; }
