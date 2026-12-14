@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Vue-2.7-4FC08D?logo=vue.js" alt="Vue 2.7" />
   <img src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite" alt="Vite 5" />
   <img src="https://img.shields.io/badge/UI-Ant_Design_Vue-1890ff?logo=ant-design" alt="Ant Design Vue" />
-  <img src="https://img.shields.io/badge/License-Source_Available-orange" alt="Source-available license" />
+  <img src="https://img.shields.io/badge/License-Apache%202.0-blue" alt="Apache 2.0" />
 </p>
 
 ---
@@ -346,9 +346,33 @@ Dependency overrides and local security patches are documented in
 
 ## License
 
-This repository is released under the **QuantDinger Frontend Source-Available License v1.0**. Read [`LICENSE`](./LICENSE) before distributing, modifying, or using the software commercially.
+This project is licensed under [Apache License 2.0](./LICENSE). Commercial use, self-hosting, modification and redistribution are free under its terms. Preserve required notices and respect [trademarks](https://github.com/OpenByteInc/QuantDinger/blob/main/TRADEMARKS.md) and third-party licenses.
 
-Qualified non-commercial and non-profit use is allowed under the license conditions. Commercial use requires a separate written agreement with **Open Byte Inc**. Preserve copyright notices, the license file, and required QuantDinger attribution.
+[Free deployment registration](https://quantdinger.com/#license) is optional. [Professional services](https://quantdinger.com/#services) and hosted usage are billed separately.
+
+## Legal notice and compliance
+
+Use your own branding for third-party services. You may accurately identify QuantDinger as the source. Without written permission, do not use the QuantDinger name, trademarks, logo or visual identity to impersonate the project or imply official operation, authorization, partnership or endorsement. Voluntary registration is for internal records only. It grants no trademark rights or regulatory approval.
+
+QuantDinger is intended for **lawful research, education, and compliant trading
+only**. It must not be used for fraud, market manipulation, sanctions evasion,
+money laundering, or other illegal activity. Operators are responsible for
+following the laws, licensing requirements, tax rules, broker or exchange terms,
+and data regulations that apply in every jurisdiction where they deploy or use
+the software.
+
+**This project does not provide legal, tax, investment, financial, or regulatory
+advice.** Trading, including automated and leveraged trading, can result in the
+loss of some or all capital. Historical data, backtests, simulated results, AI
+output, indicators, and strategy examples do not guarantee future performance.
+Users must independently review strategies, permissions, order limits, and risk
+controls before enabling live execution.
+
+The software is provided under the terms of the applicable license and is used
+at the operator's own risk. To the extent permitted by law, project maintainers
+and contributors disclaim liability for trading losses, data loss, service
+interruption, third-party failures, security incidents, or regulatory consequences
+arising from use or misuse of the software.
 
 ## Contact
 

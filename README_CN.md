@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Vue-2.7-4FC08D?logo=vue.js" alt="Vue 2.7" />
   <img src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite" alt="Vite 5" />
   <img src="https://img.shields.io/badge/UI-Ant_Design_Vue-1890ff?logo=ant-design" alt="Ant Design Vue" />
-  <img src="https://img.shields.io/badge/License-Source_Available-orange" alt="源码可用许可" />
+  <img src="https://img.shields.io/badge/License-Apache%202.0-blue" alt="Apache 2.0" />
 </p>
 
 ---
@@ -342,9 +342,25 @@ QuantDinger-Vue/
 
 ## 许可协议
 
-本仓库使用 **QuantDinger Frontend Source-Available License v1.0**。分发、修改或商业使用前，请阅读 [`LICENSE`](./LICENSE)。
+本项目采用 [Apache License 2.0](./LICENSE)，可免费商用，允许自行部署、修改和再分发。请遵守协议中的声明保留等要求，并尊重[商标政策](https://github.com/OpenByteInc/QuantDinger/blob/main/TRADEMARKS.md)和第三方许可。
 
-符合条款的非商业用途和合格非营利用途可以使用；商业用途需要取得 **Open Byte Inc** 的书面授权。请保留版权声明、许可文件以及协议要求的 QuantDinger 品牌署名。
+[免费部署登记](https://quantdinger.com/index-zh-CN.html#license)完全自愿。[官方专业服务](https://quantdinger.com/index-zh-CN.html#services)与云端用量另行计费。
+
+## 法律声明与合规
+
+对外提供服务时，请使用自有品牌。可如实注明软件来源。未经书面许可，不得冒用 QuantDinger 名称、商标、Logo 或品牌形象，或暗示由官方运营、授权、合作或背书。自愿提交的部署资料仅作内部记录，登记不授予商标使用权，也不代表监管许可。
+
+QuantDinger 仅用于**合法研究、教育和合规交易**。不得用于欺诈、市场操纵、规避制裁、洗钱或
+其他违法活动。运营者有责任遵守其部署或使用本软件的每个司法辖区所适用的法律、许可要求、
+税务规则、券商或交易所条款以及数据法规。
+
+**本项目不提供法律、税务、投资、金融或监管建议。** 交易（包括自动交易和杠杆交易）可能导致
+部分或全部本金损失。历史数据、回测、模拟结果、AI 输出、指标和策略示例均不能保证未来表现。
+启用实盘执行前，用户必须独立审查策略、权限、订单限制和风险控制。
+
+本软件依据适用许可证条款提供，运营者自行承担使用风险。在法律允许的范围内，项目维护者和
+贡献者不对因使用或误用本软件导致的交易损失、数据丢失、服务中断、第三方故障、安全事件或
+监管后果承担责任。
 
 ## 联系方式
 
