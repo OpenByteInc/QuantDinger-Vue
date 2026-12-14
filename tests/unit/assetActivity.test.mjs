@@ -171,6 +171,27 @@ test('cash entry becomes visible before a slow refresh, late responses cannot re
   assert.deepEqual(vm.snap, {})
 })
 
+test('background refresh failures only affect the current portfolio version', async () => {
+  for (const current of [true, false]) {
+    let fail
+    const vm = {
+      state: { version: 1 },
+      selectScope () {},
+      refreshSnapshot: options.methods.refreshSnapshot,
+      request (body) {
+        if (!body) return Promise.resolve({ version: 1, needsSync: true })
+        return new Promise((resolve, reject) => { fail = reject })
+      }
+    }
+    await options.methods.run.call(vm)
+    if (!current) vm.state = { version: 2 }
+    fail(new Error('offline'))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(vm.refreshingVersion, null)
+    assert.equal(vm.issueKey, current ? 'unavailable' : '')
+  }
+})
+
 test('late results from the previous selected account are ignored', async () => {
   let complete
   const query = (_, id) => id === 'a' ? new Promise(resolve => { complete = resolve }) : { code: 1, data: { items: [id], status: 'ok' } }

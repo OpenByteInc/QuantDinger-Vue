@@ -299,7 +299,7 @@ export default {
       this.refreshTimer = null
     },
     handleVisibilityChange () {
-      if (!document.hidden && this.refreshTimer) this.loadStrategies({ force: true })
+      if (!document.hidden && this.refreshTimer) return this.loadStrategies({ force: true })
     },
     formatTime (value) {
       if (!value) return '-'

@@ -566,7 +566,7 @@ export default {
       return Math.max(0, (this.filteredFactors.length - this.virtualEndIndex) * this.factorRowHeight)
     },
     exampleReady () {
-      return this.currentContext !== 'cta' || this.snippetWarmup > 0
+      return this.assetType === 'portfolio_strategy' || this.snippetWarmup > 0
     },
     currentContext () {
       return this.assetType === 'portfolio_strategy' ? 'portfolio' : 'cta'

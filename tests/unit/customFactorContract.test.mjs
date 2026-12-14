@@ -11,6 +11,13 @@ const sandbox = {}
 vm.runInNewContext(script, sandbox)
 const component = sandbox.component
 
+test('only portfolio examples can be used before warmup is known', () => {
+  const { exampleReady } = component.computed
+  assert.equal(exampleReady.call({ assetType: 'portfolio_strategy', snippetWarmup: null }), true)
+  assert.equal(exampleReady.call({ assetType: 'cta', snippetWarmup: null }), false)
+  assert.equal(exampleReady.call({ assetType: 'cta', snippetWarmup: 28 }), true)
+})
+
 test('CTA snippets use validated parameter lookbacks and discard out-of-order replies', async () => {
   const scheduled = []
   const requests = []

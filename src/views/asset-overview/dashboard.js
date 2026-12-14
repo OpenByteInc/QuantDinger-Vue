@@ -437,8 +437,6 @@ export default {
         }
         this.state = next
         this.selectScope()
-      } catch {
-        if (this.state.version === version && !this.modal) this.issueKey = 'unavailable'
       } finally {
         if (this.refreshingVersion === version) this.refreshingVersion = null
       }
@@ -502,7 +500,9 @@ export default {
         }
         const expired = !op && this.hasSource && clock() - (this.snap.at || 0) >= 300
         if (op !== 'refresh' && !next.busy && (next.needsSync || next.pending || expired)) {
-          this.refreshSnapshot(next.version)
+          this.refreshSnapshot(next.version).catch(() => {
+            if (this.state?.version === next.version && !this.modal) this.issueKey = 'unavailable'
+          })
         }
         this.now = clock()
         if (op === 'import') this.$nextTick(() => this.$refs.workspace?.scrollIntoView({ block: 'nearest' }))

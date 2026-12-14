@@ -47,16 +47,16 @@ export default {
     quotes () { return marketQuotes(this.feed[this.group], this.group, this.locale) },
     updated () { return quoteDate(this.feed.timestamp) }
   },
-  mounted () { this.start() },
-  activated () { this.start() },
+  mounted () { return this.start() },
+  activated () { return this.start() },
   deactivated () { this.stop() },
   beforeDestroy () { this.stop() },
   methods: {
     start () {
       if (this.timer != null) return
-      this.check()
       this.timer = setInterval(this.check, 60000)
       document.addEventListener('visibilitychange', this.check)
+      return this.check()
     },
     stop () {
       clearInterval(this.timer)
@@ -64,7 +64,7 @@ export default {
       document.removeEventListener('visibilitychange', this.check)
     },
     check () {
-      if (!document.hidden && Date.now() - this.lastFetch >= 60000) this.refresh()
+      if (!document.hidden && Date.now() - this.lastFetch >= 60000) return this.refresh()
     },
     async refresh () {
       if (this.loading) return

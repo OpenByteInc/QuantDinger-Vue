@@ -589,7 +589,7 @@ export default {
         this.clampCurrentPage()
         if (!previous?.length && !this.keyword && this.statusTab === 'all') {
           const preferred = this.initialStrategyId && list.find(item => Number(item.id) === Number(this.initialStrategyId))
-          this.selectStrategy(preferred || list.find(this.isRunning) || list[0])
+          this.selectStrategy(preferred || list.find(item => this.isRunning(item)) || list[0])
         }
       }
     },
