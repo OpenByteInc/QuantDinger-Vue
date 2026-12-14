@@ -59,6 +59,27 @@ test('running jobs keep their submitted source, reject resubmission and show que
   assert.equal(vm.runProgressPercent, 0)
 })
 
+test('portfolio history follows the saved name, run number and results even for identical returns', async () => {
+  const vm = lab({
+    getStrategyBacktestRun: async id => ({ data: {
+      id, source_id: id === 5407 ? 0 : 7, strategy_name: 'Saved rotation',
+      result: { totalReturn: id === 5410 ? 4.72 : -2.44, manifest: { markets: ['USStock'] } }
+    } }),
+    getScriptSourceDetail: async () => ({ data: { id: 7, name: 'Renamed', asset_type: 'portfolio_strategy' } }),
+    compileScriptSource: async () => ({ data: { manifest: { markets: ['Crypto'] } } })
+  })
+  vm.mode = 'portfolio'
+  for (const id of [5410, 5408, 5407]) {
+    await vm.openRun({ id })
+    assert.equal(vm.selectedRunLabel, '#' + id)
+    assert.equal(vm.resultSourceName, 'Saved rotation')
+    assert.equal(vm.result.totalReturn, id === 5410 ? 4.72 : -2.44)
+    assert.equal(vm.summaryMarketLabel, 'USStock')
+    assert.equal(vm.form.sourceId, id === 5407 ? null : 7)
+  }
+  assert.equal(vm.runDisabled, true)
+})
+
 test('failed history source preparation cannot relabel an unrelated result', async () => {
   const vm = lab({
     getStrategyBacktestRun: async () => ({ data: { source_id: 7, result: { runId: 100 } } }),

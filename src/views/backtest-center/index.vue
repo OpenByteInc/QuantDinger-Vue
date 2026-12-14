@@ -125,7 +125,7 @@
                 :description="$t('strategyV2.backtest.noPortfolioSourceHint')"
               />
 
-              <div v-if="mode === 'portfolio' && summaryManifest" class="manifest-card">
+              <div v-if="mode === 'portfolio' && summaryManifest" :key="selectedRunLabel" class="manifest-card">
                 <div class="manifest-title">
                   <a-icon type="safety-certificate" />
                   {{ resultManifest ? $t('strategyV2.backtest.resultContractTitle') : $t('strategyV2.manifestTitle') }}
@@ -385,11 +385,11 @@
           </div>
         </section>
 
-        <section class="panel result-panel">
+        <section :key="mode === 'portfolio' ? selectedRunLabel : mode" class="panel result-panel">
           <div class="panel-heading result-heading">
             <div>
               <h2>{{ mode === 'factor' ? $t('strategyV2.factorResearch.workspace') : $t('backtest-center.resultOverview') }}</h2>
-              <span v-if="mode === 'factor' ? selectedUniverse || factorResult : source" class="result-source-name">{{ mode === 'factor' ? factorResultUniverseLabel : sourceDisplayName(source) }}</span>
+              <span v-if="resultSourceName" class="result-source-name">{{ resultSourceName }}</span>
             </div>
             <span v-if="selectedRun" class="run-id">{{ selectedRunLabel }}</span>
           </div>
@@ -829,6 +829,11 @@ export default {
         return this.$t('strategyV2.factorResearch.benchmarkHistoryLoading', { id: this.historyDetailDisplayId })
       }
       return this.$t('strategyV2.factorResearch.historyLoading', { id: this.historyDetailDisplayId })
+    },
+    resultSourceName () {
+      if (this.mode === 'factor') return this.selectedUniverse || this.factorResult ? this.factorResultUniverseLabel : ''
+      const savedName = this.selectedRun && (this.selectedRun.strategy_name || this.selectedRun.symbol)
+      return savedName || (this.source ? this.sourceDisplayName(this.source) : '')
     },
     selectedRunLabel () {
       if (!this.selectedRun) return ''
@@ -1954,7 +1959,12 @@ export default {
       try {
         const response = await getStrategyBacktestRun(item.id)
         const run = response.data || {}
-        if (run.source_id && Number(this.form.sourceId) !== Number(run.source_id)) {
+        if (!Number(run.source_id)) {
+          this.form.sourceId = null
+          this.source = null
+          this.manifest = null
+          this.backtestRangePolicy = null
+        } else if (Number(this.form.sourceId) !== Number(run.source_id)) {
           const [detail, compiled] = await Promise.all([
             getScriptSourceDetail(run.source_id),
             compileScriptSource({ sourceId: run.source_id })
@@ -1964,9 +1974,10 @@ export default {
           this.manifest = compiled.data && compiled.data.manifest
           this.backtestRangePolicy = compiled.data && compiled.data.backtestRangePolicy
         }
+        this.appliedParamDefinitions = []
         this.sourceCategory = this.source && this.source.asset_type === 'portfolio_strategy'
           ? 'portfolio_strategy'
-          : 'script'
+          : (this.source ? 'script' : 'all')
         this.selectedRun = run
         this.result = run.result || null
         const assumptions = (run.result && run.result.executionAssumptions) || {}

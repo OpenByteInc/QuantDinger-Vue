@@ -14,6 +14,13 @@ const source = ['overrides.js', 'index.js']
 
 const languages = ['en-US', 'ar-SA', 'de-DE', 'fr-FR', 'ja-JP', 'ko-KR', 'ru-RU', 'th-TH', 'vi-VN', 'zh-CN', 'zh-TW']
 
+test('desktop pages and body-mounted overlays opt out of automatic translation', () => {
+  const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+  assert.match(html, /<html\b[^>]*translate="no"/)
+  assert.match(html, /<meta name="google" content="notranslate"/)
+  assert.match(html, /<body\b[^>]*class="[^"]*\bnotranslate\b/)
+})
+
 function loadRuntime () {
   const writes = []
   const updates = []

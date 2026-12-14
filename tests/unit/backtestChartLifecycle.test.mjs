@@ -170,6 +170,11 @@ test('saved backtest details expose an in-drawer loading state', () => {
   assert.match(source, /strategyV2\.backtest\.historyLoading/)
 })
 
+test('saved runs replace the report and contract even when translation has detached their text nodes', () => {
+  assert.match(source, /<section :key="mode === 'portfolio' \? selectedRunLabel : mode" class="panel result-panel">/)
+  assert.match(source, /:key="selectedRunLabel" class="manifest-card"/)
+})
+
 test('CTA source summary exposes the concrete instrument instead of only its count', () => {
   assert.match(source, /this\.manifest\.strategyType === 'cta' && instruments\.length/)
   assert.match(source, /instruments\.map\(this\.formatInstrument\)\.join\(', '\)/)
