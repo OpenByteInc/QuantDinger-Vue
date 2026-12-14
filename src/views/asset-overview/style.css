@@ -45,7 +45,6 @@
 header {min-height:40px}
 .asset-home .qd-page-heading {align-items:center;flex-wrap:wrap}
 .asset-home .qd-page-heading__copy {gap:0;max-width:100%}
-.asset-home .qd-page-heading__description {padding-inline-start:40px}
 .asset-home .qd-page-heading .qd-page-heading__icon {color:white !important;font-size:19px !important;background:linear-gradient(145deg,var(--mint),var(--sky) 90%);border-radius:10px;box-shadow:inset 0 1px #fff5,0 4px 10px #049ef126}
 .asset-home .header-tools .ant-btn,.asset-home .header-tools select,.asset-home .header-tools .scope-switch {border-radius:10px}
 .asset-home .header-tools .ant-btn-primary {box-shadow:0 3px 10px color-mix(in srgb,var(--brand) 22%,transparent)}

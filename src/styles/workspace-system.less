@@ -1,5 +1,7 @@
 .qd-workspace-page {
   --qd-page-gutter: 16px;
+  --qd-heading-icon-size: 30px;
+  --qd-heading-gap: 10px;
   --qd-space-1: 4px;
   --qd-space-2: 8px;
   --qd-space-3: 12px;
@@ -107,7 +109,7 @@
   .qd-page-heading__title {
     display: flex !important;
     align-items: center !important;
-    gap: 10px !important;
+    gap: var(--qd-heading-gap) !important;
     min-height: 30px;
     margin: 0 !important;
     color: var(--qd-text) !important;
@@ -118,14 +120,15 @@
   }
 
   .qd-page-heading__icon {
-    .workspace-glyph(30px, 9px);
+    .workspace-glyph(var(--qd-heading-icon-size), 9px);
     font-size: 18px !important;
     line-height: 30px !important;
   }
 
   .qd-page-heading__description {
     max-width: 760px;
-    margin: 6px 0 0 40px !important;
+    margin: 6px 0 0 !important;
+    margin-inline-start: calc(var(--qd-heading-icon-size) + var(--qd-heading-gap)) !important;
     overflow: hidden;
     color: var(--qd-text-secondary) !important;
     font-size: 14px !important;
@@ -372,6 +375,8 @@
   }
 
   .qd-workspace-page {
+    --qd-heading-icon-size: 28px;
+
     h1,
     .page-title,
     .ba-title,
@@ -393,9 +398,6 @@
     }
 
     .qd-page-heading__icon {
-      flex-basis: 28px;
-      width: 28px;
-      height: 28px;
       font-size: 17px !important;
       line-height: 28px !important;
     }
