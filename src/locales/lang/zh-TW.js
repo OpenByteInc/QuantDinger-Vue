@@ -3806,6 +3806,8 @@ const locale = {
   "marketContext.product.tokenized_equity": "代币化股票",
   "marketContext.source": "行情来源",
   "marketContext.spot": "现货",
+  "marketContext.chartOnly": "僅看圖",
+  "marketContext.chartOnlyHint": "尚未確認此交易所的交易品種，目前僅顯示公開行情。",
   "marketContext.swap": "永续合约",
   "menu.account": "個人頁",
   "menu.account.center": "個人中心",

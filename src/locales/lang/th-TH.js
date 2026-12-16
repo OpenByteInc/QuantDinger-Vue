@@ -3806,6 +3806,8 @@ const locale = {
   "marketContext.product.tokenized_equity": "หุ้นโทเค็น",
   "marketContext.source": "ข้อมูลตลาด",
   "marketContext.spot": "จุด",
+  "marketContext.chartOnly": "เฉพาะกราฟ",
+  "marketContext.chartOnlyHint": "ยังไม่ยืนยันผลิตภัณฑ์ แสดงเฉพาะข้อมูลสาธารณะ",
   "marketContext.swap": "ถาวร",
   "menu.account": "บัญชี",
   "menu.account.center": "ศูนย์บัญชี",

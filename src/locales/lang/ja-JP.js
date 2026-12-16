@@ -3806,6 +3806,8 @@ const locale = {
   "marketContext.product.tokenized_equity": "トークン化された株式",
   "marketContext.source": "市場データ",
   "marketContext.spot": "スポット",
+  "marketContext.chartOnly": "チャートのみ",
+  "marketContext.chartOnlyHint": "銘柄未確認のため公開相場のみ表示します。",
   "marketContext.swap": "パーペチュアル",
   "menu.account": "アカウント",
   "menu.account.center": "アカウントセンター",

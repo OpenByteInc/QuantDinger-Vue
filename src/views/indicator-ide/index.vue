@@ -368,6 +368,8 @@
                         </a-select>
                         <span v-else class="ide-market-type-fixed">
                           {{ currentCryptoMarketTypeLabel }}
+                          <a-icon v-if="cryptoCapabilitiesLoading" type="loading" />
+                          <small v-else-if="!cryptoProductContexts.length" :title="$t('marketContext.chartOnlyHint')">{{ $t('marketContext.chartOnly') }}</small>
                         </span>
                       </div>
                     </div>
@@ -1426,7 +1428,7 @@ export default {
       availableCryptoMarketTypes: ['spot'],
       cryptoProductContexts: [],
       cryptoCapabilitiesLoading: false,
-      lastValidCryptoExchangeId: 'binance',
+      cryptoCapabilityRequest: 0,
       cryptoExchangeIds: [...CRYPTO_EXCHANGE_IDS],
       watchlist: [],
       loadingWatchlist: false,
@@ -1564,7 +1566,9 @@ export default {
       return this.$store.state.features.config.marketplace_enabled !== false
     },
     liveTradingEnabled () {
-      return this.$store.state.features.config.live_trading_enabled !== false
+      return this.$store.state.features.config.live_trading_enabled !== false &&
+        (this.market !== 'Crypto' || this.cryptoProductContexts.some(item =>
+          item.market_type === this.cryptoMarketType && normalizeExchangeId(item.exchange_id) === this.cryptoExchangeId))
     },
     codeVersionPreviewLines () {
       const code = this.codeVersionPreview && this.codeVersionPreview.code
@@ -1998,6 +2002,7 @@ export default {
         pane.id
       )
       this.qtSymbol = this.symbol
+      this.refreshCryptoSymbolCapabilities()
       this.selectedWatchlistKey = marketContextKey({
         market: this.market,
         symbol: this.symbol,
@@ -2212,7 +2217,6 @@ export default {
 
       if (nextExchangeId === previousExchangeId) return
       this.cryptoExchangeId = nextExchangeId
-      this.lastValidCryptoExchangeId = nextExchangeId
       this.currentInstrumentId = ''
       if (refreshCapabilities && this.market === 'Crypto') {
         await this.refreshCryptoSymbolCapabilities()
@@ -4765,16 +4769,14 @@ export default {
     },
     async handleCryptoExchangeChange (value) {
       this.quickTradeChartPositions = []
-      const previousExchangeId = this.lastValidCryptoExchangeId || this.cryptoExchangeId
-      const nextExchangeId = this.normalizeCryptoExchange(value)
-      this.cryptoExchangeId = nextExchangeId
-      this.currentInstrumentId = ''
-      const available = await this.refreshCryptoSymbolCapabilities()
-      if (!available && previousExchangeId !== nextExchangeId) {
-        this.cryptoExchangeId = previousExchangeId
-        await this.refreshCryptoSymbolCapabilities()
-      }
+      this.cryptoExchangeId = this.normalizeCryptoExchange(value)
+      this.applyCurrentProductContext({ market_type: this.cryptoMarketType })
+      this.cryptoProductContexts = []
+      this.availableCryptoMarketTypes = []
+      this.syncActivePaneFromWorkspace()
       this.persistCryptoMarketSource()
+      this.persistIdeSelectionPreference()
+      await this.refreshCryptoSymbolCapabilities()
     },
     handleQuickTradeExchangeChange (context) {
       if (this.market !== 'Crypto') return
@@ -4789,12 +4791,12 @@ export default {
       this.cryptoMarketType = nextMarketType
       const context = (this.cryptoProductContexts || []).find(item => item.market_type === nextMarketType)
       this.applyCurrentProductContext(context || { market_type: nextMarketType })
+      this.syncActivePaneFromWorkspace()
       this.persistCryptoMarketSource()
+      this.persistIdeSelectionPreference()
     },
 
     applyCurrentProductContext (context = {}) {
-      const contextExchangeId = this.normalizeCryptoExchange(context.exchange_id || context.exchangeId || this.cryptoExchangeId)
-      if (contextExchangeId) this.lastValidCryptoExchangeId = contextExchangeId
       this.currentInstrumentId = String(context.instrument_id || context.instrumentId || '')
       this.currentProductType = String(context.product_type || context.productType || 'crypto').toLowerCase()
       this.currentApiFamily = String(context.api_family || context.apiFamily || context.market_type || this.cryptoMarketType || 'spot').toLowerCase()
@@ -4803,51 +4805,42 @@ export default {
     },
 
     async refreshCryptoSymbolCapabilities () {
-      if (this.market !== 'Crypto' || !this.symbol) {
-        this.availableCryptoMarketTypes = ['spot']
-        this.cryptoProductContexts = []
-        return true
-      }
-      const symbol = String(this.symbol)
+      const requestId = ++this.cryptoCapabilityRequest
+      const paneId = this.activeChartPaneId
+      const symbol = this.symbol
       const assetId = Number(this.currentAssetId || 0)
       const exchangeId = this.normalizeCryptoExchange(this.cryptoExchangeId)
-      if (!exchangeId) {
-        this.cryptoProductContexts = []
-        this.availableCryptoMarketTypes = []
-        return false
-      }
+      this.cryptoCapabilitiesLoading = false
+      this.cryptoProductContexts = []
+      this.availableCryptoMarketTypes = this.market === 'Crypto' ? [] : ['spot']
+      if (this.market !== 'Crypto' || !symbol || !exchangeId) return
+      const current = () => requestId === this.cryptoCapabilityRequest &&
+        paneId === this.activeChartPaneId && this.market === 'Crypto' &&
+        assetId === Number(this.currentAssetId || 0) && symbol === this.symbol &&
+        exchangeId === this.cryptoExchangeId
       this.cryptoCapabilitiesLoading = true
       try {
-        const res = await getSymbolCapabilities({
-          asset_id: assetId,
-          market: 'Crypto',
-          symbol,
-          exchange_id: exchangeId
-        })
-        if (assetId !== Number(this.currentAssetId || 0) || symbol !== this.symbol || exchangeId !== this.normalizeCryptoExchange(this.cryptoExchangeId)) return true
-        const data = (res && res.data) || {}
-        const contexts = Array.isArray(data.contexts) ? data.contexts : []
-        const marketTypes = [...new Set((data.market_types || []).map(value => normalizeMarketType(value, 'Crypto')))]
-          .filter(value => ['spot', 'swap'].includes(value))
-        if (!marketTypes.length || !contexts.length) {
-          this.cryptoProductContexts = []
-          this.availableCryptoMarketTypes = []
-          return false
-        }
+        const res = await getSymbolCapabilities({ asset_id: assetId, market: 'Crypto', symbol, exchange_id: exchangeId })
+        if (!current()) return
+        const data = res?.code === 1 ? res.data : null
+        const contexts = (Array.isArray(data?.contexts) ? data.contexts : []).filter(item =>
+          normalizeExchangeId(item.exchange_id) === exchangeId &&
+          ['spot', 'swap'].includes(item.market_type) && data.market_types?.includes(item.market_type))
+        if (!contexts.length) return
         this.cryptoProductContexts = contexts
-        this.availableCryptoMarketTypes = marketTypes
-        if (!this.availableCryptoMarketTypes.includes(this.cryptoMarketType)) {
-          this.cryptoMarketType = this.availableCryptoMarketTypes[0]
-        }
-        const context = contexts.find(item => normalizeMarketType(item.market_type, 'Crypto') === this.cryptoMarketType)
-        if (context) this.applyCurrentProductContext(context)
-        return true
-      } catch (_) {
-        this.cryptoProductContexts = []
-        this.availableCryptoMarketTypes = []
-        return false
+        this.availableCryptoMarketTypes = [...new Set(contexts.map(item => item.market_type))]
+        const context = contexts.find(item => item.market_type === this.cryptoMarketType) || contexts[0]
+        this.cryptoMarketType = context.market_type
+        this.applyCurrentProductContext(context)
+        this.persistCryptoMarketSource()
+      } catch {
+        // An unavailable catalog must not redirect a public chart to another venue.
       } finally {
-        this.cryptoCapabilitiesLoading = false
+        if (current()) {
+          this.cryptoCapabilitiesLoading = false
+          this.syncActivePaneFromWorkspace()
+          this.persistIdeSelectionPreference()
+        }
       }
     },
 

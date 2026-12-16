@@ -3806,6 +3806,8 @@ const locale = {
   "marketContext.product.tokenized_equity": "Токенизированные акции",
   "marketContext.source": "Рыночные данные",
   "marketContext.spot": "Спот",
+  "marketContext.chartOnly": "Только график",
+  "marketContext.chartOnlyHint": "Инструмент не подтверждён. Доступны только публичные котировки.",
   "marketContext.swap": "Вечный",
   "menu.account": "Счет",
   "menu.account.center": "Центр управления учетными записями",

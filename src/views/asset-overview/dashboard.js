@@ -13,7 +13,7 @@ import ProviderLogo from '@/components/ProviderLogo/ProviderLogo.vue'
 import { CRYPTO_SIGNUP_CARDS } from '@/constants/exchangeSignupCards'
 import AssetLogo from '@/components/AssetLogo.vue'
 import PortfolioChart from './PortfolioChart.vue'
-import { paperSeries, accountSummaries, markets, currencies, keyOf, holdingType, holdingSections, strategyPositions, strategyDisplay, groups, performance, validateBatch } from './analytics.mjs'
+import { paperSeries, accountSummaries, markets, currencies, quoteCurrencies, keyOf, holdingType, holdingSections, strategyPositions, strategyDisplay, groups, performance, validateBatch } from './analytics.mjs'
 import { query, pages, mobile } from './platform'
 
 const storageKey = 'qd.asset.'
@@ -36,6 +36,7 @@ export default {
       mobile,
       markets,
       currencies,
+      quoteCurrencies,
       picture: false,
       hidden: localStorage.getItem(storageKey + 'hidden') === '1',
       ccy: localStorage.getItem(storageKey + 'currency') || 'USD',
@@ -52,6 +53,10 @@ export default {
       showResiduals: false,
       flowVersion: null,
       refreshingVersion: null,
+      marking: false,
+      marksQueued: false,
+      marksFailed: false,
+      paused: false,
       cashLog: false,
       flowSaved: false,
       lastCheck: 0,
@@ -171,7 +176,32 @@ export default {
     comparison () { return groups(this.priced.filter(r => r.market !== 'Cash'), keyOf) },
     addingPosition () { return this.modal === 'save' && !this.form.id },
     importing () { return this.modal === 'import' || (this.addingPosition && this.picture) },
-    requiresPrice () { return ['Fund', 'Other'].includes(this.form.market) },
+    lastEntryAccount () {
+      if (this.modal !== 'delete') return null
+      const row = this.book.positions.find(p => p.id === this.form.id)
+      if (!row || this.manualCounts.get(row.account) !== 1) return null
+      return this.book.accounts.find(a => a.id === row.account && a.kind === 'manual')
+    },
+    removalRows () {
+      if (this.modal !== 'removeAccount' || this.form.kind !== 'manual') return []
+      return this.book.positions.filter(r => r.account === this.form.id)
+    },
+    missingMarks () {
+      if (!this.state) return 0
+      return this.positions.filter(r => r.editable && r.market !== 'Cash' && r.mark == null).length
+    },
+    manualCounts () {
+      const counts = new Map()
+      for (const row of this.book.positions) counts.set(row.account, (counts.get(row.account) || 0) + 1)
+      return counts
+    },
+    todayChange () {
+      const daily = this.snap.changes?.[this.paper ? 'paper' : 'live']?.today
+      const current = daily && !this.totals.missing?.length && !this.state.pending && !this.marksFailed &&
+        this.now - this.snap.at <= 900 &&
+        Math.floor(this.now / 86400) === Math.floor(this.snap.at / 86400)
+      return current ? daily : null
+    },
     preview () {
       const preview = validateBatch(this.rows, this.book.positions, this.form.account)
       if (this.picture) {
@@ -213,19 +243,26 @@ export default {
     filter () { this.category = '' },
     portfolio () { this.category = '' },
     paper () {
+      this.marksFailed = false
+      this.refreshMarks()
       this.flowSaved = false
       this.cashLog = false
     }
   },
   activated () {
+    this.paused = false
     if (this.state && !this.modal) this.run()
   },
+  deactivated () { this.paused = true },
   mounted () {
     this.run()
     this.timer = setInterval(() => {
+      if (this.paused || document.hidden || this.modal || this.loading) return
       this.now = clock()
-      if (!this.state || this.loading || this.refreshingVersion != null || this.modal || document.hidden) return
+      if (!this.state) return
+      if (this.refreshingVersion != null) return
       if (this.state.busy || this.state.pending || this.now - this.lastCheck >= 300) this.run()
+      else this.refreshMarks()
     }, 10000)
   },
   beforeDestroy () { clearInterval(this.timer) },
@@ -339,6 +376,7 @@ export default {
     accountStatus (a) {
       if (a.enabled === false) return 'disable'
       const s = this.observed(a)
+      if (a.kind === 'manual' && s.partial) return 'partial'
       if (s.stale && s.observed) return 'cached'
       if (s.reason) return s.reason
       if (s.stale) return 'partial'
@@ -356,15 +394,24 @@ export default {
       const common = { account: owner, currency: 'USD', consent: false }
       const forms = {
         account: { kind: 'manual', name: '', group: '', paper: this.paper },
-        save: { market: 'USStock', side: 'long', symbol: '', quantity: '', price: '', cost: '', date: '', group: '', sector: '', note: '' },
+        save: { market: 'USStock', side: 'long', symbol: '', quantity: '', cost: '', date: '', group: '', sector: '', note: '' },
         flow: { action: 'deposit', account: (this.effective[0] || {}).id || '', amount: '', to: '' },
         settings: {
           ...this.preferences[0],
+          reportCurrency: this.ccy,
           paperNotifications: { ...this.preferences[1] },
           reportChannels: [...(this.state?.delivery?.selected || ['browser'])]
         }
       }
       const form = { ...common, ...forms[op], ...row }
+      if (op === 'save') {
+        delete form.price
+        delete form.mark
+        delete form.markAt
+        delete form.markSource
+      }
+      if (op === 'delete') form.removeEmptyAccount = false
+      if (op === 'removeAccount') form.confirmPositions = false
       this.picture = false
       if (['save', 'import'].includes(op) && !form.account) {
         form.newAccount = this.accountName
@@ -396,7 +443,14 @@ export default {
       const op = this.importing ? 'import' : this.modal
       const data = { ...this.form, locale: this.locale }
       if (op === 'flow') data.paper = this.paper
-      if (op === 'save' && data.market === 'Cash') Object.assign(data, { price: null, cost: null, side: 'long' })
+      if (op === 'save' && data.market === 'Cash') Object.assign(data, { cost: null, side: 'long' })
+      if (op === 'delete' && data.removeEmptyAccount && this.lastEntryAccount) {
+        return this.run('removeAccount', { id: this.lastEntryAccount.id, positionCount: 1, confirmPositions: true })
+      }
+      if (op === 'removeAccount') {
+        data.positionCount = this.removalRows.length
+        if (data.positionCount && !data.confirmPositions) return
+      }
       if (op === 'import') {
         if (!this.canImport) return
         const target = data.account ? {} : { newAccount: data.newAccount, paper: this.paper }
@@ -425,20 +479,65 @@ export default {
       if (!response || response.code !== 1) throw new Error(response && response.msg)
       return response.data
     },
+    quoteInfo (row) {
+      if (row.mark == null) return this.tr('unpriced')
+      const stamp = row.markAt > 1e12 ? row.markAt / 1000 : row.markAt
+      const source = row.markSource === 'broker' ? this.tr('api') : row.markSource
+      return [row.cached && this.tr('cached'), source, stamp && this.time(stamp)].filter(Boolean).join(' · ')
+    },
+    async refreshMarks () {
+      if (!this.state || this.state.pending || this.state.busy || this.refreshingVersion != null ||
+          this.paused || document.hidden ||
+          !this.positions.some(r => r.editable && !['Cash', 'Fund', 'Other'].includes(r.market))) return
+      if (this.marking) {
+        this.marksQueued = true
+        return
+      }
+      const { version } = this.state
+      const paper = this.paper
+      this.marking = true
+      try {
+        const result = await this.request({ op: 'marks', version, paper })
+        if (this.state.version !== version || this.paper !== paper || this.loading) return
+        if (result.version !== version || this.snap.at !== result.at) {
+          if (result.version > version || result.at > this.snap.at) this.lastCheck = 0
+          return
+        }
+        const marks = new Map(result.accounts.map(a => [a.id, a]))
+        const accounts = this.accounts.map(a => marks.get(a.id) || a)
+        this.state.snapshot = { ...this.snap, accounts, ...(paper ? { paper: result.totals } : result.totals) }
+        this.marksFailed = false
+      } catch (e) {
+        if (this.state.version === version && this.paper === paper) {
+          this.marksFailed = true
+          if (e.response?.status === 409 || ['pending', 'conflict'].includes(e.message)) this.lastCheck = 0
+        }
+      } finally {
+        this.marking = false
+        const queued = this.marksQueued
+        this.marksQueued = false
+        if (queued && (this.state?.version !== version || this.paper !== paper)) this.refreshMarks()
+      }
+    },
     async refreshSnapshot (version) {
       if (this.refreshingVersion === version) return
       this.refreshingVersion = version
       try {
         const next = await this.request({ op: 'refresh' })
         if (this.state.version !== version || next.version < version) return
-        if (this.modal || this.loading) {
+        if (next.version === version && this.snap.at && next.snapshot?.at < this.snap.at) return
+        if (this.loading || (this.modal && next.version !== version)) {
           this.lastCheck = 0
           return
         }
         this.state = next
-        this.selectScope()
+        if (!this.modal) this.selectScope()
       } finally {
-        if (this.refreshingVersion === version) this.refreshingVersion = null
+        if (this.refreshingVersion === version) {
+          this.refreshingVersion = null
+          if (this.state?.version > version && this.state.busy &&
+              !this.loading && !this.modal && !this.paused && !document.hidden) this.run()
+        }
       }
     },
     askBrief () {
@@ -466,14 +565,19 @@ export default {
           const image = await screenshotData(this.image)
           const result = await this.request({ op, image, consent: true })
           if (!result?.rows?.length) throw new Error('noHoldings')
-          this.rows = result.rows.map(r => ({ ...r, side: r.side || 'long', price: '' }))
+          this.rows = result.rows.map(r => ({ ...r, side: r.side || 'long' }))
           this.image = null
           this.form.consent = false
           this.$nextTick(() => this.$refs.dialog?.querySelector('.form-scroll')?.scrollTo(0, 0))
           return
         }
         const version = this.state && this.state.version
-        const next = await this.request(op ? { ...data, version, op } : undefined)
+        const knownEpochs = ['save', 'import', 'delete', 'removeAccount', 'rename', 'toggle'].includes(op)
+          ? this.state?.epochs
+          : undefined
+        const next = await this.request(op ? { ...data, version, op, knownEpochs } : undefined)
+        if (knownEpochs && next.history === null) next.history = this.state.history
+        if (knownEpochs && next.paperHistory === null) next.paperHistory = this.state.paperHistory
         if (op === 'flow') this.flowVersion = version + 1
         this.state = next
         if (this.filter && !next.config.accounts.some(a => a.id === this.filter && a.enabled) && this.filter !== 'legacy') this.filter = ''
@@ -487,7 +591,7 @@ export default {
             this.jump('journal')
           }
           if (op === 'account') this.tab = 'holdings'
-          if (op === 'import' || op === 'save') {
+          if (op === 'import' || (op === 'save' && !data.id)) {
             const owner = this.book.accounts.find(a => a.id === (op === 'save' ? data.account : data.rows[0].account))
             this.paper = data.newAccount ? data.paper : !!owner?.paper
             this.category = ''
@@ -505,10 +609,15 @@ export default {
           })
         }
         this.now = clock()
+        this.marksFailed = false
+        if (!next.pending && next.snapshot?.accounts?.length && (!op || op === 'import' || (op === 'save' && this.positions.some(r => r.editable && r.mark == null)))) {
+          this.refreshMarks()
+        }
         if (op === 'import') this.$nextTick(() => this.$refs.workspace?.scrollIntoView({ block: 'nearest' }))
       } catch (e) {
         const reason = e.response?.data?.data?.reason || e.backendMessage || e.message
         this.issueKey = ['conflict', 'invalid', 'duplicate', 'notEmpty', 'limit', 'insufficient', 'fx', 'aiUnavailable', 'noHoldings', 'pending'].includes(reason) ? reason : 'unavailable'
+        if (reason === 'limit' && ['account', 'save', 'import', 'flow'].includes(op)) this.issueKey = 'bookLimit'
         if (this.issueKey === 'conflict') {
           if (this.modal) this.close()
           this.state = await this.request().catch(() => this.state)

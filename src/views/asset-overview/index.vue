@@ -57,6 +57,7 @@
           <span class="metric-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4v14a2 2 0 0 0 2 2h16M6 14l4-5 4 3 6-7m-5 0h5v5"/></svg></span>
           <small>{{ tr('profit') }}<metric-hint v-if="summary.unknown" :label="tr('profit')" :text="tr('unknown')" /></small>
           <strong :class="tint(summary.pnl)">{{ money(summary.pnl) }}</strong>
+          <small v-if="todayChange" class="day-change" :title="time(snap.at)">{{ tr('today') }} · {{ money(todayChange.pnl) }} {{ ccy }}</small>
         </div>
         <div>
           <span class="metric-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 8V5a1 1 0 0 0-1.2-1L5 6a2.5 2.5 0 0 0-2 2.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2H4m17 4h-5a2 2 0 0 0 0 4h5"/></svg></span>
@@ -76,12 +77,16 @@
         :paper="paper"
         :busy="loading"
         :report="currentReport"
+        :locale="locale"
+        @locate="showAccount('', $event)"
         :tr="tr"
         :time="time"
         @ask="askBrief"
         @connect="go('manage')"
         @entry="startHolding" />
       <MarketOverview :locale="locale" :tr="tr" />
+      <p v-if="missingMarks && !modal" class="warn" role="status">{{ tr('unpriced') }} · {{ missingMarks }} · {{ tr('priceTip') }}</p>
+      <p v-else-if="marksFailed && !modal" class="warn" role="status">{{ tr('mark') }} · {{ tr('syncFailed') }}</p>
       <p v-if="issueKey && !modal" class="warn" role="alert">{{ tr(issueKey) }}</p>
       <div v-if="!state && loading" class="empty">{{ tr('loading') }}</div>
       <template v-if="state">
@@ -206,7 +211,8 @@
                       </td>
                       <td :data-key="tr('quantity')">{{ fmt(r.quantity,8) }}</td>
                       <td v-if="!aggregate" :data-key="tr('cost')">{{ fmt(r.cost,8) }}</td>
-                      <td v-if="!aggregate" :data-key="tr(r.contract ? 'markPrice' : 'mark')">{{ r.market==='Cash' ? '—' : fmt(r.mark,8) }}<small v-if="r.market!=='Cash' && r.mark!=null">{{ r.currency }}</small></td>
+                      <td v-if="!aggregate" :data-key="tr(r.contract ? 'markPrice' : 'mark')">{{ r.market==='Cash' ? '—' : fmt(r.mark,8) }}<small v-if="r.market!=='Cash' && r.mark!=null">{{ r.currency }}</small>
+                        <small v-if="r.market!=='Cash' && !hidden" class="quote-info">{{ quoteInfo(r) }}</small></td>
                       <td :data-key="tr(r.contract ? 'notional' : 'value')+' · '+ccy">
                         <template v-if="r.contract">
                           <b v-if="r.notional!=null">{{ money(r.notional) }}</b>
@@ -342,8 +348,9 @@
               <button @click="open('account')">＋ {{ tr('newManual') }}</button>
             </div>
             <article v-for="a in scopeAccounts" :key="a.id" class="line">
-              <div><b>{{ accountLabel(a) }}</b><template v-if="accountLabel(a) !== label(a.kind)"> · {{ label(a.kind) }}</template> {{ a.group }} <span v-if="a.enabled" class="scope-tag" :class="{simulated:paperAccount(a)}">{{ tr(paperAccount(a)?'signal':'live') }}</span>
-                <small>{{ tr(a.enabled ? accountStatus(a) : 'excluded') }} · {{ time(observed(a).observed) }}</small></div>
+              <div><b>{{ accountLabel(a) }}</b><template v-if="accountLabel(a) !== label(a.kind)"> · {{ label(a.kind) }}</template> {{ a.group }} <span v-if="a.enabled || a.kind==='manual'" class="scope-tag" :class="{simulated:paperAccount(a)}">{{ tr(paperAccount(a)?'signal':'live') }}</span>
+                <small v-if="a.kind==='manual'">{{ tr(a.enabled ? 'manual' : 'excluded') }} · {{ tr('accountEntries',{count:manualCounts.get(a.id)||0}) }}</small>
+                <small v-else>{{ tr(a.enabled ? accountStatus(a) : 'excluded') }} · {{ time(observed(a).observed) }}</small></div>
               <small v-if="observed(a).marginUSD!=null">{{ tr('marginEquity') }} · {{ money(observed(a).marginUSD) }} {{ ccy }}</small>
               <small v-else-if="Math.abs(observed(a).residual)>0.01">{{ tr('residual') }} · {{ money(observed(a).residual) }}</small>
               <div class="row">
@@ -351,7 +358,7 @@
                 <button v-if="a.enabled && a.kind==='manual'" @click="open('save',{account:a.id})">＋ {{ tr('addPosition') }}</button>
                 <button @click="open('rename',{id:a.id,name:a.name,group:a.group})">{{ tr('edit') }}</button>
                 <button :disabled="loading" @click="run('toggle',{id:a.id})">{{ tr(a.enabled?'disable':'enable') }}</button>
-                <button class="link minus" @click="open('removeAccount',{id:a.id,name:a.name})">{{ tr('delete') }}</button>
+                <button class="link minus" :disabled="loading" @click="open('removeAccount',{id:a.id,name:a.name,kind:a.kind,paper:paperAccount(a)})">{{ tr('removeAccount') }}</button>
               </div>
             </article>
             <article v-if="state.legacyCount" class="line"><b>{{ tr('legacy') }} · {{ state.legacyCount }}</b><button :disabled="loading" @click="run('legacy')">{{ tr(book.legacy?'disable':'enable') }}</button></article>
@@ -432,28 +439,15 @@
                   min="0"
                   inputmode="decimal"
                   :placeholder="tr('optional')"/></label>
-                <label v-if="requiresPrice" class="wide">{{ tr('price') }} · {{ form.currency }}<input
-                  v-model="form.price"
-                  type="number"
-                  step="any"
-                  min="0"
-                  inputmode="decimal"
-                  required/></label>
-                <details class="wide entry-options" :open="form.side==='short' || (!requiresPrice && !!form.price)">
+                <small v-if="form.market!=='Cash'" class="wide">{{ ['Fund','Other'].includes(form.market) ? tr('unpriced') : tr('priceTip') }}</small>
+                <details class="wide entry-options" :open="form.side==='short'">
                   <summary>{{ tr('entryOptions') }}</summary>
                   <div class="fields">
                     <template v-if="form.market!=='Cash'">
-                      <label>{{ tr('currency') }}<select v-model="form.currency"><option v-for="k in currencies" :key="k">{{ k }}</option></select></label>
+                      <label v-if="!quoteCurrencies[form.market] || quoteCurrencies[form.market]!==form.currency">{{ tr('currency') }}<select v-model="form.currency"><option v-for="k in currencies" :key="k">{{ k }}</option></select></label>
                       <label>{{ tr('side') }}<select v-model="form.side"><option v-for="k in ['long','short']" :key="k" :value="k">{{ tr(k) }}</option></select></label>
-                      <label v-if="!requiresPrice">{{ tr('price') }}<input
-                        v-model="form.price"
-                        type="number"
-                        step="any"
-                        min="0"
-                        inputmode="decimal"
-                        :placeholder="tr('optional')"/></label>
                       <label>{{ tr('sector') }}<input v-model.trim="form.sector" maxlength="64" :placeholder="tr('optional')"/></label>
-                      <small v-if="!requiresPrice" class="wide">{{ tr('priceTip') }}</small>
+
                     </template>
                     <label>{{ tr('group') }}<input v-model.trim="form.group" maxlength="64" :placeholder="tr('optional')"/></label>
                     <label>{{ tr('date') }}<input v-model="form.date" type="date"/></label>
@@ -532,13 +526,27 @@
                   <small>{{ tr('channelHint') }}</small>
                 </section>
               </template>
-              <p v-if="['removeAccount','delete'].includes(modal)">{{ form.name }} · {{ tr('confirm') }}</p>
-              <small v-if="!['settings','flow','rename'].includes(modal)">{{ tr('history') }}</small>
+              <template v-if="modal==='removeAccount' && form.kind==='manual'">
+                <b>{{ form.name }} · {{ tr(form.paper?'signal':'live') }}</b>
+                <p>{{ tr('accountEntries',{count:removalRows.length}) }}</p>
+                <template v-if="removalRows.length">
+                  <ul class="removal-list">
+                    <li v-for="r in removalRows" :key="r.id">{{ label(r.market) }} · {{ r.symbol }} · {{ fmt(r.quantity,8) }}</li>
+                  </ul>
+                  <label class="check"><input v-model="form.confirmPositions" type="checkbox" required/>{{ tr('removeEntries') }}</label>
+                </template>
+              </template>
+              <p v-else-if="['removeAccount','delete'].includes(modal)">{{ form.name }} · {{ tr('confirm') }}</p>
+              <label v-if="lastEntryAccount" class="check">
+                <input v-model="form.removeEmptyAccount" type="checkbox"/>
+                {{ tr('removeEmptyAccount',{name:lastEntryAccount.name}) }} · {{ tr(lastEntryAccount.paper?'signal':'live') }}
+              </label>
+              <small v-if="!['settings','flow','rename'].includes(modal) && !(modal==='save' && form.id)">{{ tr('history') }}</small>
             </fieldset>
           </div>
           <p v-if="issueKey" class="warn" role="alert">{{ tr(issueKey) }}</p>
           <footer class="row"><button type="button" :disabled="loading" @click="close">{{ tr('cancel') }}</button>
-            <button v-if="!importing || rows.length" class="primary" type="submit" :disabled="loading || (modal==='settings' && needsConsent && !form.consent) || (importing && !canImport)">{{ tr(loading?'pending':importing?'confirmImport':['delete','removeAccount'].includes(modal)?'delete':'save') }}</button></footer>
+            <button v-if="!importing || rows.length" class="primary" type="submit" :disabled="loading || (removalRows.length>0 && !form.confirmPositions) || (modal==='settings' && needsConsent && !form.consent) || (importing && !canImport)">{{ tr(loading?'pending':importing?'confirmImport':modal==='removeAccount'?'removeAccount':modal==='delete'?'delete':'save') }}</button></footer>
         </form>
       </dialog>
     </div>

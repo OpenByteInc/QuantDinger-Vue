@@ -28,7 +28,7 @@ export async function readSheet (file, labels) {
     table = parsed.data
   }
   if (table.length < 2 || table.length > 201) throw new Error('limit')
-  const keys = ['symbol', 'market', 'quantity', 'currency', 'cost', 'price', 'side', 'group', 'sector']
+  const keys = ['symbol', 'market', 'quantity', 'currency', 'cost', 'side', 'group', 'sector']
   const header = table.shift().map(s => String(s).trim().toLowerCase())
   return table.map(line => {
     const item = {}

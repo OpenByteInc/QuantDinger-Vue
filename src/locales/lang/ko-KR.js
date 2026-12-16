@@ -3806,6 +3806,8 @@ const locale = {
   "marketContext.product.tokenized_equity": "토큰화된 주식",
   "marketContext.source": "시장 데이터",
   "marketContext.spot": "스팟",
+  "marketContext.chartOnly": "차트 전용",
+  "marketContext.chartOnlyHint": "상품이 확인되지 않아 공개 시세만 표시됩니다.",
   "marketContext.swap": "영구",
   "menu.account": "계정",
   "menu.account.center": "계정 센터",

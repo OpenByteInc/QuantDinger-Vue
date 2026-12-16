@@ -3806,6 +3806,8 @@ const locale = {
   "marketContext.product.tokenized_equity": "Tokenisierte Aktien",
   "marketContext.source": "Marktdaten",
   "marketContext.spot": "Spott",
+  "marketContext.chartOnly": "Nur Chart",
+  "marketContext.chartOnlyHint": "Produkt nicht bestätigt. Nur öffentliche Marktdaten.",
   "marketContext.swap": "Ewig",
   "menu.account": "Konto",
   "menu.account.center": "Kontozentrum",

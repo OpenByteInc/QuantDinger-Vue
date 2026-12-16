@@ -101,7 +101,7 @@
               </div>
               <div v-if="holdingStatus || (!holdingsHidden && visibleHoldings.length)" class="holding-status" role="status">
                 <span v-if="holdingStatus">{{ $t('assetHome.' + holdingStatus) }}</span>
-                <span v-if="!holdingsHidden && visibleHoldings.length" class="holding-profit">{{ $t('assetHome.profit') }} · USD</span>
+                <span v-if="!holdingsHidden && visibleHoldings.length" class="holding-profit">{{ $t('assetHome.quoteHeading') }}</span>
               </div>
               <div v-if="visibleHoldings.length" :key="holdingScope + ':' + holdingSearch" class="watch-list">
                 <div
@@ -116,15 +116,19 @@
                     </span>
                     <em class="watch-name" :title="holdingLabel(item)">{{ holdingLabel(item) }}</em>
                     <span v-if="!holdingsHidden" class="watch-market-data">
-                      <strong class="watch-price" :title="$t('assetHome.quantity')">
-                        <span class="holding-unit">{{ $t('assetHome.quantity') }}</span>
-                        {{ holdingNumber(item.quantity, item.quantity < 0.000001 ? 18 : 8) }}
+                      <strong class="watch-price" :title="$t('assetHome.mark')">
+                        <small v-if="item.snapshotPrice">{{ $t('assetHome.quoteSnapshot') }}</small>
+                        {{ item.price == null ? '—' : formatPriceValue(item.price, item.market, item.symbol) }}
                       </strong>
-                      <em class="watch-change" :class="{ up: item.pnl > 0, down: item.pnl < 0 }" :title="$t('assetHome.profit')">
-                        {{ item.pnl > 0 ? '+' : '' }}{{ holdingNumber(item.pnl, 2) }}
+                      <em class="watch-change" :class="{ up: item.changePercent > 0, down: item.changePercent < 0 }">
+                        {{ item.changePercent == null ? '—' : formatChangePercent(item) }}
                       </em>
                     </span>
                     <a-icon v-else type="message" class="watch-market-data" />
+                    <span v-if="!holdingsHidden" class="holding-stats">
+                      <span>{{ $t('assetHome.quantity') }} <b>{{ holdingNumber(item.quantity, item.quantity < 0.000001 ? 18 : 8) }}</b></span>
+                      <span>{{ $t('assetHome.profit') }} · USD <b :class="{ up: item.pnl > 0, down: item.pnl < 0 }">{{ item.pnl > 0 ? '+' : '' }}{{ holdingNumber(item.pnl, 2) }}</b></span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -840,6 +844,7 @@ export default {
       showCliGuide: false,
       rightRailTab: 'watchlist',
       holdingAccounts: [],
+      holdingQuotes: [],
       selectedHolding: '',
       holdingScope: 'all',
       holdingSearch: '',
@@ -1391,7 +1396,7 @@ export default {
     groupedWatchlist () {
       return filterWatchlistMarket(this.watchlist, this.watchlistMarket)
     },
-    holdings () { return researchHoldings(this.holdingAccounts) },
+    holdings () { return researchHoldings(this.holdingAccounts, '', this.holdingQuotes) },
     holdingStatus () {
       if (this.holdingState) return this.holdingState
       if (this.holdings.some(item => this.holdingScope === 'all' || item.scope === this.holdingScope)) return ''
@@ -1407,7 +1412,7 @@ export default {
     },
     visibleHoldings () {
       const q = this.holdingSearch.trim().toLowerCase()
-      const rows = q ? researchHoldings(this.holdingAccounts, q) : this.holdings
+      const rows = q ? researchHoldings(this.holdingAccounts, q, this.holdingQuotes) : this.holdings
       return rows.filter(item => this.holdingScope === 'all' || this.holdingScope === item.scope)
     },
     watchlistMarkets () {
@@ -1773,7 +1778,22 @@ export default {
       if (this.rightRailTab === 'holdings') return this.loadHoldings()
       return this.rightRailTab === 'watchlist' ? this.loadWatchlist() : this.loadMonitors()
     },
+    async refreshHoldingQuotes (version) {
+      if (version !== this.holdingRequest || this.rightRailTab !== 'holdings' || this.holdingsHidden || !this.holdings.length) return
+      if (!document.hidden) {
+        try {
+          const res = await queryPortfolio({ op: 'researchQuotes' })
+          if (version !== this.holdingRequest) return
+          this.holdingQuotes = res?.code === 1 && Array.isArray(res.data) ? res.data : []
+        } catch {
+          if (version !== this.holdingRequest) return
+          this.holdingQuotes = []
+        }
+      }
+      this._holdingsTimer = setTimeout(() => this.refreshHoldingQuotes(version), 15000)
+    },
     stopHoldings () {
+      this.holdingQuotes = []
       clearTimeout(this._holdingsTimer)
       this.holdingRequest++
       this.loadingHoldings = false
@@ -1797,6 +1817,8 @@ export default {
           return
         }
         this.holdingAccounts = snapshot?.accounts || []
+        this.holdingQuotes = []
+        this.refreshHoldingQuotes(version)
         const cached = needsSync || (snapshot?.at && Date.now() / 1000 - snapshot.at > 900)
         this.holdingState = cached ? 'cached' : ''
       } catch {
@@ -1811,7 +1833,9 @@ export default {
       const labels = [this.$t('assetHome.' + item.scope)]
       if (item.market === 'Crypto') labels.push(this.cryptoProductLabel(item))
       if (item.contract || item.side === 'short') labels.push(this.$t('assetHome.' + item.side))
-      if (item.owner) labels.push(item.owner)
+      if (item.exchange_id) labels.push(item.exchange_id.toUpperCase())
+      if (item.owner && item.owner.trim().toLowerCase() !== item.exchange_id) labels.push(item.owner)
+      if (item.currency && !item.symbol.includes('/')) labels.push(item.currency)
       return labels.join(' · ')
     },
     holdingNumber (value, digits) {
@@ -5242,6 +5266,7 @@ export default {
       if (!price) return null
       const candidates = [price.changePercent, price.change_percent, price.changePct, price.change_pct, price.percent]
       for (const value of candidates) {
+        if (value == null || value === '') continue
         const n = Number(value)
         if (Number.isFinite(n)) return n
       }
@@ -9986,8 +10011,25 @@ body.light .copilot-workbench .composer,
       color: var(--qd-text-muted);
       .holding-profit { margin-inline-start: auto; }
     }
-    .holding-unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .watch-main { grid-template-columns: minmax(0, 1fr) fit-content(48%); }
+    .holding-stats {
+      grid-area: stats;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px 8px;
+      justify-content: space-between;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--qd-text-muted);
+      overflow-wrap: anywhere;
+      b { font-weight: 500; color: var(--qd-text); }
+      b.up { color: var(--qd-green); }
+      b.down { color: var(--qd-red); }
+    }
+    .watch-price small { font-size: 11px; font-weight: 400; color: var(--qd-text-muted); }
+    .watch-main {
+      grid-template-columns: minmax(0, 1fr) fit-content(48%);
+      grid-template-areas: 'identity quote' 'name quote' 'stats stats';
+    }
     .watch-price, .watch-change { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
     .watch-main:focus-visible { outline: 2px solid var(--qd-accent); outline-offset: -2px; }
   }

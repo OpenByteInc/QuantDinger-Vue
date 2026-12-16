@@ -290,6 +290,8 @@ const components = {
 const locale = {
   "marketContext.source": "Market data",
   "marketContext.spot": "Spot",
+  "marketContext.chartOnly": "Chart only",
+  "marketContext.chartOnlyHint": "Product availability is unconfirmed. Only public market data is shown.",
   "marketContext.swap": "Perpetual",
   "marketContext.product.tokenized_equity": "Tokenized stock",
   "marketContext.product.stock_perpetual": "Stock perpetual",

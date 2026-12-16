@@ -76,7 +76,7 @@ test('a screenshot needs consent, has no fixed price and requires explicit confi
   assert.equal(calls[1].newAccount, 'First')
   assert.equal(calls[1].paper, true)
   assert.equal(calls[1].rows[0].cost, 6)
-  assert.equal(calls[1].rows[0].price, null)
+  assert.equal(calls[1].rows[0].price, undefined)
   assert.ok(!('image' in calls[1]))
 })
 

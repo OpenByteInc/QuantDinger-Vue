@@ -387,3 +387,8 @@ footer {justify-content:flex-end;border-top:1px solid var(--edge);padding-top:15
   .asset-home .workspace nav button {padding-inline:8px;flex:1 1 auto}
   .asset-home .balance-entry b {font-size:13px}
 }
+
+.asset-home .removal-list {max-height:28vh;overflow:auto;overflow-wrap:anywhere;padding-inline-start:20px;margin-block:8px}
+.asset-home .summary .day-change {grid-column:2;margin:4px 0 0;white-space:normal;overflow-wrap:anywhere}
+.asset-home .quote-info {font-size:11px;white-space:normal;overflow-wrap:anywhere}
+@container (max-width:900px) { .asset-home .summary .day-change {grid-column:1/-1} }

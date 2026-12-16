@@ -55,13 +55,14 @@ test('CSV preview rejects malformed amounts and incompatible implicit quotes bef
   assert.equal(preview[0].quantity, 3.5)
   assert.equal(preview[4].quantity, 1e-8)
   assert.equal(preview[4].cost, null)
-  assert.equal(validateBatch([{ ...rows[1], price: 50 }], [], 'paper')[0].issueKey, undefined)
+  assert.equal(validateBatch([{ ...rows[1], price: 50 }], [], 'paper')[0].issueKey, 'invalid')
+  assert.equal(validateBatch([{ ...rows[0], price: 50 }], [], 'paper')[0].price, undefined)
 })
 
-test('batch numbers follow the ledger limits and optional prices stay distinct from invalid prices', () => {
+test('batch numbers follow the ledger limits for quantities and costs', () => {
   const base = { symbol: 'DEMO', currency: 'USDT', market: 'Crypto', quantity: '1' }
   const preview = changes => validateBatch([{ ...base, ...changes }], [], 'paper')[0]
-  for (const key of ['price', 'cost', 'quantity']) {
+  for (const key of ['cost', 'quantity']) {
     for (const bad of [true, '0b10', 'Infinity', '1e-20', 1.23e-18, 1e16, '0', '-1']) {
       assert.equal(preview({ [key]: bad }).issueKey, 'invalid', key + ' ' + bad)
     }
@@ -73,12 +74,13 @@ test('batch numbers follow the ledger limits and optional prices stay distinct f
   assert.equal(preview({ cost: '  ' }).cost, null)
 })
 
-test('import preview normalizes symbols, isolates accounts and flags conflicting or unpriced rows', () => {
+test('import preview normalizes symbols, isolates accounts and flags conflicts, and keeps unsupported assets unpriced', () => {
   const a = { market: 'Crypto', symbol: 'btc', currency: 'usdt', quantity: '1.5' }
   const rows = validateBatch([a, a, { ...a, market: 'Fund' }], [], 'first')
   assert.equal(rows[0].symbol, 'BTC/USDT')
   assert.equal(rows[1].issueKey, 'duplicate')
-  assert.equal(rows[2].issueKey, 'invalid')
+  assert.equal(rows[2].issueKey, undefined)
+  assert.equal(rows[2].price, undefined)
   assert.equal(validateBatch([a], [rows[0]], 'second')[0].issueKey, undefined)
   assert.equal(validateBatch([a], [rows[0]], 'first')[0].issueKey, 'duplicate')
 })

@@ -179,7 +179,7 @@ export function projected (rows, targets, total) {
   })
 }
 
-const quoteCurrencies = { USStock: 'USD', HKStock: 'HKD', CNStock: 'CNY' }
+export const quoteCurrencies = { USStock: 'USD', HKStock: 'HKD', CNStock: 'CNY' }
 
 function importAmount (value) {
   if (value == null) return null
@@ -207,7 +207,6 @@ export function validateBatch (rows, positions, account) {
       currency: String(item.currency || '').toUpperCase().trim(),
       quantity: importAmount(item.quantity),
       cost: importAmount(item.cost),
-      price: importAmount(item.price),
       group: String(item.group || ''), sector: String(item.sector || '')
     }
     if (row.market === 'Cash') row.symbol = row.currency
@@ -218,9 +217,8 @@ export function validateBatch (rows, positions, account) {
     if (!/^[A-Z0-9^][A-Z0-9. /_:=+^-]{0,43}$/.test(row.symbol) || !markets.includes(row.market) ||
         !currencies.includes(row.currency) || !['short', 'long'].includes(row.side) ||
         (row.market === 'Crypto' && (row.symbol.split('/').length !== 2 || !row.symbol.endsWith('/' + row.currency))) ||
-        (row.market === 'Cash' && row.side !== 'long') || (quote && !row.price && quote !== row.currency) ||
-        !Number.isFinite(row.quantity) || Number.isNaN(row.cost) || Number.isNaN(row.price) ||
-        (['Fund', 'Other'].includes(row.market) && !row.price)) row.issueKey = 'invalid'
+        (row.market === 'Cash' && row.side !== 'long') || (quote && quote !== row.currency) ||
+        !Number.isFinite(row.quantity) || Number.isNaN(row.cost)) row.issueKey = 'invalid'
     seen.add(id)
     return row
   })

@@ -13,10 +13,10 @@
           :key="kind"
           :aria-pressed="group===kind"
           type="button"
-          @click="group=kind">{{ tr(label) }}</button>
+          @click="selectGroup(kind)">{{ tr(label) }}</button>
       </div>
     </div>
-    <ul v-if="quotes.length">
+    <ul v-if="quotes.length" :key="group">
       <li v-for="quote in quotes" :key="quote.key">
         <span class="quote-name">{{ quote.label }}</span>
         <strong :class="quote.tone">{{ quote.price }} <small v-if="quote.unit">{{ quote.unit }}</small></strong>
@@ -25,7 +25,7 @@
     </ul>
     <div v-else class="market-empty" role="status">
       {{ tr(loading ? 'loading' : 'noQuotes') }}
-      <button v-if="!loading" type="button" @click="refresh">{{ tr('refresh') }}</button>
+      <button v-if="!loading" type="button" @click="refresh()">{{ tr('refresh') }}</button>
     </div>
   </section>
 </template>
@@ -60,14 +60,24 @@ export default {
     },
     stop () {
       clearInterval(this.timer)
+      clearTimeout(this._retry)
       this.timer = null
       document.removeEventListener('visibilitychange', this.check)
     },
     check () {
       if (!document.hidden && Date.now() - this.lastFetch >= 60000) return this.refresh()
     },
-    async refresh () {
+    selectGroup (kind) {
+      this.group = kind
+      clearTimeout(this._retry)
+      if (!this.quotes.length && !this.loading) {
+        const delay = Math.max(0, 1500 - (Date.now() - this.lastFetch))
+        this._retry = setTimeout(() => this.refresh(), delay)
+      }
+    },
+    async refresh (attempt = 0) {
       if (this.loading) return
+      clearTimeout(this._retry)
       this.loading = true
       this.lastFetch = Date.now()
       try {
@@ -81,6 +91,9 @@ export default {
         this.failed = true
       } finally {
         this.loading = false
+        if (this.timer != null && !document.hidden && !this.quotes.length && attempt < 2) {
+          this._retry = setTimeout(() => this.refresh(attempt + 1), 1800 * (attempt + 1))
+        }
       }
     }
   }

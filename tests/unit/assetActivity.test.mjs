@@ -26,10 +26,10 @@ test('adding positions keeps form drafts separate and submits only the active ta
     preview: [{ account: 'demo', symbol: 'XYZ', quantity: 7 }], rows: [], image: null,
     $nextTick () {}, run: (op, data) => calls.push({ op, data })
   }
-  for (const key of ['addingPosition', 'importing', 'canImport', 'requiresPrice']) {
+  for (const key of ['addingPosition', 'importing', 'canImport']) {
     Object.defineProperty(vm, key, { get: options.computed[key] })
   }
-  assert.equal(vm.requiresPrice, false)
+  assert.doesNotMatch(source('index.vue'), /v-model="form.price"/)
   vm.selectEntryTab(true)
   assert.equal(vm.importing, true)
   vm.resetImport()
@@ -45,7 +45,7 @@ test('adding positions keeps form drafts separate and submits only the active ta
   assert.equal(calls[1].data.quantity, 3)
   assert.ok(!('rows' in calls[1].data))
   vm.form.market = 'Fund'
-  assert.equal(vm.requiresPrice, true)
+  assert.equal(calls[1].data.price, undefined)
   vm.form.id = 'existing'
   vm.selectEntryTab(true)
   assert.equal(vm.importing, false)
@@ -73,6 +73,24 @@ test('daily visibility follows the saved preference for each scope even with a c
   assert.equal(vm.currentReport.text, 'live')
   delete state.report
   assert.deepEqual(vm.currentReport, {})
+})
+
+test('daily figures and sections stay tied to the saved observation, including zero and missing returns', () => {
+  const component = new Function('return ' + source('PortfolioBrief.vue').split('export default ')[1].split('</script>')[0])()
+  const { computed, methods } = component
+  const summary = { accounts: 3, included: 2, currency: 'CNY', pnl: -20, references: { SPY: 0, BTC: null },
+    drivers: [{ symbol: 'ABC', amount: 12.3 }, { symbol: 'BAD', amount: null }] }
+  const vm = { ...methods, locale: 'en-US', tr: key => key, summary, lines: ['A takeaway', '[Impact] A moved', 'Plain paragraph'] }
+  assert.deepEqual(computed.sections.call(vm)[1], { heading: 'Impact', body: 'A moved' })
+  assert.equal(computed.sections.call(vm)[2].body, 'Plain paragraph')
+  assert.deepEqual(computed.metrics.call(vm).map(row => row.value), ['-20.00', '0.00%'])
+  assert.equal(computed.metrics.call(vm)[0].label, 'gain · CNY')
+  const observed = { ...summary, returnPct: 0.0123, references: { SPY: -0.375, BTC: 1.625 } }
+  assert.deepEqual(computed.metrics.call({ ...vm, summary: observed }).map(row => row.value), ['-20.00', '+0.0123%', '-0.375%', '+1.625%'])
+  assert.equal(computed.drivers.call(vm)[0].value, '+12.30')
+  assert.equal(computed.drivers.call(vm).length, 1)
+  assert.equal(computed.summary.call({ report: { summary }, lines: [] }), null)
+  assert.equal(computed.summary.call({ report: {}, lines: ['legacy'] }), null)
 })
 
 test('the daily card omits both current and legacy metadata without removing body lines', () => {
@@ -272,4 +290,151 @@ test('the daily window uses UTC midnight converted to local time and is separate
   assert.doesNotMatch(daily, /prefs\.(threshold|alerts|syncAlerts)/)
   const form = { daily: false, paperNotifications: { daily: false, alerts: true, threshold: 30 } }
   assert.equal(options.computed.needsConsent.call({ form, preferences: [{}, {}] }), false)
+})
+
+test('account removal uses the saved account even when filtered to a different scope', async () => {
+  const calls = []
+  const vm = {
+    ...options.methods, modal: 'removeAccount', paper: true, positions: [], importing: false,
+    form: { kind: 'manual', id: 'live' }, run: (op, data) => calls.push({ op, data }),
+    book: { positions: [{ account: 'live', market: 'Cash' }, { account: 'paper', market: 'USStock' }] }
+  }
+  Object.defineProperty(vm, 'removalRows', { get: options.computed.removalRows })
+  assert.equal(vm.removalRows.length, 1)
+  assert.equal(vm.removalRows[0].market, 'Cash')
+  await vm.submit()
+  assert.equal(calls.length, 0)
+  vm.form.confirmPositions = true
+  await vm.submit()
+  assert.equal(calls[0].data.positionCount, 1)
+  vm.book.positions.shift()
+  vm.form.confirmPositions = false
+  await vm.submit()
+  assert.equal(calls[1].data.positionCount, 0)
+  assert.equal(calls[1].op, 'removeAccount')
+})
+
+test('quote polling replaces only the selected scope and cannot restore deleted holdings', async () => {
+  const before = globalThis.document
+  globalThis.document = { hidden: false }
+  try {
+    const paper = { id: 'paper', paper: true }
+    const snapshot = { at: 100, accounts: [{ id: 'live' }, paper], paper: { total: 10 } }
+    const vm = {
+      ...options.methods, paper: false, state: { version: 7, snapshot },
+      positions: [{ editable: true, market: 'CNStock' }],
+      request: async payload => {
+        assert.deepEqual(payload, { op: 'marks', version: 7, paper: false })
+        return { at: 100, version: 7, accounts: [{ id: 'live', total: 30 }], totals: { pnl: 5 } }
+      }
+    }
+    for (const key of ['snap', 'accounts']) Object.defineProperty(vm, key, { get: options.computed[key] })
+    await vm.refreshMarks()
+    assert.equal(vm.snap.pnl, 5)
+    assert.equal(vm.accounts[0].total, 30)
+    assert.equal(vm.accounts[1], paper)
+    assert.equal(vm.snap.paper.total, 10)
+    const pending = vm.refreshMarks()
+    vm.state = { version: 8, snapshot: { at: 100, accounts: [paper] } }
+    await pending
+    assert.deepEqual(vm.accounts, [paper])
+    assert.equal(vm.marking, false)
+  } finally {
+    if (before) globalThis.document = before
+    else delete globalThis.document
+  }
+})
+
+test('rapid saves coalesce one trailing price request for the newest version', async () => {
+  const original = globalThis.document
+  globalThis.document = { hidden: false }
+  try {
+    const calls = []
+    const vm = {
+      ...options.methods, state: { version: 1 }, snap: { at: 1 }, accounts: [],
+      positions: [{ editable: true, market: 'CNStock' }],
+      request: async ({ version }) => {
+        calls.push(version)
+        if (version === 1) throw new Error('conflict')
+        return { version, at: 1, accounts: [], totals: { pnl: 4 } }
+      }
+    }
+    const first = vm.refreshMarks()
+    vm.state = { version: 2 }
+    vm.refreshMarks()
+    vm.state = { version: 3 }
+    vm.refreshMarks()
+    await first
+    assert.deepEqual(calls, [1, 3])
+    assert.equal(vm.state.snapshot.pnl, 4)
+  } finally {
+    if (original) globalThis.document = original
+    else delete globalThis.document
+  }
+})
+
+test('full refresh excludes concurrent marks and rechecks edits made in flight', async () => {
+  const original = globalThis.document
+  globalThis.document = { hidden: false }
+  try {
+    const requests = []
+    const vm = {
+      ...options.methods, state: { version: 1 }, positions: [{ editable: true, market: 'CNStock' }],
+      request: async ({ op }) => { requests.push(op); return { version: 1 } },
+      run: () => requests.push('reload')
+    }
+    const refresh = vm.refreshSnapshot(1)
+    const marks = vm.refreshMarks()
+    vm.state = { version: 2, pending: true, busy: true }
+    await Promise.all([marks, refresh])
+    vm.state.pending = false
+    await vm.refreshMarks()
+    assert.deepEqual(requests, ['refresh', 'reload'])
+    assert.equal(vm.state.version, 2)
+  } finally {
+    if (original) globalThis.document = original
+    else delete globalThis.document
+  }
+})
+
+test('quotes from a newer full valuation trigger reconciliation without mixing timestamps', async () => {
+  const original = globalThis.document
+  globalThis.document = { hidden: false }
+  try {
+    const vm = {
+      ...options.methods, paper: false, state: { version: 5 }, snap: { at: 100 }, lastCheck: 100,
+      positions: [{ editable: true, market: 'USStock' }], request: async () => ({ version: 5, at: 110 })
+    }
+    await vm.refreshMarks()
+    assert.equal(vm.lastCheck, 0)
+    assert.equal(vm.snap.at, 100)
+    assert.equal(vm.marking, false)
+    assert.equal(options.computed.missingMarks.call({ state: null }), 0)
+    assert.equal(options.computed.missingMarks.call(vm), 1)
+    assert.equal(options.computed.todayChange.call({ ...vm, now: 1500, totals: {}, snap: { at: 100, changes: { live: { today: { pnl: 1 } } } } }), null)
+  } finally {
+    if (original) globalThis.document = original
+    else delete globalThis.document
+  }
+})
+
+test('removing the last holding keeps the account unless removal was explicitly selected', async () => {
+  const calls = []
+  const vm = {
+    ...options.methods, modal: 'delete', importing: false, form: { id: 'lot' },
+    book: {
+      accounts: [{ id: 'a', kind: 'manual', paper: false }],
+      positions: [{ id: 'lot', account: 'a' }, { id: 'cash', account: 'a', market: 'Cash' }]
+    },
+    run: (op, data) => calls.push({ op, data })
+  }
+  for (const key of ['manualCounts', 'lastEntryAccount']) Object.defineProperty(vm, key, { get: options.computed[key] })
+  assert.equal(vm.lastEntryAccount, null)
+  vm.book.positions.pop()
+  assert.equal(vm.lastEntryAccount.id, 'a')
+  await vm.submit()
+  assert.equal(calls[0].op, 'delete')
+  vm.form.removeEmptyAccount = true
+  await vm.submit()
+  assert.deepEqual(calls[1], { op: 'removeAccount', data: { id: 'a', positionCount: 1, confirmPositions: true } })
 })

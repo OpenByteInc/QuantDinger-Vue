@@ -3806,6 +3806,8 @@ const locale = {
   "marketContext.product.tokenized_equity": "Cổ phiếu được token hóa",
   "marketContext.source": "Dữ liệu thị trường",
   "marketContext.spot": " Điểm",
+  "marketContext.chartOnly": "Chỉ biểu đồ",
+  "marketContext.chartOnlyHint": "Chưa xác minh sản phẩm. Chỉ hiển thị dữ liệu công khai.",
   "marketContext.swap": "vĩnh cửu",
   "menu.account": "Tài khoản",
   "menu.account.center": "Trung tâm tài khoản",

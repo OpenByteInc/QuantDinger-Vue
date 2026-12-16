@@ -35,3 +35,27 @@ test('account search filters positions before combining their quantities', () =>
   assert.equal(researchHoldings(accounts, 'xyz')[0].quantity, 4)
   assert.deepEqual(researchHoldings(accounts, 'missing'), [])
 })
+
+test('price and change come from the same venue and product, independently of P&L', () => {
+  const btc = { ...stock, market: 'Crypto', symbol: 'BTC/USDT', venue: 'Gate', mark: 100, pnl: -3 }
+  const accounts = [{ id: 'a', rows: [btc, { ...btc, contract: true }, { ...btc, venue: 'okx' }] }]
+  const quote = { market: btc.market, symbol: btc.symbol, venue: 'gate', product: 'spot', price: 101, changePercent: 1 }
+  const rows = researchHoldings(accounts, 'btc', [quote, { ...quote, product: 'swap', price: 103, changePercent: 0 }])
+  assert.deepEqual(rows.map(r => [r.exchange_id, r.market_type, r.price, r.changePercent, r.snapshotPrice, r.pnl]), [
+    ['gate', 'spot', 101, 1, false, -3], ['gate', 'swap', 103, 0, false, -3], ['okx', 'spot', 100, null, true, -3]
+  ])
+  assert.equal(btc.mark, 100)
+})
+
+test('no price or change is invented from cost, quantity or P&L', () => {
+  const [row] = researchHoldings([{ rows: [{ ...stock, cost: 99 }] }])
+  assert.equal(row.price, null)
+  assert.equal(row.changePercent, null)
+})
+
+test('a cached market change remains paired with its cached price and marked as a snapshot', () => {
+  const [row] = researchHoldings([{ rows: [{ ...stock, mark: 100 }] }], '', [
+    { ...stock, price: 110, product: 'spot', venue: '', changePercent: 1, stale: true }
+  ])
+  assert.deepEqual([row.price, row.changePercent, row.snapshotPrice], [110, 1, true])
+})

@@ -63,7 +63,7 @@ export default {
   },
   emits: ['file', 'approve', 'read', 'remove', 'edit', 'reset'],
   data () {
-    return { numeric: ['cost', 'quantity', 'price'], choices: { market: markets, currency: currencies, side: ['long', 'short'] } }
+    return { numeric: ['cost', 'quantity'], choices: { market: markets, currency: currencies, side: ['long', 'short'] } }
   },
   methods: {
     options (key) {
@@ -71,7 +71,7 @@ export default {
     },
     fields (r) {
       const fields = ['market', 'symbol', 'quantity', 'currency', 'cost', 'side']
-      if (!this.picture) return [...fields, 'price', 'group', 'sector']
+      if (!this.picture) return [...fields, 'group', 'sector']
       return ['symbol', 'quantity', 'cost', ...(r.market === 'Crypto' && !r.symbol?.includes('/') ? ['currency'] : [])]
     },
     drop (event) {

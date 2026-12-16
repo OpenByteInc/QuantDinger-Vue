@@ -3806,6 +3806,8 @@ const locale = {
   "marketContext.product.tokenized_equity": "الأسهم الرمزية",
   "marketContext.source": "بيانات السوق",
   "marketContext.spot": "سبوت",
+  "marketContext.chartOnly": "الرسم فقط",
+  "marketContext.chartOnlyHint": "لم يتم تأكيد المنتج. تظهر بيانات السوق العامة فقط.",
   "marketContext.swap": "الدائم",
   "menu.account": "حساب",
   "menu.account.center": "مركز الحساب",
