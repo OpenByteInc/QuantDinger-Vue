@@ -1818,7 +1818,9 @@ export default {
         }
         this.holdingAccounts = snapshot?.accounts || []
         this.holdingQuotes = []
-        this.refreshHoldingQuotes(version)
+        this.refreshHoldingQuotes(version).catch(() => {
+          if (version === this.holdingRequest) this.holdingQuotes = []
+        })
         const cached = needsSync || (snapshot?.at && Date.now() / 1000 - snapshot.at > 900)
         this.holdingState = cached ? 'cached' : ''
       } catch {

@@ -516,7 +516,7 @@ export default {
         this.marking = false
         const queued = this.marksQueued
         this.marksQueued = false
-        if (queued && (this.state?.version !== version || this.paper !== paper)) this.refreshMarks()
+        if (queued && (this.state?.version !== version || this.paper !== paper)) await this.refreshMarks()
       }
     },
     async refreshSnapshot (version) {
@@ -536,7 +536,7 @@ export default {
         if (this.refreshingVersion === version) {
           this.refreshingVersion = null
           if (this.state?.version > version && this.state.busy &&
-              !this.loading && !this.modal && !this.paused && !document.hidden) this.run()
+              !this.loading && !this.modal && !this.paused && !document.hidden) await this.run()
         }
       }
     },
@@ -611,7 +611,10 @@ export default {
         this.now = clock()
         this.marksFailed = false
         if (!next.pending && next.snapshot?.accounts?.length && (!op || op === 'import' || (op === 'save' && this.positions.some(r => r.editable && r.mark == null)))) {
-          this.refreshMarks()
+          const paper = this.paper
+          this.refreshMarks().catch(() => {
+            if (this.state === next && this.paper === paper) this.marksFailed = true
+          })
         }
         if (op === 'import') this.$nextTick(() => this.$refs.workspace?.scrollIntoView({ block: 'nearest' }))
       } catch (e) {

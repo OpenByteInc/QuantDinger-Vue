@@ -2002,7 +2002,9 @@ export default {
         pane.id
       )
       this.qtSymbol = this.symbol
-      this.refreshCryptoSymbolCapabilities()
+      this.refreshCryptoSymbolCapabilities().catch(error => {
+        console.warn('Chart pane capability refresh failed', error?.name)
+      })
       this.selectedWatchlistKey = marketContextKey({
         market: this.market,
         symbol: this.symbol,
