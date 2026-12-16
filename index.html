@@ -11,7 +11,7 @@
       (function () {
         var root = document.documentElement
         var theme = 'realdark'
-        var accent = '#ff5a1f'
+        var accent = '#1890FF'
         try {
           var storedTheme = window.localStorage.getItem('nav_theme')
           var storedAccent = window.localStorage.getItem('qd-ui-primary-color') || window.localStorage.getItem('color')
@@ -168,7 +168,7 @@
       }
 
       .qd-loading-dark .loading-line::before {
-        background: var(--qd-loading-accent, #ff5a1f);
+        background: var(--qd-loading-accent, #1890FF);
       }
 
       @media (prefers-color-scheme: dark) {
@@ -201,7 +201,7 @@
         }
 
         html:not(.qd-loading-light) .loading-line::before {
-          background: var(--qd-loading-accent, #ff5a1f);
+          background: var(--qd-loading-accent, #1890FF);
         }
       }
 

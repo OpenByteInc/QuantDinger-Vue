@@ -727,6 +727,7 @@
 
 <script>
 import { mapActions, mapState } from 'vuex'
+import { DEFAULT_PRIMARY_COLOR } from '@/config/defaultSettings'
 import { timeFix } from '@/utils/util'
 import { getSecurityConfig, issueTurnstileClearance, sendVerificationCode, register, resetPassword, loginWithCode, getGoogleOAuthUrl, getGitHubOAuthUrl, verifyLoginMfa } from '@/api/auth'
 import Turnstile from '@/components/Turnstile/index.vue'
@@ -826,7 +827,7 @@ export default {
       appColor: state => state.app.color
     }),
     themeAccent () {
-      return this.appColor || '#faad14'
+      return this.appColor || DEFAULT_PRIMARY_COLOR
     },
     privacyPolicyContent () {
       const legal = this.brandConfig && this.brandConfig.legal
@@ -2821,6 +2822,57 @@ body.userLayout #userLayout {
   .auth-card .ant-input-password:focus-within {
     border-color: #1b1b1b !important;
     box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.08) !important;
+  }
+}
+
+body.dark #userLayout .auth-card {
+  background: var(--qd-surface);
+  border-color: var(--qd-border);
+  box-shadow: var(--qd-shadow-raised);
+
+  .ant-tabs-bar, .legal-wrap { border-color: var(--qd-border); }
+  .ant-tabs-tab, .login-method-switch a, .auth-links a,
+  .code-login-hint, .ant-checkbox-wrapper, .oauth-section .ant-divider {
+    color: var(--qd-text-secondary);
+  }
+  .ant-tabs-tab-active, .ant-tabs-tab:hover, .login-method-switch a:hover,
+  .auth-links a:hover, .legal-agree .policy-link {
+    color: var(--login-link) !important;
+  }
+  .login-method-switch {
+    background: #0b0b0b;
+    a.active {
+      background: var(--qd-surface-subtle);
+      color: var(--qd-text);
+    }
+  }
+  .ant-input, .ant-input-affix-wrapper, .ant-input-password, .auth-code-row .ant-btn, .oauth-btn {
+    color: var(--qd-text) !important;
+    background: var(--qd-surface-subtle) !important;
+    border-color: var(--qd-border-strong) !important;
+  }
+  .ant-checkbox-inner {
+    background: var(--qd-surface-subtle);
+    border-color: var(--qd-text-muted);
+  }
+  .auth-code-row .ant-btn:disabled { color: var(--qd-text-muted) !important; }
+  .auth-code-row .ant-btn:enabled:hover, .auth-code-row .ant-btn:focus,
+  .ant-checkbox:hover .ant-checkbox-inner, .ant-checkbox-input:focus + .ant-checkbox-inner {
+    border-color: var(--login-accent) !important;
+  }
+  .ant-input-prefix .anticon, .github-btn .anticon { color: inherit !important; }
+  .ant-input:focus, .ant-input-affix-wrapper-focused, .ant-input-password:focus-within {
+    border-color: var(--login-accent) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--login-accent) 18%, transparent) !important;
+  }
+  .ant-checkbox-checked .ant-checkbox-inner, .submit-button {
+    background: color-mix(in srgb, var(--login-accent) 74%, black);
+    border-color: transparent;
+    color: #fff;
+  }
+  .submit-button:hover, .submit-button:focus {
+    background: color-mix(in srgb, var(--login-accent) 80%, black);
+    color: #fff;
   }
 }
 </style>

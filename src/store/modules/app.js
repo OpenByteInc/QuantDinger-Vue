@@ -1,4 +1,5 @@
 import storage from 'store'
+import defaultSettings, { DEFAULT_PRIMARY_COLOR } from '@/config/defaultSettings'
 import {
   SIDEBAR_TYPE,
   TOGGLE_MOBILE_TYPE,
@@ -17,13 +18,11 @@ import {
 import { loadLanguageAsync } from '@/locales'
 import { getStoredThemeColor, persistThemeColor } from '@/utils/themePreference'
 
-const DEFAULT_PRIMARY_COLOR = '#52C41A'
-
 const app = {
   state: {
     sideCollapsed: false,
     isMobile: false,
-    theme: storage.get(TOGGLE_NAV_THEME, 'realdark'),
+    theme: storage.get(TOGGLE_NAV_THEME, defaultSettings.navTheme),
     layout: '',
     contentWidth: '',
     fixedHeader: false,

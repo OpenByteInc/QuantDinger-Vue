@@ -82,7 +82,7 @@ export default {
       appColor: state => state.app.color
     }),
     themeAccent () {
-      return this.appColor || '#faad14'
+      return this.appColor || defaultSettings.primaryColor
     },
     brandName () {
       return (this.brandConfig && this.brandConfig.app_name) || defaultSettings.title
@@ -105,6 +105,24 @@ export default {
   min-height: 100vh;
   color: #151515;
   background: #f4f4f2;
+
+  body.dark & {
+    --primary-color: var(--login-accent);
+    --login-link: color-mix(in srgb, var(--login-accent) 70%, white);
+    color-scheme: dark;
+    color: var(--qd-text);
+    background: #0b0b0b;
+
+    .access-panel { background: inherit; }
+    .access-heading h2 { color: var(--qd-text); }
+    .access-heading p, .legal-footer { color: var(--qd-text-secondary); }
+    .access-kicker { color: var(--login-link); }
+    .user-layout-lang .select-lang-trigger {
+      background: var(--qd-surface);
+      border-color: var(--qd-border);
+      color: var(--qd-text);
+    }
+  }
 
   .auth-shell,
   .brand-panel,

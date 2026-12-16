@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import defaultSettings from '../../src/config/defaultSettings.js'
 
 const preferencePath = fileURLToPath(new URL('../../src/utils/themePreference.js', import.meta.url))
 const preferenceSource = fs.readFileSync(preferencePath, 'utf8')
@@ -15,6 +16,14 @@ const drawerPath = fileURLToPath(new URL('../../src/components/SettingDrawer/Set
 const drawerSource = fs.readFileSync(drawerPath, 'utf8')
 const indexPath = fileURLToPath(new URL('../../index.html', import.meta.url))
 const indexSource = fs.readFileSync(indexPath, 'utf8')
+
+test('the initial loading screen and workspace share the dark blue defaults', () => {
+  assert.equal(defaultSettings.navTheme, 'realdark')
+  assert.equal(defaultSettings.primaryColor, '#1890FF')
+  assert.ok(indexSource.includes(`var theme = '${defaultSettings.navTheme}'`))
+  assert.ok(indexSource.includes(`var accent = '${defaultSettings.primaryColor}'`))
+  assert.match(preferenceSource, /return DEFAULT_PRIMARY_COLOR/)
+})
 
 test('theme color uses a durable namespaced preference with legacy fallback', () => {
   assert.match(preferenceSource, /THEME_COLOR_STORAGE_KEY = 'qd-ui-primary-color'/)
