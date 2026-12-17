@@ -1,5 +1,5 @@
 <template>
-  <section class="forthright-unlock" :class="{ 'is-dark': isDark, 'is-unlocked': phase === 'unlocked' }">
+  <section v-show="!inline || blocked" class="forthright-unlock" :class="{ 'is-dark': isDark, 'is-unlocked': phase === 'unlocked' }">
     <div class="unlock-summary">
       <a-icon :type="phase === 'unlocked' ? 'check-circle' : 'safety-certificate'" class="unlock-icon" />
       <div class="unlock-copy">
@@ -9,6 +9,18 @@
       </div>
       <a-button :loading="busy" @click="unlock('')">{{ $t(phase === 'unlocked' ? 'brokerAccounts.forthright.reverify' : 'brokerAccounts.forthright.unlock') }}</a-button>
     </div>
+    <input
+      v-if="phase !== 'unlocked'"
+      v-model="password"
+      type="password"
+      autocomplete="off"
+      class="unlock-password"
+      :aria-label="$t('brokerAccounts.forthright.oncePassword')"
+      :placeholder="$t('brokerAccounts.forthright.oncePassword')"
+      :disabled="busy"
+      maxlength="256"
+      @keydown.enter.prevent="unlock('')"
+    />
     <form v-if="phase === 'verify'" class="unlock-controls" @submit.prevent="unlock(code)">
       <label :for="`forthright-sms-${credentialId}`">{{ $t('brokerAccounts.forthright.smsCode') }}</label>
       <div class="unlock-entry">
@@ -33,12 +45,13 @@ import { broker } from '@/api/broker'
 import { startVisiblePolling } from '@/utils/visiblePolling'
 export default {
   name: 'ForthrightUnlock',
-  props: { credentialId: { type: Number, required: true }, refreshVersion: { type: Number, default: 0 }, isDark: Boolean },
-  data () { return { code: '', busy: false, checking: false, requestId: 0, message: '', phase: 'idle' } },
+  props: { inline: Boolean, credentialId: { type: Number, required: true }, refreshVersion: { type: Number, default: 0 }, isDark: Boolean },
+  data () { return { code: '', password: '', blocked: false, busy: false, checking: false, requestId: 0, message: '', phase: 'idle' } },
   watch: {
+    blocked (value) { this.$emit('blocked', value) },
     credentialId () {
       this.requestId++
-      this.code = ''; this.message = ''; this.phase = 'idle'; this.busy = false; this.checking = false
+      this.code = ''; this.password = ''; this.blocked = false; this.message = ''; this.phase = 'idle'; this.busy = false; this.checking = false
       if (this.restore) this.restore()
     },
     refreshVersion () { this.restore() }
@@ -49,7 +62,7 @@ export default {
       enabled: () => !this.busy && !this.checking && this.$el?.getClientRects().length > 0
     })
   },
-  beforeDestroy () { this.requestId++; this.stopPolling?.(); this.code = '' },
+  beforeDestroy () { this.requestId++; this.stopPolling?.(); this.code = ''; this.password = '' },
   methods: {
     async restore () {
       if (this.busy) return
@@ -62,8 +75,10 @@ export default {
         if (!res.success || !res.data) throw new Error('brokerAccounts.accountLoadFailed')
         const phase = res.data.state === 'verified' ? 'unlocked' : res.data.state === 'needs_sms' ? 'verify' : 'idle'
         if (phase !== this.phase) this.code = ''
+        if (phase !== this.phase) this.message = ''
         this.phase = phase
-        this.message = ''
+        if (phase === 'unlocked') this.password = ''
+        this.blocked = phase === 'verify' || (phase === 'idle' && Boolean(res.data.checked_at))
       } catch (error) {
         if (this.credentialId === selectedId && requestId === this.requestId) this.message = this.$t('brokerAccounts.accountLoadFailed')
       } finally { if (requestId === this.requestId) this.checking = false }
@@ -76,16 +91,23 @@ export default {
       this.busy = true
       this.message = ''
       try {
-        const res = await broker.forthright.unlock({ credential_id: selectedId, smsCode: smsCode.trim() })
+        const input = { credential_id: selectedId, smsCode: smsCode.trim() }
+        if (!input.smsCode && this.password) input.tradePassword = this.password
+        this.password = ''
+        this.code = ''
+        const res = await broker.forthright.unlock(input)
         if (!res.success) throw new Error(res.error || 'brokerAccounts.orderFailed')
         if (this.credentialId !== selectedId || requestId !== this.requestId) return
         this.code = ''
         const state = res.data?.authorization?.state || 'verified'
         this.phase = state === 'verified' ? 'unlocked' : state === 'needs_sms' ? 'verify' : 'idle'
+        this.blocked = state !== 'verified'
       } catch (error) {
         if (this.credentialId !== selectedId || requestId !== this.requestId) return
         const key = error.response?.data?.error || error.message || 'brokerAccounts.orderFailed'
-        if (key === 'brokerAccounts.forthright.secondAuthRequired') {
+        this.blocked = true
+        if (key === 'brokerAccounts.forthright.secondAuthRequired' || key === 'brokerAccounts.forthright.smsRejected') {
+          if (smsCode) this.message = this.$t('brokerAccounts.forthright.smsRejected')
           this.phase = 'verify'
           this.$nextTick(() => this.$refs.smsInput?.focus())
         } else {
@@ -98,6 +120,7 @@ export default {
 }
 </script>
 <style scoped>
+.unlock-password { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--unlock-border); color: inherit; background: transparent; margin: 10px 0 0; font-size: 13px; }
 .forthright-unlock { --unlock-border: #e8e8e8; --unlock-muted: #707070; --unlock-text: #262626; color: var(--unlock-text); margin: 20px 0; padding: 18px 20px; border: 1px solid var(--unlock-border); border-radius: 10px; background: transparent; }
 .forthright-unlock.is-dark { --unlock-border: #303030; --unlock-muted: #999; --unlock-text: rgba(255, 255, 255, .9); }
 .unlock-summary { display: flex; align-items: center; gap: 12px; }

@@ -40,6 +40,9 @@ RUN --mount=type=cache,target=/app/.cache/assets/pyodide \
 
 FROM ${NGINX_IMAGE}
 
+RUN sed -i -E 's/worker_connections[[:space:]]+[0-9]+;/worker_connections  32768;/' /etc/nginx/nginx.conf \
+    && grep -q 'worker_connections  32768;' /etc/nginx/nginx.conf
+
 # Bump this value (or override the build arg) for security rebuilds so cached
 # package indexes cannot silently retain vulnerable runtime packages.
 ARG OS_PATCH_LEVEL=2026-12-07

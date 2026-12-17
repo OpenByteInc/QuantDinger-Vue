@@ -15,6 +15,28 @@ function setup (api) {
 }
 const response = state => ({ success: true, data: { state } })
 
+test('password and SMS requests stay separate and verification only unblocks trading', async () => {
+  const calls = []
+  const { state } = setup({ unlock: async body => {
+    calls.push(body)
+    if (!body.smsCode) throw new Error('brokerAccounts.forthright.secondAuthRequired')
+    return { success: true, data: { authorization: { state: 'verified' } } }
+  } })
+  state.password = 'temporary'
+  await state.unlock('')
+  assert.equal(state.phase, 'verify')
+  assert.equal(state.blocked, true)
+  assert.equal(state.password, '')
+  state.code = '1234'
+  await state.unlock(state.code)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].tradePassword, 'temporary')
+  assert.equal(calls[1].tradePassword, undefined)
+  assert.equal(calls[1].credential_id, 18)
+  assert.equal(state.code, '')
+  assert.equal(state.blocked, false)
+})
+
 test('polling replaces historic verification with the worker SMS requirement without unlocking', async () => {
   let latest = 'verified'
   const { state } = setup({ authorization: async () => response(latest), unlock: () => assert.fail('Read must not unlock') })

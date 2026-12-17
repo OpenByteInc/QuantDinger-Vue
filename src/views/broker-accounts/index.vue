@@ -139,6 +139,7 @@
 </template>
 
 <script>
+import { bindingText } from '@/utils/forthrightDesk'
 import { broker, BROKER_IDS, BROKER_META } from '@/api/broker'
 import { getDesktopBrokersPolicy, listExchangeCredentials } from '@/api/credentials'
 import { getPublicSettingsConfig } from '@/api/settings'
@@ -413,6 +414,10 @@ export default {
           if (id !== 'ibkr') {
             const status = (res.data && res.data.data) || res.data || {}
             this.$set(this.brokerCredentialIds, id, Number(status.credential_id) || null)
+            if (id === 'forthright') {
+              const content = bindingText(status, this.$t.bind(this))
+              if (content) this.$info({ title: this.$t('brokerAccounts.forthright.restrictions'), content })
+            }
           }
           this.$message.success(this.$t('brokerAccounts.connectSuccess'))
           await this.loadOne(id)

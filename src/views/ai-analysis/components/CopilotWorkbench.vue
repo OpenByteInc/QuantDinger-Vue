@@ -55,7 +55,10 @@
                     </span>
                     <em class="watch-name" :title="watchlistDisplayName(item)">{{ watchlistDisplayName(item) }}</em>
                     <span class="watch-market-data">
-                      <strong class="watch-price">{{ formatPriceValue(priceFor(item) && priceFor(item).price, item.market, item.symbol) }}</strong>
+                      <strong class="watch-price">
+                        <small v-if="priceFor(item) && (priceFor(item).snapshot_only || priceFor(item).source === 'yahoo:minute')">{{ $t('assetHome.quoteSnapshot') }}</small>
+                        {{ formatPriceValue(priceFor(item) && priceFor(item).price, item.market, item.symbol) }}
+                      </strong>
                       <em :class="watchChangeClass(item)" class="watch-change">
                         {{ formatChangePercent(priceFor(item)) }}
                       </em>
@@ -770,6 +773,8 @@ import { fastAnalyze } from '@/api/fast-analysis'
 import { formatUserDateTime } from '@/utils/userTime'
 import storage from 'store'
 import { startWatchlistQuoteStream } from '@/utils/watchlistQuoteStream'
+import { subscribeChart } from '@/utils/brokerChartStream'
+import quoteRequest from '@/utils/request'
 import { ACCESS_TOKEN } from '@/store/mutation-types'
 import { loadEnabledMarketOptions } from '@/utils/marketModules'
 import { resolveMarketBiasLabelKey, resolveTradeActionLabelKey } from '@/utils/fastAnalysisPresentation'
@@ -1866,7 +1871,19 @@ export default {
       }
       if (!this.watchlist.length || version !== this.watchlistRequestVersion) return
       this._stopWatchlistStream = startWatchlistQuoteStream({
+        expectedCount: this.watchlist.length,
         initialRows: Object.values(this.watchlistPrices),
+        subscribe: (onQuotes, onQuiet) => subscribeChart({
+          ticket: async () => (await quoteRequest({
+            url: '/api/indicator/chart-stream-ticket',
+            method: 'post',
+            data: { kind: 'watchlist' },
+            timeout: 8000,
+            suppressErrorToast: true
+          })).data?.ticket,
+          onQuotes,
+          onQuiet
+        }),
         url: () => '/api/market/watchlist/stream',
         headers: () => {
           const stored = storage.get(ACCESS_TOKEN)

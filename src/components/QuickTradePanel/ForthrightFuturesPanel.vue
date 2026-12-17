@@ -14,6 +14,12 @@
           @change="selectContract"><a-select-option v-for="item in contracts" :key="item.prodCode" :value="item.prodCode">{{ item.prodCode }} · {{ item.prodName }} · {{ item.lastTradeDate || item.expiryYmd }}</a-select-option></a-select></a-form-item>
         <div v-if="selectedContract" class="contract-facts"><span>{{ selectedContract.marketCode }}</span><span>{{ $t('brokerAccounts.forthright.expiry') }} {{ selectedContract.lastTradeDate || selectedContract.expiryYmd }}</span><span v-if="selectedContract.price_tick">{{ $t('brokerAccounts.forthright.tickSize') }} {{ selectedContract.price_tick }} {{ priceUnit }}</span></div>
       </div>
+      <ForthrightDepth
+        v-if="credentialId && selectedContract"
+        :credential-id="credentialId"
+        market="Futures"
+        :symbol="contract"
+      />
       <div class="ft-balances" :aria-busy="balanceLoading">
         <div v-for="balance in balances" :key="balance.ccy || balance.currency"><span>{{ $t('brokerAccounts.kpi.cash') }}</span><strong>{{ money(balance.cash) }} <small>{{ balance.currency || String(balance.ccy || '').replace(/^HK-/, '') }}</small></strong></div>
         <div v-for="metric in ['available_funds', 'initial_margin', 'maintenance_margin']" :key="metric"><span>{{ $t('brokerAccounts.forthright.' + metric) }}</span><strong>{{ money(accountSummary && accountSummary[metric]) }} <small>{{ accountSummary && accountSummary.currency }}</small></strong></div>
@@ -58,6 +64,7 @@
   </section>
 </template>
 <script>
+import ForthrightDepth from '@/components/ForthrightDepth.vue'
 import AccountSyncStatus from '@/components/AccountSyncStatus.vue'
 import { broker } from '@/api/broker'
 import { forthrightErrorMessage, validFuturesOrder } from '@/utils/forthright'
@@ -67,7 +74,7 @@ import BrokerOrdersTable from '@/views/broker-accounts/components/BrokerOrdersTa
 import { startVisiblePolling } from '@/utils/visiblePolling'
 export default {
   name: 'ForthrightFuturesPanel',
-  components: { AccountSyncStatus, BrokerPositionsTable, BrokerOrdersTable },
+  components: { ForthrightDepth, AccountSyncStatus, BrokerPositionsTable, BrokerOrdersTable },
   props: { symbol: { type: String, default: '' }, isDark: Boolean },
   data () { return { balanceSyncedAt: 0, accounts: [], credentialId: null, contracts: [], contract: undefined, instrument: '', quantity: 1, orderType: 'limit', price: null, busy: false, error: '', balanceError: '', version: 0, accountSummary: null, balanceLoading: false, activityTab: 'positions', activityLoading: false } },
   computed: {

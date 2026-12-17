@@ -45,6 +45,18 @@ server {
     # to BACKEND_URL so $host/$remote_addr/etc. below stay literal).
     # docker-compose default: http://backend:5000
     # Railway: set BACKEND_URL=http://${{Backend.RAILWAY_PRIVATE_DOMAIN}}:5000
+    location = /api/indicator/chart-stream {
+        set $chart_upstream http://chart-stream:5010;
+        proxy_pass $chart_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_read_timeout 70s;
+    }
+
     location /api/ {
         proxy_pass $backend_upstream;
         proxy_http_version 1.1;

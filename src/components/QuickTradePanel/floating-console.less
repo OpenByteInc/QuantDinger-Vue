@@ -43,6 +43,14 @@
     --qtc-red: #ff6b7b;
   }
   .qt-console-content { min-height: 0; }
+  .qt-console-content > .fd-depth,
+  .qt-console-content > .fd-ticket { margin-inline: 12px; }
+  .qt-console-content > .fd-depth {
+    font-size: var(--qtc-type-body);
+    margin-bottom: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--qtc-border);
+  }
   .ide-quick-float__modes { background: var(--qtc-muted-bg); }
   .ide-quick-float__modes button { color: var(--qtc-muted); }
   .ide-quick-float__modes button.active { color: var(--primary-color); }
@@ -84,6 +92,7 @@
   .qtc-notional { display: flex; align-items: center; min-height: 28px; padding: 0 8px; background: var(--qtc-muted-bg); color: var(--qtc-green); border-radius: 4px; font-size: 13px; font-weight: 500; }
   .qtc-percentages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; button { height: 28px; padding: 0; border: 1px solid var(--qtc-input-border); border-radius: 4px; background: var(--qtc-bg); color: var(--qtc-text); font-size: 12px; font-weight: 500; cursor: pointer; &:hover:not(:disabled) { color: var(--primary-color); border-color: var(--primary-color); } &:disabled { opacity: .4; cursor: not-allowed; } } }
   .qtc-protection { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; border-top: 1px solid var(--qtc-border); padding-top: 11px; margin-top: 9px; > div { display: flex; align-items: center; gap: 8px; min-width: 0; } .ant-checkbox-wrapper { flex: 0 0 auto; color: var(--qtc-text); font-size: 13px; } .ant-input-number { width: 100%; min-width: 0; } }
+  .qtc-estimates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; .ant-btn { white-space: normal; height: auto; min-height: 26px; font-size: 12px; } }
   .qtc-submit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 9px; .ant-btn { height: 36px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #fff; border: 0; box-shadow: none; } .qtc-buy { background: #40b90a; } .qtc-sell { background: #f51d35; } .ant-btn[disabled] { opacity: .48; color: #fff; cursor: not-allowed; } .ant-btn:not([disabled]):hover { filter: brightness(1.08); } }
   .qtc-spot-price { margin-bottom: 9px; }
   .qtc-spot-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; ::v-deep .ant-radio-button-wrapper { font-size: 12px; padding: 0 8px; } }

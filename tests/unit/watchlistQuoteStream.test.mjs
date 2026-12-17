@@ -46,6 +46,39 @@ function fakeDocument () {
   return { hidden: false, addEventListener: (k, fn) => listeners.set(k, fn), removeEventListener: k => listeners.delete(k),
     visibility (hidden) { this.hidden = hidden; listeners.get('visibilitychange')?.() } }
 }
+test('healthy sockets avoid polling, incomplete quotes recover and old sockets stay silent', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 20000 })
+  const doc = fakeDocument()
+  let push, pulls = 0, closed = 0
+  const updates = []
+  const stop = startWatchlistQuoteStream({
+    doc, expectedCount: 2, onQuotes: rows => updates.push(rows),
+    subscribe: handler => {
+      push = handler
+      return { disconnect: () => { closed++ } }
+    },
+    snapshot: async () => { pulls++; return [{ asset_id: 2, price: 21 }] }
+  })
+  t.after(stop)
+  push([{ asset_id: 1, price: 10 }, { asset_id: 2, price: 20, stale: true, snapshot_only: true }])
+  t.mock.timers.tick(10000)
+  await flush()
+  assert.equal(pulls, 0)
+  push([{ asset_id: 1, price: 11 }])
+  t.mock.timers.tick(10000)
+  await flush()
+  assert.equal(pulls, 1)
+  assert.deepEqual(updates.at(-1).map(row => row.price), [11, 21])
+  const old = push
+  doc.visibility(true)
+  t.mock.timers.tick(20000)
+  assert.equal(pulls, 1)
+  assert.equal(closed, 1)
+  doc.visibility(false)
+  old([{ asset_id: 1, price: 99 }])
+  assert.equal(updates.at(-1)[0].price, 11)
+})
+
 function response (rows, delay = '1000') {
   let read = false
   return { ok: true, headers: new Map([['content-type', 'text/event-stream'], ['X-Quote-Reconnect-Ms', delay]]),

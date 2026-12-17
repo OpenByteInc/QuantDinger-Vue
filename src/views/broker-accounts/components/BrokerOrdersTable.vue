@@ -38,6 +38,7 @@
         {{ quotePrice(record.limit_price || record.limitPrice || record.price, record) }}
       </template>
       <template slot="action" slot-scope="text, record">
+        <ForthrightAmend v-if="brokerId === 'forthright' && credentialId && canCancel(record) && record.order_type === 'limit'" :row="record" :credential-id="credentialId" @changed="$emit('changed')" />
         <a-popconfirm
           v-if="canCancel(record)"
           :title="$t('brokerAccounts.confirmCancel')"
@@ -55,12 +56,14 @@
 </template>
 
 <script>
+import ForthrightAmend from '@/components/ForthrightAmend.vue'
 import { broker } from '@/api/broker'
 import { brokerOrderStatusColor, brokerOrderCanCancel } from '@/utils/brokerOrderStatus'
 import { firstValue, brokerPrice, brokerQuantity, brokerTime, brokerRowCurrency } from '@/utils/brokerAccountDisplay'
 
 export default {
   name: 'BrokerOrdersTable',
+  components: { ForthrightAmend },
   props: {
     brokerId: { type: String, required: true },
     credentialId: { type: Number, default: null },

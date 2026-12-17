@@ -49,7 +49,9 @@ export function mergeQuoteRows (current, rows, now = Date.now()) {
   return merged
 }
 
-export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, initialRows = [], fetchImpl = fetch, doc = document }) {
+export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, subscribe, expectedCount = 1, initialRows = [], fetchImpl = fetch, doc = document }) {
+  let live
+  let coldStart
   let stopped = false
   let controller
   let reconnect
@@ -128,6 +130,9 @@ export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, i
   const pause = () => {
     generation++
     lastQuote = 0
+    live?.disconnect()
+    live = undefined
+    clearTimeout(coldStart)
     controller?.abort()
     controller = undefined
     if (reconnect !== undefined) clearTimeout(reconnect)
@@ -139,6 +144,28 @@ export function startWatchlistQuoteStream ({ url, headers, snapshot, onQuotes, i
   const resume = () => {
     pause()
     if (stopped || doc.hidden) return
+    if (subscribe) {
+      const version = generation
+      let lastRecovery = -Infinity
+      const recover = () => {
+        const now = Date.now()
+        if (version !== generation || stopped || doc.hidden || now - lastRecovery < 5000) return
+        if (lastQuote && now - lastQuote <= 15000) return
+        lastRecovery = now
+        return fallback()
+      }
+      coldStart = setTimeout(recover, 2000 + Math.random() * 1000)
+      live = subscribe(rows => {
+        if (version !== generation || stopped || doc.hidden) return
+        const available = rows.filter(row => row && (!row.stale || row.snapshot_only === true) &&
+          Number.isFinite(Number(row.price)) && Number(row.price) > 0)
+        lastQuote = available.length >= expectedCount ? Date.now() : 0
+        if (lastQuote) clearTimeout(coldStart)
+        publish(rows)
+      }, recover)
+      fallbackTimer = setInterval(recover, 10000)
+      return
+    }
     fallback().catch(error => console.warn('Watchlist snapshot failed', error))
     connect().catch(error => console.warn('Watchlist stream failed', error))
     fallbackTimer = setInterval(() => { if (Date.now() - lastQuote > 15000) return fallback() }, 10000)

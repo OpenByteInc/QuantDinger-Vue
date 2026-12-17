@@ -73,7 +73,9 @@ test('indicator workspace scopes crypto product identity away from stock data an
   assert.match(workspace, /:product-type="market === 'Crypto' \? currentProductType : ''"/)
   assert.match(workspace, /:api-family="market === 'Crypto' \? currentApiFamily : ''"/)
 
-  const stockOrder = source.slice(source.indexOf('async submitStockOrder (side)'), source.indexOf('friendlyOrderErrorMessage', source.indexOf('async submitStockOrder (side)')))
+  const orderStart = source.indexOf('async submitStockOrder (')
+  assert.notEqual(orderStart, -1)
+  const stockOrder = source.slice(orderStart, source.indexOf('friendlyOrderErrorMessage', orderStart))
   assert.match(stockOrder, /\(this\.selectedStockBrokerClient \|\| broker\.alpaca\)\.placeOrder\(payload\)/)
   assert.doesNotMatch(stockOrder, /instrument_id|product_type|api_family|resolve_product/)
 })

@@ -23,6 +23,21 @@ test('compact order tickets show account environment and retain submitted price 
   assert.equal(limit(null), '—')
 })
 
+test('Forthright buy and sell references use the matching ask and bid without replacing the last trade', () => {
+  const { methods } = options('components/QuickTradePanel/QuickTradePanel.vue')
+  const state = { currentPrice: 88, formatPrice: methods.formatPrice, useForthrightBook: true, selectedCredentialId: 2,
+    priceMarketParam: 'USStock', currentSymbol: 'AAPL', bestPrices: { context: '2|USStock|AAPL', ask: '88.05', bid: '87.96' } }
+  assert.equal(methods.ticketQuote.call(state, 'ask'), '88.05')
+  assert.equal(methods.ticketQuote.call(state, 'bid'), '87.96')
+  state.currentSymbol = 'NVDA'
+  assert.equal(methods.ticketQuote.call(state, 'bid'), '—')
+  state.currentSymbol = 'AAPL'
+  state.selectedCredentialId = 7
+  assert.equal(methods.ticketQuote.call(state, 'ask'), '—')
+  state.useForthrightBook = false
+  assert.equal(methods.ticketQuote.call(state, 'ask'), '88.00')
+})
+
 test('broker history keeps allocated fees in their native currency', async () => {
   const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
   for (const currency of ['HKD', 'USD']) {
@@ -222,18 +237,27 @@ test('HK broker responses cannot populate a different account after switching', 
   assert.equal(state.currentPositions.length, 0)
 })
 
+function reviewedTicket () {
+  return {
+    $refs: { forthrightTicket: { $el: { isConnected: true }, preview: async () => 'Estimated fee' } },
+    $t: key => key,
+    $createElement: () => ({}),
+    $confirm: ({ onOk }) => onOk()
+  }
+}
+
 test('stock amount tickets floor quantity, preserve Alpaca notional and reject zero shares', async () => {
   const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
   for (const [brokerId, market, expected] of [['tiger','USStock',33],['webull','USStock',33.333333],['forthright','USStock',33.3333],['alpaca','USStock',undefined]]) {
     const calls=[]
     const state={stockLotSize:10,orderType:'limit',limitPrice:3,pricePrecision:2,spotBuyInputMode:'amount',amount:100,selectedStockBrokerId:brokerId,priceMarketParam:market,selectedCredentialId:18,currentSymbol:'AAPL',normalizeBrokerSymbol:value=>value,selectedStockBrokerClient:{placeOrder:async payload=>{calls.push(payload);return {}}},apiSuccess:()=>true,apiPayload:value=>value,$emit:()=>{},loadBalance:async()=>{},loadHistory:async()=>{},refreshAfterTrade:()=>{},$t:key=>key}
-    await panel.methods.submitStockOrder.call(state,'buy')
+    await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()),'buy')
     assert.equal(calls[0].quantity,expected)
     assert.equal(calls[0].notional,brokerId==='alpaca'?100:undefined)
     if(expected)assert.ok(expected*3<=100)
     if(brokerId==='tiger') {
       state.amount=2
-      await panel.methods.submitStockOrder.call(state,'buy')
+      await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()),'buy')
       assert.equal(calls.length,1)
       assert.equal(state.tradeFeedback.text,'quickTrade.errorHints.invalidSize')
     }
@@ -252,7 +276,7 @@ test('stock entry acknowledgement retains an explicit unconfirmed protection war
       apiSuccess: () => true, apiPayload: value => value, $emit: () => {}, $t: key => key,
       loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: () => {}
     }
-    await panel.methods.submitStockOrder.call(state, 'buy')
+    await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()), 'buy')
     assert.equal(submissions, 1)
     assert.equal(state.tradeFeedback.type, 'error')
     assert.equal(state.tradeFeedback.text, 'quickTrade.protection.reviewRequired')
@@ -263,13 +287,13 @@ test('Forthright HK rejects missing rules, odd lots and budgets below one lot be
   const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
   const state = { stockLotSize: 100, orderType: 'limit', limitPrice: 90, pricePrecision: 2, spotBuyInputMode: 'quantity', buyQuantity: 101, selectedStockBrokerId: 'forthright', priceMarketParam: 'HKStock', $t: key => key,
     selectedStockBrokerClient: { placeOrder: () => assert.fail('Invalid lot reached broker') } }
-  await panel.methods.submitStockOrder.call(state, 'buy')
+  await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()), 'buy')
   assert.equal(state.tradeFeedback.text, 'brokerAccounts.forthright.wholeBoardLot')
   state.buyQuantity = 11
-  await panel.methods.submitStockOrder.call(state, 'buy')
+  await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()), 'buy')
   assert.equal(state.tradeFeedback.text, 'brokerAccounts.forthright.belowBoardLot')
   state.stockLotSize = 0
-  await panel.methods.submitStockOrder.call(state, 'buy')
+  await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()), 'buy')
   assert.equal(state.tradeFeedback.text, 'brokerAccounts.forthright.lotUnavailable')
 })
 
@@ -286,7 +310,7 @@ test('HK lot inputs convert to shares for Tiger and Forthright without changing 
       panel.computed.buyInputQuantity.set.call(state, 2)
       assert.equal(state.buyQuantity, lot * 2)
       assert.equal(panel.computed.buyInputQuantity.get.call(state), 2)
-      await panel.methods.submitStockOrder.call(state, 'buy')
+      await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()), 'buy')
       assert.equal(calls[0].quantity, lot * 2)
       assert.equal(calls[0].notional, undefined)
     }
@@ -300,7 +324,7 @@ test('stock amount submission keeps exact decimal boundaries', async () => {
   const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
   const calls = []
   const state = {orderType:'limit',limitPrice:0.01,pricePrecision:2,spotBuyInputMode:'amount',amount:0.29,selectedStockBrokerId:'tiger',priceMarketParam:'USStock',selectedCredentialId:18,currentSymbol:'AAPL',normalizeBrokerSymbol:value=>value,selectedStockBrokerClient:{placeOrder:async payload=>{calls.push(payload);return {}}},apiSuccess:()=>true,apiPayload:value=>value,$emit:()=>{},loadBalance:async()=>{},loadHistory:async()=>{},refreshAfterTrade:()=>{},$t:key=>key}
-  await panel.methods.submitStockOrder.call(state, 'buy')
+  await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()), 'buy')
   assert.equal(calls[0].quantity, 29)
   assert.equal(panel.computed.quantityStep.call({quantityPrecision:6}), 0.000001)
 })
@@ -693,8 +717,8 @@ test('enabled protection must have a price and empty limit prices cannot submit'
   assert.equal(component.computed.submitContextReady.call(state), false)
   state.tpPrice = 85000
   assert.equal(component.computed.submitContextReady.call(state), true)
-  assert.equal(component.computed.canSubmitBuy.call({ submitContextReady: true, orderType: 'limit', limitPrice: null, amount: 100 }), false)
-  assert.equal(component.computed.canSubmitSell.call({ submitContextReady: true, orderType: 'limit', limitPrice: 0, amount: 100, isSwapMode: true }), false)
+  assert.equal(component.computed.buyDraftValid.call({ submitContextReady: true, orderType: 'limit', limitPrice: null, amount: 100 }), false)
+  assert.equal(component.computed.sellDraftValid.call({ submitContextReady: true, orderType: 'limit', limitPrice: 0, amount: 100, isSwapMode: true }), false)
 })
 
 test('quotes use the selected exchange and market and ignore stale responses', async () => {
@@ -1004,7 +1028,7 @@ test('spot sell availability excludes exchange dust', () => {
 
 test('PC spot sell validates both quantity and USDT value against the holding', () => {
   const component = options('components/QuickTradePanel/QuickTradePanel.vue')
-  const compute = ({ mode, sellQuantity, sellAmount }) => component.computed.canSubmitSell.call({
+  const compute = ({ mode, sellQuantity, sellAmount }) => component.computed.sellDraftValid.call({
     submitContextReady: true,
     isCryptoMarket: true,
     isSwapMode: false,
@@ -1565,12 +1589,14 @@ test('stock ticket submits its displayed precision without hidden fractional dig
     normalizeBrokerSymbol: value => value, apiSuccess: () => true, apiPayload: value => value,
     $emit: () => {}, loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: () => {}
   }
-  await panel.methods.submitStockOrder.call(state, 'buy')
+  await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()), 'buy')
   assert.equal(calls[0].price, 64.1)
   assert.equal(calls[0].quantity, 100)
+  assert.equal(state.buyQuantity, null)
+  state.buyQuantity = 100
   state.limitPrice = 64.125
   state.pricePrecision = 3
-  await panel.methods.submitStockOrder.call(state, 'buy')
+  await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()), 'buy')
   assert.equal(calls[1].price, 64.125)
 })
 
@@ -1655,10 +1681,75 @@ test('stock close tickets never create new opening protection', async () => {
       apiSuccess: () => true, apiPayload: value => value, $emit: () => {}, $t: key => key,
       loadBalance: async () => {}, loadHistory: async () => {}, refreshAfterTrade: () => {}
     }
-    await panel.methods.submitStockOrder.call(state, 'sell')
+    await panel.methods.submitStockOrder.call(Object.assign(state, reviewedTicket()), 'sell')
     assert.equal(payload.stop_loss_price, 0)
     assert.equal(payload.take_profit_price, 0)
     assert.equal(payload.trailing_stop_pct, 0)
     assert.equal(payload.quantity, 2)
+  }
+})
+
+
+test('Forthright regular stocks dispatch once without a dialog and respect a stale draft or estimate-only mode', async () => {
+  const { methods } = options('components/QuickTradePanel/QuickTradePanel.vue')
+  for (const side of ['buy', 'sell']) {
+    for (const mode of ['direct', 'estimate', 'switch', 'closed', 'edited', 'blocked', 'limitEdited']) {
+      let sent = 0, estimates = 0
+      const state = {
+        ...reviewedTicket(), currentPrice: 130, orderType: mode === 'limitEdited' ? 'limit' : 'market', limitPrice: 130,
+        spotBuyInputMode: 'quantity', spotSellInputMode: 'quantity', buyQuantity: 1, sellQuantity: 1,
+        selectedCredentialId: 18, currentSymbol: 'NVDA', priceMarketParam: 'USStock',
+        selectedStockBrokerId: 'forthright', normalizeBrokerSymbol: value => value,
+        selectedStockBrokerClient: { placeOrder: async payload => {
+          assert.equal(payload.side, side)
+          assert.equal(payload.quantity, 1)
+          sent++
+          return { success: true }
+        } },
+        $confirm: () => assert.fail('no extra confirmation'), $info: () => { estimates++ },
+        $emit: () => {}, apiSuccess: () => true, apiPayload: () => ({}), refreshAfterTrade: () => {}
+      }
+      state.$refs.forthrightTicket.preview = async payload => {
+        payload.stockOptions = { trade_type: '0' }
+        if (mode === 'switch') state.selectedCredentialId++
+        if (mode === 'closed') state.visible = false
+        if (mode === 'edited') state.sellQuantity++
+        if (mode === 'limitEdited') state.limitPrice++
+        if (mode === 'direct' || mode === 'estimate') {
+          state.currentPrice++
+          state.limitPrice = state.currentPrice
+        }
+        if (mode === 'blocked' || mode === 'estimate') state.forthrightBlocked = true
+        return 'Fee'
+      }
+      await methods.submitStockOrder.call(state, side, mode === 'estimate')
+      assert.equal(sent, Number(mode === 'direct'))
+      assert.equal(estimates, Number(mode === 'estimate'))
+    }
+  }
+})
+
+test('Forthright strategy preview cancellation or an account switch never dispatches an order', async () => {
+  const panel = options('components/QuickTradePanel/QuickTradePanel.vue')
+  for (const mode of ['cancel', 'switch', 'detached']) {
+    const state = {
+      isStockMarket: true, currentPrice: 32, limitPrice: 32, pricePrecision: 2, orderType: 'limit',
+      spotBuyInputMode: 'quantity', buyQuantity: 100, stockLotSize: 100, selectedCredentialId: 18,
+      currentSymbol: '03690', priceMarketParam: 'HKStock', selectedStockBrokerId: 'forthright',
+      selectedStockBrokerClient: { placeOrder: () => assert.fail('stale order') },
+      normalizeBrokerSymbol: value => value,
+      ...reviewedTicket()
+    }
+    state.$refs.forthrightTicket.preview = async payload => { payload.stockOptions = { strategy_type: '1' }; return 'Fee' }
+    let shown = 0
+    state.$confirm = ({ onOk, onCancel }) => {
+      shown++
+      if (mode === 'cancel') return onCancel()
+      if (mode === 'switch') state.selectedCredentialId++
+      if (mode === 'detached') state.$refs.forthrightTicket.$el.isConnected = false
+      onOk()
+    }
+    await panel.methods.submitStockOrder.call(state, 'buy')
+    assert.equal(shown, 1)
   }
 })

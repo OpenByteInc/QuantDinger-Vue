@@ -75,6 +75,13 @@ function makeBrokerClient (id) {
 
   return {
     id,
+    forthrightRequest (method, data) {
+      const url = '/api/forthright/' + method
+      if (['strategy-orders', 'restrictions', 'order-book'].includes(method)) return request({ url, method: 'get', params: data })
+      if (method === 'preview') return request({ url, method: 'post', data })
+      if (!['amend', 'strategy-orders/cancel'].includes(method)) throw new Error('brokerAccounts.invalidOrder')
+      return submitOrderOnce(url, data, (payload, headers) => request({ url, method: 'post', data: payload, headers }))
+    },
     authorization (params = {}) {
       return request({ url: `/api/${id}/authorization`, method: 'get', params })
     },

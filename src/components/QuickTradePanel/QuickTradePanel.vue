@@ -26,6 +26,24 @@
       <div v-if="normalizedMarket !== 'Futures'" v-show="!floatingConsole || !consoleMinimized" :class="{ 'qt-console-content': floatingConsole }">
         <AccountSyncStatus v-if="selectedCredentialId" :updated-at="positionSyncedAt" :failed="positionRefreshFailed" />
         <p v-if="selectedStockBrokerId === 'forthright' && balance.nativeCash != null" class="qt-native-cash">{{ $t('brokerAccounts.forthright.nativeCash') }}: {{ formatPrice(balance.nativeCash) }} {{ orderCurrency }} · {{ $t('brokerAccounts.forthright.currencyHint') }}</p>
+        <ForthrightDepth
+          v-if="useForthrightBook && selectedCredentialId && currentSymbol && (visible || embedded) && !consoleMinimized"
+          :credential-id="selectedCredentialId"
+          :market="priceMarketParam"
+          :symbol="currentSymbol"
+          @best-prices="bestPrices = $event"
+        />
+        <ForthrightTicket
+          v-if="isStockMarket && selectedStockBrokerId === 'forthright' && selectedCredentialId"
+          :key="[selectedCredentialId, currentSymbol, priceMarketParam].join('|')"
+          ref="forthrightTicket"
+          :is-dark="isDark"
+          @blocked="updateForthrightAuthorization"
+          :order-type="orderType"
+          :credential-id="selectedCredentialId"
+          :market="priceMarketParam"
+          :disabled="submitting"
+        />
         <template v-if="floatingConsole">
           <div class="qtc-account-row">
             <a-select
@@ -62,12 +80,12 @@
           </div>
           <div class="qtc-ticket">
             <div class="qtc-quotes">
-              <div class="qtc-quote qtc-quote-buy"><span>{{ buyActionText }}</span><strong>{{ currentPrice > 0 ? formatPrice(currentPrice) : '—' }}</strong></div>
+              <div class="qtc-quote qtc-quote-buy"><span>{{ buyActionText }}</span><strong :title="useForthrightBook ? $t('brokerAccounts.forthright.depth.asks') : null">{{ ticketQuote('ask') }}</strong></div>
               <a-radio-group v-model="orderType" button-style="solid" class="qtc-order-type">
                 <a-radio-button value="market">{{ $t('quickTrade.market') }}</a-radio-button>
                 <a-radio-button value="limit">{{ $t('quickTrade.limit') }}</a-radio-button>
               </a-radio-group>
-              <div class="qtc-quote qtc-quote-sell"><span>{{ sellActionText }}</span><strong>{{ currentPrice > 0 ? formatPrice(currentPrice) : '—' }}</strong></div>
+              <div class="qtc-quote qtc-quote-sell"><span>{{ sellActionText }}</span><strong :title="useForthrightBook ? $t('brokerAccounts.forthright.depth.bids') : null">{{ ticketQuote('bid') }}</strong></div>
             </div>
             <div v-if="isSwapMode" class="qtc-fields">
               <div class="qtc-field-column">
@@ -188,6 +206,10 @@
                 <span v-else class="qt-hint-text">{{ $t('quickTrade.protection.stockTrailingHint') }}</span>
               </div>
             </details>
+            <div v-if="isStockMarket && selectedStockBrokerId === 'forthright'" class="qtc-estimates">
+              <a-button type="link" size="small" :disabled="!buyDraftValid" @click="handleSubmit('buy', true)">{{ buyActionText }} · {{ $t('brokerAccounts.forthright.preview') }}</a-button>
+              <a-button type="link" size="small" :disabled="!sellDraftValid" @click="handleSubmit('sell', true)">{{ sellActionText }} · {{ $t('brokerAccounts.forthright.preview') }}</a-button>
+            </div>
             <div class="qtc-submit">
               <a-button class="qtc-buy" :loading="submittingSide === 'buy'" :disabled="!canSubmitBuy" @click="handleSubmit('buy')"><a-icon type="arrow-up" />{{ buyActionText }}</a-button>
               <a-button class="qtc-sell" :loading="submittingSide === 'sell'" :disabled="!canSubmitSell" @click="handleSubmit('sell')"><a-icon type="arrow-down" />{{ sellActionText }}</a-button>
@@ -1153,6 +1175,8 @@
 </template>
 
 <script>
+import ForthrightDepth from '@/components/ForthrightDepth.vue'
+import ForthrightTicket from '@/components/ForthrightTicket.vue'
 import ForthrightFuturesPanel from './ForthrightFuturesPanel.vue'
 import { mapState } from 'vuex'
 import { listExchangeCredentials } from '@/api/credentials'
@@ -1200,7 +1224,7 @@ function appendStrictProductIdentity (payload, vm) {
 
 export default {
   name: 'QuickTradePanel',
-  components: { AccountSyncStatus, ForthrightFuturesPanel, ExchangeAccountModal, PositionActivity, CryptoLiquidityArena },
+  components: { AccountSyncStatus, ForthrightDepth, ForthrightTicket, ForthrightFuturesPanel, ExchangeAccountModal, PositionActivity, CryptoLiquidityArena },
   props: {
     visible: { type: Boolean, default: false },
     symbol: { type: String, default: '' },
@@ -1264,7 +1288,9 @@ export default {
       submittingSide: '',
       closingPositionSide: null, // 'long' | 'short' | null
       tradeFeedback: null,
+      forthrightBlocked: false,
       currentPrice: 0,
+      bestPrices: null,
       priceRevision: 0,
       chartReceivedAt: 0,
       currentPositions: [],
@@ -1592,6 +1618,9 @@ export default {
       return Boolean(this.tradableMarketSupported && this.selectedCredentialId && this.selectedCredential && this.currentSymbol && !this.submitting && !this.closingPositionSide)
     },
     canSubmitBuy () {
+      return this.buyDraftValid && !this.forthrightBlocked
+    },
+    buyDraftValid () {
       if (!this.submitContextReady || (this.orderType === 'limit' && !(Number(this.limitPrice) > 0))) return false
       if (this.buyFundsInsufficient) return false
       if ((this.isStockMarket || this.isCryptoMarket) && !this.isSwapMode && (this.isHKStock || this.spotBuyInputMode === 'quantity')) {
@@ -1600,6 +1629,9 @@ export default {
       return Number(this.amount) > 0
     },
     canSubmitSell () {
+      return this.sellDraftValid && !this.forthrightBlocked
+    },
+    sellDraftValid () {
       if (!this.submitContextReady || (this.orderType === 'limit' && !(Number(this.limitPrice) > 0))) return false
       if ((this.isStockMarket || this.isCryptoMarket) && !this.isSwapMode) {
         if (!this.isHKStock && this.spotSellInputMode === 'amount') {
@@ -1620,6 +1652,9 @@ export default {
     },
     selectedStockBrokerId () {
       return String((this.selectedCredential && this.selectedCredential.exchange_id) || 'alpaca').trim().toLowerCase()
+    },
+    useForthrightBook () {
+      return this.isStockMarket && this.selectedStockBrokerId === 'forthright'
     },
     selectedStockBrokerClient () {
       return broker[this.selectedStockBrokerId] || broker.alpaca
@@ -1675,6 +1710,7 @@ export default {
       }
     },
     currentSymbol (val) {
+      if (this.selectedStockBrokerId === 'forthright') this.amount = null
       this.priceRevision++
       this.chartReceivedAt = 0
       this.currentPrice = 0
@@ -1733,6 +1769,8 @@ export default {
       }
     },
     selectedCredentialId (val) {
+      this.forthrightBlocked = false
+      if (this.selectedStockBrokerId === 'forthright') this.amount = null
       this.priceRevision++
       this.chartReceivedAt = 0
       this.currentPrice = 0
@@ -1840,6 +1878,11 @@ export default {
     }
   },
   methods: {
+    ticketQuote (side) {
+      if (!this.useForthrightBook) return this.currentPrice > 0 ? this.formatPrice(this.currentPrice) : '—'
+      const context = [this.selectedCredentialId, this.priceMarketParam, this.currentSymbol].join('|')
+      return this.bestPrices?.context === context ? this.bestPrices[side] : '—'
+    },
     stockLotHint (quantity) {
       if (!this.stockLotSize) return this.$t('brokerAccounts.forthright.lotUnavailable')
       const lot = this.$t('tradingUnits.boardLot', { lot: this.stockLotSize })
@@ -2800,9 +2843,16 @@ export default {
       }
       this.amount = Math.floor(this.activeBalanceAvailable * ratio * 100) / 100
     },
-    async handleSubmit (side = 'buy') {
+    updateForthrightAuthorization (blocked) {
+      if (this.forthrightBlocked && !blocked) this.tradeFeedback = null
+      this.forthrightBlocked = blocked
+    },
+    async handleSubmit (side = 'buy', estimateOnly = false) {
+      if (this.submitting || (estimateOnly && (!this.isStockMarket || this.selectedStockBrokerId !== 'forthright'))) return
       this.tradeFeedback = null
-      const canSubmitSide = side === 'sell' ? this.canSubmitSell : this.canSubmitBuy
+      const canSubmitSide = estimateOnly
+        ? (side === 'sell' ? this.sellDraftValid : this.buyDraftValid)
+        : (side === 'sell' ? this.canSubmitSell : this.canSubmitBuy)
       if (!canSubmitSide) {
         if (side === 'buy' && this.buyFundsInsufficient) {
           this.tradeFeedback = { type: 'warning', text: this.buyFundsWarning }
@@ -2823,7 +2873,7 @@ export default {
       const isCurrent = () => context === [this.selectedCredentialId, this.currentSymbol, this.effectiveMarketType].join('|')
       try {
         if (this.isStockMarket) {
-          await this.submitStockOrder(side)
+          await this.submitStockOrder(side, estimateOnly)
           return
         }
         const useProtectionPrices = this.supportsNativeProtection && (this.floatingConsole || !this.embeddedDock || this.dockTpslEnabled)
@@ -2891,6 +2941,7 @@ export default {
       } catch (e) {
         if (!isCurrent()) return
         const rd = (e && e.response && e.response.data) || {}
+        this.$refs?.forthrightTicket?.refreshAuthorization?.()
         const hint = translateApiMessage(this, rd.error_hint)
         const agreementError = typeof this.binanceTradFiAgreementError === 'function'
           ? this.binanceTradFiAgreementError(rd, e.message || '')
@@ -2904,7 +2955,7 @@ export default {
         this.submittingSide = ''
       }
     },
-    async submitStockOrder (side) {
+    async submitStockOrder (side, estimateOnly = false) {
       const context = [this.selectedCredentialId, this.currentSymbol, this.priceMarketParam].join('|')
       const requiresLot = this.priceMarketParam === 'HKStock'
       const lot = requiresLot ? this.stockLotSize : 0
@@ -2963,11 +3014,51 @@ export default {
         stop_loss_price: useSl ? Number(this.slPrice || 0) : 0,
         source: this.source
       }
+      if (this.selectedStockBrokerId === 'forthright') {
+        const ticket = this.$refs.forthrightTicket
+        const draft = () => JSON.stringify([
+          this.orderType, this.orderType === 'limit' ? this.limitPrice : null,
+          this.spotBuyInputMode, this.spotSellInputMode, this.buyQuantity, this.sellQuantity, this.amount, this.sellAmount
+        ])
+        const initial = draft()
+        const valid = () => ticket && ticket === this.$refs.forthrightTicket && ticket.$el?.isConnected &&
+          (estimateOnly || !this.forthrightBlocked) && !this.consoleMinimized && (this.visible !== false || this.embedded) && initial === draft() &&
+          context === [this.selectedCredentialId, this.currentSymbol, this.priceMarketParam].join('|')
+        let summary
+        try {
+          summary = await ticket.preview(payload)
+        } catch (error) {
+          if (valid()) {
+            const key = error?.response?.data?.error || error?.error || error?.message
+            this.tradeFeedback = { type: 'error', text: key && this.$te(key) ? this.$t(key) : key || this.$t('brokerAccounts.forthright.unavailable') }
+          }
+          return
+        }
+        if (!valid()) return
+        if (estimateOnly || payload.stockOptions?.strategy_type) {
+          const title = [this.selectedCredential?.name || '#' + payload.credential_id, payload.symbol, this.$t('brokerAccounts.forthright.' + side)].join(' · ')
+          const detail = this.$t('brokerAccounts.forthright.' + payload.orderType) + ' · ' + brokerQuantity + ' × ' + price + ' ' + this.orderCurrency
+          const content = this.$createElement('div', { style: { whiteSpace: 'pre-line', lineHeight: '1.8' } }, detail + '\n' + summary)
+          if (estimateOnly) {
+            this.$info({ title, content })
+            return
+          }
+          const accepted = await new Promise(resolve => this.$confirm({
+            title, content, onOk: () => resolve(true), onCancel: () => resolve(false)
+          }))
+          if (!accepted || !valid()) return
+        }
+      }
+      if (estimateOnly) return
       const res = await (this.selectedStockBrokerClient || broker.alpaca).placeOrder(payload)
       if (context !== [this.selectedCredentialId, this.currentSymbol, this.priceMarketParam].join('|')) return
       if (this.apiSuccess(res)) {
         const data = this.apiPayload(res)
         this.$emit('order-success', data)
+        if (this.selectedStockBrokerId === 'forthright') {
+          this.$message?.success(this.$t('brokerAccounts.orderPlaced'))
+          if (side === 'buy') { this.amount = null; this.buyQuantity = null } else { this.sellAmount = null; this.sellQuantity = null }
+        }
         if (data && ['failed', 'dispatching'].includes(data.protection_status)) {
           this.tradeFeedback = { type: 'error', text: this.$t('quickTrade.protection.reviewRequired') }
         }

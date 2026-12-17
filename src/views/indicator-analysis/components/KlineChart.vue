@@ -295,6 +295,7 @@ import { buildHeikinAshiRows, buildHlcAreaRows, buildRangeBars } from '@/utils/p
 import { captureChartViewport, restoreChartViewport } from '@/utils/chartViewport.mjs'
 import { buildChartLocale } from '@/utils/chartLocale.mjs'
 import ExchangeKlineWs from '@/utils/exchangeWs'
+import { subscribeChart } from '@/utils/brokerChartStream'
 import { splitIndicatorPlotsByPane } from '@/utils/indicatorPlotGrouping'
 import { buildIndicatorContextRequest, indicatorReplayCutoff } from '@/utils/indicatorRuntimeContext.mjs'
 import {
@@ -531,6 +532,8 @@ export default {
     let realtimeChartRafId = null
     let wsClient = null
     let serverFeed = false
+    let brokerStream = false
+    let closedBarTimer = null
     const wsActive = ref(false)
     let wsStaleTimer = null
     let _cachedExchangeId = null
@@ -698,6 +701,8 @@ export default {
     const alignKlineTimestampMs = (value, tf = props.timeframe) => {
       const ts = normalizeTimestampMs(value)
       if (!ts) return null
+      // Broker bars already use exchange session starts, including half-hour opens.
+      if (brokerStream) return ts
       const key = String(tf || '1H')
       const interval = getTimeframeMs(key)
       if (!interval) return ts
@@ -3095,6 +3100,7 @@ registerOverlay({
       if (loading.value && contextKey === activeLoadContextKey) return
       const generation = ++loadGeneration
       serverFeed = false
+      brokerStream = false
       realtimeFetchInFlight.value = false
       activeLoadContextKey = contextKey
 
@@ -3144,6 +3150,7 @@ registerOverlay({
 
             if (response.code === 1 && response.data && Array.isArray(response.data)) {
               serverFeed = response.meta?.server_feed === true
+              brokerStream = response.meta?.chart_stream === true
               formattedData = formatKlineData(response.data)
             } else {
               let errMsg = response.msg || 'Failed to load K-line data'
@@ -3358,7 +3365,7 @@ registerOverlay({
       if (klineData.value.length) await loadMoreHistoryDataForScroll(klineData.value[0].timestamp)
     }
 
-    const updateKlineRealtime = async () => {
+    const updateKlineRealtime = async (limit = 3) => {
       if (!props.symbol || !klineData.value || klineData.value.length === 0) {
         return
       }
@@ -3374,7 +3381,7 @@ registerOverlay({
         const response = await request({
           url: '/api/indicator/kline',
           method: 'get',
-          params: marketRequestParams({ limit: 3 }),
+          params: marketRequestParams({ limit }),
           timeout: 12000
         })
         if (requestGeneration !== loadGeneration) return
@@ -3397,7 +3404,7 @@ registerOverlay({
             // REST repairs closed candles; a newer live tick owns the current candle.
             const liveTailChanged = existingLast.timestamp !== requestLast.timestamp || klineBarSnapshotKey(existingLast) !== requestLastKey
             const corrections = new Map(newData
-              .filter(item => !(liveTailChanged && item.timestamp === existingLast.timestamp))
+              .filter(item => !((liveTailChanged || (brokerStream && wsActive.value && !realtimeTimer.value)) && item.timestamp === existingLast.timestamp))
               .map(item => [item.timestamp, item]))
             const mergedData = normalizeKlineSequence([
               ...existingData.filter(item => !corrections.has(item.timestamp)),
@@ -3563,16 +3570,21 @@ registerOverlay({
 
       const lastBar = arr[arr.length - 1]
 
+      if (brokerStream && normalizedTimestamp >= lastBar.timestamp && pricePrecision.value !== bar.precision) {
+        pricePrecision.value = bar.precision
+        chartRef.value?.setPriceVolumePrecision?.(bar.precision, 0)
+      }
       if (normalizedBar.timestamp === lastBar.timestamp) {
         stopRestPolling()
-        const merged = mergeKlineBar(lastBar, normalizedBar, lastBar.timestamp)
+        const merged = brokerStream ? normalizedBar : mergeKlineBar(lastBar, normalizedBar, lastBar.timestamp)
         if (klineBarSnapshotKey(merged) === klineBarSnapshotKey(lastBar)) {
+          if (brokerStream) updatePricePanelFromLastBars(arr, false, bar.display_price)
           return
         }
 
         arr[arr.length - 1] = merged
 
-        updatePricePanelFromLastBars(arr)
+        updatePricePanelFromLastBars(arr, false, bar.display_price)
 
         pendingWsBar = merged
         if (wsTickRafId == null) {
@@ -3580,7 +3592,7 @@ registerOverlay({
         }
         maybeUpdateIndicators({ reason: 'realtime' })
       } else if (normalizedBar.timestamp > lastBar.timestamp) {
-        if (isRealtimeAppendGapSuspicious(lastBar.timestamp, normalizedBar.timestamp)) {
+        if (!brokerStream && isRealtimeAppendGapSuspicious(lastBar.timestamp, normalizedBar.timestamp)) {
           startRestPolling({ kick: true, kickDelay: 0 })
           scheduleRealtimeKlineResync()
           return
@@ -3596,20 +3608,31 @@ registerOverlay({
           arr.splice(0, arr.length - 500)
         }
 
-        updatePricePanelFromLastBars(arr, true)
+        updatePricePanelFromLastBars(arr, true, bar.display_price)
 
         appendRealtimeBarsToChart([normalizedBar])
         maybeUpdateIndicators({ reason: 'realtime' })
-        updateKlineRealtime().catch(() => {})
+        if (brokerStream) {
+          clearTimeout(closedBarTimer)
+          const interval = getTimeframeMs()
+          const gap = interval ? Math.ceil((normalizedTimestamp - lastBar.timestamp) / interval) : 1
+          const limit = Math.min(500, Math.max(3, gap + 1))
+          closedBarTimer = setTimeout(() => {
+            if (!document.hidden && !loading.value) updateKlineRealtime(limit).catch(() => {})
+          }, 3500)
+        } else {
+          updateKlineRealtime().catch(() => {})
+        }
       }
     }
 
     const handleWsNewBar = (_bar) => {
     }
 
-    const updatePricePanelFromLastBars = (arr, force) => {
+    const updatePricePanelFromLastBars = (arr, force, displayPrice) => {
       if (!arr || arr.length === 0) return
-      const last = arr[arr.length - 1]
+      const latest = arr[arr.length - 1]
+      const last = Number.isFinite(displayPrice) && displayPrice > 0 ? { close: displayPrice } : latest
       let payload, sig
       if (arr.length > 1) {
         const prev = arr[arr.length - 2]
@@ -3659,6 +3682,24 @@ registerOverlay({
       const gen = ++_realtimeGeneration
 
       if (!props.realtimeEnabled || !props.symbol || klineData.value.length === 0) return
+      if (brokerStream && !isCryptoMarket() && !getInitialBeforeTime()) {
+        const data = marketRequestParams()
+        startRestPolling()
+        wsActive.value = true
+        wsClient = subscribeChart({
+          ticket: async () => {
+            const reply = await request({ url: '/api/indicator/chart-stream-ticket', method: 'post', data, timeout: 8000, suppressErrorToast: true })
+            return reply.data?.ticket
+          },
+          onBar: bar => {
+            if (gen === _realtimeGeneration) handleWsTick(bar)
+          },
+          onQuiet: () => {
+            if (gen === _realtimeGeneration && !realtimeTimer.value) startRestPolling({ kick: true })
+          }
+        })
+        return
+      }
       if (isCryptoMarket()) {
         startRestPolling({ kick: true, kickDelay: 2500 })
         if (serverFeed) return
@@ -3692,6 +3733,8 @@ registerOverlay({
     }
 
     const stopRealtime = () => {
+      _realtimeGeneration++
+      clearTimeout(closedBarTimer)
       stopRestPolling()
       clearWsStaleWatchdog()
       if (realtimeResyncTimer) {
@@ -3705,6 +3748,7 @@ registerOverlay({
       pendingWsBar = null
       if (wsClient) {
         wsClient.disconnect()
+        wsClient = null
       }
       wsActive.value = false
     }
