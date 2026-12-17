@@ -1,6 +1,6 @@
 <template>
   <div class="strategy-ide-shell qd-workspace-page qd-page-frame" :class="{ 'theme-dark': isDarkTheme }">
-    <div class="strategy-ide-layout">
+    <div class="strategy-ide-layout" :class="{ 'strategy-ide-layout--ai': composingFirstDraft }">
       <a-alert
         v-if="adaptedBacktestRequired"
         class="adapted-backtest-alert"
@@ -10,7 +10,14 @@
       >
         <a-button slot="action" size="small" type="primary" ghost @click="openBacktestCenter">{{ text.backtestTitle }}</a-button>
       </a-alert>
-      <section class="script-panel script-panel--editor">
+      <div v-if="sourceState !== 'ready'" class="strategy-source-state" role="status">
+        <a-spin v-if="sourceState === 'loading'" :tip="$t('common.loading')" />
+        <template v-else>
+          <span>{{ text.loadScriptsFailed }}</span>
+          <a-button icon="reload" @click="initPage">{{ $t('common.refresh') }}</a-button>
+        </template>
+      </div>
+      <section v-else class="script-panel script-panel--editor">
         <strategy-editor
           ref="scriptEditor"
           :key="editorKey"
@@ -40,6 +47,9 @@
           @template-change="handleTemplateChange"
           @starter-selected="handleStrategyStarterSelected"
           @start-ai="handleStrategyStartAi"
+          @workspace="handleAssetTypeChange"
+          @market="openStrategyMarketPicker"
+          @robot="showRobotBuilder = true"
           @runtime-change="handleRuntimeConfigChange"
           @runtime-symbol-change="handleRuntimeSymbolChange"
           @runtime-symbol-open="loadStrategyWatchlistOptions"
@@ -58,7 +68,11 @@
                     <a-radio-button value="portfolio_strategy" @click="handleAssetTypeChange('portfolio_strategy')">{{ text.portfolioStrategy }}</a-radio-button>
                   </a-radio-group>
                 </div>
+                <a-button v-if="isFirstDraft" icon="arrow-left" :disabled="aiStrategyGenerating || savingScript" @click="returnToStart">
+                  {{ $t('strategyIde.onboarding.back') }}
+                </a-button>
                 <a-dropdown
+                  v-else
                   :trigger="['click']"
                   placement="bottomLeft"
                   :visible="strategySourceDropdownVisible"
@@ -113,7 +127,7 @@
                   </div>
                 </a-dropdown>
 
-                <a-tooltip :title="currentNewScriptLabel">
+                <a-tooltip v-if="!isFirstDraft" :title="currentNewScriptLabel">
                   <a-button class="ide-icon-btn" @click="createNewDraft({ openTemplate: true })">
                     <a-icon type="plus" :aria-label="currentNewScriptLabel" />
                   </a-button>
@@ -158,18 +172,24 @@
               </div>
 
               <div class="toolbar-right">
-                <a-button class="script-backtest-button" @click="openBacktestCenter">
+                <a-button
+                  class="script-backtest-button"
+                  :type="isFirstDraft ? 'primary' : 'default'"
+                  :loading="savingScriptMode === 'backtest'"
+                  :disabled="emptyDraft || savingScript || deletingScript"
+                  @click="openBacktestCenter()"
+                >
                   <a-icon type="bar-chart" />
-                  {{ text.backtestTitle }}
+                  {{ isFirstDraft ? $t('strategyIde.onboarding.saveAndBacktest') : text.backtestTitle }}
                 </a-button>
-                <a-button class="script-backtest-button" :disabled="savingScript || deletingScript || scriptCodeHidden" @click="openBacktestCenter('evolution')">
+                <a-button class="script-backtest-button" :disabled="emptyDraft || savingScript || deletingScript || scriptCodeHidden" @click="openBacktestCenter('evolution')">
                   <a-icon type="experiment" />{{ $t('strategyEvolution.tab') }}
                 </a-button>
                 <a-button
                   class="script-live-button"
-                  type="primary"
+                  :type="isFirstDraft ? 'default' : 'primary'"
                   :loading="savingScriptMode === 'live'"
-                  :disabled="(!currentSourceId && scriptCodeHidden) || (savingScript && savingScriptMode !== 'live') || deletingScript"
+                  :disabled="emptyDraft || (!currentSourceId && scriptCodeHidden) || (savingScript && savingScriptMode !== 'live') || deletingScript"
                   @click="createLiveFromScript"
                 >
                   <a-icon type="thunderbolt" />
@@ -218,6 +238,7 @@
     </div>
 
     <button
+      v-if="sourceState === 'ready' && !showStrategyOnboarding"
       v-show="!aiPanelExpanded"
       ref="strategyAiLauncher"
       class="strategy-ai-launcher"
@@ -241,13 +262,14 @@
       tabindex="-1"
       :aria-label="aiWorkspaceText.title"
       class="strategy-ai-workspace strategy-ai-floating"
+      :class="{ 'strategy-ai-floating--start': composingFirstDraft }"
       @keydown.esc.stop="closeStrategyAiPanel"
     >
       <div class="strategy-ai-header">
         <div class="strategy-ai-header__title">
           <a-icon type="code" />
-          <strong>{{ aiWorkspaceText.title }}</strong>
-          <span class="strategy-ai-contract-badge">
+          <strong>{{ composingFirstDraft ? $t('strategyIde.onboarding.aiTitle') : aiWorkspaceText.title }}</strong>
+          <span v-if="!emptyDraft" class="strategy-ai-contract-badge">
             {{ currentAssetType === 'portfolio_strategy' ? aiWorkspaceText.portfolioContract : aiWorkspaceText.ctaContract }}
           </span>
           <span class="strategy-ai-memory-badge">
@@ -256,6 +278,9 @@
           </span>
         </div>
         <div class="strategy-ai-header__actions">
+          <a-button v-if="composingFirstDraft" type="link" size="small" :disabled="aiStrategyGenerating" @click="returnToStart">
+            {{ $t('strategyIde.onboarding.back') }}
+          </a-button>
           <a-button
             v-if="!scriptCodeHidden && currentSourceId && (aiMessages.length || aiCandidate)"
             type="link"
@@ -287,7 +312,7 @@
             </div>
             <div v-else-if="!displayedAiMessages.length" class="strategy-ai-empty">
               <a-icon type="code" />
-              <strong>{{ aiWorkspaceText.emptyTitle }}</strong>
+              <strong>{{ emptyDraft ? $t('strategyIde.onboarding.aiQuestion') : aiWorkspaceText.emptyTitle }}</strong>
               <div class="strategy-ai-quick-prompts">
                 <button
                   v-for="item in aiStrategyQuickPrompts"
@@ -345,7 +370,7 @@
           <AiComposer
             ref="strategyAiPrompt"
             v-model="aiStrategyPrompt"
-            :placeholder="aiWorkspaceText.placeholder"
+            :placeholder="emptyDraft ? $t('strategyIde.onboarding.aiQuestion') : aiWorkspaceText.placeholder"
             :loading="aiStrategyGenerating"
             :disabled="scriptCodeHidden"
             @input="aiInteractionMode = 'auto'"
@@ -772,6 +797,7 @@ export default {
     return {
       scriptSources: [],
       loadingScripts: false,
+      sourceState: 'loading',
       selectedScriptId: undefined,
       strategySourceDropdownVisible: false,
       strategySearchQuery: '',
@@ -937,13 +963,17 @@ export default {
         return values.some(value => String(value || '').toLowerCase().includes(query))
       })
     },
+    isFirstDraft () {
+      return !this.currentSourceId && !this.scriptCodeHidden && !this.scriptOptions.length
+    },
+    emptyDraft () {
+      return !this.currentSourceId && !this.scriptCodeHidden && !this.scriptCode.trim()
+    },
+    composingFirstDraft () {
+      return this.aiPanelExpanded && this.isFirstDraft && this.emptyDraft
+    },
     showStrategyOnboarding () {
-      return !this.loadingScripts &&
-        !this.strategyOnboardingDismissed &&
-        !this.currentSourceId &&
-        !this.scriptCodeHidden &&
-        this.scriptOptions.length === 0 &&
-        !String(this.scriptCode || '').trim()
+      return this.emptyDraft && !this.strategyOnboardingDismissed && this.scriptOptions.length === 0
     },
     selectedScriptLabel () {
       const selected = this.scriptOptions.find(item => String(item.id) === String(this.selectedScriptId || ''))
@@ -979,6 +1009,10 @@ export default {
       return !!(this.aiCandidate && this.aiCandidate.validation && this.aiCandidate.validation.success)
     },
     aiStrategyQuickPrompts () {
+      if (this.emptyDraft) {
+        const example = this.currentAssetType === 'portfolio_strategy' ? 'portfolioExample' : 'singleExample'
+        return [{ label: this.$t('strategyIde.onboarding.' + example), mode: 'modify' }]
+      }
       const prefix = 'strategyIde.aiWorkspace.quick.'
       const keys = this.currentAssetType === 'portfolio_strategy'
         ? ['portfolioCreate', 'portfolioExplain', 'portfolioRisk', 'portfolioFix', 'portfolioBacktest']
@@ -1780,8 +1814,13 @@ export default {
       this.strategyValidation = validation || { valid: true }
     },
     async initPage () {
-      await this.loadSources()
+      this.sourceState = 'loading'
+      if (!await this.loadSources()) {
+        this.sourceState = 'failed'
+        return
+      }
       if (this.isIndicatorConvertRoute()) {
+        this.sourceState = 'ready'
         this.createNewDraft({
           openTemplate: false,
           updateRoute: false,
@@ -1791,6 +1830,7 @@ export default {
         return
       }
       if (this.isDraftRoute() || this.hasCopilotScriptDraft()) {
+        this.sourceState = 'ready'
         const routeAssetType = this.getRouteAssetType()
         const hasRouteAssetSources = this.allScriptOptions.some(item => item.asset_type === routeAssetType)
         this.createNewDraft({
@@ -1808,14 +1848,18 @@ export default {
       }
       const routeId = this.getInitialRouteSourceId()
       const hasRouteSource = routeId && this.allScriptOptions.some(item => String(item.id) === String(routeId))
-      const firstId = this.scriptOptions.length ? this.scriptOptions[0].id : ''
-      if (hasRouteSource) {
-        await this.openSource(routeId, { updateRoute: false })
-      } else if (firstId) {
-        await this.openSource(firstId, { updateRoute: true })
+      this.currentAssetType = this.getRouteAssetType()
+      const first = this.scriptOptions[0] || (!this.$route.query.assetType && this.allScriptOptions[0])
+      if (hasRouteSource || first) {
+        const loaded = await this.openSource(hasRouteSource ? routeId : first.id, { updateRoute: !hasRouteSource })
+        if (!loaded) {
+          this.sourceState = 'failed'
+          return
+        }
       } else {
         this.createNewDraft({ openTemplate: false, showOnboarding: true })
       }
+      this.sourceState = 'ready'
       this.applyIndicatorConvertRouteOnce()
     },
     async loadSources () {
@@ -1823,8 +1867,10 @@ export default {
       try {
         const res = await getScriptSourceList()
         this.scriptSources = this.extractSources(res)
+        return true
       } catch (e) {
-        this.$message.warning(this.text.loadScriptsFailed)
+        if (this.sourceState === 'ready') this.$message.warning(this.text.loadScriptsFailed)
+        return false
       } finally {
         this.loadingScripts = false
       }
@@ -1848,10 +1894,10 @@ export default {
       if (visible && !this.loadingScripts) this.loadSources()
     },
     extractSources (res) {
-      const data = res && res.data
+      const data = res && res.code !== 0 && res.data
       if (Array.isArray(data)) return data
       if (data && Array.isArray(data.items)) return data.items
-      return []
+      throw new Error(this.text.loadScriptsFailed)
     },
     getInitialRouteSourceId () {
       const query = this.$route.query || {}
@@ -1860,6 +1906,7 @@ export default {
     },
     async applyStrategyRouteSource () {
       if (this._initialPagePromise) await this._initialPagePromise
+      if (this.sourceState !== 'ready') return
       const sourceId = this.getInitialRouteSourceId()
       if (!sourceId || String(this.currentSourceId || '') === sourceId) return
       await this.openSource(sourceId, { updateRoute: false })
@@ -1959,8 +2006,10 @@ export default {
         if (options.updateRoute !== false) {
           this.writeRouteSource(this.currentSourceId)
         }
+        return true
       } catch (e) {
-        this.$message.error(e.backendMessage || e.message || this.text.loadScriptFailed)
+        if (this.sourceState === 'ready') this.$message.error(e.backendMessage || e.message || this.text.loadScriptFailed)
+        return false
       }
     },
     applySource (source) {
@@ -2035,30 +2084,50 @@ export default {
         })
       }
     },
+    returnToStart () {
+      const reset = () => {
+        this.aiPanelExpanded = false
+        this.resetStrategyAiWorkspace()
+        this.createNewDraft({ showOnboarding: true })
+      }
+      if (!this.scriptCode.trim() && !this.aiStrategyPrompt && !this.aiMessages.length) return reset()
+      this.$confirm({
+        title: this.$t('strategyIde.onboarding.back'),
+        content: this.$t('strategyIde.onboarding.discard'),
+        okText: this.$t('strategyIde.onboarding.back'),
+        cancelText: this.text.cancel,
+        onOk: reset
+      })
+    },
     handleStrategyStarterSelected () {
       this.strategyOnboardingDismissed = true
     },
     handleStrategyStartAi () {
       this.strategyOnboardingDismissed = true
-      this.aiPanelExpanded = true
-      this.$nextTick(() => {
-        const input = this.$refs.strategyAiPrompt && this.$refs.strategyAiPrompt.$el
-        const textarea = input && (input.tagName === 'TEXTAREA' ? input : input.querySelector('textarea'))
-        if (textarea) textarea.focus()
-      })
+      this.toggleStrategyAiPanel()
     },
     handleAssetTypeChange (assetType) {
       const target = assetType === 'portfolio_strategy' ? 'portfolio_strategy' : 'script'
-      if (target === this.currentAssetType) return
+      if (target === this.currentAssetType || this.aiStrategyGenerating || this.savingScript) return
       const switchWorkspace = async () => {
-        this.currentAssetType = target
+        const fromStart = this.showStrategyOnboarding
         const first = this.allScriptOptions.find(item => item.asset_type === target)
-        if (first) await this.openSource(first.id, { updateRoute: true })
-        else this.createNewDraft({ openTemplate: false, updateRoute: true, assetType: target, showOnboarding: true })
+        if (first) {
+          await this.openSource(first.id, { updateRoute: true })
+          return
+        }
+        this.aiPanelExpanded = false
+        this.resetStrategyAiWorkspace()
+        if (fromStart) {
+          this.currentAssetType = target
+          this.writeDraftRoute()
+        } else {
+          this.createNewDraft({ openTemplate: false, updateRoute: true, assetType: target, showOnboarding: true })
+        }
       }
       const shouldConfirm = this.currentSourceId
         ? this.hasUnsavedScriptChanges
-        : String(this.scriptCode || '').trim() !== EMPTY_DRAFT_CODE
+        : String(this.scriptCode || '').trim() !== EMPTY_DRAFT_CODE || this.aiStrategyPrompt || this.aiMessages.length
       if (shouldConfirm) {
         this.$confirm({
           title: this.text.switchWorkspaceTitle,
@@ -2217,6 +2286,7 @@ export default {
       this.scriptVerified = false
     },
     handleSaveShortcut (event) {
+      if (this.sourceState !== 'ready' || this.showStrategyOnboarding) return
       if (!event || !(event.ctrlKey || event.metaKey) || String(event.key || '').toLowerCase() !== 's') return
       event.preventDefault()
       this.saveScript(false)
@@ -3053,6 +3123,7 @@ export default {
 <style lang="less" scoped>
 @import "../../components/ai-assistant.less";
 .strategy-ide-shell {
+  position: relative;
   --strategy-radius-icon: 4px;
   --strategy-radius-control: 6px;
   --strategy-radius-panel: 8px;
@@ -3109,6 +3180,18 @@ export default {
   display: flex;
   flex-direction: column;
 }
+
+.strategy-source-state {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--strategy-text-primary);
+  background: var(--strategy-surface);
+}
+
+.strategy-ide-layout--ai { visibility: hidden; }
 
 .script-panel {
   height: auto;
@@ -3452,6 +3535,12 @@ export default {
 .strategy-ai-quick-prompts button:hover {
   border-color: var(--primary-color, #52c41a);
   color: var(--primary-color, #52c41a);
+}
+
+.strategy-ai-quick-prompts button:only-child {
+  grid-column: 1 / -1;
+  text-align: start;
+  line-height: 1.65;
 }
 
 .strategy-ai-message { max-width: 92%; margin-bottom: 10px; }
@@ -4183,6 +4272,19 @@ export default {
   right: 24px;
   bottom: 24px;
   z-index: 100;
+}
+.strategy-ide-shell .strategy-ai-floating.strategy-ai-floating--start {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: ~"min(680px, calc(100% - 28px))";
+  height: ~"min(520px, calc(100% - 28px))";
+  .strategy-ai-body { padding: clamp(10px, 2vw, 22px); }
+  .strategy-ai-empty { padding: 8px 0; }
+  .strategy-ai-empty > .anticon { color: var(--primary-color); }
+  .strategy-ai-empty strong { font-size: 20px; font-weight: 600; }
+  .strategy-ai-quick-prompts { grid-template-columns: 1fr; max-width: 460px; }
+  .strategy-ai-quick-prompts button { font-size: 14px; }
 }
 @media (max-width: 480px) {
   .strategy-ide-shell .strategy-ai-floating { right: 12px; bottom: 12px; width: calc(100vw - 24px); height: calc(100dvh - 88px); }
