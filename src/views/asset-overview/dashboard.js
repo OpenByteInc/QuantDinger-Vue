@@ -150,8 +150,39 @@ export default {
       return monthlyReturns(this.state.history, this.now, 0, stale, this.snap.changes?.live?.since_first_sample)
     },
     reportTime () {
+      if (this.book?.reportTime) return this.book.reportTime + ' · ' + this.book.reportTimeZone
       const start = Math.floor(this.now / 86400) * 86400000
-      return new Intl.DateTimeFormat(this.locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start)
+      return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start)
+    },
+    reportZones () {
+      const available = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []
+      return [...new Set([Intl.DateTimeFormat().resolvedOptions().timeZone, 'UTC', this.book.reportTimeZone, ...available].filter(Boolean))]
+    },
+    nextReport () {
+      const { reportTime, reportTimeZone, daily, paperNotifications } = this.form
+      if (!reportTime || !reportTimeZone || !(daily || paperNotifications?.daily)) return ''
+      const format = new Intl.DateTimeFormat('en-GB', {
+        timeZone: reportTimeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+      })
+      const parts = Object.fromEntries(format.formatToParts(this.now * 1000).map(p => [p.type, p.value]))
+      const today = [parts.year, parts.month, parts.day].join('-')
+      const tomorrow = new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day + 1)).toISOString().slice(0, 10)
+      const dates = [daily, paperNotifications?.daily].map((active, i) => {
+        if (!active) return ''
+        const reserved = this.state.reportDays?.[i] >= today
+        const passed = reportTime <= parts.hour + ':' + parts.minute
+        return reserved || passed ? tomorrow : today
+      })
+      const day = dates[0] && dates[1] && dates[0] !== dates[1]
+        ? this.tr('live') + ' ' + dates[0] + ' · ' + this.tr('signal') + ' ' + dates[1]
+        : dates[0] || dates[1]
+      return day + ' · ' + reportTime
     },
     preferences () {
       return [this.book, this.book.paperNotifications || {}].map(p => ({
@@ -399,6 +430,8 @@ export default {
         settings: {
           ...this.preferences[0],
           reportCurrency: this.ccy,
+          reportTime: this.book?.reportTime || this.reportTime,
+          reportTimeZone: this.book?.reportTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           paperNotifications: { ...this.preferences[1] },
           reportChannels: [...(this.state?.delivery?.selected || ['browser'])]
         }

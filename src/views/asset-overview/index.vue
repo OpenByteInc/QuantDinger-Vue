@@ -491,13 +491,21 @@
               <template v-if="modal==='settings'">
                 <section class="notice-group daily-group" aria-labelledby="daily-title">
                   <h3 id="daily-title">{{ tr('daily') }}</h3>
-                  <small>{{ tr('notifications', { time: reportTime }) }}</small>
                   <div class="daily-options">
                     <label v-for="(prefs,i) in [form,form.paperNotifications]" :key="i" class="check" :class="{selected:prefs.daily}">
                       <input v-model="prefs.daily" type="checkbox" :aria-label="tr(i?'signal':'live')+' '+tr('daily')" :disabled="!counts[i] && !preferences[i].daily"/>
                       <span>{{ tr(i?'signal':'live') }} · {{ counts[i] }}</span>
                     </label>
                   </div>
+                  <div class="report-clock">
+                    <label>{{ tr('reportClock') }}<input v-model="form.reportTime" type="time" required/></label>
+                    <label>{{ tr('reportZone') }}
+                      <select v-model="form.reportTimeZone" required>
+                        <option v-for="zone in reportZones" :key="zone" :value="zone">{{ zone }}</option>
+                      </select>
+                    </label>
+                  </div>
+                  <small v-if="nextReport" class="next-report" role="status">{{ tr('nextReport', { time: nextReport }) }}</small>
                   <small>{{ tr('dailyBilling') }}</small>
                   <label v-if="needsConsent" class="check daily-consent"><input v-model="form.consent" type="checkbox" required/>{{ tr('dailyConsent') }}</label>
                   <template v-if="!hidden">

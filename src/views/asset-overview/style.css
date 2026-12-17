@@ -293,6 +293,9 @@ footer {justify-content:flex-end;border-top:1px solid var(--edge);padding-top:15
 .notice-group {min-width:0;grid-template-columns:minmax(0,1fr);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;display:grid;gap:8px}
 .notice-group h3 {margin:0;font-size:15px;font-weight:600;color:var(--ink)}
 .notice-group small {margin:0;line-height:1.55}
+.report-clock {display:grid;grid-template-columns:minmax(112px,2fr) minmax(0,3fr);gap:8px;align-items:end}
+.report-clock input,.report-clock select {min-width:0;max-width:100%;min-height:42px;box-sizing:border-box}
+.notice-group .next-report {color:var(--action);font-variant-numeric:tabular-nums}
 .daily-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .daily-options label.check {padding:6px 10px;border:1px solid var(--edge);border-radius:7px;min-height:42px;overflow-wrap:anywhere;cursor:pointer}
 .channel-options {grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}

@@ -286,7 +286,19 @@ test('the daily window uses UTC midnight converted to local time and is separate
   const view = source('index.vue')
   const daily = view.split('id="daily-title"')[1].split('id="channels-title"')[0]
   assert.match(daily, /prefs\.daily/)
-  assert.match(daily, /time: reportTime/)
+  assert.match(daily, /v-model="form.reportTime"/)
+  assert.match(daily, /v-model="form.reportTimeZone"/)
+  assert.match(daily, /time: nextReport/)
+  const book = { reportTime: '07:30', reportTimeZone: 'Asia/Shanghai' }
+  assert.equal(options.computed.reportTime.call({ book }), '07:30 · Asia/Shanghai')
+  const ctx = { now, form: { ...book, daily: true }, state: {} }
+  assert.equal(options.computed.nextReport.call(ctx), '2026-12-14 · 07:30')
+  ctx.now = Date.parse('2026-12-13T22:00:00Z') / 1000
+  assert.equal(options.computed.nextReport.call(ctx), '2026-12-14 · 07:30')
+  ctx.state.reportDays = ['2026-12-14']
+  assert.equal(options.computed.nextReport.call(ctx), '2026-12-15 · 07:30')
+  ctx.form.daily = false
+  assert.equal(options.computed.nextReport.call(ctx), '')
   assert.doesNotMatch(daily, /prefs\.(threshold|alerts|syncAlerts)/)
   const form = { daily: false, paperNotifications: { daily: false, alerts: true, threshold: 30 } }
   assert.equal(options.computed.needsConsent.call({ form, preferences: [{}, {}] }), false)
