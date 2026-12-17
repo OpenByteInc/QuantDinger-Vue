@@ -1373,6 +1373,7 @@ function chartTypeStorageKey (userId) {
   return `qd_indicator_chart_type_v1_${u}`
 }
 
+const DEFAULT_CHART_TYPE = 'dinger'
 const supportedChartTypes = new Set([
   'candle_solid',
   'candle_stroke',
@@ -1417,7 +1418,7 @@ export default {
       symbol: 'BTC/USDT',
       currentAssetId: 0,
       timeframe: '1D',
-      chartCandleType: 'candle_solid',
+      chartCandleType: DEFAULT_CHART_TYPE,
       cryptoExchangeId: 'binance',
       cryptoMarketType: 'spot',
       currentInstrumentId: '',
@@ -1648,7 +1649,7 @@ export default {
     },
     currentChartTypeLabel () {
       const current = this.chartTypeOptions.find(option => option.value === this.chartCandleType)
-      return current ? current.label : this.$t('indicatorIde.chartType.candleSolid')
+      return current ? current.label : this.$t('indicatorIde.chartType.dinger')
     },
     ideQtOverlayGetContainer () {
       return (trigger) => this.chartToolbarGetPopupContainer(trigger)
@@ -1787,12 +1788,12 @@ export default {
     await this.loadMarketModules()
     await this.loadTradingVenueConfig()
     await this.loadUserId()
-    this.restoreChartTypePreference()
     await this.initializeCryptoMarketSource()
     this.loadIndicatorParamDefaults()
     await this.loadIndicators()
     await this.loadWatchlist()
     this.restoreIdeUiState()
+    this.restoreChartTypePreference()
     this.restoreIdeSelectionPreference()
     this.applyPortfolioSymbol()
     this._portfolioReady = true
@@ -1993,7 +1994,7 @@ export default {
         ? [...pane.availableMarketTypes]
         : ['spot']
       this.timeframe = pane.timeframe || '1D'
-      this.chartCandleType = supportedChartTypes.has(pane.candleType) ? pane.candleType : 'candle_solid'
+      this.chartCandleType = supportedChartTypes.has(pane.candleType) ? pane.candleType : DEFAULT_CHART_TYPE
       this.chartVisibleIndicatorIds = [...(pane.visibleIndicatorIds || [])]
       this.chartIndicatorRunning = pane.indicatorRunning !== false
       this.activeIndicators = this.hydrateChartPaneIndicators(
@@ -2086,7 +2087,15 @@ export default {
     },
     restoreChartTypePreference () {
       const saved = storage.get(chartTypeStorageKey(this.userId))
-      if (supportedChartTypes.has(saved)) this.chartCandleType = saved
+      const hasPreference = supportedChartTypes.has(saved)
+      this.chartCandleType = hasPreference ? saved : DEFAULT_CHART_TYPE
+      // Older workspaces cached solid candles even when the user never chose a chart type.
+      for (const pane of this.chartPanes) {
+        if (!pane || typeof pane !== 'object') continue
+        if (!supportedChartTypes.has(pane.candleType) || (!hasPreference && pane.candleType === 'candle_solid')) {
+          pane.candleType = this.chartCandleType
+        }
+      }
     },
     onChartTypeMenuClick ({ key }) {
       if (!supportedChartTypes.has(key)) return

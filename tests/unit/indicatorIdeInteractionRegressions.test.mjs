@@ -195,6 +195,25 @@ test('chart activation schedules layout without waiting for venue requests or re
   assert.doesNotMatch(resize, /setTimeout|destroy|updateIndicators/)
 })
 
+test('indicator charts default to Dinger and respect explicit chart preferences', () => {
+  const start = indicatorIdeSource.indexOf('function chartTypeStorageKey')
+  const end = indicatorIdeSource.indexOf('export default {', start)
+  const methods = indicatorIdeSource.slice(indicatorIdeSource.indexOf('    restoreChartTypePreference ()'), indicatorIdeSource.indexOf('    handleTabCacheEviction ('))
+  const saved = new Map()
+  const actions = new Function('storage', `${indicatorIdeSource.slice(start, end)}; return { ${methods} }`)(saved)
+  const restore = (...types) => {
+    const state = { userId: 1, chartPanes: types.map(candleType => ({ candleType })) }
+    actions.restoreChartTypePreference.call(state)
+    return [state.chartCandleType, ...state.chartPanes.map(pane => pane.candleType)]
+  }
+  assert.deepEqual(restore(), ['dinger'])
+  assert.deepEqual(restore('candle_solid', 'area', 'unknown'), ['dinger', 'dinger', 'area', 'dinger'])
+  actions.onChartTypeMenuClick.call({ userId: 1 }, { key: 'candle_solid' })
+  assert.deepEqual(restore('candle_solid', 'line'), ['candle_solid', 'candle_solid', 'line'])
+  actions.onChartTypeMenuClick.call({ userId: 1 }, { key: 'line' })
+  assert.deepEqual(restore(), ['line'])
+})
+
 test('multi-chart layout keeps each chart instance scoped to its own container and workspace state', () => {
   assert.doesNotMatch(klineChartSource, /id="kline-chart-container"/)
   assert.doesNotMatch(klineChartSource, /getElementById\('kline-chart-container'\)/)
