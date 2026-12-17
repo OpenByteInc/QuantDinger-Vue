@@ -58,12 +58,12 @@ export default {
     }
   },
   watch: {
-    context () { this.restart() },
+    context () { return this.restart() },
     bestPrices (value) { this.$emit('best-prices', value) }
   },
   mounted () {
-    this.restart()
     this.stopPolling = startVisiblePolling(() => this.refresh(), { interval: 1000 })
+    return this.restart()
   },
   beforeDestroy () {
     this.generation++
@@ -76,14 +76,14 @@ export default {
       return value.toLocaleString(undefined, { minimumFractionDigits: Math.min(2, digits), maximumFractionDigits: digits })
     },
     toggle () {
-      if (!this.$el.open || !this.pending) this.restart()
+      if (!this.$el.open || !this.pending) return this.restart()
     },
     restart () {
       this.generation++
       this.book = null
       this.nextRead = 0
       this.pending = false
-      this.refresh()
+      return this.refresh()
     },
     async refresh () {
       if (this.pending || document.hidden || !this.$el?.open || !this.$el.getClientRects().length ||

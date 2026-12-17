@@ -1,7 +1,10 @@
+const unlockOverrideLabel = 'brokerAccounts.forthright.oncePassword'
+const unlockRejectedLabel = 'brokerAccounts.forthright.passwordRejected'
+
 export default {
   "en-US": {
-    "brokerAccounts.forthright.oncePassword": "Trading password for this unlock only (optional)",
-    "brokerAccounts.forthright.passwordRejected": "Password check failed. Check the trading password before trying again.",
+    [unlockOverrideLabel]: "Trading password for this unlock only (optional)",
+    [unlockRejectedLabel]: "Password check failed. Check the trading password before trying again.",
     "brokerAccounts.forthright.smsRejected": "The SMS code was not accepted. Request a new unlock if it expired.",
     "brokerAccounts.forthright.unlockLimited": "Too many attempts. Wait for the broker to lift the restriction.",
     "brokerAccounts.forthright.depth.title": "Forthright order book",
@@ -192,8 +195,8 @@ export default {
     "instrumentCatalog.active": "Active"
   },
   "zh-CN": {
-    "brokerAccounts.forthright.oncePassword": "本次解锁的交易密码（可选，不保存）",
-    "brokerAccounts.forthright.passwordRejected": "交易密码验证未通过，请核对密码后再解锁。",
+    [unlockOverrideLabel]: "本次解锁的交易密码（可选，不保存）",
+    [unlockRejectedLabel]: "交易密码验证未通过，请核对密码后再解锁。",
     "brokerAccounts.forthright.smsRejected": "短信验证未通过。若验证码已过期，请重新申请解锁。",
     "brokerAccounts.forthright.unlockLimited": "验证次数受限，请等待券商解除限制后再试。",
     "brokerAccounts.forthright.depth.title": "方德订单簿",
@@ -384,8 +387,8 @@ export default {
     "instrumentCatalog.active": "有效"
   },
   "zh-TW": {
-    "brokerAccounts.forthright.oncePassword": "本次解鎖的交易密碼（選填，不儲存）",
-    "brokerAccounts.forthright.passwordRejected": "交易密碼驗證未通過，請核對密碼後再解鎖。",
+    [unlockOverrideLabel]: "本次解鎖的交易密碼（選填，不儲存）",
+    [unlockRejectedLabel]: "交易密碼驗證未通過，請核對密碼後再解鎖。",
     "brokerAccounts.forthright.smsRejected": "簡訊驗證未通過。若驗證碼已過期，請重新申請解鎖。",
     "brokerAccounts.forthright.unlockLimited": "驗證次數受限，請等待券商解除限制後再試。",
     "brokerAccounts.forthright.depth.title": "方德訂單簿",
@@ -576,8 +579,8 @@ export default {
     "instrumentCatalog.active": "有效"
   },
   "ja-JP": {
-    "brokerAccounts.forthright.oncePassword": "今回限りの取引パスワード（任意・保存なし）",
-    "brokerAccounts.forthright.passwordRejected": "取引パスワードを確認してから再度解除してください。",
+    [unlockOverrideLabel]: "今回限りの取引パスワード（任意・保存なし）",
+    [unlockRejectedLabel]: "取引パスワードを確認してから再度解除してください。",
     "brokerAccounts.forthright.smsRejected": "SMS認証に失敗しました。期限切れの場合は解除を再申請してください。",
     "brokerAccounts.forthright.unlockLimited": "試行回数が上限に達しました。証券会社の制限解除をお待ちください。",
     "brokerAccounts.forthright.depth.title": "方徳の板情報",
@@ -768,8 +771,8 @@ export default {
     "instrumentCatalog.active": "有効"
   },
   "ko-KR": {
-    "brokerAccounts.forthright.oncePassword": "이번에만 사용할 거래 비밀번호 (선택, 저장 안 함)",
-    "brokerAccounts.forthright.passwordRejected": "거래 비밀번호를 확인한 뒤 다시 잠금을 해제하세요.",
+    [unlockOverrideLabel]: "이번에만 사용할 거래 비밀번호 (선택, 저장 안 함)",
+    [unlockRejectedLabel]: "거래 비밀번호를 확인한 뒤 다시 잠금을 해제하세요.",
     "brokerAccounts.forthright.smsRejected": "SMS 인증에 실패했습니다. 코드가 만료되면 잠금 해제를 다시 요청하세요.",
     "brokerAccounts.forthright.unlockLimited": "시도 횟수가 초과되었습니다. 증권사에서 제한을 해제할 때까지 기다리세요.",
     "brokerAccounts.forthright.depth.title": "Forthright 호가",
@@ -960,8 +963,8 @@ export default {
     "instrumentCatalog.active": "활성"
   },
   "ar-SA": {
-    "brokerAccounts.forthright.oncePassword": "كلمة مرور التداول لهذه المرة فقط (اختيارية)",
-    "brokerAccounts.forthright.passwordRejected": "تعذر التحقق من كلمة مرور التداول. تحقق منها قبل المحاولة مجددًا.",
+    [unlockOverrideLabel]: "كلمة مرور التداول لهذه المرة فقط (اختيارية)",
+    [unlockRejectedLabel]: "تعذر التحقق من كلمة مرور التداول. تحقق منها قبل المحاولة مجددًا.",
     "brokerAccounts.forthright.smsRejected": "لم يُقبل رمز التحقق. اطلب إلغاء القفل مجددًا إذا انتهت صلاحيته.",
     "brokerAccounts.forthright.unlockLimited": "عدد المحاولات كبير. انتظر حتى يرفع الوسيط التقييد.",
     "brokerAccounts.forthright.depth.title": "عمق السوق لدى Forthright",
@@ -1152,8 +1155,8 @@ export default {
     "instrumentCatalog.active": "نشط"
   },
   "de-DE": {
-    "brokerAccounts.forthright.oncePassword": "Handelspasswort nur für diese Freigabe (optional)",
-    "brokerAccounts.forthright.passwordRejected": "Prüfen Sie das Handelspasswort vor der nächsten Freigabe.",
+    [unlockOverrideLabel]: "Handelspasswort nur für diese Freigabe (optional)",
+    [unlockRejectedLabel]: "Prüfen Sie das Handelspasswort vor der nächsten Freigabe.",
     "brokerAccounts.forthright.smsRejected": "SMS-Code nicht akzeptiert. Bei Ablauf Freigabe erneut anfordern.",
     "brokerAccounts.forthright.unlockLimited": "Zu viele Versuche. Warten Sie, bis der Broker die Sperre aufhebt.",
     "brokerAccounts.forthright.depth.title": "Forthright-Orderbuch",
@@ -1344,8 +1347,8 @@ export default {
     "instrumentCatalog.active": "Aktiv"
   },
   "fr-FR": {
-    "brokerAccounts.forthright.oncePassword": "Mot de passe de trading temporaire (facultatif, non enregistré)",
-    "brokerAccounts.forthright.passwordRejected": "Vérifiez votre mot de passe de trading avant de réessayer.",
+    [unlockOverrideLabel]: "Mot de passe de trading temporaire (facultatif, non enregistré)",
+    [unlockRejectedLabel]: "Vérifiez votre mot de passe de trading avant de réessayer.",
     "brokerAccounts.forthright.smsRejected": "Code SMS refusé. S’il a expiré, redemandez le déverrouillage.",
     "brokerAccounts.forthright.unlockLimited": "Trop de tentatives. Attendez la levée du blocage par le courtier.",
     "brokerAccounts.forthright.depth.title": "Carnet Forthright",
@@ -1536,8 +1539,8 @@ export default {
     "instrumentCatalog.active": "Actif"
   },
   "ru-RU": {
-    "brokerAccounts.forthright.oncePassword": "Пароль для этой разблокировки (необязательно, без сохранения)",
-    "brokerAccounts.forthright.passwordRejected": "Проверьте торговый пароль перед повторной попыткой.",
+    [unlockOverrideLabel]: "Пароль для этой разблокировки (необязательно, без сохранения)",
+    [unlockRejectedLabel]: "Проверьте торговый пароль перед повторной попыткой.",
     "brokerAccounts.forthright.smsRejected": "Код из СМС не принят. Если он истёк, запросите разблокировку заново.",
     "brokerAccounts.forthright.unlockLimited": "Слишком много попыток. Дождитесь снятия ограничения брокером.",
     "brokerAccounts.forthright.depth.title": "Стакан Forthright",
@@ -1728,8 +1731,8 @@ export default {
     "instrumentCatalog.active": "Активен"
   },
   "th-TH": {
-    "brokerAccounts.forthright.oncePassword": "รหัสผ่านซื้อขายครั้งนี้เท่านั้น (ไม่บังคับ ไม่บันทึก)",
-    "brokerAccounts.forthright.passwordRejected": "ตรวจสอบรหัสผ่านซื้อขายก่อนลองปลดล็อกอีกครั้ง",
+    [unlockOverrideLabel]: "รหัสผ่านซื้อขายครั้งนี้เท่านั้น (ไม่บังคับ ไม่บันทึก)",
+    [unlockRejectedLabel]: "ตรวจสอบรหัสผ่านซื้อขายก่อนลองปลดล็อกอีกครั้ง",
     "brokerAccounts.forthright.smsRejected": "รหัส SMS ไม่ผ่าน หากหมดอายุ กรุณาขอปลดล็อกอีกครั้ง",
     "brokerAccounts.forthright.unlockLimited": "ลองหลายครั้งเกินไป โปรดรอให้โบรกเกอร์ยกเลิกข้อจำกัด",
     "brokerAccounts.forthright.depth.title": "สมุดคำสั่ง Forthright",
@@ -1920,8 +1923,8 @@ export default {
     "instrumentCatalog.active": "ใช้งาน"
   },
   "vi-VN": {
-    "brokerAccounts.forthright.oncePassword": "Mật khẩu giao dịch lần này (tùy chọn, không lưu)",
-    "brokerAccounts.forthright.passwordRejected": "Xác minh thất bại. Kiểm tra mật khẩu giao dịch trước khi thử lại.",
+    [unlockOverrideLabel]: "Mật khẩu giao dịch lần này (tùy chọn, không lưu)",
+    [unlockRejectedLabel]: "Xác minh thất bại. Kiểm tra mật khẩu giao dịch trước khi thử lại.",
     "brokerAccounts.forthright.smsRejected": "Mã SMS không được chấp nhận. Nếu mã hết hạn, hãy yêu cầu mở khóa lại.",
     "brokerAccounts.forthright.unlockLimited": "Quá nhiều lần thử. Vui lòng đợi nhà môi giới gỡ giới hạn.",
     "brokerAccounts.forthright.depth.title": "Sổ lệnh Forthright",
