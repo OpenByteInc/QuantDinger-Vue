@@ -2,367 +2,220 @@
   <a id="top"></a>
   <p><a href="README.md">English</a> · <strong>简体中文</strong></p>
   <a href="https://ai.quantdinger.com">
-    <img src="docs/desktop.svg" alt="QuantDinger 桌面端" width="100%">
+    <img src="docs/desktop.png" alt="QuantDinger 桌面端" width="100%">
   </a>
-  <p><strong>QuantDinger 桌面端</strong> · Open Byte Inc.</p>
-  <p>在浏览器里研究行情、编写 Python 策略、复盘回测结果。</p>
-  <p><strong><a href="https://ai.quantdinger.com">体验桌面端</a> &nbsp;·&nbsp; <a href="#deploy">部署</a> &nbsp;·&nbsp; <a href="#develop">本地开发</a> &nbsp;·&nbsp; <a href="#build-client">构建</a> &nbsp;·&nbsp; <a href="#help">常见问题</a></strong></p>
+  <p><strong>在浏览器里研究行情、编写 Python 策略、回测并复盘交易。</strong></p>
+  <p><a href="https://ai.quantdinger.com">打开桌面端</a> &nbsp;·&nbsp; <a href="#deploy">自托管部署</a> &nbsp;·&nbsp; <a href="#develop">本地开发</a> &nbsp;·&nbsp; <a href="#build-client">构建与预览</a> &nbsp;·&nbsp; <a href="#help">常见问题</a></p>
   <p>
-    <a href="https://github.com/OpenByteInc/QuantDinger-Vue/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Vue?style=flat-square&amp;color=2563eb" alt="最新版本"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square" alt="Apache 2.0"></a>
-    <img src="https://img.shields.io/badge/Vue-2.7-148468?style=flat-square" alt="Vue 2.7">
-    <img src="https://img.shields.io/badge/Vite-6-6854ce?style=flat-square" alt="Vite 6">
-    <img src="https://img.shields.io/badge/UI-Ant_Design_Vue-1970c9?style=flat-square" alt="Ant Design Vue">
+    <a href="https://github.com/OpenByteInc/QuantDinger-Vue/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Vue?style=flat-square&amp;color=303236" alt="最新版本"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-303236?style=flat-square" alt="Apache 2.0"></a>
   </p>
-  <p><a href="https://github.com/OpenByteInc/QuantDinger">主仓库</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger-Mobile">移动端</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger/tree/main/docs">文档中心</a></p>
 </div>
 
-## 仓库范围
+<p align="center">
+  <a href="docs/indicator-zh.png"><img src="docs/indicator-zh.png" width="100%" alt="QuantDinger 银灰主题下的 Python 指标编辑器、BTC/USDT 日线和三条指数移动平均线"></a>
+  <br>
+  <em>指标工作区 · BTC/USDT 日线与三条指数移动平均线。使用模拟行情，点击可查看大图。</em>
+</p>
 
-这里是 [QuantDinger](https://github.com/OpenByteInc/QuantDinger) 的 Vue 桌面客户端。使用本地模拟数据即可预览界面，投研、策略运行、交易和计费需要连接配套后端。
-
-| 目标 | 从这里开始 |
-| --- | --- |
-| 运行完整平台 | [部署完整系统](#deploy)，通过 8888 端口打开桌面端。 |
-| 修改前端界面 | [启动本地开发服务](#develop)，通过 8000 端口预览并连接后端 API。 |
-| 验证改动 | [构建并预览](#build-client)，再执行[质量检查](#verify)。 |
-
-## 当前产品能力
-
-| 工作区 | 主要用途 |
-| --- | --- |
-| 资产总览 | 跟踪账户余额和资金流水，手动录入或通过截图导入持仓。 |
-| AI 投研 | 对比市场行情，跟踪自选标的，生成并分享研究报告。 |
-| 策略与指标 | 编写 Python 代码，校验改动，恢复历史版本。 |
-| 回测 | 复盘交易记录，对比因子分组，验证策略参数。 |
-| 运行 | 查看模拟、仅信号和实盘策略的成交记录与账户状态。 |
-| 平台管理 | 管理用户、积分明细、访问令牌和系统设置。 |
+**QuantDinger 桌面端** 是 Open Byte Inc. 开发的 [QuantDinger](https://github.com/OpenByteInc/QuantDinger) 网页客户端。你可以先在图表上观察交易信号，再把想法写成策略，通过回测逐笔核对成交。离开电脑后，登录同一套服务的[移动端](https://github.com/OpenByteInc/QuantDinger-Mobile)即可继续跟踪策略。
 
 <details>
-<summary><strong>展开各工作区的完整功能</strong></summary>
+<summary><strong>试试截图里的 Python 指标</strong></summary>
 
-### 研究与市场上下文
+打开 **指标**，点击 **+** 新建指标，粘贴下方代码并保存。选择标的和日线周期，在图表中选中 **EMA Ribbon**。编辑器会将当前 K 线数据传入 `df`，由浏览器里的 Pyodide 计算三条指数移动平均线。
 
-- AI 资产研究、市场上下文、自选列表、定时分析、专业报告与报告分享页
-- 使用 ECharts 和 KLineCharts 展示行情、情绪、技术面与基本面数据
-- 可复用的股票和加密货币标的池
-- 多语言、亮色/暗色主题和桌面端响应式布局
+```python
+# Moving average ribbon
+my_indicator_name = "EMA Ribbon"
 
-### 策略与指标开发
+close = df["close"]
+fast = close.ewm(span=12).mean()
+slow = close.ewm(span=32).mean()
+trend = close.ewm(span=64).mean()
 
-- 基于 Strategy API V2 契约的 CTA 与组合策略工作台
-- 指标编辑器、指标市场、因子库、模板、参数表单和代码校验
-- 带源码级会话记忆的 AI 策略协作
-- 对局部需求生成精确代码修改，校验通过后自动应用，并高亮发生变化的代码行
-- 明确区分问答、有效代码候选和生成/校验错误
-- 源码版本、恢复、发布前检查和一键转入回测
 
-### 回测与研究
+def line(label, series, color):
+    return {
+        "name": label,
+        "type": "line",
+        "data": series.tolist(),
+        "color": color,
+        "overlay": True,
+    }
 
-- CTA 与组合回测，包含历史记录、净值、回撤、交易记录和图表复盘
-- 时点化因子研究，包含 IC、分层组合、因子相关性、换手和费用分析
-- 策略进化：异步任务、自定义参数区间、按 K 线数量滚动验证、盲测、稳健性评分、蒙特卡洛分析和按策略隔离的研究历史
-- 离开页面后，策略进化任务继续在后端运行
 
-### 交易运行
+output = {
+    "name": my_indicator_name,
+    "plots": [
+        line("EMA 12", fast, "#118B87"),
+        line("EMA 32", slow, "#4262D4"),
+        line("EMA 64", trend, "#D48B39"),
+    ],
+    "signals": [],
+}
+```
 
-- 统一管理模拟、仅信号和实盘策略
-- 仅通知模式虚拟账户：模拟委托、成交、持仓、手续费、盈亏和净值，不向券商或交易所提交订单
-- 实盘持仓、订单、成交记录、策略日志、AI 决策记录、网格挂单和复盘报告
-- 面向受支持加密货币与美股账户的闪电交易，并在图表联动价格、持仓成本线和开仓标记
-- 券商账户、凭证、环境和账户健康状态管理
-- 带状态反馈的暂停、停止和平仓控制
-
-### 平台管理
-
-- 登录、个人资料安全、计费、积分、通知和用户管理
-- Agent Token 与 AI 技能管理
-- 数据提供商、研究源、品牌和运行配置等系统设置
+青色、蓝色和橙色曲线的周期分别为 12、32 和 64 根 K 线。将 `span=12` 改为 `span=6` 再保存，观察青色曲线如何更快地跟随价格变化。这个示例只绘图，不会下单。
 
 </details>
 
-## 架构概览
+## 桌面工作区
 
-```text
-浏览器
-  └── Vue 2.7 单页应用
-        ├── /api/* ── Vite 代理（开发环境）── QuantDinger 后端
-        ├── /api/* ── Nginx 代理（容器环境）── QuantDinger 后端
-        ├── CodeMirror 策略与指标编辑器
-        ├── ECharts 与 KLineCharts 图表
-        └── Pyodide Worker，执行受支持的浏览器端 Python 任务
-```
+| 入口 | 常用操作 |
+| --- | --- |
+| **资产总览** | 对比各账户的余额和持仓，登记资金变动，或用截图导入持仓。 |
+| **AI 投研** | 输入 `@` 引用标的、策略或回测记录，在会话中比较回测结果、附上文档或生成研究报告。 |
+| **指标** | 对照行情图编写 Python 指标，在多个图窗中比较指标，切换 Dinger 等 12 种图表样式。 |
+| **策略** | 从 CTA 或组合策略模板开始，核对 AI 辅助修改、校验代码，必要时恢复历史版本。 |
+| **回测** | 查看净值、回撤和逐笔交易，比较因子表现，检验参数在样本外的稳定性。 |
+| **运行** | 跟踪信号、持仓、委托、费用和日志。用 AI 复盘某个时段的表现，或追问某笔交易。 |
+| **账户连接** | 启动策略前核对券商或交易所、账户环境和连接状态。 |
 
-应用使用 Hash 模式的 Vue Router。生产容器通过 Nginx 提供静态文件，并把 `/api/` 转发到 `BACKEND_URL`，使浏览器接口请求保持同源。
+新工作区默认采用**浅色模式和银灰主题色**，已有偏好会保留。界面支持 11 种语言。
+
+<details>
+<summary><strong>如何选择回测和研究方式</strong></summary>
+
+- **策略回测**支持已保存的 CTA 和组合策略。比较不同版本时，保持时间区间、初始资金和费率一致，再对照净值曲线和成交明细。
+- **因子研究**按各历史时点的标的池评估因子，比较信息系数（IC）、分组收益、换手率和交易成本。
+- **策略进化**在指定范围内搜索参数，通过滚动样本外验证和独立留出期检验稳健性。任务在后端运行，离开页面后仍可从策略历史记录中查看结果。
+
+</details>
+
+<details>
+<summary><strong>运行模式与权限</strong></summary>
+
+仅信号模式可以记录模拟成交、持仓和费用，不会向券商提交订单。启动实盘前请核对账户、订单限额和风控设置。闪电交易仅适用于支持的市场和已连接的账户。
+
+可用的数据源、交易市场以及是否开放策略和指标市场由后端配置决定。管理员可管理用户、积分、智能体令牌、AI 技能和系统设置。登录、行情数据、AI 请求和策略执行都需要兼容的后端。
+
+</details>
 
 <a id="deploy"></a>
 
-## 生产部署
+## 自托管部署
 
-大多数用户应从主仓库部署完整系统。使用已发布镜像时，服务器不需要安装 Node.js，也不需要检出本前端仓库。
+**首次安装**时，请按[主仓库部署指南](https://github.com/OpenByteInc/QuantDinger)安装后端、任务服务、数据库和网页客户端。发布镜像已包含构建好的前端。在宿主机上访问 `http://localhost:8888` 打开桌面端，访问 `http://localhost:8889` 打开移动端。如需更改桌面端口，可在主仓库的部署配置中设置 `FRONTEND_PORT`。
 
-### 安装完整系统
-
-Linux 或 macOS：
+**已有后端**时，可以把桌面端容器接入现有的 Docker 网络。请将示例中的 `quantdinger` 替换为实际网络名。示例假设网络内能通过 `backend:5000` 访问 API，并通过 `chart-stream:5010` 访问实时行情服务。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/install.sh | bash
+docker run -d --name quantdinger-frontend \
+  --network quantdinger -p 8888:80 \
+  -e BACKEND_URL=http://backend:5000 \
+  ghcr.io/openbyteinc/quantdinger-frontend:latest
 ```
 
-Windows PowerShell：
+访问 `http://localhost:8888/health`，返回 `OK` 表示 Nginx 已启动。再登录账户验证 API，打开支持实时推送的标的检查行情连接。
 
-```powershell
-irm https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/install.ps1 | iex
-```
+<details>
+<summary><strong>选择版本或通过 Compose 部署</strong></summary>
 
-桌面端默认地址：
-
-```text
-http://localhost:8888
-```
-
-可以在主仓库的环境配置中通过 `FRONTEND_PORT` 修改端口。
-
-### 使用已发布的 Compose 文件
+主仓库提供 [Compose 文件](https://github.com/OpenByteInc/QuantDinger/blob/main/docker-compose.ghcr.yml)和[后端环境变量模板](https://github.com/OpenByteInc/QuantDinger/blob/main/backend_api_python/env.example)。将模板另存为 `backend.env`，与 Compose 文件放在同一目录，启动前先检查配置。
 
 ```bash
-curl -O https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/docker-compose.ghcr.yml
-curl -o backend.env https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/backend_api_python/env.example
-# 对外开放前，请检查并修改 backend.env。
 docker compose -f docker-compose.ghcr.yml pull
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
-前端镜像：
+在主仓库的 `.env` 中使用 `IMAGE_TAG` 固定整套服务版本，或用 `FRONTEND_TAG` 单独指定桌面端版本。推送版本标签（`v*`）后，[发布工作流](.github/workflows/release-frontend.yml)会发布多架构镜像、版本别名、`latest` 和静态资源包。在分支上手动触发工作流会生成以短提交哈希标记的镜像。仅推送到 `main` 时，已发布的镜像保持不变。
 
-```text
-ghcr.io/openbyteinc/quantdinger-frontend
-```
-
-正式发布会生成完整语义化版本标签、主次版本别名以及 `latest`。使用 `IMAGE_TAG` 固定整套系统版本；只需要单独指定前端版本时，使用 `FRONTEND_TAG`。
-
-### 单独运行前端容器
-
-只应在已经有兼容后端时使用：
-
-```bash
-docker run -d --name quantdinger-frontend \
-  -p 8888:80 \
-  -e BACKEND_URL=http://host.docker.internal:5000 \
-  ghcr.io/openbyteinc/quantdinger-frontend:latest
-```
-
-容器启动时读取 `BACKEND_URL`，并用它配置 Nginx 的 `/api/` 代理。完整 Compose 中通常保持为 `http://backend:5000`。
-
-### 镜像什么时候发布
-
-向本仓库 `main` 分支推送提交只会更新源码，**不会自动发布新的 GHCR 镜像**。以下情况才会运行多架构镜像发布流程：
-
-- 推送符合 `v*` 的正式版本标签；或
-- 在 GitHub Actions 中手动运行 **Publish frontend image to GHCR**。
-
-正式版本标签会发布语义化版本别名和 `latest`；手动运行只发布短 SHA 标签。如果云端在源码推送后仍显示旧页面，应先确认云平台是直接从 Git 构建，还是一直拉取旧的 Docker 标签。
-
-<p align="right"><a href="#top">↑ 返回顶部</a></p>
+</details>
 
 <a id="develop"></a>
 
 ## 本地开发
 
-### 环境要求
-
-| 工具 | 要求 |
-|------|------|
-| Node.js | Node 18 或更高版本，推荐 Node 22 LTS |
-| pnpm | 通过 Corepack 使用 pnpm 10.x；准确版本已固定在 `package.json` |
-| 后端 | 默认通过 `http://127.0.0.1:5000` 访问 QuantDinger API，也可以修改代理目标 |
-
-请使用 `pnpm` 和仓库中的 `pnpm-lock.yaml`。`package-lock.json` 已被有意忽略。
-
-### 安装并启动
+推荐使用 Node.js 22，pnpm 版本以 [package.json](package.json) 为准。如果本机没有 Corepack，请先安装。安装依赖时请保留仓库中的[锁文件](pnpm-lock.yaml)和[依赖补丁](patches/)。
 
 ```bash
 git clone https://github.com/OpenByteInc/QuantDinger-Vue.git
 cd QuantDinger-Vue
 corepack enable
 pnpm install --frozen-lockfile
-pnpm run dev
+pnpm dev
 ```
 
-浏览器打开 <http://localhost:8000>。启动前请先运行后端，可以使用主仓库 Docker Compose，也可以直接运行本地 Python 服务。
+在浏览器中打开 `http://localhost:8000`。如需启用[模拟接口](src/mock/services/)，可用 `pnpm dev --mode preview` 启动 Vite。模拟数据只覆盖部分接口，其他请求仍会发往配置的代理目标。
 
-`pnpm run serve` 与上述 Vite 开发服务器命令等价。
+<a id="api-config"></a>
 
-### 开发环境 API 代理
+### API 和实时行情
 
-浏览器发出的 `/api/*` 请求由 `vite.config.js` 转发。默认目标：
+[Vite](vite.config.js) 在开发和本地预览时使用相同的代理规则。[容器中的 Nginx](deploy/nginx-docker.conf.template) 会把行情 WebSocket 和普通 API 请求分别转发到不同服务。
 
-```text
-http://127.0.0.1:5000
+| 请求 | Vite 代理目标 | Docker 代理目标 |
+| --- | --- | --- |
+| `/api/indicator/chart-stream`（WebSocket） | `http://127.0.0.1:8888` | `http://chart-stream:5010` |
+| 其余 `/api/` 请求 | `http://127.0.0.1:5000` | `BACKEND_URL`，默认 `http://backend:5000` |
+
+如需调整开发环境的代理地址，把下面的默认配置复制到 `.env.development.local`，修改后重启 Vite。如果已在 8888 端口运行整套服务，也可以将两个地址都指向该桌面端网关。
+
+```dotenv
+VITE_DEV_PROXY_TARGET=http://127.0.0.1:5000
+VITE_CHART_STREAM_PROXY=http://127.0.0.1:8888
 ```
 
-使用其他后端时可以覆盖：
-
-Linux 或 macOS：
-
-```bash
-VITE_DEV_PROXY_TARGET=http://127.0.0.1:5000 pnpm run dev
-```
-
-Windows PowerShell：
-
-```powershell
-$env:VITE_DEV_PROXY_TARGET = 'http://127.0.0.1:5000'
-pnpm run dev
-```
-
-开发者工具中出现 `http://localhost:8000/api/...` 属于正常现象。浏览器先请求 Vite，再由 Vite 转发到真正的后端。
-
-### 环境变量
-
-| 变量 | 用途 | 常见开发值 |
-|------|------|------------|
-| `VITE_DEV_PROXY_TARGET` | Vite 的 `/api` 与 WebSocket 代理目标 | `http://127.0.0.1:5000` |
-| `VITE_ENABLE_MOCK` | 是否启用 `src/mock/services` | `false` |
-| `VITE_API_BASE_URL` | 浏览器 API 基础路径 | `/api` |
-| `VITE_PYTHON_API_BASE_URL` | 部分兼容模块可使用的 Python API 地址 | `http://127.0.0.1:5000` |
-| `VITE_PYODIDE_CDN_BASE` | 自定义 Pyodide CDN 地址 | 留空使用默认值 |
-| `VITE_PYODIDE_LOCAL_BASE` | 自托管 Pyodide 资源地址 | 留空 |
-| `VITE_PYODIDE_PREFER_CDN` | 同时存在两种资源时优先使用 CDN | 留空或 `true` |
-| `VITE_APP_VERSION` | 写入构建产物的明确版本号 | 通常自动推导 |
-
-不要把交易所凭证、服务商密钥或私有 API Key 写入 Vite 环境变量。所有以 `VITE_` 开头的值都会编译进浏览器资源。
+`VITE_*` 变量会随构建结果暴露给浏览器，请勿在其中填写服务密钥或券商凭据。Docker 容器启动时读取 `BACKEND_URL`。
 
 <a id="build-client"></a>
 
 ## 构建与预览
 
 ```bash
-pnpm run build
-pnpm run preview
+pnpm build
+pnpm preview
 ```
 
-`pnpm run build` 把生产资源写入 `dist/`。`pnpm run preview` 在 <http://localhost:8001> 提供预览，并对 `/api` 使用相同的开发代理目标。
+打开 `http://localhost:8001` 检查 `dist/`。静态托管时，请部署整个目录，也可以从[同一个发布版本](https://github.com/OpenByteInc/QuantDinger-Vue/releases/latest)下载 `dist.tar.gz` 和 `dist.tar.gz.sha256` 校验文件。
 
-生产和预览构建都会将 Pyodide 0.25.0、NumPy、pandas 及其依赖打入 `dist/assets/pyodide/v0.25.0/full/`。部署时请发布完整的 `dist/`，并确保服务器将 `.mjs` 和 `.wasm` 分别作为 `application/javascript` 和 `application/wasm` 返回。浏览器优先从本站加载，初始化失败时再尝试 CDN。
+- 使用 HTTPS，在站点根路径提供 `index.html`。Vue Router 使用 `/#/indicator-ide` 这样的哈希路由。
+- 配置上面的两条代理路径。行情路由需要转发 WebSocket 的 `Upgrade` 和 `Connection` 请求头。
+- 将 `.mjs` 的响应类型设为 `application/javascript`，`.wasm` 设为 `application/wasm`。指标编辑器需要加载 `assets/pyodide/` 下的 Python 运行环境。
 
-首次构建从 jsDelivr 下载文件并核对 SHA-256，后续构建会复用校验通过的缓存。离线构建时，先安装项目依赖，将资源包解压到 `.cache/`，确认存在 `.cache/assets/pyodide/v0.25.0/full/pyodide.mjs`，再运行 `pnpm build`。Docker 可用 `Dockerfile.prebuilt` 打包这份产物。如果文件缺失或损坏且无法重新下载，构建会停止。
+<details>
+<summary><strong>浏览器内的 Python、离线构建与本地 Docker 镜像</strong></summary>
 
-从源码构建完整本地镜像：
+[资源构建插件](scripts/pyodide-assets.mjs)会打包 [Pyodide 0.25.0](src/services/pyodide/runtime.js)、NumPy、pandas 及其依赖。从 jsDelivr 下载缺失的文件后，插件会校验 SHA-256。离线构建前，请先安装依赖，再从版本匹配、已通过校验的构建中把 `assets/pyodide/v0.25.0/full/` 复制到 `.cache/assets/pyodide/v0.25.0/full/`。
 
-```bash
-docker build -t quantdinger-frontend:local .
-docker run --rm -p 8888:80 \
-  -e BACKEND_URL=http://host.docker.internal:5000 \
-  quantdinger-frontend:local
-```
+[浏览器工作线程](src/services/pyodide/pyodide.worker.js)默认先加载本地资源，失败后尝试 CDN。可用 `VITE_PYODIDE_LOCAL_BASE` 和 `VITE_PYODIDE_CDN_BASE` 自定义地址。设置 `VITE_PYODIDE_PREFER_CDN=true` 可优先加载 CDN。
 
-如果已经生成 `dist/`，并希望跳过 Node Builder 镜像：
+从源码构建镜像可执行 `docker build -t quantdinger-frontend:local .`。已有完整 `dist/` 时，可执行 `docker build -f Dockerfile.prebuilt -t quantdinger-frontend:local .`。运行时将[容器示例](#deploy)中的镜像替换为本地构建的标签。
 
-```bash
-pnpm run build
-docker build -f Dockerfile.prebuilt -t quantdinger-frontend:local .
-```
+</details>
 
 <a id="verify"></a>
 
-## 质量检查
-
-提交改动前，请运行与改动范围相符的检查：
+## 验证
 
 ```bash
-pnpm run lint:nofix
-pnpm run test:unit
-pnpm run build
-pnpm run i18n:audit
+pnpm lint:nofix
+pnpm test:unit
+pnpm i18n:audit
+pnpm build
 ```
 
-其他命令：
-
-| 命令 | 用途 |
-|------|------|
-| `pnpm run build:preview` | 使用 `.env.preview` 和 Mock 模式构建 |
-| `pnpm run encoding:audit` | 检查错误编码和乱码 |
-| `pnpm run i18n:extract` | 重新生成 Copilot 调用点多语言覆盖 |
-| `pnpm run i18n:generate` | 重新生成核心语言文件 |
-| `pnpm run lint` | 运行 ESLint 并自动修改文件 |
-| `pnpm run lint:css` | 运行 Stylelint 并自动修改文件 |
-
-`lint` 和 `lint:css` 会修改文件。进行大范围格式化前，应使用不自动修复的检查方式，或者在提交前认真检查差异。
-
-## 目录结构
-
-```text
-QuantDinger-Vue/
-├── .github/workflows/       # 正式版本和 GHCR 镜像发布流程
-├── deploy/                  # Nginx 与 Caddy 部署配置
-├── public/                  # 静态资源、地图、robots.txt 和 HTML 外壳
-├── scripts/                 # 多语言生成、翻译和编码检查脚本
-├── src/
-│   ├── api/                 # 后端接口请求模块
-│   ├── assets/              # 图片、图标和共享资源
-│   ├── components/          # 通用 UI 组件
-│   ├── config/              # 路由和应用配置
-│   ├── constants/           # 服务商和交易所展示元数据
-│   ├── core/                # 应用启动与权限控制
-│   ├── layouts/             # 桌面端页面布局
-│   ├── locales/             # 语言包和人工审核的覆盖项
-│   ├── mock/                # 可选的 Vite 开发环境 Mock
-│   ├── router/              # Vue Router 初始化
-│   ├── services/pyodide/    # 浏览器 Python Worker 集成
-│   ├── shims/               # Vite 使用的兼容层
-│   ├── store/               # Vuex 模块与共享状态
-│   ├── styles/              # 主题和工作区样式
-│   ├── utils/               # 格式化、运行时、市场和编辑器工具
-│   └── views/               # 研究、开发、回测、交易和管理页面
-├── tests/unit/              # Node Test Runner 回归测试
-├── Dockerfile               # 多阶段源码构建与 Nginx 运行镜像
-├── Dockerfile.prebuilt      # 使用现有 dist 构建 Nginx 镜像
-├── vite.config.js           # Vite 构建、代理、版本和分包配置
-├── package.json
-├── pnpm-lock.yaml
-└── LICENSE
-```
-
-## 技术栈
-
-| 层级 | 技术 |
-|------|------|
-| 框架 | Vue 2.7、Vue Router 3、Vuex 3 |
-| UI | Ant Design Vue 与 Ant Design Pro Layout |
-| 图表 | ECharts 6、KLineCharts 9 |
-| 编辑器 | CodeMirror 5 |
-| 浏览器 Python | Pyodide、Comlink |
-| 请求 | Axios，以及基于 HTTP 与 WebSocket 的工作流 |
-| 多语言 | vue-i18n，内置 11 种语言 |
-| 构建 | Vite 6、pnpm 10 |
-| 样式 | Less、Vue Scoped CSS |
-| 测试 | Node.js 内置 Test Runner |
-
-<p align="right"><a href="#top">↑ 返回顶部</a></p>
+[单元测试](tests/unit/)覆盖图表交互、投研、策略运行和账户流程。多语言审计检查生成的文案、编码和语言覆盖情况。执行 `pnpm build:preview` 可使用 [.env.preview](.env.preview) 构建。`lint` 和 `lint:css` 脚本会直接修改文件。
 
 <a id="help"></a>
 
 ## 常见问题
 
-| 现象 | 排查方向 |
-|------|----------|
-| 云端仍显示旧前端 | 确认云平台是从 Git 构建还是拉取 GHCR。只推送 `main` 不会发布新的 `latest`；需要发布正式/手动镜像并更新部署标签，然后核对镜像摘要并清理浏览器缓存。 |
-| 本地登录或接口请求失败 | 确认后端监听 `http://127.0.0.1:5000`，或者设置 `VITE_DEV_PROXY_TARGET`。 |
-| 前端容器能启动但接口不通 | 从容器网络内检查 `BACKEND_URL`。前端容器中的 `localhost` 并不代表后端容器。 |
-| 长回测或 AI 生成被超时中断 | 本镜像 Nginx 允许十分钟，但上层负载均衡器或云代理可能配置了更短的超时。 |
-| 策略 AI 复盘超过普通请求的 30 秒超时 | 生成复盘使用 `AI_GENERATE_TIMEOUT`（三分钟）。API 调用方可通过 `getStrategyReviewReport(id, { ...data, timeout: 毫秒数 })` 调整等待时间；此传输选项不会发送到后端。请按模型预期耗时对齐代理和后端超时。生成请求不会自动重试，历史查询仍使用普通超时。 |
-| Docker 无法从 `registry-1.docker.io` 拉取 | 配置 Docker daemon/Desktop 代理，并参考主仓库安装故障排查文档。 |
-| 浏览器直接打开容器 manifest 显示 `UNAUTHORIZED` | 这通常说明仓库可达。`docker pull` 会执行浏览器普通请求没有的 Token 交换。 |
-| pnpm 要求重建 `node_modules` | 确认 Corepack 使用的 pnpm 版本与 `packageManager` 一致，然后执行 `pnpm install --frozen-lockfile`。 |
+| 现象 | 排查方法 |
+| --- | --- |
+| 本地开发时无法登录 | 确认 `VITE_DEV_PROXY_TARGET` 指向可访问的后端或网关，修改后重启 Vite。 |
+| Docker 中页面能打开，API 请求失败 | 从前端容器内检查 `BACKEND_URL` 的可达性。容器内的 `localhost` 指向容器自身。 |
+| 图表能加载，但价格不再更新 | 检查 `/api/indicator/chart-stream` 的 WebSocket 握手。本地开发检查 `VITE_CHART_STREAM_PROXY`，Docker 环境检查 `chart-stream:5010`。 |
+| Python 引擎无法加载 | 在浏览器网络面板检查 `pyodide.mjs`、WebAssembly 文件和 Python 依赖包的请求路径及响应类型。 |
+| 回测或 AI 复盘超时 | 对照[客户端超时配置](src/utils/request.js)检查各层代理。生成策略复盘的默认超时时间为 3 分钟，回测为 10 分钟。 |
+| 部署的界面与截图有差异 | 核对运行中镜像的版本和摘要是否与目标发布版本一致。源码分支可能包含尚未发布的更新。 |
 
-## 相关仓库
+## 开发资源
 
-| 仓库 | 作用 |
-|------|------|
-| [QuantDinger](https://github.com/OpenByteInc/QuantDinger) | 后端、Worker、Docker Compose、数据库与运维文档 |
-| **QuantDinger-Vue** | 本仓库：桌面 Web 前端 |
-| [QuantDinger-Mobile](https://github.com/OpenByteInc/QuantDinger-Mobile) | 手机端与 H5 前端 |
+[平台文档](https://github.com/OpenByteInc/QuantDinger/tree/main/docs) · [依赖补丁](docs/security/DEPENDENCY_PATCHES.md) · [模型图标来源](src/assets/model-logos/README.md) · [构建脚本](package.json)
+
+桌面端使用 Vue 2.7、Vue Router 3、Vuex 3、Ant Design Vue 和 Vite 6。可从[路由配置](src/config/router.config.js)、[工作区页面](src/views/)、[接口模块](src/api/)和[语言资源](src/locales/)入手。编辑器使用 CodeMirror，图表使用 ECharts 和 KLineCharts。[Pyodide 工作线程](src/services/pyodide/)在浏览器中执行支持的 Python 计算。
 
 ## 许可协议
 

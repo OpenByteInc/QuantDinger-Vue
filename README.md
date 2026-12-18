@@ -2,371 +2,220 @@
   <a id="top"></a>
   <p><strong>English</strong> · <a href="README_CN.md">简体中文</a></p>
   <a href="https://ai.quantdinger.com">
-    <img src="docs/desktop.svg" alt="QuantDinger Desktop" width="100%">
+    <img src="docs/desktop.png" alt="QuantDinger Desktop" width="100%">
   </a>
-  <p><strong>QuantDinger Desktop</strong> · Open Byte Inc.</p>
-  <p>Research markets, edit Python strategies and review backtests in your browser.</p>
-  <p><strong><a href="https://ai.quantdinger.com">Open desktop</a> &nbsp;·&nbsp; <a href="#deploy">Deploy</a> &nbsp;·&nbsp; <a href="#develop">Develop locally</a> &nbsp;·&nbsp; <a href="#build-client">Build</a> &nbsp;·&nbsp; <a href="#help">Troubleshooting</a></strong></p>
+  <p><strong>Research markets, write Python strategies and review backtests in your browser.</strong></p>
+  <p><a href="https://ai.quantdinger.com">Open the workspace</a> &nbsp;·&nbsp; <a href="#deploy">Self-host</a> &nbsp;·&nbsp; <a href="#develop">Develop locally</a> &nbsp;·&nbsp; <a href="#build-client">Build and preview</a> &nbsp;·&nbsp; <a href="#help">Troubleshoot</a></p>
   <p>
-    <a href="https://github.com/OpenByteInc/QuantDinger-Vue/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Vue?style=flat-square&amp;color=2563eb" alt="Latest release"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square" alt="Apache 2.0"></a>
-    <img src="https://img.shields.io/badge/Vue-2.7-148468?style=flat-square" alt="Vue 2.7">
-    <img src="https://img.shields.io/badge/Vite-6-6854ce?style=flat-square" alt="Vite 6">
-    <img src="https://img.shields.io/badge/UI-Ant_Design_Vue-1970c9?style=flat-square" alt="Ant Design Vue">
+    <a href="https://github.com/OpenByteInc/QuantDinger-Vue/releases/latest"><img src="https://img.shields.io/github/v/release/OpenByteInc/QuantDinger-Vue?style=flat-square&amp;color=303236" alt="Latest release"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-303236?style=flat-square" alt="Apache 2.0"></a>
   </p>
-  <p><a href="https://github.com/OpenByteInc/QuantDinger">Main repository</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger-Mobile">Mobile client</a> &nbsp;·&nbsp; <a href="https://github.com/OpenByteInc/QuantDinger/tree/main/docs">Documentation</a></p>
 </div>
 
-## Repository scope
+<p align="center">
+  <a href="docs/indicator-en.png"><img src="docs/indicator-en.png" width="100%" alt="Python indicator editor alongside a daily BTC/USDT chart with three exponential moving averages"></a>
+  <br>
+  <em>Indicator workspace · Daily BTC/USDT candles and three EMAs using simulated data. Click to enlarge.</em>
+</p>
 
-This repository contains the Vue desktop client for [QuantDinger](https://github.com/OpenByteInc/QuantDinger). You can preview the interface with local mocks. Research, strategy runs, trading and billing require a compatible backend.
-
-| Goal | Where to start |
-| --- | --- |
-| Run the full platform | [Install the stack](#deploy) and open the desktop client on port 8888. |
-| Work on the interface | [Start Vite](#develop) on port 8000 and connect it to your API. |
-| Verify a change | [Build and preview](#build-client), then run the [quality checks](#verify). |
-
-## Current product areas
-
-| Workspace | What you can do |
-| --- | --- |
-| Portfolio | Track balances and cash movements. Enter positions manually or import a screenshot. |
-| AI research | Compare markets, review watchlists and share reports. |
-| Strategies and indicators | Edit Python code, validate changes and restore previous versions. |
-| Backtesting | Examine trades, compare factor groups and test parameter choices. |
-| Operations | Monitor paper, signal-only and live runs, including fills and account health. |
-| Administration | Manage users, credit history, access tokens and platform settings. |
+**QuantDinger Desktop** is the web client for [QuantDinger](https://github.com/OpenByteInc/QuantDinger) by Open Byte Inc. Explore an idea on a chart, test it on historical data and inspect each trade alongside the strategy that generated it. Sign in to the same deployment on [mobile](https://github.com/OpenByteInc/QuantDinger-Mobile) to follow your strategies away from your desk.
 
 <details>
-<summary><strong>Explore all workspace features</strong></summary>
+<summary><strong>Try the Python indicator shown above</strong></summary>
 
-### Research and market context
+Open **Indicator**, create a new indicator with **+**, paste the code below and save it. Choose a symbol and a daily interval, then select **EMA Ribbon** for the chart. The editor supplies `df` with the loaded candles. Pyodide computes three exponential moving averages in your browser.
 
-- AI asset research with market context, watchlists, scheduled analysis, professional reports, and shareable report pages
-- Market, sentiment, technical, and fundamental views with ECharts and KLineCharts visualizations
-- Reusable universes for stock and crypto research
-- Multilingual, light/dark theme, and responsive desktop layouts
+```python
+# Moving average ribbon
+my_indicator_name = "EMA Ribbon"
 
-### Strategy and indicator authoring
+close = df["close"]
+fast = close.ewm(span=12).mean()
+slow = close.ewm(span=32).mean()
+trend = close.ewm(span=64).mean()
 
-- CTA and portfolio strategy workspaces based on Strategy API V2 contracts
-- Indicator editor, indicator marketplace, factor library, templates, parameter forms, and code verification
-- AI-assisted strategy editing with source-scoped conversation memory
-- Exact code-edit operations for focused changes, automatic application after validation, and changed-line highlighting
-- Clear separation between discussion replies, valid code candidates, and generation or validation errors
-- Source versions, restore workflows, publish readiness checks, and backtest handoff
 
-### Backtesting and research
+def line(label, series, color):
+    return {
+        "name": label,
+        "type": "line",
+        "data": series.tolist(),
+        "color": color,
+        "overlay": True,
+    }
 
-- CTA and portfolio backtests with saved history, equity, drawdown, trades, and chart review
-- Point-in-time factor research with IC, quantile portfolios, factor correlation, turnover, and fee analysis
-- Strategy evolution with asynchronous jobs, user-defined parameter ranges, bar-count walk-forward validation, blind holdouts, robustness scoring, Monte Carlo analysis, and per-strategy history
-- Strategy evolution jobs continue on the backend when the user leaves the page
 
-### Trading operations
+output = {
+    "name": my_indicator_name,
+    "plots": [
+        line("EMA 12", fast, "#118B87"),
+        line("EMA 32", slow, "#4262D4"),
+        line("EMA 64", trend, "#D48B39"),
+    ],
+    "signals": [],
+}
+```
 
-- Unified strategy runtime for paper, signal-only, and live workflows
-- Signal-only virtual accounts with simulated orders, fills, positions, fees, PnL, and equity curves without broker submission
-- Live positions, orders, execution records, strategy logs, AI decision records, grid resting orders, and review reports
-- Quick Trade for supported crypto and US stock accounts, with chart-linked pricing, position cost lines, and entry markers
-- Broker account, credential, environment, and account-health management
-- Explicit pause, stop, and close-position controls with status feedback
-
-### Platform administration
-
-- Authentication, profile security, billing, credits, notifications, and user management
-- Agent token and AI skill administration
-- System settings for providers, research sources, branding, and runtime configuration
+The teal, blue and orange lines use 12, 32 and 64 bars respectively. Change `span=12` to `span=6` and save again to see the faster line respond more quickly. This example only plots values and sends no orders.
 
 </details>
 
-## Architecture at a glance
+## Inside the workspace
 
-```text
-Browser
-  └── Vue 2.7 single-page application
-        ├── /api/* ── Vite proxy (development) ── QuantDinger backend
-        ├── /api/* ── Nginx proxy (container) ─── QuantDinger backend
-        ├── CodeMirror strategy and indicator editors
-        ├── ECharts and KLineCharts visualizations
-        └── Pyodide worker for supported browser-side Python tasks
-```
+| Workspace | What you can do |
+| --- | --- |
+| **Portfolio** | Compare balances and holdings across accounts, record cash flows and import positions from a screenshot. |
+| **AI Research** | Type `@` to bring a symbol, strategy or backtest into a conversation. Compare runs, attach a document or ask for a research report. |
+| **Indicator** | Edit Python next to a price chart. Switch between 12 chart styles, including Dinger, and compare indicators across panes. |
+| **Strategy** | Start with a CTA or portfolio template, review AI-assisted edits, validate the code and restore saved versions. |
+| **Backtest** | Inspect equity, drawdowns and trades. Compare factors or test how well a parameter set holds up on unseen data. |
+| **Strategy Runs** | Monitor signals, positions, orders, fees and logs. Ask AI to review a period or investigate an individual trade. |
+| **Connections** | Check the broker or exchange, account environment and connection status before starting a run. |
 
-The application uses hash-based Vue Router routes. Production containers serve static files through Nginx and proxy `/api/` to `BACKEND_URL`, which keeps browser requests same-origin.
+New workspaces start in **light mode with silver accents**. Saved preferences take precedence. The interface supports 11 languages.
+
+<details>
+<summary><strong>Choose a backtest or research method</strong></summary>
+
+- **Strategy Backtest** runs a saved CTA or portfolio strategy. Compare the equity curve and trade list using the same time range, starting capital and fee assumptions.
+- **Factor Research** evaluates a factor on a point-in-time universe. Compare information coefficients, quantile returns, turnover and costs.
+- **Strategy Evolution** explores parameter ranges. Use walk-forward windows and a holdout period to check robustness. Jobs run on the backend and remain accessible in the strategy’s history after you leave the page.
+
+</details>
+
+<details>
+<summary><strong>Execution modes and permissions</strong></summary>
+
+Signal-only runs can track simulated fills, positions and fees without sending orders to a broker. For a live run, confirm the account, order limits and risk controls. Quick Trade is available for supported markets and connected accounts.
+
+The backend determines which providers, markets and marketplace features are available. Administrators can manage users, credits, agent tokens, AI skills and system settings. The browser client needs a compatible backend for sign-in, data, AI requests and execution.
+
+</details>
 
 <a id="deploy"></a>
 
-## Production deployment
+## Self-host the desktop site
 
-Most users should deploy the full stack from the main repository. A production installation does not require Node.js or a checkout of this frontend repository when it uses the published image.
+**First installation.** Follow the [main repository’s deployment guide](https://github.com/OpenByteInc/QuantDinger) to install the backend, workers, database and web clients. The published images include the built frontend. Open `http://localhost:8888` on the host for desktop or `http://localhost:8889` for mobile. Set `FRONTEND_PORT` in the main stack to change the desktop port.
 
-### Install the full stack
-
-Linux or macOS:
+**Existing backend.** Join the desktop container to your existing Docker network. Replace `quantdinger` with its actual name. The example assumes the API is available as `backend:5000` and the live chart service as `chart-stream:5010`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/install.sh | bash
+docker run -d --name quantdinger-frontend \
+  --network quantdinger -p 8888:80 \
+  -e BACKEND_URL=http://backend:5000 \
+  ghcr.io/openbyteinc/quantdinger-frontend:latest
 ```
 
-Windows PowerShell:
+Check `http://localhost:8888/health` for an `OK` response from Nginx. Sign in to test the API, then open an instrument with streaming quotes to check the chart connection.
 
-```powershell
-irm https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/install.ps1 | iex
-```
+<details>
+<summary><strong>Choose a version or deploy from Compose</strong></summary>
 
-The default desktop URL is:
-
-```text
-http://localhost:8888
-```
-
-The port can be changed through `FRONTEND_PORT` in the main repository environment configuration.
-
-### Start from the published Compose file
+The [published Compose file](https://github.com/OpenByteInc/QuantDinger/blob/main/docker-compose.ghcr.yml) and [backend environment template](https://github.com/OpenByteInc/QuantDinger/blob/main/backend_api_python/env.example) are in the main repository. Save the template as `backend.env` next to the Compose file and review the settings before starting services.
 
 ```bash
-curl -O https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/docker-compose.ghcr.yml
-curl -o backend.env https://raw.githubusercontent.com/OpenByteInc/QuantDinger/main/backend_api_python/env.example
-# Review backend.env before exposing the deployment publicly.
 docker compose -f docker-compose.ghcr.yml pull
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
-Published frontend image:
+Use `IMAGE_TAG` in the stack’s `.env` to pin all services or `FRONTEND_TAG` to pin the desktop client separately. The [release workflow](.github/workflows/release-frontend.yml) publishes multi-architecture images, version aliases, `latest` and the static bundle on version tags (`v*`). A manual run on a branch publishes a short-SHA image. Pushing to `main` alone leaves the published image unchanged.
 
-```text
-ghcr.io/openbyteinc/quantdinger-frontend
-```
-
-Release tags include the full semantic version, major/minor aliases, and `latest`. Pin the complete stack with `IMAGE_TAG`, or set `FRONTEND_TAG` when only the frontend should use a different image tag.
-
-### Run the frontend container alone
-
-Use this only when a compatible backend is already available:
-
-```bash
-docker run -d --name quantdinger-frontend \
-  -p 8888:80 \
-  -e BACKEND_URL=http://host.docker.internal:5000 \
-  ghcr.io/openbyteinc/quantdinger-frontend:latest
-```
-
-`BACKEND_URL` is read at container startup and controls the Nginx `/api/` proxy. In the full Compose stack it normally remains `http://backend:5000`.
-
-### Understand when images are published
-
-Pushing a commit to this repository's `main` branch updates source code, but it does **not** publish a new GHCR image by itself. The release workflow publishes a multi-architecture image when:
-
-- a `v*` release tag is pushed; or
-- **Publish frontend image to GHCR** is started manually from GitHub Actions.
-
-A release tag publishes semantic-version aliases and `latest`. A manual run publishes a short-SHA image tag. If a cloud deployment still shows old UI after a source push, confirm whether the host builds directly from Git or pulls a previously published Docker tag.
-
-<p align="right"><a href="#top">↑ Back to top</a></p>
+</details>
 
 <a id="develop"></a>
 
 ## Local development
 
-### Requirements
-
-| Tool | Requirement |
-|------|-------------|
-| Node.js | Node 18 or newer; Node 22 LTS is recommended |
-| pnpm | 10.x through Corepack; the exact version is pinned in `package.json` |
-| Backend | QuantDinger API at `http://127.0.0.1:5000`, unless the proxy target is overridden |
-
-Use `pnpm` with the committed `pnpm-lock.yaml`. `package-lock.json` is intentionally ignored.
-
-### Install and start
+Use Node.js 22 and the pnpm version pinned in [package.json](package.json). Install Corepack if needed. Keep the [lockfile](pnpm-lock.yaml) and [dependency patches](patches/) together.
 
 ```bash
 git clone https://github.com/OpenByteInc/QuantDinger-Vue.git
 cd QuantDinger-Vue
 corepack enable
 pnpm install --frozen-lockfile
-pnpm run dev
+pnpm dev
 ```
 
-Open <http://localhost:8000>. Start the backend first, either through the main repository's Docker Compose stack or as a local Python service.
+Open `http://localhost:8000`. If you only need the [mock endpoints](src/mock/services/), start Vite with `pnpm dev --mode preview`. Mock coverage is partial. Other API requests still use the configured proxy.
 
-`pnpm run serve` is an alias for the same Vite development server.
+<a id="api-config"></a>
 
-### Development API proxy
+### API and live charts
 
-Browser requests to `/api/*` are proxied by `vite.config.js`. The default target is:
+[Vite](vite.config.js) uses the same proxy rules for development and local preview. The [container’s Nginx template](deploy/nginx-docker.conf.template) routes the chart WebSocket separately from the rest of the API.
 
-```text
-http://127.0.0.1:5000
+| Request | Vite target | Docker target |
+| --- | --- | --- |
+| `/api/indicator/chart-stream` (WebSocket) | `http://127.0.0.1:8888` | `http://chart-stream:5010` |
+| Other `/api/` requests | `http://127.0.0.1:5000` | `BACKEND_URL`, default `http://backend:5000` |
+
+To change the development targets, copy these defaults into `.env.development.local`, edit the URLs and restart Vite. If the full stack already runs on port 8888, you can point both variables at its desktop gateway.
+
+```dotenv
+VITE_DEV_PROXY_TARGET=http://127.0.0.1:5000
+VITE_CHART_STREAM_PROXY=http://127.0.0.1:8888
 ```
 
-Override it for another backend:
-
-Linux or macOS:
-
-```bash
-VITE_DEV_PROXY_TARGET=http://127.0.0.1:5000 pnpm run dev
-```
-
-Windows PowerShell:
-
-```powershell
-$env:VITE_DEV_PROXY_TARGET = 'http://127.0.0.1:5000'
-pnpm run dev
-```
-
-Seeing `http://localhost:8000/api/...` in browser developer tools is expected. Vite receives the browser request and forwards it to the configured backend.
-
-### Environment variables
-
-| Variable | Purpose | Typical development value |
-|----------|---------|---------------------------|
-| `VITE_DEV_PROXY_TARGET` | Vite `/api` and WebSocket proxy target | `http://127.0.0.1:5000` |
-| `VITE_ENABLE_MOCK` | Enables modules from `src/mock/services` | `false` |
-| `VITE_API_BASE_URL` | Browser API base path | `/api` |
-| `VITE_PYTHON_API_BASE_URL` | Optional direct Python API base used by compatible modules | `http://127.0.0.1:5000` |
-| `VITE_PYODIDE_CDN_BASE` | Custom Pyodide CDN base | empty for the default |
-| `VITE_PYODIDE_LOCAL_BASE` | Self-hosted Pyodide asset base | empty |
-| `VITE_PYODIDE_PREFER_CDN` | Prefer CDN assets when both sources exist | empty or `true` |
-| `VITE_APP_VERSION` | Explicit version stamped into the build | normally inferred |
-
-Do not put exchange credentials, provider secrets, or private API keys in Vite environment variables. Values prefixed with `VITE_` are compiled into browser assets.
+Keep provider secrets and broker credentials out of `VITE_*` variables. The build exposes these values to the browser. Docker reads `BACKEND_URL` when the container starts.
 
 <a id="build-client"></a>
 
 ## Build and preview
 
 ```bash
-pnpm run build
-pnpm run preview
+pnpm build
+pnpm preview
 ```
 
-`pnpm run build` writes production assets to `dist/`. `pnpm run preview` serves them on <http://localhost:8001> and uses the same development proxy target for `/api`.
+Open `http://localhost:8001` to inspect `dist/`. For static hosting, deploy the entire directory or use `dist.tar.gz` and its `dist.tar.gz.sha256` checksum from the [same release](https://github.com/OpenByteInc/QuantDinger-Vue/releases/latest).
 
-Production and preview builds include Pyodide 0.25.0, NumPy, pandas and their dependencies in `dist/assets/pyodide/v0.25.0/full/`. Publish the entire `dist/` directory. Serve `.mjs` as `application/javascript` and `.wasm` as `application/wasm`. The browser uses the local files first and falls back to the CDN if initialization fails.
+- Serve `index.html` at the site root over HTTPS. Vue Router uses hash routes such as `/#/indicator-ide`.
+- Configure both proxy paths above. Forward WebSocket `Upgrade` and `Connection` headers on the chart route.
+- Serve `.mjs` as `application/javascript` and `.wasm` as `application/wasm`. The indicator editor needs the Python runtime under `assets/pyodide/`.
 
-The first build fetches these files from jsDelivr and checks SHA-256 hashes. Later builds reuse verified files. For an offline build with dependencies already installed, extract the runtime ZIP into `.cache/` so that `.cache/assets/pyodide/v0.25.0/full/pyodide.mjs` exists, then run `pnpm build`. For Docker, use `Dockerfile.prebuilt` with that output. A missing or corrupt file that cannot be retrieved stops the build.
+<details>
+<summary><strong>Browser Python, offline builds and local Docker images</strong></summary>
 
-Build a complete local image from source:
+The [asset plugin](scripts/pyodide-assets.mjs) packages [Pyodide 0.25.0](src/services/pyodide/runtime.js), NumPy, pandas and their dependencies. It fetches missing files from jsDelivr and verifies SHA-256 hashes. For an offline build, install dependencies in advance and copy a verified `assets/pyodide/v0.25.0/full/` directory from a matching build into `.cache/assets/pyodide/v0.25.0/full/`.
 
-```bash
-docker build -t quantdinger-frontend:local .
-docker run --rm -p 8888:80 \
-  -e BACKEND_URL=http://host.docker.internal:5000 \
-  quantdinger-frontend:local
-```
+The [browser worker](src/services/pyodide/pyodide.worker.js) tries local files first, then a CDN. Adjust `VITE_PYODIDE_LOCAL_BASE` or `VITE_PYODIDE_CDN_BASE` for custom paths. Set `VITE_PYODIDE_PREFER_CDN=true` to reverse the order.
 
-If `dist/` already exists and pulling a Node builder image is undesirable:
+Build a local image from source with `docker build -t quantdinger-frontend:local .` or reuse a complete `dist/` with `docker build -f Dockerfile.prebuilt -t quantdinger-frontend:local .`. Use the resulting image tag in the [container example](#deploy).
 
-```bash
-pnpm run build
-docker build -f Dockerfile.prebuilt -t quantdinger-frontend:local .
-```
+</details>
 
 <a id="verify"></a>
 
-## Quality checks
-
-Run the relevant checks before submitting a change:
+## Validation
 
 ```bash
-pnpm run lint:nofix
-pnpm run test:unit
-pnpm run build
-pnpm run i18n:audit
+pnpm lint:nofix
+pnpm test:unit
+pnpm i18n:audit
+pnpm build
 ```
 
-Additional commands:
-
-| Command | Purpose |
-|---------|---------|
-| `pnpm run build:preview` | Build with `.env.preview` and mock mode |
-| `pnpm run encoding:audit` | Detect invalid text encodings and mojibake |
-| `pnpm run i18n:extract` | Regenerate Copilot call-site locale overrides |
-| `pnpm run i18n:generate` | Regenerate core locale files |
-| `pnpm run lint` | Run ESLint with automatic fixes |
-| `pnpm run lint:css` | Run Stylelint with automatic fixes |
-
-The `lint` and `lint:css` commands modify files. Use their non-fixing equivalents or review the diff before committing broad formatting changes.
-
-## Project structure
-
-```text
-QuantDinger-Vue/
-├── .github/workflows/       # Tagged release and GHCR image workflow
-├── deploy/                  # Nginx and Caddy deployment configuration
-├── public/                  # Static assets and robots.txt
-├── scripts/                 # Locale generation, translation, and encoding audits
-├── src/
-│   ├── api/                 # Backend request modules
-│   ├── assets/              # Images, icons, and shared assets
-│   ├── components/          # Shared UI components
-│   ├── config/              # Route and application configuration
-│   ├── constants/           # Provider and exchange presentation metadata
-│   ├── core/                # Application bootstrapping and permissions
-│   ├── layouts/             # Desktop page layouts
-│   ├── locales/             # Locale bundles and reviewed overrides
-│   ├── mock/                # Optional Vite development mocks
-│   ├── router/              # Vue Router initialization
-│   ├── services/pyodide/    # Browser Python worker integration
-│   ├── shims/               # Compatibility shims used by Vite
-│   ├── store/               # Vuex modules and shared state
-│   ├── styles/              # Theme and workspace styles
-│   ├── utils/               # Formatting, runtime, market, and editor helpers
-│   └── views/               # Research, authoring, backtest, trading, and admin pages
-├── tests/unit/              # Node test-runner regression tests
-├── index.html               # Vite application entry and loading shell
-├── Dockerfile               # Multi-stage source build and Nginx runtime
-├── Dockerfile.prebuilt      # Nginx image from an existing dist directory
-├── vite.config.js           # Vite build, proxy, version, and chunk configuration
-├── package.json
-├── pnpm-lock.yaml
-└── LICENSE
-```
-
-## Technology
-
-Dependency overrides and local security patches are documented in
-[Dependency patches and security rebuilds](docs/security/DEPENDENCY_PATCHES.md).
-
-| Layer | Technology |
-|-------|------------|
-| Framework | Vue 2.7, Vue Router 3, Vuex 3 |
-| UI | Ant Design Vue and Ant Design Pro Layout |
-| Charts | ECharts 6 and KLineCharts 9 |
-| Editors | CodeMirror 5 |
-| Browser Python | Pyodide and Comlink |
-| Networking | Axios with HTTP and WebSocket-backed workflows |
-| Localization | vue-i18n with 11 shipped languages |
-| Build | Vite 6 and pnpm 10 |
-| Styling | Less and scoped Vue CSS |
-| Tests | Node.js built-in test runner |
-
-<p align="right"><a href="#top">↑ Back to top</a></p>
+The [unit tests](tests/unit/) cover chart behavior, research, strategy runs and account workflows. The language audit checks generated messages, encoding and locale coverage. Use `pnpm build:preview` to build with [.env.preview](.env.preview). The `lint` and `lint:css` scripts apply fixes to files.
 
 <a id="help"></a>
 
 ## Troubleshooting
 
 | Symptom | What to check |
-|---------|---------------|
-| A cloud deployment still shows old frontend code | Determine whether it builds from Git or pulls GHCR. A `main` push alone does not publish `latest`; publish a release/manual image and update the deployed tag. Then verify the image digest and clear browser cache. |
-| Login or API requests fail locally | Confirm the backend is listening on `http://127.0.0.1:5000`, or set `VITE_DEV_PROXY_TARGET`. |
-| The frontend container starts but API calls fail | Check `BACKEND_URL` from inside the container network. `localhost` inside the frontend container does not refer to the backend container. |
-| Long backtests or AI generation time out behind another proxy | Nginx in this image allows ten minutes, but an upstream load balancer or cloud proxy may have a shorter timeout. |
-| Strategy AI review exceeds the ordinary 30-second request timeout | Review generation uses `AI_GENERATE_TIMEOUT` (three minutes). API callers can set `getStrategyReviewReport(id, { ...data, timeout: milliseconds })`; this transport option is not sent to the backend. Align proxy and backend timeouts with the expected model latency. Generation is not automatically retried; history keeps the ordinary timeout. |
-| Docker cannot pull from `registry-1.docker.io` | Configure the Docker daemon/Desktop proxy and follow the main repository's installation troubleshooting guide. |
-| A direct browser request to a container manifest returns `UNAUTHORIZED` | That often confirms the registry is reachable. `docker pull` performs a token exchange that a plain browser request does not. |
-| pnpm wants to recreate `node_modules` | Ensure the Corepack pnpm version matches the `packageManager` field, then reinstall with `pnpm install --frozen-lockfile`. |
+| --- | --- |
+| Sign-in fails locally | Confirm `VITE_DEV_PROXY_TARGET` points to a reachable backend or gateway and restart Vite. |
+| The site loads but API requests fail in Docker | Test `BACKEND_URL` from the frontend container. Its `localhost` refers to the container itself. |
+| The chart loads but prices stop updating | Check the WebSocket handshake on `/api/indicator/chart-stream`. Verify `VITE_CHART_STREAM_PROXY` locally or `chart-stream:5010` on the Docker network. |
+| The Python engine fails to load | Check `pyodide.mjs`, the WebAssembly file and Python wheels in the browser’s Network panel. Verify paths and content types. |
+| A long backtest or AI review times out | Compare the [client timeouts](src/utils/request.js) with every proxy in the request path. Strategy review generation defaults to three minutes and backtests to ten. |
+| The deployed interface looks older than the screenshots | Compare the version and digest of the running image with the intended release. The source branch may contain newer changes. |
 
-## Related repositories
+## Development resources
 
-| Repository | Role |
-|------------|------|
-| [QuantDinger](https://github.com/OpenByteInc/QuantDinger) | Backend, workers, Docker Compose, databases, and operational documentation |
-| **QuantDinger-Vue** | This repository: desktop web frontend |
-| [QuantDinger-Mobile](https://github.com/OpenByteInc/QuantDinger-Mobile) | Mobile and H5 frontend |
+[Platform docs](https://github.com/OpenByteInc/QuantDinger/tree/main/docs) · [Dependency patches](docs/security/DEPENDENCY_PATCHES.md) · [Model icon credits](src/assets/model-logos/README.md) · [Build scripts](package.json)
+
+The client uses Vue 2.7, Vue Router 3, Vuex 3, Ant Design Vue and Vite 6. Start with the [route map](src/config/router.config.js), [workspaces](src/views/), [API modules](src/api/) and [locales](src/locales/). CodeMirror powers the editors. ECharts and KLineCharts render the charts. The [Pyodide worker](src/services/pyodide/) runs supported Python calculations in the browser.
 
 ## License
 
