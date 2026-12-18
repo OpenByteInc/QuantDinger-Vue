@@ -6,8 +6,8 @@
     :body-style="{ padding: '12px' }"
     @click="$emit('click', indicator)"
   >
-    <div v-if="!isStrategyAsset" class="card-cover">
-      <img v-indicator-preview="previewImage" :alt="indicator.name" @error="handleImageError" />
+    <div v-if="!isStrategyAsset" class="card-cover" data-preview-frame>
+      <img v-indicator-preview="previewImage" :alt="indicator.name" />
       <div class="cover-badges">
         <div class="cover-badges__left">
           <a-tooltip v-if="isStrategyAsset && hasScore" :title="scoreTooltip">
@@ -132,11 +132,6 @@ export default {
       required: true
     }
   },
-  data () {
-    return {
-      imageError: false
-    }
-  },
   computed: {
     isPaid () {
       return this.indicator.pricing_type !== 'free' && this.indicator.price > 0
@@ -206,9 +201,7 @@ export default {
       return facts.slice(0, 3)
     },
     previewImage () {
-      return this.indicator.preview_image && !this.imageError
-        ? this.indicator.preview_image
-        : fallbackCover
+      return this.indicator.preview_image || fallbackCover
     },
     scoreNumber () {
       const v = parseFloat(this.indicator.score)
@@ -306,9 +299,6 @@ export default {
       if (isNaN(v)) return '-'
       const sign = v > 0 ? '+' : ''
       return `${sign}${v.toFixed(2)}%`
-    },
-    handleImageError () {
-      if (!this.imageError) this.imageError = true
     }
   }
 }

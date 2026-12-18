@@ -1,0 +1,26 @@
+// Keep the native broken-image icon and alt text hidden until the image loads.
+img[data-indicator-preview]:not([data-indicator-preview='ready']) {
+  opacity: 0;
+}
+
+[data-preview-frame] {
+  position: relative;
+
+  &:has(> img[data-indicator-preview='pending'])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-color: var(--qd-surface-subtle, #1d1f22);
+    background-image:
+      linear-gradient(var(--qd-border, #292d34) 1px, transparent 1px),
+      linear-gradient(90deg, var(--qd-border, #292d34) 1px, transparent 1px);
+    background-size: 12.5% 16.6667%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  img[data-indicator-preview='ready'] {
+    transition: opacity 160ms ease-out;
+  }
+}

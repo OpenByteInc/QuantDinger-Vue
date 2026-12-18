@@ -54,8 +54,8 @@
         @click="$emit('open', item)"
       >
         <span class="catalog-col catalog-col--item catalog-item">
-          <span v-if="!isStrategy" class="catalog-thumb">
-            <img v-indicator-preview="previewImage(item)" :alt="item.name" @error="handleImageError(item.id)" />
+          <span v-if="!isStrategy" class="catalog-thumb" data-preview-frame>
+            <img v-indicator-preview="item.preview_image" :alt="item.name" />
           </span>
           <span class="catalog-item__copy">
             <span class="catalog-item__title-row">
@@ -136,7 +136,6 @@
 <script>
 import indicatorPreview from '@/utils/indicatorPreview'
 import moment from 'moment'
-import fallbackCover from '@/assets/marketplace/indicator-preview-default.svg'
 
 const CatalogSortButton = {
   name: 'CatalogSortButton',
@@ -201,11 +200,6 @@ export default {
       default: ''
     }
   },
-  data () {
-    return {
-      failedImages: {}
-    }
-  },
   computed: {
     isStrategy () {
       return this.assetType === 'script_template'
@@ -217,12 +211,6 @@ export default {
   methods: {
     toggleSort (key, order) {
       this.$emit('sort-change', { key, order })
-    },
-    previewImage (item) {
-      return item.preview_image && !this.failedImages[item.id] ? item.preview_image : fallbackCover
-    },
-    handleImageError (id) {
-      this.$set(this.failedImages, id, true)
     },
     isPaid (item) {
       return item.pricing_type !== 'free' && Number(item.price || 0) > 0

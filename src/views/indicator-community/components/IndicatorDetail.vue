@@ -19,7 +19,7 @@
           'is-strategy-asset': isStrategyAsset
         }"
       >
-        <div v-if="isIndicatorAsset" class="detail-preview">
+        <div v-if="isIndicatorAsset" class="detail-preview" data-preview-frame>
           <img v-indicator-preview="detailPreviewImage" :alt="detail.name" @error="imageError = true" />
         </div>
         <div

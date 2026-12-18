@@ -112,7 +112,7 @@
             class="ide-market-picker-item"
             :class="{ 'ide-market-picker-item--strategy': isStrategyMode }"
           >
-            <div class="ide-market-picker-item__cover" :style="coverStyle(item)">
+            <div class="ide-market-picker-item__cover" :style="coverStyle(item)" data-preview-frame>
               <img v-if="item.preview_image" v-indicator-preview="item.preview_image" :alt="item.name" />
               <span v-else>{{ initials(item.name) }}</span>
             </div>
