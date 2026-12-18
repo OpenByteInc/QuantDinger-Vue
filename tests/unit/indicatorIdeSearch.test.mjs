@@ -13,6 +13,14 @@ test('watchlist selector searches option content beyond its internal key', () =>
   assert.match(source, /filterWatchlistOption \(input, option\)[\s\S]*?props\.label[\s\S]*?props\.title[\s\S]*?childText/)
 })
 
+test('watchlist actions require explicit selection when focus moves to Quick Trade', () => {
+  const selector = source.match(/<a-select\s+[^>]*:value="toolbarSelectedKey"[^>]*>/)?.[0]
+  assert.ok(selector)
+  // Ant Design Vue also emits change on blur when the only match is the add action.
+  assert.match(selector, /@select="handleWatchlistChange"/)
+  assert.doesNotMatch(selector, /@change=/)
+})
+
 test('indicator selector exposes a localized search field and filters the rendered list', () => {
   assert.match(source, /v-model="indicatorSearchQuery"/)
   assert.match(source, /:placeholder="\$t\('community\.searchPlaceholder'\)"/)

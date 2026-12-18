@@ -316,7 +316,7 @@
                         option-filter-prop="children"
                         :dropdown-class-name="isDarkTheme ? 'ide-watchlist-dropdown ide-watchlist-dropdown--dark' : 'ide-watchlist-dropdown'"
                         :get-popup-container="chartToolbarGetPopupContainer"
-                        @change="handleWatchlistChange"
+                        @select="handleWatchlistChange"
                         @dropdownVisibleChange="onWatchlistDropdownVisibleChange"
                       >
                         <a-select-option
