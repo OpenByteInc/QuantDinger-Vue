@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
+import compiler from 'vue-template-compiler'
 import messages from '../../src/locales/agent-management-overrides.js'
 
 const source = fs.readFileSync(new URL('../../src/views/agent-tokens/index.vue', import.meta.url), 'utf8')
@@ -23,6 +24,23 @@ function harness (api = {}) {
   Object.assign(instance, component.data.call(instance))
   return { instance, calls, errors, component }
 }
+
+test('agent filters belong inside the tab pane above the list', () => {
+  const { ast, errors } = compiler.compile(compiler.parseComponent(source).template.content)
+  assert.deepEqual(errors, [])
+  const tabs = ast.children.find(node => node.tag === 'a-tabs')
+  const pane = tabs.children.find(node => node.tag === 'a-tab-pane')
+  const children = pane.children.filter(node => node.type === 1)
+  assert.equal(children[0].attrsMap.class, 'admin-filters')
+  assert.equal(children[1].tag, 'a-card')
+})
+
+test('neutral tags use the component default without a custom background color', () => {
+  const { instance } = harness()
+  assert.equal(instance.tokenStatusTagColor('expired'), undefined)
+  assert.equal(instance.scopeColor('unknown'), undefined)
+  assert.equal(instance.statusColor(null), undefined)
+})
 
 test('admin lists use server pagination and identify the owner on both tabs', async () => {
   const { instance, calls, component } = harness()

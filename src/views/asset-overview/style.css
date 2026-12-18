@@ -104,7 +104,7 @@ button.link {padding:3px 6px;border:none;background:none;color:var(--action)}
 .categories button span {font-size:11px;margin-left:3px;font-variant-numeric:tabular-nums}
 .categories button[aria-pressed=true] {color:var(--action);background:var(--wash);font-weight:600}
 .security {display:flex;align-items:center;gap:10px;min-width:154px}
-.security .asset-logo {flex-shrink:0;width:32px;height:32px}
+.security .asset-logo {--asset-logo-size:44px}
 .security b {letter-spacing:.01em}
 .security small {max-width:230px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
 .lots .actions {white-space:normal;min-width:124px;max-width:176px}

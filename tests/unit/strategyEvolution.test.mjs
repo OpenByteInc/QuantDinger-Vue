@@ -4,11 +4,19 @@ import test from 'node:test'
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 
+test('evolution choices distinguish selection from keyboard focus without a perimeter highlight', () => {
+  const workspace = read('src/views/backtest-center/StrategyEvolution.vue')
+  assert.match(workspace, /:aria-pressed="form.method === method.value"/)
+  assert.match(workspace, /\.method-card--active \{[^}]*border-color: transparent;[^}]*background: var\(--qd-selected\)/)
+  assert.match(workspace, /\.method-card:focus-visible strong \{ text-decoration: underline/)
+})
+
 test('backtest center exposes evolution as an isolated workspace', () => {
   const center = read('src/views/backtest-center/index.vue')
   const workspace = read('src/views/backtest-center/StrategyEvolution.vue')
 
-  assert.match(center, /<a-radio-button value="evolution">\{\{ \$t\('strategyEvolution\.tab'\) \}\}<\/a-radio-button>/)
+  assert.match(read('src/views/backtest-center/ResearchModeTabs.vue'), /<a-radio-button value="evolution">\{\{ \$t\('strategyEvolution\.tab'\) \}\}<\/a-radio-button>/)
+  assert.match(workspace, /<slot name="navigation" \/>/)
   assert.match(center, /<strategy-evolution\b[^>]*v-if="mode === 'evolution'"[^>]*@apply="applyEvolutionParams"/)
   assert.match(center, /:initial-source-id="Number\(\$route.query.sourceId\) \|\| form.sourceId"/)
   assert.match(workspace, /data-testid="strategy-evolution"/)
@@ -59,7 +67,7 @@ test('evolution workspace uses durable jobs and exposes all robustness diagnosti
   assert.match(workspace, /strategyEvolution\.chart\.sampledCandidates/)
   assert.match(workspace, /environment: palette\.chartBackground/)
   assert.match(workspace, /--evo-chart-background: #ffffff/)
-  assert.match(workspace, /--evo-chart-background: #111111/)
+  assert.match(workspace, /--evo-chart-background: var\(--qd-surface-subtle\)/)
   assert.match(workspace, /\.evolution-progress \/deep\/ \.ant-progress-text \{ color: var\(--evo-text\) !important;/)
   assert.match(workspace, /\.legacy-result-alert \/deep\/ \.ant-alert-message/)
 })
@@ -197,9 +205,9 @@ test('strategy evolution renders candidate returns from validation metrics and b
   assert.match(workspace, /validationActivityInsufficientTitle/)
   assert.match(workspace, /evolutionAi\.candidateScope/)
   assert.match(workspace, /decayDirectionReversed/)
-  assert.match(workspace, /\.metric-grid \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/)
-  assert.match(workspace, /\.metric-grid article \{ display: grid; grid-template-rows: minmax\(28px, auto\) auto minmax\(16px, auto\)/)
-  assert.match(workspace, /\.metric-grid em \{ align-self: end;/)
+  assert.equal((workspace.match(/class="metric-grid research-metrics"/g) || []).length, 2)
+  assert.match(workspace, /\.metric-grid em \{[^}]*overflow-wrap: anywhere;/)
+  assert.match(workspace, /\.metric-grid strong em \{ display: inline-block;/)
   assert.doesNotMatch(workspace, /\.metric-grid em \{ position: absolute;/)
   assert.match(workspace, /palette\.heatMinimum \+ palette\.heatRange/)
   assert.doesNotMatch(workspace, /formatPercent\(item\.score\)/)

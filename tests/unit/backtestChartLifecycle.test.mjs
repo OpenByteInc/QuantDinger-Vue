@@ -37,12 +37,11 @@ test('backtest leverage is clamped and checked against the source manifest', () 
   assert.match(source, /strategyV2\.leverageExceedsStrategyLimit/)
 })
 
-test('risk and benchmark headings keep metadata compact and visible', () => {
+test('risk and benchmark metadata can wrap inside the result panel', () => {
   assert.match(portfolioResultSource, /\.portfolio-result \{[^}]*container-type: inline-size;/)
-  assert.match(portfolioResultSource, /\.benchmark-analysis-heading \{[^}]*display: grid;[^}]*min-height: 40px;/)
-  assert.match(portfolioResultSource, /\.analysis-summary-column \.benchmark-analysis-heading \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto;[^}]*min-height: 0;/)
-  assert.match(portfolioResultSource, /\.analysis-summary-column \.benchmark-analysis-meta \{[^}]*grid-row: 1;[^}]*grid-column: 2;[^}]*flex-wrap: nowrap;/)
-  assert.match(portfolioResultSource, /@container \(max-width: 860px\)/)
+  assert.match(portfolioResultSource, /\.benchmark-analysis-heading \{[^}]*flex-wrap: wrap;/)
+  assert.match(portfolioResultSource, /\.benchmark-analysis-meta \{[^}]*flex-wrap: wrap;/)
+  assert.match(portfolioResultSource, /\.benchmark-analysis-meta \/deep\/ \.ant-tag \{[^}]*white-space: normal;/)
 })
 
 test('backtest source parameters can be compiled and saved as a new strategy version', () => {
@@ -283,17 +282,17 @@ test('risk and benchmark diagnostics stay expanded without disclosure controls',
   assert.match(portfolioResultSource, /v-for="item in advancedBenchmarkMetricCards"/)
 })
 
-test('portfolio diagnostics share the workspace with the chart without changing metric data', () => {
-  assert.match(portfolioResultSource, /<div class="analysis-workspace">\s*<div class="analysis-summary-column">/)
-  assert.match(portfolioResultSource, /<section class="chart-card">[\s\S]*?<div ref="chart" class="portfolio-chart" role="img" \/>/)
-  assert.match(portfolioResultSource, /\.analysis-workspace \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
-  assert.match(portfolioResultSource, /\.analysis-summary-column \{ order: 2;/)
-  assert.match(portfolioResultSource, /\.analysis-workspace \.chart-card \{ order: 1;/)
-  assert.match(portfolioResultSource, /\.analysis-summary-column \.benchmark-analysis-grid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/)
-  assert.match(portfolioResultSource, /\.analysis-summary-column \.benchmark-analysis-metric \{[^}]*align-items: center;[^}]*min-height: 38px;[^}]*padding: 0 8px/)
+test('the full width portfolio chart stays above detail tabs and the overview includes both diagnostics', () => {
+  const chart = portfolioResultSource.indexOf('<div ref="chart" class="portfolio-chart" role="img" />')
+  const tabs = portfolioResultSource.indexOf('<a-tabs class="result-tabs"')
+  assert.ok(chart > 0 && chart < tabs)
+  const overview = portfolioResultSource.slice(tabs, portfolioResultSource.indexOf('</a-tab-pane>', tabs))
+  assert.match(overview, /key="overview"[\s\S]*?class="analysis-summary-column"[\s\S]*?hasDownsideRiskAnalysis[\s\S]*?hasBenchmarkRelativeAnalysis/)
+  assert.match(overview, /class="assumption-strip"/)
+  assert.match(portfolioResultSource, /\.analysis-summary-column \{[^}]*grid-template-columns: repeat\(auto-fit, minmax/)
+  assert.match(portfolioResultSource, /\.benchmark-analysis-grid \{[^}]*grid-template-columns: repeat\(auto-fit, minmax/)
+  assert.match(portfolioResultSource, /\.portfolio-chart \{ width: 100%; height: clamp\(440px,/)
   assert.doesNotMatch(portfolioResultSource, /<small>\{\{ item\.detail \}\}<\/small>/)
-  assert.match(portfolioResultSource, /@container \(max-width: 920px\) \{\s*\.analysis-workspace \{ grid-template-columns: 1fr; \}/)
-  assert.match(portfolioResultSource, /\.analysis-workspace \.portfolio-chart \{[^}]*min-height: 440px/)
   assert.match(portfolioResultSource, /v-if="benchmarkScopeLabel && effectiveBenchmarkStatus !== 'available'"[^>]*>{{ benchmarkCaption }}/)
   assert.match(portfolioResultSource, /benchmark\.length \? \[{\s*name: benchmarkName/)
   assert.match(portfolioResultSource, /data: \[grossExposureName, netExposureName, cashAllocationName\]/)
@@ -301,8 +300,17 @@ test('portfolio diagnostics share the workspace with the chart without changing 
   assert.match(portfolioResultSource, /smooth: 0\.08,[\s\S]*?lineStyle: \{ width: 2\.4, color: strategyColor \}/)
 })
 
+test('dark charts, analysis cards and result tables use the same surface as the summary metrics', () => {
+  const styles = fs.readFileSync(new URL('../../src/styles/desktop.less', import.meta.url), 'utf8')
+  assert.match(portfolioResultSource, /const panel = this\.isDark \? 'transparent' : '#fbfcfd'/)
+  assert.match(portfolioResultSource, /const panelQuiet = this\.isDark \? 'transparent' : '#f8fafc'/)
+  assert.match(portfolioResultSource, /\.portfolio-result\.theme-dark \{\s*\.benchmark-analysis-card,[^}]*\.chart-card,[^}]*background: var\(--qd-surface-subtle\)/)
+  assert.match(styles, /body:is\(\.dark, \.realdark\)\s*\{\s*\.ant-table\s*\{\s*--qd-table-body: var\(--qd-surface-subtle\)/)
+  assert.match(styles, /\.ant-table-fixed-left, \.ant-table-fixed-right,[^{}]*\.ant-table-tbody > tr > td \{\s*background: var\(--qd-table-body\)/)
+  assert.match(styles, /\.ant-table-thead > tr > th \{\s*background: var\(--qd-surface-subtle\)/)
+})
+
 test('portfolio chart uses a restrained research-terminal hierarchy', () => {
-  assert.match(portfolioResultSource, /const panel = this\.isDark \? '#121212' : '#fbfcfd'/)
   assert.match(portfolioResultSource, /splitNumber: 4,[\s\S]*?type: 'dashed'/)
   assert.match(portfolioResultSource, /endLabel: \{ show: true,[\s\S]*?moveOverlap: 'shiftY'/)
   assert.match(portfolioResultSource, /data: \[\{ yAxis: 100 \}\]/)
@@ -358,9 +366,10 @@ test('portfolio report section headings use one title treatment', () => {
   assert.match(portfolioResultSource, /class="section-help-icon"[\s\S]*?type="exclamation-circle"[\s\S]*?tabindex="0"/)
 })
 
-test('portfolio diagnostic cards vertically center labels and values', () => {
-  assert.match(portfolioResultSource, /\.analysis-summary-column \.benchmark-analysis-metric > span \{[^}]*align-self: center;[^}]*line-height: 1\.2;/)
-  assert.match(portfolioResultSource, /\.analysis-summary-column \.benchmark-analysis-metric strong \{[^}]*align-self: center;[^}]*line-height: 1\.2;/)
+test('diagnostics reserve space for values and wrap long labels without ellipses', () => {
+  assert.match(portfolioResultSource, /\.benchmark-analysis-metric \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto;[^}]*align-items: center;/)
+  assert.match(portfolioResultSource, /\.benchmark-analysis-metric > span \{[^}]*white-space: normal; overflow-wrap: anywhere;/)
+  assert.doesNotMatch(portfolioResultSource, /\.benchmark-analysis-metric > span \{[^}]*text-overflow: ellipsis;/)
 })
 
 test('explanatory section copy lives in accessible title tooltips', () => {
@@ -375,7 +384,7 @@ test('explanatory section copy lives in accessible title tooltips', () => {
 })
 
 test('portfolio result typography uses one deliberate scale', () => {
-  assert.match(portfolioResultSource, /--type-caption: 10px; --type-body: 11px; --type-metric: 12px; --type-title: 14px; --type-hero: 20px;/)
+  assert.match(portfolioResultSource, /--type-caption: 12px; --type-body: 12px; --type-metric: 14px; --type-title: 14px; --type-hero: 20px;/)
   assert.match(portfolioResultSource, /font-variant-numeric: tabular-nums;/)
   assert.match(portfolioResultSource, /\.portfolio-result h3, \.portfolio-result h4, \.portfolio-result strong \{ font-weight: 600; \}/)
   assert.doesNotMatch(portfolioResultSource, /font-size: (?:8|9|15|18)px/)

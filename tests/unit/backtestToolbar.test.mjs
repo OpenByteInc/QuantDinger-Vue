@@ -6,10 +6,11 @@ import strategyMessages from '../../src/locales/lang/strategy-v2.js'
 import generatedMessages from '../../src/locales/generated-locale-overrides.js'
 
 const view = readFileSync(new URL('../../src/views/backtest-center/index.vue', import.meta.url), 'utf8')
+const navigation = readFileSync(new URL('../../src/views/backtest-center/ResearchModeTabs.vue', import.meta.url), 'utf8')
 const styles = readFileSync(new URL('../../src/views/backtest-center/backtest-workspace.less', import.meta.url), 'utf8')
 
 test('backtest tab names both strategy types without changing the existing route mode', () => {
-  assert.match(view, /<a-radio-button value="portfolio">\{\{ \$t\('strategyV2.backtest.mode.portfolio'\) \}\}/)
+  assert.match(navigation, /<a-radio-button value="portfolio">\{\{ \$t\('strategyV2.backtest.mode.portfolio'\) \}\}/)
   const expected = {
     'en-US': 'Strategy Backtest',
     'zh-CN': '策略回测',
@@ -40,7 +41,9 @@ test('source parameters are step three while factor settings remain step four', 
 })
 
 test('strategy evolution has one navigation entry, not a duplicate toolbar action', () => {
-  const template = compiler.parseComponent(view).template.content
+  const template = compiler.parseComponent(navigation).template.content
+  assert.match(view, /<research-mode-tabs slot="navigation" v-model="mode" :disabled="workspaceBusy"/)
+  assert.match(view, /<research-mode-tabs v-model="mode" :disabled="workspaceBusy"/)
   assert.deepEqual(compiler.compile(template).errors, [])
   assert.equal((template.match(/\$t\('strategyEvolution.tab'\)/g) || []).length, 1)
   assert.match(template, /<a-radio-button value="evolution">/)
@@ -49,6 +52,24 @@ test('strategy evolution has one navigation entry, not a duplicate toolbar actio
 test('toolbar statistics center their contents with a shared text line height', () => {
   assert.match(styles, /\.hero-stat \{[^}]*align-items: center;[^}]*line-height: 20px;[^}]*white-space: nowrap;/)
   assert.match(styles, /\.hero-stat strong \{[^}]*line-height: inherit;/)
+})
+
+test('the intro reuses existing saved runs and opens them without scheduling research', () => {
+  const evolution = readFileSync(new URL('../../src/views/backtest-center/StrategyEvolution.vue', import.meta.url), 'utf8')
+  for (const [source, action] of [[view, 'openRun(item)'], [evolution, 'openHistory(job)']]) {
+    const recent = source.split('#recent>')[1].split('</template>')[0]
+    assert.match(recent, /in history\.slice\(0, 4\)/)
+    assert.ok(recent.includes(`@click="${action}"`))
+  }
+})
+
+test('all three result views share a responsive summary based on the width available next to settings', () => {
+  for (const component of ['PortfolioResult', 'FactorResearchWorkspace', 'StrategyEvolution']) {
+    const source = readFileSync(new URL(`../../src/views/backtest-center/${component}.vue`, import.meta.url), 'utf8')
+    assert.match(compiler.parseComponent(source).template.content, /class="[^"]*research-metrics"/)
+  }
+  assert.match(styles, /\.research-metrics \{\s*display: grid;\s*grid-template-columns: repeat\(6,/)
+  assert.match(styles, /@container \(max-width: 710px\) \{\s*\.backtest-page.backtest-page \.research-metrics \{ grid-template-columns: repeat\(3,/)
 })
 
 test('empty-state universe link sits below its label instead of creating a second column', () => {

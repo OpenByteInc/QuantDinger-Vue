@@ -43,7 +43,7 @@
       .ant-menu-item-selected {
         color: var(--qd-heading) !important;
         background: var(--qd-selected) !important;
-        border-color: var(--qd-border) !important;
+        border-color: transparent !important;
         &, > a, span { font-weight: 650 !important; }
         .anticon { color: var(--primary-text) !important; }
         &::after { display: none !important; }
@@ -92,6 +92,72 @@
     border-end-start-radius: 0 !important;
   }
   .ant-btn:not([disabled]):not(.ant-btn-disabled) { text-shadow: none !important; }
+  .ant-btn.ant-btn-link {
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  .ant-btn:not(.ant-btn-primary, .ant-btn-danger, .ant-btn-link, .ant-btn-background-ghost, [disabled]):is(:hover, :focus) {
+    border-color: var(--qd-border-strong) !important;
+    box-shadow: none !important;
+  }
+  .ant-radio-group:not(.workspace-mode-tabs) .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+    border-color: transparent !important;
+    box-shadow: none !important;
+    &::before { background: transparent !important; }
+  }
+  .ant-radio-group:not(.ant-radio-group-solid, .tf-group, .workspace-mode-tabs, .source-category-switch) .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+    color: var(--qd-heading) !important;
+    background: var(--qd-selected) !important;
+  }
+  :is(button, [role="button"]):is(.active, .selected, .is-active, .is-selected, [aria-pressed="true"]),
+  .ant-tabs-card .ant-tabs-tab-active, .ant-menu-item-selected {
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  :is(.symbol-result-card, .ba-provider-row, .run-card, .blank-card, .catalog-item,
+    .contribution-item, .strategy-flow-card, .session-row, .watch-card, .template-card,
+    .template-item, .publish-option-card).active,
+  .chain-option.selected, .watchlist-result.selected, .execution-mode-card.is-selected,
+  .notification-card.is-selected, .factor-card--active, .factor-library-filter-chip--active,
+  .history-item--active, .universe-card--active {
+    border-color: transparent !important;
+    box-shadow: none !important;
+    background: var(--qd-selected) !important;
+  }
+  :is(button, .ant-btn, [role="button"], .ant-radio-button-wrapper):focus-visible,
+  .ant-radio-button-wrapper:has(input:focus-visible) {
+    outline: 2px solid var(--primary-text) !important;
+    outline-offset: 2px;
+  }
+  button.method-card:focus-visible, .ant-btn.ant-btn-link:focus-visible { outline: none !important; }
+  .ant-btn.ant-btn-link:focus-visible {
+    text-decoration: underline 2px !important;
+    text-underline-offset: 4px;
+  }
+
+  // Fixed columns render in separate tables. Keep every scroll layer opaque and in sync.
+  .ant-table {
+    --qd-table-body: var(--qd-surface);
+    --qd-table-hover: var(--qd-surface-hover);
+    &.ant-table-bordered table { border-color: var(--qd-border) !important; }
+    &, .ant-table-content, .ant-table-scroll, .ant-table-body, .ant-table-body-inner,
+    .ant-table-fixed, .ant-table-fixed-left, .ant-table-fixed-right, .ant-table-placeholder,
+    .ant-table-tbody > tr > td {
+      background: var(--qd-table-body) !important;
+      border-color: var(--qd-border) !important;
+    }
+    .ant-table-header, .ant-table-thead > tr > th {
+      background: var(--qd-surface-subtle) !important;
+      color: var(--qd-text-secondary) !important;
+      border-color: var(--qd-border) !important;
+    }
+    .ant-table-tbody > tr {
+      &:hover > td, &.ant-table-row-hover > td { background: var(--qd-table-hover) !important; }
+      &.ant-table-row-selected > td, &.factor-row-active > td {
+        background: color-mix(in srgb, var(--primary-text) 10%, var(--qd-table-body)) !important;
+      }
+    }
+  }
   .ant-radio-group-solid:not(.workspace-mode-tabs) .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled),
   .tf-group .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
     color: var(--primary-foreground) !important;
@@ -107,7 +173,7 @@
     border-color: var(--primary-fill) !important;
     box-shadow: none !important;
     a { color: var(--primary-foreground) !important; }
-    &:focus-visible, &:focus-within { box-shadow: var(--qd-focus-ring) !important; }
+    &:focus-visible, &:has(:focus-visible) { box-shadow: var(--qd-focus-ring) !important; }
   }
   .ant-checkbox-checked:not(.ant-checkbox-disabled) .ant-checkbox-inner::after {
     border-color: var(--primary-foreground) !important;
@@ -143,6 +209,12 @@
     .ant-select-selection__placeholder { color: var(--qd-text-muted) !important; }
   }
   body:is(.dark, .realdark) {
+    .ant-table {
+      --qd-table-body: var(--qd-surface-subtle);
+      --qd-table-hover: var(--qd-selected);
+      &, .ant-table-placeholder { color: var(--qd-text) !important; }
+    }
+    .ant-tag-purple { background: #30263f !important; color: #d1b8ff !important; border-color: #564075 !important; }
     .cm-s-monokai.CodeMirror, .cm-s-monokai .CodeMirror-gutters {
       background: var(--qd-side) !important;
       border-color: var(--qd-border) !important;
@@ -166,5 +238,5 @@ body:is(.dark, .realdark) .ant-btn:where(:not([class*="ant-btn-"]):not([disabled
   color: var(--qd-text);
   background: var(--qd-surface-subtle);
   border-color: var(--qd-border-strong);
-  &:hover { color: var(--qd-heading); border-color: var(--primary-color); }
+  &:hover { color: var(--qd-heading); background: var(--qd-surface-hover); }
 }

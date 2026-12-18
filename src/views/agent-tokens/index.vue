@@ -1,59 +1,5 @@
 <template>
   <div class="agent-tokens-page qd-workspace-page qd-page-frame" :class="{ 'theme-dark': isDarkTheme }">
-    <div class="admin-filters">
-      <a-input-search
-        v-model="search"
-        class="admin-search"
-        :placeholder="$t(activeTab === 'audit' ? 'agentAdmin.searchAudit' : 'agentAdmin.search')"
-        :aria-label="$t(activeTab === 'audit' ? 'agentAdmin.searchAudit' : 'agentAdmin.search')"
-        :maxLength="200"
-        :disabled="legacyList"
-        allow-clear
-        @search="applySearch"
-        @change="onSearchChange"
-      />
-      <label class="admin-filter">
-        <span>{{ $t('agentAdmin.scope') }}</span>
-        <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.scope" :aria-label="$t('agentAdmin.scope')" @change="applySearch">
-          <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
-          <a-select-option v-for="scope in ['R', 'W', 'B', 'N', 'C', 'T']" :key="scope" :value="scope">{{ scope }} · {{ scopeLabel(scope) }}</a-select-option>
-        </a-select>
-      </label>
-      <template v-if="activeTab === 'tokens'">
-        <label class="admin-filter">
-          <span>{{ $t('agentTokens.status') }}</span>
-          <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.status" :aria-label="$t('agentTokens.status')" @change="applySearch">
-            <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
-            <a-select-option v-for="status in ['active', 'revoked', 'expired']" :key="status" :value="status">{{ $t('agentAdmin.status.' + status) }}</a-select-option>
-          </a-select>
-        </label>
-        <label class="admin-filter">
-          <span>{{ $t('agentTokens.paperOnly') }}</span>
-          <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.paper_only" :aria-label="$t('agentTokens.paperOnly')" @change="applySearch">
-            <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
-            <a-select-option value="true">{{ $t('agentTokens.paperOnly') }}</a-select-option>
-            <a-select-option value="false">{{ $t('agentTokens.live') }}</a-select-option>
-          </a-select>
-        </label>
-      </template>
-      <template v-else>
-        <label class="admin-filter">
-          <span>{{ $t('agentTokens.col.method') }}</span>
-          <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.method" :aria-label="$t('agentTokens.col.method')" @change="applySearch">
-            <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
-            <a-select-option v-for="method in ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']" :key="method" :value="method">{{ method }}</a-select-option>
-          </a-select>
-        </label>
-        <label class="admin-filter">
-          <span>{{ $t('agentAdmin.result') }}</span>
-          <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.result" :aria-label="$t('agentAdmin.result')" @change="applySearch">
-            <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
-            <a-select-option v-for="result in ['2xx', '3xx', '4xx', '5xx', '429']" :key="result" :value="result">{{ result }}</a-select-option>
-          </a-select>
-        </label>
-      </template>
-      <a-button :disabled="legacyList" @click="resetFilters">{{ $t('agentAdmin.reset') }}</a-button>
-    </div>
     <a-tabs v-model="activeTab" class="manage-tabs">
       <a-button
         slot="tabBarExtraContent"
@@ -64,9 +10,67 @@
         <a-icon type="reload" />
         {{ $t('common.refresh') }}
       </a-button>
-      <!-- Tokens tab -->
-      <a-tab-pane key="tokens" :tab="$t('agentTokens.tabTokens') || 'Tokens'">
-        <a-card :bordered="false" class="agent-table-card">
+      <a-tab-pane
+        v-for="tab in ['tokens', 'audit']"
+        :key="tab"
+        :tab="tab === 'tokens' ? $t('agentTokens.tabTokens') : $t('agentTokens.tabAudit')"
+      >
+        <div class="admin-filters">
+          <a-input-search
+            v-model="search"
+            class="admin-search"
+            :placeholder="$t(tab === 'audit' ? 'agentAdmin.searchAudit' : 'agentAdmin.search')"
+            :aria-label="$t(tab === 'audit' ? 'agentAdmin.searchAudit' : 'agentAdmin.search')"
+            :maxLength="200"
+            :disabled="legacyList"
+            allow-clear
+            @search="applySearch"
+            @change="onSearchChange"
+          />
+          <label class="admin-filter">
+            <span>{{ $t('agentAdmin.scope') }}</span>
+            <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.scope" :aria-label="$t('agentAdmin.scope')" @change="applySearch">
+              <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+              <a-select-option v-for="scope in ['R', 'W', 'B', 'N', 'C', 'T']" :key="scope" :value="scope">{{ scope }} · {{ scopeLabel(scope) }}</a-select-option>
+            </a-select>
+          </label>
+          <template v-if="tab === 'tokens'">
+            <label class="admin-filter">
+              <span>{{ $t('agentTokens.status') }}</span>
+              <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.status" :aria-label="$t('agentTokens.status')" @change="applySearch">
+                <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+                <a-select-option v-for="status in ['active', 'revoked', 'expired']" :key="status" :value="status">{{ $t('agentAdmin.status.' + status) }}</a-select-option>
+              </a-select>
+            </label>
+            <label class="admin-filter">
+              <span>{{ $t('agentTokens.paperOnly') }}</span>
+              <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.paper_only" :aria-label="$t('agentTokens.paperOnly')" @change="applySearch">
+                <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+                <a-select-option value="true">{{ $t('agentTokens.paperOnly') }}</a-select-option>
+                <a-select-option value="false">{{ $t('agentTokens.live') }}</a-select-option>
+              </a-select>
+            </label>
+          </template>
+          <template v-else>
+            <label class="admin-filter">
+              <span>{{ $t('agentTokens.col.method') }}</span>
+              <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.method" :aria-label="$t('agentTokens.col.method')" @change="applySearch">
+                <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+                <a-select-option v-for="method in ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']" :key="method" :value="method">{{ method }}</a-select-option>
+              </a-select>
+            </label>
+            <label class="admin-filter">
+              <span>{{ $t('agentAdmin.result') }}</span>
+              <a-select :disabled="legacyList" :dropdownClassName="isDarkTheme ? 'agent-admin-filter-dropdown-dark' : undefined" v-model="filters.result" :aria-label="$t('agentAdmin.result')" @change="applySearch">
+                <a-select-option value="">{{ $t('agentAdmin.all') }}</a-select-option>
+                <a-select-option v-for="result in ['2xx', '3xx', '4xx', '5xx', '429']" :key="result" :value="result">{{ result }}</a-select-option>
+              </a-select>
+            </label>
+          </template>
+          <a-button :disabled="legacyList" @click="resetFilters">{{ $t('agentAdmin.reset') }}</a-button>
+        </div>
+
+        <a-card v-if="tab === 'tokens'" :bordered="false" class="agent-table-card">
           <a-table
             :columns="tokenColumns"
             :dataSource="tokens"
@@ -125,11 +129,7 @@
             </template>
           </a-table>
         </a-card>
-      </a-tab-pane>
-
-      <!-- Audit tab -->
-      <a-tab-pane key="audit" :tab="$t('agentTokens.tabAudit') || 'Audit log'">
-        <a-card :bordered="false">
+        <a-card v-else :bordered="false" class="agent-table-card">
           <a-table
             :columns="auditColumns"
             :dataSource="audit"
@@ -292,11 +292,10 @@ export default {
       const s = String(status || '').toLowerCase()
       if (s === 'active') return 'blue'
       if (s === 'revoked') return 'red'
-      if (s === 'expired') return 'default'
-      return 'default'
+      return undefined
     },
     scopeColor (s) {
-      return ({ R: 'blue', W: 'cyan', B: 'geekblue', N: 'gold', C: 'volcano', T: 'red' })[s] || 'default'
+      return ({ R: 'blue', W: 'cyan', B: 'geekblue', N: 'gold', C: 'volcano', T: 'red' })[s]
     },
     statusColor (code) {
       const c = Number(code) || 0
@@ -304,7 +303,7 @@ export default {
       if (c === 429) return 'orange'
       if (c >= 400) return 'volcano'
       if (c >= 200) return 'green'
-      return 'default'
+      return undefined
     },
     formatTs (s) {
       if (!s) return ''
@@ -395,10 +394,18 @@ export default {
 
   .admin-filters {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    margin-bottom: 16px;
+    margin-bottom: var(--qd-space-3);
+  }
+
+  .admin-filters .ant-btn:not(:disabled),
+  .admin-refresh:not(:disabled) {
+    &:hover, &:focus {
+      color: var(--primary-text);
+      border-color: var(--primary-color);
+    }
   }
 
   .admin-filter {
@@ -412,16 +419,15 @@ export default {
     .ant-select { width: 100px; }
   }
 
-  @media (max-width: 991px) {
-    .admin-filters { flex-wrap: wrap; }
-  }
-
   @media (max-width: 575px) {
     .admin-search { flex-basis: 100%; min-width: 0; }
+    .admin-filters .ant-btn { width: 100%; }
     .admin-filter {
+      display: grid;
+      grid-template-columns: 40% minmax(0, 1fr);
       width: 100%;
-      justify-content: space-between;
-      .ant-select { width: 55%; }
+      > span { white-space: normal; overflow-wrap: anywhere; }
+      .ant-select { width: 100%; }
     }
   }
 
@@ -433,6 +439,23 @@ export default {
   }
 
   .manage-tabs {
+    ::v-deep .ant-tabs-bar {
+      margin-bottom: var(--qd-space-3);
+    }
+
+    ::v-deep .ant-tabs-extra-content {
+      display: flex;
+      align-items: center;
+      height: 40px;
+    }
+
+    ::v-deep .ant-tabs-tab {
+      display: inline-flex;
+      align-items: center;
+      height: 40px;
+      padding-block: 0;
+    }
+
     ::v-deep .ant-tabs-ink-bar {
       background-color: var(--primary-color, #1890ff);
     }
@@ -441,10 +464,6 @@ export default {
     ::v-deep .ant-tabs-tab:hover {
       color: var(--primary-color, #1890ff);
     }
-  }
-
-  .agent-table-card {
-    margin-top: 8px;
   }
 
   /* Revoked / expired rows — readable on light theme */

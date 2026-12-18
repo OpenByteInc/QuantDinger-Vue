@@ -12,14 +12,18 @@ const root = resolve(process.cwd())
 const langDir = join(root, 'src', 'locales', 'lang')
 const composeOverrides = await loadRuntimeOverrides()
 
-function finalMessages(localeName) {
+async function finalMessages(localeName) {
+  const assets = localeName === 'en-US'
+    ? await import('../src/locales/asset-overview.js')
+    : await import(`../src/locales/asset-overview/${localeName}.js`)
   return flattenMessages({
     ...loadCoreLocale(langDir, localeName).locale,
-    ...composeOverrides(localeName)
+    ...composeOverrides(localeName),
+    assetHome: assets.default
   })
 }
 
-const english = finalMessages('en-US')
+const english = await finalMessages('en-US')
 const failures = []
 const coverage = []
 const requestedLocale = process.env.QUANTDINGER_I18N_AUDIT_LOCALE
@@ -30,7 +34,11 @@ if (requestedLocale && !localeTargets[requestedLocale]) {
 }
 
 for (const localeName of localesToAudit) {
-  const locale = finalMessages(localeName)
+  const locale = await finalMessages(localeName)
+  const missingInEnglish = Object.keys(locale).filter(key => !Object.hasOwn(english, key))
+  if (missingInEnglish.length) {
+    failures.push(`en-US: missing ${missingInEnglish.length} keys from ${localeName} (${missingInEnglish.slice(0, 8).join(', ')})`)
+  }
   const missing = []
   const placeholderMismatches = []
   const untranslated = []
@@ -45,7 +53,7 @@ for (const localeName of localesToAudit) {
       if (typeof target !== typeof source) missing.push(key)
       continue
     }
-    if (typeof target !== 'string') {
+    if (typeof target !== 'string' || (source.trim() && !target.trim())) {
       missing.push(key)
       continue
     }

@@ -1,9 +1,7 @@
 <template>
   <div class="evolution-shell" :class="{ 'theme-dark': isDarkTheme, 'settings-closed': !showSettings }" data-testid="strategy-evolution">
     <header class="workspace-toolbar evolution-toolbar">
-      <div class="workspace-toolbar__primary">
-        <span class="workspace-toolbar__context">{{ $t('backtest-center.title') }} · {{ $t('strategyEvolution.workspace') }}</span>
-      </div>
+      <slot name="navigation" />
       <div class="hero-actions">
         <a-button
           class="toolbar-theme-button"
@@ -278,6 +276,8 @@
         </div>
         <workspace-intro
           mode="evolution"
+          :history-title="$t('strategyEvolution.historyTitle')"
+          @history="historyVisible = true"
           :heading="$t(form.evaluationMode === 'full' ? 'evolutionAi.fullEmptyTitle' : 'strategyEvolution.emptyTitle')"
           :description="$t(form.evaluationMode === 'full' ? 'evolutionAi.fullEmptyHint' : 'strategyEvolution.emptyHint')"
         >
@@ -298,6 +298,19 @@
             <span>{{ $t('strategyEvolution.trials') }}</span>
             <strong>{{ form.trials }}</strong>
           </div>
+          <template v-if="history.length && !loadingSource && !historyLoading" #recent>
+            <button
+              v-for="job in history.slice(0, 4)"
+              :key="job.jobId"
+              type="button"
+              class="recent-run"
+              @click="openHistory(job)">
+              <span><strong>{{ historySourceName(job) }}</strong><small>{{ historyMethod(job) }} · {{ historyDateRange(job) }}</small></span>
+              <span :class="{ negative: job.status === 'failed' }">{{ $t(`strategyEvolution.status.${job.status}`) }}</span>
+              <time>{{ formatDateTime(job.createdAt) }}</time>
+              <a-icon type="right" />
+            </button>
+          </template>
         </workspace-intro>
       </template>
       <div v-else-if="running" class="evolution-empty evolution-live-progress">
@@ -308,16 +321,16 @@
       </div>
       <template v-else>
         <header class="result-header">
-          <div><span class="eyebrow">{{ $t('strategyEvolution.completed') }}</span><h2>{{ result.source.name }}</h2></div>
+          <div class="study-heading"><h2>{{ result.source.name }}</h2><span class="study-complete"><a-icon type="check-circle" /> {{ $t('strategyEvolution.completed') }}</span></div>
+          <div class="result-basis">
+            <strong>{{ $t(fullPeriodResult ? 'evolutionAi.fullPeriod' : 'evolutionAi.segmented') }}</strong>
+            <span>{{ resultDateRange }}</span>
+            <evolution-info :label="$t('evolutionAi.resultBasis')" :text="resultBasisHelp" />
+          </div>
         </header>
         <a-tabs :active-key="resultTab" :animated="false" class="evolution-result-tabs" @change="changeResultTab">
           <a-tab-pane key="overview" :tab="$t('evolutionAi.tab.overview')">
             <div v-if="resultTab === 'overview'" class="result-tab-content" data-result-tab="overview">
-              <div class="result-basis">
-                <strong>{{ $t(fullPeriodResult ? 'evolutionAi.fullPeriod' : 'evolutionAi.segmented') }}</strong>
-                <span>{{ resultDateRange }}</span>
-                <evolution-info :label="$t('evolutionAi.resultBasis')" :text="resultBasisHelp" />
-              </div>
               <a-alert
                 v-if="isLegacyResult"
                 class="legacy-result-alert"
@@ -332,16 +345,16 @@
                 show-icon
                 :message="$t(validationActivityInsufficient ? 'strategyEvolution.validationActivityInsufficientTitle' : 'strategyEvolution.validationDiscriminationTitle')"
                 :description="$t(validationActivityInsufficient ? 'strategyEvolution.validationActivityInsufficientDescription' : 'strategyEvolution.validationDiscriminationDescription', { shortlist: result.summary.validationShortlistTrials || 0, behaviors: result.summary.distinctValidationBehaviors || 0, returns: result.summary.distinctValidationReturns || 0, activity: formatNumber(candidateValidationActivity(bestCandidate)) })" />
-              <div v-if="fullPeriodResult" class="metric-grid">
+              <div v-if="fullPeriodResult" class="metric-grid research-metrics">
                 <article><span>{{ $t('evolutionAi.backtestReturn') }}</span><strong :class="valueTone(result.summary.backtestReturn)">{{ formatPercent(result.summary.backtestReturn) }}</strong></article>
                 <article><span>{{ $t('evolutionAi.sharpe') }}</span><strong :class="valueTone(result.summary.backtestSharpe)">{{ formatNumber(result.summary.backtestSharpe) }}</strong></article>
                 <article><span>{{ $t('strategyEvolution.maxDrawdown') }}</span><strong class="metric-negative">{{ formatPercent(-Math.abs(result.summary.maxDrawdown)) }}</strong></article>
                 <article><span>{{ $t('evolutionAi.activity') }}</span><strong>{{ candidateMetric(result.summary.backtestActivity, 0) }}</strong></article>
                 <article><span>{{ $t('evolutionAi.winRate') }}</span><strong>{{ formatPercent(result.summary.winRate) }}</strong></article>
-                <article><span>{{ $t('strategyEvolution.robustnessScore') }}</span><strong :class="gradeTone">{{ result.summary.robustnessScore }}</strong><em :class="gradeTone">{{ result.summary.robustnessGrade }}</em></article>
+                <article><span>{{ $t('strategyEvolution.robustnessScore') }}</span><strong :class="gradeTone">{{ result.summary.robustnessScore }}<em>{{ result.summary.robustnessGrade }}</em></strong></article>
               </div>
-              <div v-else class="metric-grid">
-                <article><span>{{ $t('strategyEvolution.robustnessScore') }}</span><strong :class="gradeTone">{{ result.summary.robustnessScore }}</strong><em :class="gradeTone">{{ result.summary.robustnessGrade }}</em></article>
+              <div v-else class="metric-grid research-metrics">
+                <article><span>{{ $t('strategyEvolution.robustnessScore') }}</span><strong :class="gradeTone">{{ result.summary.robustnessScore }}<em>{{ result.summary.robustnessGrade }}</em></strong></article>
                 <article><span>{{ $t('evolutionAi.validationReturn') }}</span><strong :class="valueTone(result.summary.oosReturn)">{{ formatPercent(result.summary.oosReturn) }}</strong></article>
                 <article><span>{{ $t('strategyEvolution.oosSharpe') }}</span><strong :class="valueTone(result.summary.oosSharpe)">{{ formatNumber(result.summary.oosSharpe) }}</strong></article>
                 <article><span>{{ $t('strategyEvolution.maxDrawdown') }}</span><strong :class="valueTone(-Math.abs(result.summary.maxDrawdown))">{{ formatPercent(-Math.abs(result.summary.maxDrawdown)) }}</strong></article>
@@ -360,6 +373,7 @@
                     v-for="(item, index) in pagedCandidates"
                     :key="item.number"
                     class="candidate-table__row candidate-table__row--interactive"
+                    :class="{ 'candidate-table__row--selected': bestCandidate && item.number === bestCandidate.number }"
                     role="button"
                     tabindex="0"
                     @click="openCandidate(item, index)"
@@ -497,7 +511,7 @@
       @close="historyVisible = false">
       <div class="evolution-history-toolbar">
         <p>{{ $t('strategyEvolution.historyHint') }}</p>
-        <a-button icon="reload" :loading="historyLoading" @click="loadHistory">{{ $t('backtest-center.refreshHistory') }}</a-button>
+        <a-button icon="reload" :loading="historyLoading" @click="loadHistory()">{{ $t('backtest-center.refreshHistory') }}</a-button>
       </div>
       <div class="history-list">
         <div v-if="!history.length && !historyLoading" class="history-empty">{{ $t('strategyEvolution.historyEmpty') }}</div>
@@ -1468,7 +1482,7 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
         cyan: read('--evo-chart-secondary', '#20c8c8'),
         red: read('--evo-danger', '#ff5a5f'),
         redArea: read('--evo-chart-danger-area', this.isDarkTheme ? 'rgba(255,90,95,.14)' : 'rgba(255,90,95,.1)'),
-        chartBackground: read('--evo-chart-background', this.isDarkTheme ? '#111111' : '#ffffff'),
+        chartBackground: read('--evo-chart-background', this.isDarkTheme ? '#222222' : '#ffffff'),
         tooltipBackground: read('--evo-tooltip-bg', this.isDarkTheme ? '#181818' : '#ffffff'),
         tooltipText: read('--evo-tooltip-text', this.isDarkTheme ? '#f4f7f5' : '#1f2937')
       }
@@ -1729,9 +1743,9 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
 }
 .evolution-shell.theme-dark {
   --evo-page: #080808;
-  --evo-panel: #111111;
-  --evo-surface: #151515;
-  --evo-surface-strong: #0d0d0d;
+  --evo-panel: var(--qd-surface);
+  --evo-surface: var(--qd-surface-subtle);
+  --evo-surface-strong: var(--qd-selected);
   --evo-input: #181818;
   --evo-border: #2d2d2d;
   --evo-border-soft: #242424;
@@ -1747,7 +1761,7 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
   --evo-shadow: rgba(0, 0, 0, .24);
   --evo-chart-text: #8b949e;
   --evo-chart-grid: #2d2d2d;
-  --evo-chart-background: #111111;
+  --evo-chart-background: var(--qd-surface-subtle);
   --evo-chart-secondary: #20c8c8;
   --evo-chart-accent-area: color-mix(in srgb, var(--evo-accent) 13%, transparent);
   --evo-chart-danger-area: rgba(255, 90, 95, .14);
@@ -1815,7 +1829,8 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
 .method-card span, .method-card strong, .method-card small { display: block; }
 .method-card strong { overflow-wrap: anywhere; color: var(--evo-text); font-size: 12px; white-space: normal; }
 .method-card small { margin-top: 4px; overflow-wrap: anywhere; color: var(--evo-muted); font-size: 11px; line-height: 1.5; white-space: normal; }
-.method-card--active { border-color: var(--evo-accent); color: var(--evo-accent); background: color-mix(in srgb, var(--evo-accent) 9%, var(--evo-panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--evo-accent) 14%, transparent); }
+.method-card:not(:disabled):not(.method-card--active):hover { background: var(--qd-surface-hover); }
+.method-card--active { border-color: transparent; color: var(--primary-text); background: var(--qd-selected); }
 .method-card--active strong { color: var(--evo-heading); }
 .method-card--active small { color: color-mix(in srgb, var(--evo-accent) 74%, var(--evo-muted)); }
 .effective-budget { display: flex; align-items: center; gap: 4px; margin: 5px 0 0; color: var(--evo-muted); font-size: 11px; line-height: 1.45; }
@@ -1855,7 +1870,7 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
 .evolution-live-progress .running-spinner { font-size: 24px; }
 .evolution-ai-setup .objective-label { margin-top: 16px; }
 .ai-instructions { margin-top: 4px; }
-.method-card:focus-visible { outline: 2px solid var(--evo-accent); outline-offset: 2px; }
+.method-card:focus-visible strong { text-decoration: underline 2px; text-underline-offset: 4px; }
 .evolution-ai-setup /deep/ .ant-select { width: 100%; margin-bottom: 10px; }
 .evolution-ai-setup p { margin: 8px 0 0; color: var(--evo-muted); font-size: 12px; line-height: 1.6; }
 .empty-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--evo-border); border-radius: 8px; background: var(--evo-panel); color: var(--evo-accent); font-size: 18px; box-shadow: none; }
@@ -1869,11 +1884,8 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
 .result-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; }
 .result-header h2 { margin: 3px 0 0; color: var(--evo-heading); }
 .eyebrow { color: var(--evo-accent); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
-.metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
-.metric-grid article { display: grid; grid-template-rows: minmax(28px, auto) auto minmax(16px, auto); align-content: start; min-width: 0; min-height: 112px; padding: 12px; overflow: hidden; border: 1px solid var(--evo-border); border-radius: 9px; background: var(--evo-surface); }
-.metric-grid span { display: block; min-width: 0; color: var(--evo-faint); font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
-.metric-grid strong { display: block; min-width: 0; margin-top: 5px; color: var(--evo-heading); font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
-.metric-grid em { align-self: end; min-width: 0; margin-top: 7px; color: var(--evo-accent); font-size: 10px; font-style: normal; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.metric-grid em { font-weight: 600; font-style: normal; font-size: 12px; overflow-wrap: anywhere; }
+.metric-grid strong em { display: inline-block; vertical-align: middle; margin-inline-start: 6px; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, currentColor 10%, transparent); }
 .evolution-shell .metric-negative { color: var(--evo-danger) !important; }
 .evolution-shell .metric-positive { color: var(--evo-success) !important; }
 .evolution-shell .metric-warning { color: var(--evo-warning) !important; }
@@ -1934,16 +1946,22 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
 .candidate-pagination /deep/ .ant-pagination-item a { color: var(--evo-text); }
 .candidate-pagination /deep/ .ant-pagination-item-active { border-color: var(--evo-accent); }
 .candidate-pagination /deep/ .ant-pagination-item-active a { color: var(--evo-accent); }
-.candidate-table__head, .candidate-table__row { display: grid; grid-template-columns: 80px 82px minmax(220px, 1fr) 70px 85px 90px 90px 72px; align-items: center; gap: 12px; min-width: 932px; min-height: 38px; padding: 8px 13px; border-bottom: 1px solid var(--evo-border-soft); color: var(--evo-muted); font-size: 11px; }
+.candidate-table__head, .candidate-table__row { display: grid; grid-template-columns: 78px 82px minmax(106px, 1fr) 64px 68px 68px 70px 60px; align-items: center; gap: 9px; min-width: 684px; min-height: 40px; padding: 8px 12px; border-bottom: 1px solid var(--evo-border-soft); color: var(--evo-text); font-size: 12px; }
+.candidate-table__head > span, .candidate-table__row > span { overflow-wrap: anywhere; }
+@container (max-width: 710px) {
+  .candidate-table__head, .candidate-table__row { min-width: 560px; grid-template-columns: 78px 82px repeat(4, minmax(58px, 1fr)) 60px; gap: 4px 8px; }
+  .candidate-table__head > :nth-child(3) { display: none; }
+  .candidate-table__row code { grid-column: ~"1 / -1"; grid-row: 2; color: var(--evo-muted); }
+}
 .candidate-table__head { color: var(--evo-faint); background: var(--evo-surface-strong); }
 .candidate-table__row strong { color: var(--evo-accent); }
 .candidate-table__row code { color: var(--evo-muted); white-space: normal; overflow-wrap: anywhere; }
 .candidate-table__row--interactive { cursor: pointer; transition: background-color .18s ease; }
 .candidate-table__row--interactive:hover, .candidate-table__row--interactive:focus { outline: none; background: color-mix(in srgb, var(--evo-accent) 7%, var(--evo-panel)); }
 .candidate-rank { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.candidate-rank small { color: var(--evo-muted); font-size: 9px; white-space: nowrap; }
+.candidate-rank small { color: var(--evo-muted); font-size: 11px; overflow-wrap: anywhere; }
 .candidate-rank .candidate-selected { color: var(--evo-accent); }
-.candidate-open { color: var(--evo-accent); font-weight: 600; white-space: nowrap; }
+.candidate-open { color: var(--primary-text); font-weight: 600; overflow-wrap: anywhere; }
 .candidate-open .anticon { margin-left: 3px; font-size: 9px; }
 .legacy-result-alert { margin: 0 0 10px; border: 1px solid color-mix(in srgb, var(--evo-warning) 34%, var(--evo-border)); border-left: 3px solid var(--evo-warning); border-radius: 10px; background: linear-gradient(100deg, color-mix(in srgb, var(--evo-warning) 7%, var(--evo-panel)), var(--evo-surface-strong) 68%); box-shadow: 0 4px 14px var(--evo-shadow); }
 .legacy-result-alert.ant-alert-with-description { padding: 12px 14px 12px 50px; }
@@ -2081,13 +2099,12 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
 .failure-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .failure-facts span { padding: 7px 10px; border: 1px solid var(--evo-border); border-radius: 3px; color: var(--evo-muted); background: var(--evo-surface); font-size: 10px; }
 .failure-facts b { margin-right: 4px; color: var(--evo-heading); font-size: 13px; }
-@media (max-width: 1500px) { .evolution-shell { grid-template-columns: 310px minmax(620px, 1fr) 240px; }.metric-grid { grid-template-columns: repeat(3, 1fr); }}
+@media (max-width: 1500px) { .evolution-shell { grid-template-columns: 310px minmax(620px, 1fr) 240px; }}
 @media (max-width: 1280px) { .evolution-shell { grid-template-columns: 310px minmax(0, 1fr); }.evolution-validation { display: none; }.chart-grid, .chart-grid--hero { grid-template-columns: 1fr; } }
 @media (max-width: 800px) {
-  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.evolution-result-tabs /deep/ .ant-tabs-bar { position: sticky; top: -20px; z-index: 3; margin-bottom: 12px; background: var(--evo-panel); border-color: var(--evo-border); }
+.evolution-result-tabs /deep/ .ant-tabs-bar { position: sticky; top: -16px; z-index: 3; margin-bottom: 12px; background: var(--evo-panel); border-color: var(--evo-border); }
 .evolution-result-tabs /deep/ .ant-tabs-tab { margin-right: 24px; padding: 12px 0; color: var(--evo-muted); background: transparent !important; }
 .evolution-result-tabs /deep/ .ant-tabs-tab-active { color: var(--evo-accent); font-weight: 600; }
 .evolution-result-tabs /deep/ .ant-tabs-ink-bar { background: var(--evo-accent); }

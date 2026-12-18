@@ -9,376 +9,376 @@
 
       <!-- Main Content -->
       <div v-show="!oauthProcessing">
-        <!-- Tabs: Login / Register -->
-        <a-tabs v-model="activeTab" :animated="false">
-          <!-- Login Tab -->
-          <a-tab-pane key="login" :tab="$t('user.login.tab') || 'Login'">
-            <!-- Login Method Switch -->
-            <div class="login-method-switch">
-              <a
-                :class="{ active: loginMethod === 'password' }"
-                @click="loginMethod = 'password'"
-              >{{ $t('user.login.methodPassword') || 'Password' }}</a>
-              <a-divider type="vertical" />
-              <a
-                :class="{ active: loginMethod === 'code' }"
-                @click="loginMethod = 'code'"
-              >{{ $t('user.login.methodCode') || 'Email Code' }}</a>
+        <header class="access-heading">
+          <h2 ref="accessHeading" tabindex="-1">{{ $t(isRegistering ? 'user.register.title' : 'user.login.welcomeTitle') }}</h2>
+          <p v-if="!isRegistering">{{ $t('user.login.hero.welcomeDesc', { brand: brandName }) }}</p>
+        </header>
+
+        <div v-show="!isRegistering">
+          <div class="login-method-switch" @mousedown.prevent>
+            <button type="button" :aria-pressed="loginMethod === 'password'" @click="loginMethod = 'password'">
+              <a-icon type="lock" />{{ $t('user.login.methodPassword') }}
+            </button>
+            <button type="button" :aria-pressed="loginMethod === 'code'" @click="loginMethod = 'code'">
+              <a-icon type="mail" />{{ $t('user.login.methodCode') }}
+            </button>
+          </div>
+
+          <!-- Password Login Form -->
+          <a-form
+            v-show="loginMethod === 'password'"
+            id="formLogin"
+            class="auth-form"
+            ref="formLogin"
+            :form="loginForm"
+            @submit="handleLogin"
+          >
+            <a-alert v-if="loginError" type="error" showIcon style="margin-bottom: 24px;" :message="loginError" />
+            <a-alert v-if="oauthError" type="error" showIcon style="margin-bottom: 24px;" :message="oauthError" />
+
+            <label class="field-label" for="loginForm_username">{{ $t('user.login.username') }}</label>
+            <a-form-item>
+              <a-input
+                size="large"
+                type="text"
+                autocomplete="username"
+                :aria-label="$t('user.login.username')"
+                :placeholder="$t('user.login.usernameRequired') || 'Username'"
+                v-decorator="[
+                  'username',
+                  {rules: [{ required: true, message: $t('user.login.usernameRequired') || 'Please enter username' }], validateTrigger: 'blur'}
+                ]"
+              >
+                <a-icon slot="prefix" type="user"/>
+              </a-input>
+            </a-form-item>
+
+            <div class="password-label">
+              <label class="field-label" for="loginForm_password">{{ $t('user.login.password') }}</label>
+              <button class="text-action" type="button" @click="showResetModal = true">{{ $t('user.login.forgotPassword') }}</button>
             </div>
+            <a-form-item>
+              <a-input-password
+                size="large"
+                autocomplete="current-password"
+                :aria-label="$t('user.login.password')"
+                :placeholder="$t('user.login.passwordRequired') || 'Password'"
+                v-decorator="[
+                  'password',
+                  {rules: [{ required: true, message: $t('user.login.passwordRequired') || 'Please enter password' }], validateTrigger: 'blur'}
+                ]"
+              >
+                <a-icon slot="prefix" type="lock"/>
+              </a-input-password>
+            </a-form-item>
+          </a-form>
 
-            <!-- Password Login Form -->
-            <a-form
-              v-show="loginMethod === 'password'"
-              id="formLogin"
-              class="auth-form"
-              ref="formLogin"
-              :form="loginForm"
-              @submit="handleLogin"
-            >
-              <a-alert v-if="loginError" type="error" showIcon style="margin-bottom: 24px;" :message="loginError" />
-              <a-alert v-if="oauthError" type="error" showIcon style="margin-bottom: 24px;" :message="oauthError" />
+          <!-- Email Code Login Form -->
+          <a-form
+            v-show="loginMethod === 'code'"
+            id="formCodeLogin"
+            class="auth-form"
+            ref="formCodeLogin"
+            :form="codeLoginForm"
+            @submit="handleCodeLogin"
+          >
+            <a-alert v-if="codeLoginError" type="error" showIcon style="margin-bottom: 24px;" :message="codeLoginError" />
+            <a-alert v-if="oauthError" type="error" showIcon style="margin-bottom: 24px;" :message="oauthError" />
 
-              <a-form-item>
-                <a-input
-                  size="large"
-                  type="text"
-                  :placeholder="$t('user.login.username') || 'Username'"
-                  v-decorator="[
-                    'username',
-                    {rules: [{ required: true, message: $t('user.login.usernameRequired') || 'Please enter username' }], validateTrigger: 'blur'}
-                  ]"
-                >
-                  <a-icon slot="prefix" type="user" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                </a-input>
-              </a-form-item>
+            <label class="field-label" for="codeLoginForm_email">{{ $t('user.login.email') }}</label>
+            <a-form-item>
+              <a-input
+                size="large"
+                type="email"
+                autocomplete="email"
+                :aria-label="$t('user.login.email')"
+                :placeholder="$t('user.login.emailRequired') || 'Email'"
+                v-decorator="[
+                  'email',
+                  {
+                    rules: [
+                      { required: true, message: $t('user.login.emailRequired') || 'Please enter email' },
+                      { type: 'email', message: $t('user.login.emailInvalid') || 'Invalid email format' }
+                    ],
+                    validateTrigger: 'blur'
+                  }
+                ]"
+              >
+                <a-icon slot="prefix" type="mail"/>
+              </a-input>
+            </a-form-item>
 
-              <a-form-item>
-                <a-input-password
-                  size="large"
-                  :placeholder="$t('user.login.password') || 'Password'"
-                  v-decorator="[
-                    'password',
-                    {rules: [{ required: true, message: $t('user.login.passwordRequired') || 'Please enter password' }], validateTrigger: 'blur'}
-                  ]"
-                >
-                  <a-icon slot="prefix" type="lock" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                </a-input-password>
-              </a-form-item>
-
-              <a-form-item style="margin-top:24px">
-                <a-button
-                  size="large"
-                  type="primary"
-                  htmlType="submit"
-                  class="submit-button"
-                  :loading="loginLoading"
-                  :disabled="loginLoading"
-                  block
-                >{{ $t('user.login.submit') || 'Login' }}</a-button>
-              </a-form-item>
-
-              <!-- Forgot Password Link -->
-              <div class="auth-links">
-                <a @click="showResetModal = true">{{ $t('user.login.forgotPassword') || 'Forgot Password?' }}</a>
-              </div>
-            </a-form>
-
-            <!-- Email Code Login Form -->
-            <a-form
-              v-show="loginMethod === 'code'"
-              id="formCodeLogin"
-              class="auth-form"
-              ref="formCodeLogin"
-              :form="codeLoginForm"
-              @submit="handleCodeLogin"
-            >
-              <a-alert v-if="codeLoginError" type="error" showIcon style="margin-bottom: 24px;" :message="codeLoginError" />
-              <a-alert v-if="oauthError" type="error" showIcon style="margin-bottom: 24px;" :message="oauthError" />
-
-              <a-form-item>
-                <a-input
-                  size="large"
-                  type="email"
-                  :placeholder="$t('user.login.email') || 'Email'"
-                  v-decorator="[
-                    'email',
-                    {
-                      rules: [
-                        { required: true, message: $t('user.login.emailRequired') || 'Please enter email' },
-                        { type: 'email', message: $t('user.login.emailInvalid') || 'Invalid email format' }
-                      ],
-                      validateTrigger: 'blur'
-                    }
-                  ]"
-                >
-                  <a-icon slot="prefix" type="mail" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                </a-input>
-              </a-form-item>
-
-              <a-form-item>
-                <a-row class="auth-code-row" :gutter="12">
-                  <a-col :span="16">
-                    <a-input
-                      size="large"
-                      :placeholder="$t('user.login.verificationCode') || 'Verification Code'"
-                      v-decorator="[
-                        'code',
-                        {
-                          rules: [{ required: true, message: $t('user.login.codeRequired') || 'Please enter verification code' }],
-                          validateTrigger: 'blur'
-                        }
-                      ]"
-                    >
-                      <a-icon slot="prefix" type="safety-certificate" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                    </a-input>
-                  </a-col>
-                  <a-col :span="8">
-                    <a-button
-                      size="large"
-                      block
-                      :loading="codeLoginSendingCode"
-                      :disabled="codeLoginSendingCode || codeLoginCountdown > 0"
-                      @click="handleCodeLoginSendCode"
-                    >
-                      {{ codeLoginCountdown > 0 ? `${codeLoginCountdown}s` : ($t('user.login.sendCode') || 'Send') }}
-                    </a-button>
-                  </a-col>
-                </a-row>
-              </a-form-item>
-
-              <a-form-item style="margin-top:24px">
-                <a-button
-                  size="large"
-                  type="primary"
-                  htmlType="submit"
-                  class="submit-button"
-                  :loading="codeLoginLoading"
-                  :disabled="codeLoginLoading"
-                  block
-                >{{ $t('user.login.submit') || 'Login' }}</a-button>
-              </a-form-item>
-
-              <div class="code-login-hint">
-                <a-icon type="info-circle" />
-                <span>{{ $t('user.login.codeLoginHint') || 'New users will be automatically registered' }}</span>
-              </div>
-            </a-form>
-
-            <!-- OAuth Login -->
-            <div v-if="hasOAuth" class="oauth-section">
-              <a-divider>{{ $t('user.login.orLoginWith') || 'Or login with' }}</a-divider>
-              <div class="oauth-buttons">
-                <a-button
-                  v-if="securityConfig.oauth_google_enabled"
-                  class="oauth-btn google-btn"
-                  @click="handleGoogleLogin"
-                >
-                  <svg class="oauth-icon" viewBox="0 0 24 24" width="18" height="18">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                  </svg>
-                  Google
-                </a-button>
-                <a-button
-                  v-if="securityConfig.oauth_github_enabled"
-                  class="oauth-btn github-btn"
-                  @click="handleGitHubLogin"
-                >
-                  <a-icon type="github" />
-                  GitHub
-                </a-button>
-              </div>
-            </div>
-          </a-tab-pane>
-
-          <!-- Register Tab -->
-          <a-tab-pane v-if="securityConfig.registration_enabled" key="register" :tab="$t('user.register.tab') || 'Register'">
-            <a-form
-              id="formRegister"
-              class="auth-form"
-              ref="formRegister"
-              :form="registerForm"
-              @submit="handleRegister"
-            >
-              <a-alert v-if="registerError" type="error" showIcon style="margin-bottom: 24px;" :message="registerError" />
-
-              <!-- Email -->
-              <a-form-item>
-                <a-input
-                  size="large"
-                  type="email"
-                  :placeholder="$t('user.register.email') || 'Email'"
-                  v-decorator="[
-                    'email',
-                    {
-                      rules: [
-                        { required: true, message: $t('user.register.emailRequired') || 'Please enter email' },
-                        { type: 'email', message: $t('user.register.emailInvalid') || 'Invalid email format' }
-                      ],
-                      validateTrigger: 'blur'
-                    }
-                  ]"
-                >
-                  <a-icon slot="prefix" type="mail" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                </a-input>
-              </a-form-item>
-
-              <!-- Verification Code -->
-              <a-form-item>
-                <a-row class="auth-code-row" :gutter="12">
-                  <a-col :span="16">
-                    <a-input
-                      size="large"
-                      :placeholder="$t('user.register.verificationCode') || 'Verification Code'"
-                      v-decorator="[
-                        'code',
-                        {
-                          rules: [{ required: true, message: $t('user.register.codeRequired') || 'Please enter verification code' }],
-                          validateTrigger: 'blur'
-                        }
-                      ]"
-                    >
-                      <a-icon slot="prefix" type="safety-certificate" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                    </a-input>
-                  </a-col>
-                  <a-col :span="8">
-                    <a-button
-                      size="large"
-                      block
-                      :loading="registerSendingCode"
-                      :disabled="registerSendingCode || registerCountdown > 0"
-                      @click="handleRegisterSendCode"
-                    >
-                      {{ registerCountdown > 0 ? `${registerCountdown}s` : ($t('user.register.sendCode') || 'Send') }}
-                    </a-button>
-                  </a-col>
-                </a-row>
-              </a-form-item>
-
-              <!-- Username -->
-              <a-form-item>
-                <a-input
-                  size="large"
-                  :placeholder="$t('user.register.username') || 'Username'"
-                  v-decorator="[
-                    'username',
-                    {
-                      rules: [
-                        { required: true, message: $t('user.register.usernameRequired') || 'Please enter username' },
-                        { min: 3, max: 30, message: $t('user.register.usernameLength') || 'Username must be 3-30 characters' },
-                        { pattern: /^[a-zA-Z][a-zA-Z0-9_]*$/, message: $t('user.register.usernamePattern') || 'Start with letter, letters/numbers/underscore only' }
-                      ],
-                      validateTrigger: 'blur'
-                    }
-                  ]"
-                >
-                  <a-icon slot="prefix" type="user" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                </a-input>
-              </a-form-item>
-
-              <!-- Password with requirements popover -->
-              <a-form-item>
-                <a-popover
-                  placement="rightTop"
-                  :trigger="['focus']"
-                  :visible="regPwdFocused && !regPwdValid"
-                >
-                  <template slot="content">
-                    <div class="password-requirements">
-                      <div :class="{ valid: regHasMinLength }">
-                        <a-icon :type="regHasMinLength ? 'check-circle' : 'close-circle'" />
-                        {{ $t('user.register.pwdMinLength') || 'At least 8 characters' }}
-                      </div>
-                      <div :class="{ valid: regHasUppercase }">
-                        <a-icon :type="regHasUppercase ? 'check-circle' : 'close-circle'" />
-                        {{ $t('user.register.pwdUppercase') || 'At least one uppercase letter' }}
-                      </div>
-                      <div :class="{ valid: regHasLowercase }">
-                        <a-icon :type="regHasLowercase ? 'check-circle' : 'close-circle'" />
-                        {{ $t('user.register.pwdLowercase') || 'At least one lowercase letter' }}
-                      </div>
-                      <div :class="{ valid: regHasNumber }">
-                        <a-icon :type="regHasNumber ? 'check-circle' : 'close-circle'" />
-                        {{ $t('user.register.pwdNumber') || 'At least one number' }}
-                      </div>
-                    </div>
-                  </template>
-                  <a-input-password
+            <label class="field-label" for="codeLoginForm_code">{{ $t('user.login.verificationCode') }}</label>
+            <a-form-item>
+              <a-row class="auth-code-row" :gutter="12">
+                <a-col :span="16">
+                  <a-input
                     size="large"
-                    :placeholder="$t('user.register.password') || 'Password'"
-                    @focus="regPwdFocused = true"
-                    @blur="regPwdFocused = false"
-                    @change="checkRegPassword"
+                    autocomplete="one-time-code"
+                    :aria-label="$t('user.login.verificationCode')"
+                    :placeholder="$t('user.login.verificationCode') || 'Verification Code'"
                     v-decorator="[
-                      'password',
+                      'code',
                       {
-                        rules: [
-                          { required: true, message: $t('user.register.passwordRequired') || 'Please enter password' },
-                          { validator: validateRegPassword }
-                        ],
+                        rules: [{ required: true, message: $t('user.login.codeRequired') || 'Please enter verification code' }],
                         validateTrigger: 'blur'
                       }
                     ]"
                   >
-                    <a-icon slot="prefix" type="lock" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                  </a-input-password>
-                </a-popover>
-              </a-form-item>
+                    <a-icon slot="prefix" type="safety-certificate"/>
+                  </a-input>
+                </a-col>
+                <a-col :span="8">
+                  <a-button
+                    size="large"
+                    block
+                    :loading="codeLoginSendingCode"
+                    :disabled="codeLoginSendingCode || codeLoginCountdown > 0"
+                    @click="handleCodeLoginSendCode"
+                  >
+                    {{ codeLoginCountdown > 0 ? `${codeLoginCountdown}s` : ($t('user.login.sendCode') || 'Send') }}
+                  </a-button>
+                </a-col>
+              </a-row>
+            </a-form-item>
+            <div v-if="securityConfig.registration_enabled" class="code-login-hint">
+              <a-icon type="info-circle" />
+              <span>{{ $t('user.login.codeLoginHint') || 'New users will be automatically registered' }}</span>
+            </div>
+          </a-form>
+        </div>
 
-              <!-- Confirm Password -->
-              <a-form-item>
-                <a-input-password
+        <a-form
+          v-if="securityConfig.registration_enabled"
+          v-show="isRegistering"
+          id="formRegister"
+          class="auth-form"
+          ref="formRegister"
+          :form="registerForm"
+          @submit="handleRegister"
+        >
+          <a-alert v-if="registerError" type="error" showIcon style="margin-bottom: 24px;" :message="registerError" />
+
+          <!-- Email -->
+          <a-form-item>
+            <a-input
+              size="large"
+              type="email"
+              autocomplete="email"
+              :aria-label="$t('user.register.email')"
+              :placeholder="$t('user.register.email')"
+              v-decorator="[
+                'email',
+                {
+                  rules: [
+                    { required: true, message: $t('user.register.emailRequired') || 'Please enter email' },
+                    { type: 'email', message: $t('user.register.emailInvalid') || 'Invalid email format' }
+                  ],
+                  validateTrigger: 'blur'
+                }
+              ]"
+            >
+              <a-icon slot="prefix" type="mail"/>
+            </a-input>
+          </a-form-item>
+
+          <!-- Verification Code -->
+          <a-form-item>
+            <a-row class="auth-code-row" :gutter="12">
+              <a-col :span="16">
+                <a-input
                   size="large"
-                  :placeholder="$t('user.register.confirmPassword') || 'Confirm Password'"
+                  autocomplete="one-time-code"
+                  :aria-label="$t('user.register.verificationCode')"
+                  :placeholder="$t('user.register.verificationCode')"
                   v-decorator="[
-                    'confirmPassword',
+                    'code',
                     {
-                      rules: [
-                        { required: true, message: $t('user.register.confirmPasswordRequired') || 'Please confirm password' },
-                        { validator: validateRegConfirmPassword }
-                      ],
+                      rules: [{ required: true, message: $t('user.register.codeRequired') || 'Please enter verification code' }],
                       validateTrigger: 'blur'
                     }
                   ]"
                 >
-                  <a-icon slot="prefix" type="lock" :style="{ color: 'rgba(0,0,0,.25)' }"/>
-                </a-input-password>
-              </a-form-item>
-
-              <a-form-item style="margin-top:24px">
+                  <a-icon slot="prefix" type="safety-certificate"/>
+                </a-input>
+              </a-col>
+              <a-col :span="8">
                 <a-button
                   size="large"
-                  type="primary"
-                  htmlType="submit"
-                  class="submit-button"
-                  :loading="registerLoading"
-                  :disabled="registerLoading"
                   block
-                >{{ $t('user.register.submit') || 'Create Account' }}</a-button>
-              </a-form-item>
-            </a-form>
-          </a-tab-pane>
-        </a-tabs>
+                  :loading="registerSendingCode"
+                  :disabled="registerSendingCode || registerCountdown > 0"
+                  @click="handleRegisterSendCode"
+                >
+                  {{ registerCountdown > 0 ? `${registerCountdown}s` : ($t('user.register.sendCode') || 'Send') }}
+                </a-button>
+              </a-col>
+            </a-row>
+          </a-form-item>
+
+          <!-- Username -->
+          <a-form-item>
+            <a-input
+              size="large"
+              autocomplete="username"
+              :aria-label="$t('user.register.username')"
+              :placeholder="$t('user.register.username')"
+              v-decorator="[
+                'username',
+                {
+                  rules: [
+                    { required: true, message: $t('user.register.usernameRequired') || 'Please enter username' },
+                    { min: 3, max: 30, message: $t('user.register.usernameLength') || 'Username must be 3-30 characters' },
+                    { pattern: /^[a-zA-Z][a-zA-Z0-9_]*$/, message: $t('user.register.usernamePattern') || 'Start with letter, letters/numbers/underscore only' }
+                  ],
+                  validateTrigger: 'blur'
+                }
+              ]"
+            >
+              <a-icon slot="prefix" type="user"/>
+            </a-input>
+          </a-form-item>
+
+          <!-- Password with requirements popover -->
+          <a-form-item>
+            <a-popover
+              placement="rightTop"
+              :trigger="['focus']"
+              :visible="regPwdFocused && !regPwdValid"
+            >
+              <template slot="content">
+                <div class="password-requirements">
+                  <div :class="{ valid: regHasMinLength }">
+                    <a-icon :type="regHasMinLength ? 'check-circle' : 'close-circle'" />
+                    {{ $t('user.register.pwdMinLength') || 'At least 8 characters' }}
+                  </div>
+                  <div :class="{ valid: regHasUppercase }">
+                    <a-icon :type="regHasUppercase ? 'check-circle' : 'close-circle'" />
+                    {{ $t('user.register.pwdUppercase') || 'At least one uppercase letter' }}
+                  </div>
+                  <div :class="{ valid: regHasLowercase }">
+                    <a-icon :type="regHasLowercase ? 'check-circle' : 'close-circle'" />
+                    {{ $t('user.register.pwdLowercase') || 'At least one lowercase letter' }}
+                  </div>
+                  <div :class="{ valid: regHasNumber }">
+                    <a-icon :type="regHasNumber ? 'check-circle' : 'close-circle'" />
+                    {{ $t('user.register.pwdNumber') || 'At least one number' }}
+                  </div>
+                </div>
+              </template>
+              <a-input-password
+                size="large"
+                autocomplete="new-password"
+                :aria-label="$t('user.register.password')"
+                :placeholder="$t('user.register.password')"
+                @focus="regPwdFocused = true"
+                @blur="regPwdFocused = false"
+                @change="checkRegPassword"
+                v-decorator="[
+                  'password',
+                  {
+                    rules: [
+                      { required: true, message: $t('user.register.passwordRequired') || 'Please enter password' },
+                      { validator: validateRegPassword }
+                    ],
+                    validateTrigger: 'blur'
+                  }
+                ]"
+              >
+                <a-icon slot="prefix" type="lock"/>
+              </a-input-password>
+            </a-popover>
+          </a-form-item>
+
+          <!-- Confirm Password -->
+          <a-form-item>
+            <a-input-password
+              size="large"
+              autocomplete="new-password"
+              :aria-label="$t('user.register.confirmPassword')"
+              :placeholder="$t('user.register.confirmPassword')"
+              v-decorator="[
+                'confirmPassword',
+                {
+                  rules: [
+                    { required: true, message: $t('user.register.confirmPasswordRequired') || 'Please confirm password' },
+                    { validator: validateRegConfirmPassword }
+                  ],
+                  validateTrigger: 'blur'
+                }
+              ]"
+            >
+              <a-icon slot="prefix" type="lock"/>
+            </a-input-password>
+          </a-form-item>
+        </a-form>
 
         <!-- Legal Agreement -->
         <div class="legal-wrap">
           <div class="legal-agree">
             <a-checkbox v-model="legalAgreed" @change="handleLegalAgreementChange">
               <span>{{ $t('user.login.legal.agreePrefix') }}</span>
-              <a class="policy-link" @click.stop.prevent="legalModalVisible = true">
+              <button type="button" class="policy-link" @click.stop.prevent="legalModalVisible = true">
                 {{ $t('user.login.legal.title') }}
-              </a>
+              </button>
               <span>{{ $t('user.login.legal.and') }}</span>
-              <a class="policy-link" @click.stop.prevent="privacyModalVisible = true">
+              <button type="button" class="policy-link" @click.stop.prevent="privacyModalVisible = true">
                 {{ $t('user.login.privacy.title') }}
-              </a>
+              </button>
             </a-checkbox>
             <div v-if="legalError" class="legal-error" role="alert" aria-live="assertive">
               {{ $t('user.login.legal.required') }}
             </div>
           </div>
+        </div>
+
+        <a-button
+          size="large"
+          type="primary"
+          htmlType="submit"
+          :form="activeFormId"
+          class="submit-button"
+          :loading="submitting"
+          :disabled="submitting"
+          block
+        >
+          <span>{{ $t(isRegistering ? 'user.register.submit' : 'user.login.submit') }}</span>
+          <a-icon v-if="!submitting" type="arrow-right" />
+        </a-button>
+
+        <!-- OAuth Login -->
+        <div v-if="!isRegistering && hasOAuth" class="oauth-section">
+          <a-divider>{{ $t('user.login.orLoginWith') || 'Or login with' }}</a-divider>
+          <div class="oauth-buttons">
+            <a-button
+              v-if="securityConfig.oauth_google_enabled"
+              class="oauth-btn google-btn"
+              @click="handleGoogleLogin"
+            >
+              <svg class="oauth-icon" viewBox="0 0 24 24" width="18" height="18">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+              Google
+            </a-button>
+            <a-button
+              v-if="securityConfig.oauth_github_enabled"
+              class="oauth-btn github-btn"
+              @click="handleGitHubLogin"
+            >
+              <a-icon type="github" />
+              GitHub
+            </a-button>
+          </div>
+        </div>
+
+        <div v-if="securityConfig.registration_enabled" class="account-switch">
+          <span>{{ $t(isRegistering ? 'user.register.haveAccount' : 'user.login.needAccount') }}</span>
+          <button type="button" class="text-action" @mousedown.prevent @click="switchAccountMode">
+            {{ $t(isRegistering ? 'user.register.login' : 'user.login.register') }}
+          </button>
         </div>
       </div>
     </div>
@@ -387,12 +387,12 @@
       v-model="legalModalVisible"
       :footer="null"
       :width="620"
-      :bodyStyle="{ '--login-accent': themeAccent }"
+      :getContainer="authContainer"
       wrapClassName="policy-modal-wrap"
       centered
     >
       <template slot="title">
-        <span class="policy-modal-title" :style="{ '--login-accent': themeAccent }">
+        <span class="policy-modal-title">
           <a-icon type="file-protect" />
           <span>{{ $t('user.login.legal.title') }}</span>
         </span>
@@ -411,12 +411,12 @@
       v-model="privacyModalVisible"
       :footer="null"
       :width="620"
-      :bodyStyle="{ '--login-accent': themeAccent }"
+      :getContainer="authContainer"
       wrapClassName="policy-modal-wrap"
       centered
     >
       <template slot="title">
-        <span class="policy-modal-title" :style="{ '--login-accent': themeAccent }">
+        <span class="policy-modal-title">
           <a-icon type="safety-certificate" />
           <span>{{ $t('user.login.privacy.title') }}</span>
         </span>
@@ -434,6 +434,8 @@
     <!-- MFA Login Modal -->
     <a-modal
       v-model="mfaLoginVisible"
+      :getContainer="authContainer"
+      wrapClassName="login-mfa-modal-wrap"
       :title="$t('user.login.mfa.title') || 'Two-step verification'"
       :confirmLoading="mfaLoginLoading"
       :okText="$t('user.login.mfa.verify') || 'Verify'"
@@ -469,13 +471,13 @@
       :footer="null"
       :width="460"
       :destroyOnClose="true"
-      :bodyStyle="{ '--login-accent': themeAccent }"
+      :getContainer="authContainer"
       wrapClassName="reset-password-modal-wrap"
       centered
       @cancel="resetResetModal"
     >
       <template slot="title">
-        <span class="reset-modal-title" :style="{ '--login-accent': themeAccent }">
+        <span class="reset-modal-title">
           <a-icon type="key" />
           <span class="reset-modal-heading">
             <strong>{{ $t('user.resetPassword.title') }}</strong>
@@ -504,7 +506,6 @@
         @submit="handleResetVerify"
       >
         <a-alert v-if="resetError" type="error" showIcon style="margin-bottom: 24px;" :message="resetError" />
-        <p class="reset-step-copy">{{ $t('user.resetPassword.verifyHint') }}</p>
 
         <a-form-item>
           <a-input
@@ -581,7 +582,6 @@
           <span>{{ $t('user.resetPassword.resettingFor') || 'Resetting for' }}:</span>
           <strong>{{ resetEmail }}</strong>
         </div>
-        <p class="reset-step-copy">{{ $t('user.resetPassword.passwordHint') }}</p>
 
         <a-form-item>
           <a-popover
@@ -727,7 +727,7 @@
 
 <script>
 import { mapActions, mapState } from 'vuex'
-import { DEFAULT_PRIMARY_COLOR } from '@/config/defaultSettings'
+import defaultSettings from '@/config/defaultSettings'
 import { timeFix } from '@/utils/util'
 import { getSecurityConfig, issueTurnstileClearance, sendVerificationCode, register, resetPassword, loginWithCode, getGoogleOAuthUrl, getGitHubOAuthUrl, verifyLoginMfa } from '@/api/auth'
 import Turnstile from '@/components/Turnstile/index.vue'
@@ -823,11 +823,21 @@ export default {
   },
   computed: {
     ...mapState({
-      brandConfig: state => state.brand.config,
-      appColor: (state, getters) => getters.workspaceAccent
+      brandConfig: state => state.brand.config
     }),
-    themeAccent () {
-      return this.appColor || DEFAULT_PRIMARY_COLOR
+    brandName () {
+      return this.brandConfig?.app_name || defaultSettings.title
+    },
+    isRegistering () {
+      return this.activeTab === 'register' && this.securityConfig.registration_enabled
+    },
+    activeFormId () {
+      if (this.isRegistering) return 'formRegister'
+      return this.loginMethod === 'password' ? 'formLogin' : 'formCodeLogin'
+    },
+    submitting () {
+      if (this.isRegistering) return this.registerLoading
+      return this.loginMethod === 'password' ? this.loginLoading : this.codeLoginLoading
     },
     privacyPolicyContent () {
       const legal = this.brandConfig && this.brandConfig.legal
@@ -869,6 +879,16 @@ export default {
   },
   methods: {
     ...mapActions(['Login', 'Logout']),
+
+    authContainer () {
+      return this.$el
+    },
+
+    switchAccountMode () {
+      this.activeTab = this.isRegistering ? 'login' : 'register'
+      this.legalError = false
+      this.$nextTick(() => this.$refs.accessHeading.focus())
+    },
 
     hasValidTurnstileClearance () {
       return this.turnstileClearance && Date.now() < this.turnstileClearanceExpiresAt - 5000
@@ -1622,300 +1642,262 @@ export default {
 </script>
 
 <style lang="less" scoped>
-.main {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100%;
-  padding: 40px 0;
+.auth-card {
+  color: var(--qd-text);
+  font-size: 14px;
 
-  .auth-intro {
-    text-align: center;
-    margin-bottom: 40px;
-
-    .desc {
-      margin-top: 12px;
-      color: rgba(0, 0, 0, 0.45);
-      font-size: 14px;
+  .access-heading {
+    margin-bottom: 30px;
+    h2 {
+      color: var(--qd-heading);
+      font-size: clamp(30px, 2.4vw, 38px);
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.035em;
+      margin: 0;
+      overflow-wrap: anywhere;
     }
-  }
-
-  .auth-card {
-    min-width: 360px;
-    width: 420px;
-    background: #fff;
-    padding: 32px;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-
-    ::v-deep .ant-input,
-    ::v-deep .ant-input-affix-wrapper,
-    ::v-deep .ant-input-password,
-    ::v-deep .ant-input-password .ant-input {
-      background: #fff !important;
-      border-color: #d9d9d9 !important;
-      color: rgba(0, 0, 0, 0.85) !important;
-      box-shadow: none;
-    }
-
-    ::v-deep .ant-input:hover,
-    ::v-deep .ant-input-affix-wrapper:hover,
-    ::v-deep .ant-input-password:hover,
-    ::v-deep .ant-input:focus,
-    ::v-deep .ant-input-affix-wrapper-focused,
-    ::v-deep .ant-input-affix-wrapper:focus,
-    ::v-deep .ant-input-password:focus-within {
-      border-color: var(--primary-color, #1890ff) !important;
-      box-shadow: 0 0 0 2px var(--primary-color-soft, rgba(24, 144, 255, 0.12)) !important;
-    }
-
-    ::v-deep .ant-input::placeholder,
-    ::v-deep .ant-input-password .ant-input::placeholder {
-      color: rgba(0, 0, 0, 0.35) !important;
-    }
-
-    ::v-deep .ant-input-prefix,
-    ::v-deep .ant-input-suffix,
-    ::v-deep .ant-input-password-icon,
-    ::v-deep .ant-input-password .anticon {
-      color: rgba(0, 0, 0, 0.25) !important;
-    }
-
-    ::v-deep .ant-btn-default {
-      background: #fff !important;
-      border-color: #d9d9d9 !important;
-      color: rgba(0, 0, 0, 0.65) !important;
-    }
-
-    ::v-deep .ant-btn-default:hover,
-    ::v-deep .ant-btn-default:focus {
-      border-color: var(--primary-color, #1890ff) !important;
-      color: var(--primary-color, #1890ff) !important;
-    }
-  }
-
-  .oauth-processing {
-    text-align: center;
-    padding: 40px 0;
-
     p {
-      margin-top: 16px;
-      color: rgba(0, 0, 0, 0.45);
+      margin: 9px 0 0;
+      color: var(--qd-text-secondary);
+      font-size: 15px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
     }
   }
 
-  .auth-form {
-    width: 100%;
-
-    ::v-deep .ant-form-item-control-wrapper,
-    ::v-deep .ant-form-item-control,
-    ::v-deep .ant-input,
-    ::v-deep .ant-input-affix-wrapper,
-    ::v-deep .ant-input-password,
-    ::v-deep .ant-btn-block {
-      width: 100%;
-    }
-
-    .submit-button {
-      padding: 0 15px;
-      font-size: 16px;
-      height: 40px;
-    }
+  button {
+    cursor: pointer;
+    &:focus-visible { outline: 2px solid var(--qd-heading); outline-offset: 3px; }
+    &:disabled { cursor: not-allowed; }
   }
 
   .login-method-switch {
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--auth-tint);
     margin-bottom: 24px;
-
-    a {
-      color: rgba(0, 0, 0, 0.45);
-      font-size: 14px;
-      cursor: pointer;
-      padding: 4px 0;
-      border-bottom: 2px solid transparent;
-      transition: all 0.3s;
-
-      &:hover {
-        color: var(--primary-color, #1890ff);
-      }
-
-      &.active {
-        color: var(--primary-color, #1890ff);
-        border-bottom-color: var(--primary-color, #1890ff);
-        font-weight: 500;
-      }
-    }
-
-    .ant-divider {
-      margin: 0 16px;
-    }
-  }
-
-  .code-login-hint {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    margin-top: 16px;
-    font-size: 13px;
-    color: rgba(0, 0, 0, 0.45);
-
-    .anticon {
-      color: var(--primary-color, #1890ff);
-    }
-  }
-
-  .auth-links {
-    text-align: center;
-    margin-top: 16px;
-    font-size: 14px;
-
-    a {
-      color: var(--primary-color, #1890ff);
-      cursor: pointer;
-
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-  }
-
-  .oauth-section {
-    margin-top: 24px;
-
-    .ant-divider {
-      color: rgba(0, 0, 0, 0.45);
-      font-size: 13px;
-    }
-
-    .oauth-buttons {
+    button {
       display: flex;
-      gap: 12px;
+      align-items: center;
       justify-content: center;
+      gap: 8px;
+      min-height: 38px;
+      line-height: 1.35;
+      padding: 7px 10px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--qd-text-secondary);
+      font-weight: 500;
+      overflow-wrap: anywhere;
+      .anticon { font-size: 16px; }
+      &:hover { color: var(--qd-heading); }
+      &[aria-pressed=true] {
+        color: var(--qd-heading);
+        font-weight: 600;
+        background: var(--auth-panel);
+        border-color: var(--qd-border);
+        box-shadow: 0 1px 3px rgba(0,0,0,.08);
+        body.dark & { background: #373737; }
+      }
+    }
+  }
 
-      .oauth-btn {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        height: 40px;
+  .field-label, .password-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    color: var(--qd-heading);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .password-label {
+    .field-label { margin-bottom: 0; }
+    .text-action { font-weight: 500; font-size: 13px; color: var(--qd-text-secondary); }
+  }
+
+  .text-action, .policy-link {
+    display: inline;
+    border: none;
+    padding: 0;
+    font: inherit;
+    background: none;
+    color: var(--qd-heading);
+    font-weight: 600;
+    &:hover { text-decoration: underline; text-underline-offset: 3px; }
+  }
+
+  .auth-form {
+    ::v-deep .ant-form-item {
+      margin-bottom: 20px;
+      &:last-child { margin-bottom: 0; }
+    }
+    ::v-deep .ant-input {
+      font-size: 15px;
+      height: 48px;
+      background: var(--auth-panel) !important;
+      border: 1px solid var(--auth-stroke) !important;
+      color: var(--qd-heading) !important;
+      box-shadow: 0 1px 2px rgba(0,0,0,.025);
+      border-radius: 10px;
+      padding-inline-start: 42px;
+      &:hover { border-color: var(--qd-text-muted) !important; }
+      &:focus {
+        border-color: var(--qd-heading) !important;
+        box-shadow: var(--qd-focus-ring) !important;
+      }
+      &::placeholder { color: var(--qd-text-muted); font-weight: 400; font-size: 14px; }
+    }
+    ::v-deep .ant-input-affix-wrapper {
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      .ant-input-prefix { left: 15px; }
+      .ant-input-suffix { right: 15px; }
+      .anticon { color: var(--qd-text-muted) !important; font-size: 17px; }
+    }
+    ::v-deep .has-error .ant-input { border-color: var(--qd-negative) !important; }
+    ::v-deep .ant-form-explain { margin-top: 5px; line-height: 1.45; }
+    .auth-code-row {
+      display: flex;
+      align-items: flex-start;
+      .ant-col { min-width: 0; }
+      .ant-btn {
+        padding-inline: 8px;
+        min-height: 48px;
+        height: auto;
+        line-height: 1.35;
         font-size: 14px;
-
-        .oauth-icon {
-          width: 18px;
-          height: 18px;
-        }
-
-        .anticon {
-          font-size: 18px;
-        }
-      }
-
-      .google-btn {
-        border-color: #d9d9d9;
-        color: rgba(0, 0, 0, 0.65);
-
-        &:hover {
-          border-color: #4285F4;
-          color: #4285F4;
-        }
-      }
-
-      .github-btn {
-        border-color: #d9d9d9;
-        color: rgba(0, 0, 0, 0.65);
-
-        &:hover {
-          border-color: #24292e;
-          color: #24292e;
-        }
+        white-space: normal;
+        border-radius: 10px;
+        background: var(--auth-tint);
+        border: 1px solid var(--qd-border);
+        color: var(--qd-heading);
+        &:hover:enabled { border-color: var(--qd-text-muted); }
+        &:disabled { color: var(--qd-text-muted); }
       }
     }
   }
 
   .legal-wrap {
-    margin-top: 18px;
-    padding-top: 16px;
-    border-top: 1px solid #ececea;
-
-    .legal-agree {
+    margin: 20px 0;
+    line-height: 1.65;
+    ::v-deep .ant-checkbox-wrapper {
       display: flex;
-      flex-direction: column;
-      gap: 6px;
-      color: #61615d;
-      font-size: 12px;
-      line-height: 1.65;
-
-      .ant-checkbox-wrapper {
-        display: inline-flex;
-        align-items: flex-start;
-        white-space: normal;
-      }
-
-      .ant-checkbox {
-        margin-top: 3px;
-      }
-
-      .ant-checkbox + span {
-        display: inline;
-        padding-left: 8px;
-      }
-
-      .policy-link {
-        margin: 0 3px;
-        color: #22221f;
-        font-weight: 600;
-        text-decoration: underline;
-        text-decoration-color: #c9c9c3;
-        text-underline-offset: 3px;
-
-        &:hover {
-          color: var(--login-accent, #faad14);
-          text-decoration-color: currentColor;
-        }
-      }
-    }
-
-    .legal-error {
-      color: #ff4d4f;
-      font-size: 12px;
-      line-height: 1.4;
-    }
-  }
-
-  .mfa-login-panel {
-    .mfa-login-error {
-      margin-top: 8px;
-      color: #ff4d4f;
+      align-items: flex-start;
+      white-space: normal;
       font-size: 13px;
-      line-height: 1.5;
+      color: var(--qd-text-secondary);
+      .ant-checkbox { top: 3px; }
+      .ant-checkbox + span { padding-inline: 9px 0; }
+      .ant-checkbox-inner { border-color: var(--qd-text-muted); border-radius: 4px; background: var(--auth-panel); }
+      .ant-checkbox-checked .ant-checkbox-inner {
+        background: var(--login-accent);
+        border-color: var(--login-accent);
+        &::after { border-color: var(--primary-foreground); }
+      }
+      .ant-checkbox-input:focus-visible + .ant-checkbox-inner { outline: 2px solid var(--qd-heading); outline-offset: 3px; }
+    }
+    .policy-link { margin-inline: 3px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--auth-stroke); }
+    .legal-error { margin-top: 6px; color: var(--qd-negative); font-size: 13px; }
+  }
+
+  .submit-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    height: auto;
+    padding: 10px 14px;
+    line-height: 1.4;
+    background: var(--login-accent);
+    color: var(--primary-foreground);
+    border-color: transparent;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    text-shadow: none;
+    white-space: normal;
+    box-shadow: 0 2px 4px rgba(0,0,0,.08);
+    &:hover, &:focus { background: var(--login-hover); color: var(--primary-foreground); }
+    .anticon { margin-inline-start: 10px; }
+  }
+
+  .account-switch {
+    margin-top: 26px;
+    text-align: center;
+    color: var(--qd-text-secondary);
+    .text-action { margin-inline-start: 4px; }
+  }
+
+  .code-login-hint {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--qd-text-muted);
+    font-size: 13px;
+  }
+  .oauth-processing { padding: 32px 0; text-align: center; }
+  .oauth-section {
+    ::v-deep .ant-divider {
+      margin: 20px 0;
+      color: var(--qd-text-muted);
+      font-size: 13px;
+      &::before, &::after { border-color: var(--qd-border); }
+    }
+    .oauth-buttons { display: flex; gap: 12px; }
+    .oauth-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      height: 44px;
+      padding-inline: 6px;
+      background: var(--auth-panel);
+      color: var(--qd-heading);
+      border-color: var(--auth-stroke);
+      border-radius: 10px;
+      &:hover { background: var(--auth-tint); }
+      .oauth-icon { margin-inline-end: 8px; }
+      .anticon { font-size: 18px; }
     }
   }
 }
 
-.email-display {
-  background: #f5f5f5;
-  padding: 12px 16px;
-  border-radius: 6px;
-  margin-bottom: 24px;
-  font-size: 14px;
-
-  span {
-    color: rgba(0, 0, 0, 0.45);
-  }
-
-  strong {
-    color: rgba(0, 0, 0, 0.85);
-    margin-left: 8px;
+@media (max-height: 760px) {
+  .auth-card {
+    .access-heading { margin-bottom: 21px; }
+    .login-method-switch { margin-bottom: 18px; }
+    .auth-form ::v-deep .ant-form-item:not(:last-child) { margin-bottom: 14px; }
+    .account-switch { margin-top: 20px; }
+    .legal-wrap { margin: 16px 0; }
   }
 }
 
-.success-panel {
-  padding: 20px 0;
+@media (max-width: 480px) {
+  .auth-card {
+    .login-method-switch button { padding-inline: 4px; font-size: 13px; gap: 5px; }
+    .auth-form ::v-deep .ant-input { font-size: 16px; }
+    .auth-form .auth-code-row {
+      flex-wrap: wrap;
+      > .ant-col { width: 100%; }
+      > .ant-col:last-child { margin-top: 10px; }
+    }
+  }
+}
+
+.mfa-login-error {
+  margin-top: 8px;
+  color: var(--qd-negative);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .password-requirements {
@@ -2036,318 +2018,6 @@ export default {
   text-align: center;
 }
 
-.main {
-  display: block;
-  width: 100%;
-  min-height: 0;
-  padding: 0;
-
-  .auth-card {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    padding: 26px 30px 24px;
-    background: #fff;
-    border: 1px solid #e3e8ef;
-    border-radius: 14px;
-    box-shadow: 0 4px 10px rgba(26, 44, 72, .025), 0 16px 48px rgba(26, 44, 72, .065);
-
-    ::v-deep .ant-tabs-bar {
-      margin-bottom: 24px;
-      border-bottom-color: #ececea;
-    }
-
-    ::v-deep .ant-tabs-nav {
-      width: 100%;
-    }
-
-    ::v-deep .ant-tabs-nav > div {
-      display: flex;
-      width: 100%;
-    }
-
-    ::v-deep .ant-tabs-tab {
-      flex: 1 1 0;
-      margin: 0;
-      padding: 4px 12px 15px;
-      color: #8b8b87;
-      font-size: 15px;
-      font-weight: 600;
-      text-align: center;
-    }
-
-    ::v-deep .ant-tabs-tab:hover,
-    ::v-deep .ant-tabs-tab-active {
-      color: #171717;
-    }
-
-    ::v-deep .ant-tabs-ink-bar {
-      height: 2px;
-      background: var(--login-accent, #faad14);
-    }
-
-    ::v-deep .ant-form-item {
-      margin-bottom: 16px;
-    }
-
-    ::v-deep .ant-input,
-    ::v-deep .ant-input-affix-wrapper,
-    ::v-deep .ant-input-password,
-    ::v-deep .ant-input-password .ant-input {
-      min-height: 46px;
-      color: #191919 !important;
-      background: #fbfbfa !important;
-      border-color: #d8d8d4 !important;
-      border-radius: 6px;
-    }
-
-    ::v-deep .ant-input:hover,
-    ::v-deep .ant-input-affix-wrapper:hover,
-    ::v-deep .ant-input-password:hover {
-      border-color: #999 !important;
-    }
-
-    ::v-deep .ant-input:focus,
-    ::v-deep .ant-input-affix-wrapper-focused,
-    ::v-deep .ant-input-affix-wrapper:focus,
-    ::v-deep .ant-input-password:focus-within {
-      border-color: #1b1b1b !important;
-      box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.08) !important;
-    }
-
-    ::v-deep .ant-input::placeholder,
-    ::v-deep .ant-input-password .ant-input::placeholder {
-      color: #a2a2a0 !important;
-    }
-
-    ::v-deep .ant-input-prefix,
-    ::v-deep .ant-input-suffix,
-    ::v-deep .ant-input-password-icon,
-    ::v-deep .ant-input-password .anticon {
-      color: #8a8a86 !important;
-    }
-
-    ::v-deep .ant-alert {
-      border-radius: 6px;
-    }
-
-    ::v-deep .ant-checkbox-checked .ant-checkbox-inner {
-      background: #171717;
-      border-color: #171717;
-    }
-
-    ::v-deep .ant-checkbox:hover .ant-checkbox-inner,
-    ::v-deep .ant-checkbox-input:focus + .ant-checkbox-inner {
-      border-color: #171717;
-    }
-
-    ::v-deep .ant-btn-default {
-      min-height: 42px;
-      color: #3c3c39 !important;
-      background: #fff !important;
-      border-color: #d8d8d4 !important;
-      border-radius: 6px;
-    }
-
-    ::v-deep .ant-btn-default:hover,
-    ::v-deep .ant-btn-default:focus {
-      color: #111 !important;
-      border-color: #8d8d88 !important;
-    }
-  }
-
-  .oauth-processing {
-    padding: 64px 0;
-
-    p {
-      color: #777;
-    }
-  }
-
-  .auth-form {
-    .submit-button {
-      height: 46px;
-      color: var(--primary-foreground);
-      font-size: 15px;
-      font-weight: 650;
-      background: var(--login-accent);
-      border-color: var(--login-accent);
-      border-radius: 6px;
-      box-shadow: none;
-
-      &:hover,
-      &:focus {
-        color: var(--primary-foreground);
-        background: var(--login-accent, #faad14);
-        border-color: var(--login-accent, #faad14);
-      }
-    }
-  }
-
-  .login-method-switch {
-    justify-content: stretch;
-    gap: 4px;
-    margin-bottom: 20px;
-    padding: 4px;
-    background: #f2f5f9;
-    border-radius: 9px;
-
-    .ant-divider {
-      display: none;
-    }
-
-    a {
-      flex: 1 1 0;
-      padding: 8px 10px;
-      color: #566479;
-      line-height: 20px;
-      text-align: center;
-      border: 0;
-      border-radius: 5px;
-
-      &:hover {
-        color: #171717;
-      }
-
-      &.active {
-        color: #171717;
-        font-weight: 650;
-        background: #fff;
-        border: 0;
-        box-shadow: 0 1px 4px rgba(16, 16, 16, 0.08);
-      }
-    }
-  }
-
-  .auth-links {
-    margin-top: 14px;
-    text-align: right;
-
-    a {
-      color: #5d5d59;
-
-      &:hover {
-        color: #111;
-        text-decoration: none;
-      }
-    }
-  }
-
-  .code-login-hint {
-    color: #858581;
-
-    .anticon {
-      color: color-mix(in srgb, var(--login-accent, #faad14) 72%, #171717);
-    }
-  }
-
-  .oauth-section {
-    margin-top: 24px;
-
-    .ant-divider {
-      margin: 0 0 16px;
-      color: #858581;
-      font-size: 11px;
-      font-weight: 650;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-
-      &::before,
-      &::after {
-        border-top-color: #dededb;
-      }
-    }
-
-    .oauth-buttons {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-
-      .oauth-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 9px;
-        min-height: 46px;
-        padding: 0 16px;
-        color: #272724 !important;
-        font-size: 14px;
-        font-weight: 600;
-        background: #fff !important;
-        border-color: #d8d8d4 !important;
-        border-radius: 6px;
-        box-shadow: 0 1px 2px rgba(16, 16, 16, 0.03);
-        transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-
-        .oauth-icon,
-        .anticon {
-          flex: 0 0 auto;
-          width: 18px;
-          height: 18px;
-          font-size: 18px;
-        }
-
-        &:hover {
-          color: #111 !important;
-          background: #f7f7f5 !important;
-          border-color: #9b9b96 !important;
-          box-shadow: 0 5px 14px rgba(16, 16, 16, 0.08);
-          transform: translateY(-1px);
-        }
-
-        &:focus {
-          color: #111 !important;
-          border-color: var(--login-accent, #faad14) !important;
-          box-shadow: 0 0 0 3px color-mix(in srgb, var(--login-accent, #faad14) 16%, transparent);
-        }
-      }
-
-      .github-btn .anticon {
-        color: #1f2328;
-      }
-    }
-  }
-
-  .legal-wrap {
-    margin-top: 18px;
-    padding-top: 16px;
-    border-top: 1px solid #ececea;
-
-    .legal-agree {
-      color: #545450;
-    }
-  }
-}
-
-@media (max-width: 576px) {
-  .main {
-    .auth-card {
-      padding: 22px 18px 20px;
-      border-radius: 8px;
-      box-shadow: 0 12px 34px rgba(16, 16, 16, 0.07);
-    }
-
-    .auth-code-row {
-      display: flex;
-      flex-wrap: nowrap;
-      gap: 8px;
-
-      > .ant-col {
-        flex: 1 1 auto;
-        width: auto;
-        padding: 0 !important;
-      }
-
-      > .ant-col:last-child {
-        flex: 0 0 104px;
-      }
-    }
-
-    .oauth-buttons {
-      flex-direction: column;
-    }
-  }
-}
 </style>
 
 <style lang="less">
@@ -2426,76 +2096,48 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
 }
 
 .policy-modal-wrap,
-.reset-password-modal-wrap {
-  .ant-modal {
-    max-width: calc(100vw - 32px);
-  }
-
+.reset-password-modal-wrap,
+.login-mfa-modal-wrap {
+  .ant-modal { max-width: calc(100vw - 32px); }
   .ant-modal-content {
     overflow: hidden;
-    color: #171717;
-    background: #fff;
-    border: 1px solid #e5e5e1;
-    border-radius: 12px;
-    box-shadow: 0 24px 64px rgba(16, 16, 16, 0.18);
+    border: 1px solid var(--qd-border);
+    border-radius: var(--qd-radius);
+    box-shadow: var(--qd-shadow-raised);
   }
 
-  .ant-modal-header {
-    padding: 20px 24px;
-    background: #fff;
-    border-bottom: 1px solid #ececea;
+  .ant-modal-content, .ant-modal-header, .ant-modal-body, .ant-modal-footer {
+    color: var(--qd-text) !important;
+    background: var(--auth-panel) !important;
+    border-color: var(--qd-border) !important;
   }
 
-  .ant-modal-title {
-    color: #171717;
-  }
-
-  .ant-modal-close {
-    color: #777773;
-  }
-
-  .ant-modal-close:hover {
-    color: #171717;
-  }
-
-  .ant-modal-body {
-    padding: 24px;
-    color: #171717;
-    background: #fff;
-  }
-
-  .ant-input,
-  .ant-input-affix-wrapper {
+  .ant-modal-header { padding: 20px 48px 20px 24px; }
+  .ant-modal-title { color: var(--qd-heading); }
+  .ant-modal-body { padding: 24px; }
+  .ant-input {
     min-height: 44px;
-    border-color: #d8d8d4;
-    border-radius: 6px;
+    background: var(--auth-panel) !important;
+    border-color: var(--auth-stroke) !important;
+    color: var(--qd-heading) !important;
+    border-radius: var(--qd-radius-sm);
+    &::placeholder { color: var(--qd-text-muted) !important; }
+    &:focus {
+      border-color: var(--qd-heading) !important;
+      box-shadow: var(--qd-focus-ring) !important;
+    }
   }
-
-  .ant-input:focus,
-  .ant-input-affix-wrapper:focus,
-  .ant-input-affix-wrapper-focused,
-  .ant-input-password:focus-within {
-    border-color: #1b1b1b;
-    box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.08);
-  }
-
-  .ant-btn {
-    min-height: 42px;
-    border-radius: 6px;
-  }
-
-  .ant-btn-primary {
-    color: #fff;
-    background: #171717;
-    border-color: #171717;
-    box-shadow: none;
-  }
-
-  .ant-btn-primary:hover,
-  .ant-btn-primary:focus {
-    color: #fff;
-    background: #30302e;
-    border-color: #30302e;
+  .has-error .ant-input { border-color: var(--qd-negative) !important; }
+  .ant-input-prefix .anticon, .ant-input-suffix .anticon { color: var(--qd-text-muted) !important; }
+  .ant-btn { min-height: 42px; }
+  .ant-btn-primary:not([disabled]) {
+    background: var(--login-accent) !important;
+    border-color: var(--login-accent) !important;
+    color: var(--primary-foreground) !important;
+    &:hover, &:focus {
+      background: var(--login-hover) !important;
+      border-color: var(--login-hover) !important;
+    }
   }
 }
 
@@ -2514,9 +2156,9 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
     justify-content: center;
     width: 32px;
     height: 32px;
-    color: var(--login-accent, #faad14);
-    background: color-mix(in srgb, var(--login-accent, #faad14) 11%, #fff);
-    border: 1px solid color-mix(in srgb, var(--login-accent, #faad14) 24%, #fff);
+    color: var(--qd-heading);
+    background: color-mix(in srgb, var(--login-accent) 11%, var(--auth-panel));
+    border: 1px solid color-mix(in srgb, var(--login-accent) 24%, var(--auth-panel));
     border-radius: 8px;
   }
 
@@ -2524,7 +2166,7 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
     max-height: 52vh;
     padding-right: 10px;
     overflow-y: auto;
-    color: #575753;
+    color: var(--qd-text-secondary);
     font-size: 14px;
     line-height: 1.85;
     white-space: pre-line;
@@ -2539,8 +2181,8 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
     justify-content: flex-end;
     margin: 22px -24px -24px;
     padding: 16px 24px;
-    background: #fafaf8;
-    border-top: 1px solid #ececea;
+    background: var(--qd-surface-subtle);
+    border-top: 1px solid var(--auth-stroke);
   }
 
   .policy-modal-actions .ant-btn {
@@ -2562,9 +2204,9 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
     justify-content: center;
     width: 34px;
     height: 34px;
-    color: var(--login-accent, #faad14);
-    background: color-mix(in srgb, var(--login-accent, #faad14) 11%, #fff);
-    border: 1px solid color-mix(in srgb, var(--login-accent, #faad14) 24%, #fff);
+    color: var(--qd-heading);
+    background: color-mix(in srgb, var(--login-accent) 11%, var(--auth-panel));
+    border: 1px solid color-mix(in srgb, var(--login-accent) 24%, var(--auth-panel));
     border-radius: 9px;
   }
 
@@ -2576,30 +2218,27 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
   }
 
   .reset-modal-heading strong {
-    color: #171717;
+    color: var(--qd-heading);
     font-size: 17px;
     line-height: 1.35;
   }
 
   .reset-modal-heading small {
-    overflow: hidden;
-    color: #858581;
-    font-size: 12px;
+    color: var(--qd-text-secondary);
+    font-size: 13px;
     font-weight: 400;
-    line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.5;
   }
 
   .reset-stepper {
     display: grid;
-    grid-template-columns: max-content 1fr max-content;
+    grid-template-columns: auto minmax(12px, 1fr) auto;
     align-items: center;
     gap: 10px;
     margin-bottom: 22px;
     padding: 14px 16px;
-    background: #f7f7f5;
-    border: 1px solid #ececea;
+    background: var(--qd-surface-subtle);
+    border: 1px solid var(--auth-stroke);
     border-radius: 8px;
   }
 
@@ -2607,55 +2246,49 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    color: #969690;
+    color: var(--qd-text-muted);
   }
 
   .reset-step > span {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     width: 22px;
     height: 22px;
-    color: #777773;
+    color: var(--qd-text-muted);
     font-size: 11px;
     font-weight: 700;
-    background: #fff;
-    border: 1px solid #d8d8d4;
+    background: var(--auth-panel);
+    border: 1px solid var(--auth-stroke);
     border-radius: 50%;
   }
 
   .reset-step strong {
     font-size: 12px;
     font-weight: 650;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .reset-step.active,
   .reset-step.done {
-    color: #22221f;
+    color: var(--qd-heading);
   }
 
   .reset-step.active > span,
   .reset-step.done > span {
-    color: #171717;
-    background: color-mix(in srgb, var(--login-accent, #faad14) 15%, #fff);
-    border-color: var(--login-accent, #faad14);
+    color: var(--qd-heading);
+    background: color-mix(in srgb, var(--login-accent) 15%, var(--auth-panel));
+    border-color: var(--qd-heading);
   }
 
   .reset-step-line {
     height: 1px;
-    background: #d8d8d4;
+    background: var(--auth-stroke);
   }
 
   .reset-step-line.active {
-    background: var(--login-accent, #faad14);
-  }
-
-  .reset-step-copy {
-    margin: -2px 0 18px;
-    color: #6f6f6a;
-    font-size: 13px;
-    line-height: 1.6;
+    background: var(--login-accent);
   }
 
   .ant-form-item {
@@ -2663,9 +2296,9 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
   }
 
   .auth-code-row .ant-btn {
-    color: #2f2f2c;
-    background: #f7f7f5;
-    border-color: #d8d8d4;
+    color: var(--qd-heading);
+    background: var(--qd-surface-subtle);
+    border-color: var(--auth-stroke);
   }
 
   .submit-button {
@@ -2682,19 +2315,19 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
     gap: 12px;
     margin-bottom: 18px;
     padding: 12px 14px;
-    background: #f7f7f5;
-    border: 1px solid #ececea;
+    background: var(--qd-surface-subtle);
+    border: 1px solid var(--auth-stroke);
     border-radius: 7px;
   }
 
   .email-display span {
-    color: #858581;
+    color: var(--qd-text-muted);
     font-size: 12px;
   }
 
   .email-display strong {
     overflow-wrap: anywhere;
-    color: #252522;
+    color: var(--qd-heading);
     font-size: 13px;
     text-align: right;
   }
@@ -2705,12 +2338,12 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
   }
 
   .auth-links a {
-    color: #575753;
+    color: var(--qd-text-secondary);
     font-size: 13px;
   }
 
   .auth-links a:hover {
-    color: #171717;
+    color: var(--qd-heading);
   }
 
   .success-panel {
@@ -2722,51 +2355,7 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
   }
 
   .success-panel .ant-result-icon > .anticon {
-    color: var(--login-accent, #52c41a);
-  }
-}
-
-html body .ant-modal-wrap.policy-modal-wrap,
-html body .ant-modal-wrap.reset-password-modal-wrap {
-  .ant-modal-content,
-  .ant-modal-header,
-  .ant-modal-body {
-    color: #171717 !important;
-    background: #fff !important;
-  }
-
-  .ant-modal-header {
-    border-bottom-color: #ececea !important;
-  }
-
-  .ant-modal-title {
-    color: #171717 !important;
-  }
-
-  .ant-input,
-  .ant-input-affix-wrapper,
-  .ant-input-password {
-    color: #252522 !important;
-    background: #fff !important;
-    border-color: #d8d8d4 !important;
-  }
-
-  .ant-input::placeholder {
-    color: #a2a29c !important;
-  }
-
-  .ant-input-prefix .anticon,
-  .ant-input-suffix .anticon {
-    color: #8b8b86 !important;
-  }
-
-  .policy-modal-title > span,
-  .reset-modal-heading > strong {
-    color: #171717 !important;
-  }
-
-  .reset-modal-heading > small {
-    color: #858581 !important;
+    color: var(--qd-positive);
   }
 }
 
@@ -2807,75 +2396,6 @@ html body .ant-modal-wrap.reset-password-modal-wrap {
     .auth-code-row > .ant-col:last-child {
       flex: 0 0 108px;
     }
-  }
-}
-
-body.userLayout #userLayout {
-  .auth-card .ant-tabs-tab-active,
-  .auth-card .ant-tabs-tab-active:hover,
-  .auth-card .ant-tabs-tab:hover {
-    color: #171717 !important;
-  }
-
-  .auth-card .ant-input:focus,
-  .auth-card .ant-input-affix-wrapper-focused,
-  .auth-card .ant-input-password:focus-within {
-    border-color: #1b1b1b !important;
-    box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.08) !important;
-  }
-}
-
-body.dark #userLayout .auth-card {
-  background: var(--qd-surface);
-  border-color: var(--qd-border);
-  box-shadow: var(--qd-shadow-raised);
-
-  .ant-tabs-bar, .legal-wrap { border-color: var(--qd-border); }
-  .ant-tabs-tab, .login-method-switch a, .auth-links a,
-  .code-login-hint, .ant-checkbox-wrapper, .oauth-section .ant-divider {
-    color: var(--qd-text-secondary);
-  }
-  .ant-tabs-tab-active, .ant-tabs-tab:hover, .login-method-switch a:hover,
-  .auth-links a:hover, .legal-agree .policy-link {
-    color: var(--login-link) !important;
-  }
-  .login-method-switch {
-    background: #0b0b0b;
-    a.active {
-      background: var(--qd-surface-subtle);
-      color: var(--qd-text);
-    }
-  }
-  .ant-input, .ant-input-affix-wrapper, .ant-input-password, .auth-code-row .ant-btn, .oauth-btn {
-    color: var(--qd-text) !important;
-    background: var(--qd-surface-subtle) !important;
-    border-color: var(--qd-border-strong) !important;
-  }
-  .ant-checkbox-inner {
-    background: var(--qd-surface-subtle);
-    border-color: var(--qd-text-muted);
-  }
-  .auth-code-row .ant-btn:disabled { color: var(--qd-text-muted) !important; }
-  .auth-code-row .ant-btn:enabled:hover, .auth-code-row .ant-btn:focus,
-  .ant-checkbox:hover .ant-checkbox-inner, .ant-checkbox-input:focus + .ant-checkbox-inner {
-    border-color: var(--login-accent) !important;
-  }
-  .ant-input-prefix .anticon, .github-btn .anticon { color: inherit !important; }
-  .ant-input:focus, .ant-input-affix-wrapper-focused, .ant-input-password:focus-within {
-    border-color: var(--login-accent) !important;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--login-accent) 18%, transparent) !important;
-  }
-  .ant-checkbox-checked .ant-checkbox-inner, .submit-button {
-    background: var(--login-accent);
-    border-color: transparent;
-    color: var(--primary-foreground);
-  }
-  .ant-checkbox-checked .ant-checkbox-inner::after {
-    border-color: var(--primary-foreground);
-  }
-  .submit-button:hover, .submit-button:focus {
-    background: var(--login-hover);
-    color: var(--primary-foreground);
   }
 }
 </style>

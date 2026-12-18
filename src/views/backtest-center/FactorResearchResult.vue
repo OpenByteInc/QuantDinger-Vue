@@ -276,9 +276,8 @@ export default {
 .correlation-cell { flex-direction: column; gap: 2px; }
 .correlation-cell strong { font-size: 12px; }
 .correlation-cell small { color: currentColor; font-size: 9px; opacity: .72; }
-.factor-result.theme-dark { --factor-border: #2d2d2d; --factor-surface: #111; --factor-surface-soft: #151515; --factor-text: #f1f5f9; --factor-muted: rgba(255,255,255,.5); }
-.factor-result.theme-dark .factor-summary-panel { background: #0d0d0d; }
-.factor-result.theme-dark .metric-card, .factor-result.theme-dark .overview-card { background: #151515; }
+.factor-result.theme-dark { --factor-border: var(--qd-border); --factor-surface: var(--qd-surface-subtle); --factor-surface-soft: var(--qd-surface-subtle); --factor-text: #f1f5f9; --factor-muted: rgba(255,255,255,.5); }
+.factor-result.theme-dark .factor-summary-panel, .factor-result.theme-dark .metric-card, .factor-result.theme-dark .overview-card { background: var(--factor-surface); }
 .factor-result.theme-dark .metric-card--featured { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 34%, #2d2d2d); box-shadow: none; }
 .factor-result.theme-dark .metric-card__accent { background: #343434; }
 .factor-result.theme-dark .metric-card--featured .metric-card__accent { background: var(--primary-color, #52c41a); }
@@ -289,7 +288,7 @@ export default {
 .factor-result.theme-dark .chart-tags /deep/ .ant-tag-orange { border-color: #765b1a; color: #f5d879; background: #2b230f; }
 .factor-result.theme-dark .chart-tags /deep/ .ant-tag-green { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 40%, #303030); color: var(--primary-color, #52c41a); background: color-mix(in srgb, var(--primary-color, #52c41a) 9%, #111); }
 .factor-result.theme-dark .correlation-grid { border-color: #303030; background: #303030; }
-.factor-result.theme-dark .correlation-head, .factor-result.theme-dark .correlation-corner { color: #a3a3a3; background: #111; }
+.factor-result.theme-dark .correlation-head, .factor-result.theme-dark .correlation-corner { color: var(--qd-text-secondary); background: var(--factor-surface); }
 ::v-deep .factor-tooltip { min-width: 190px; }
 ::v-deep .factor-tooltip-date { margin-bottom: 5px; color: #8c8c8c; font-weight: 600; }
 ::v-deep .factor-tooltip-row { display: grid; grid-template-columns: 14px minmax(90px, 1fr) auto; align-items: center; gap: 5px; line-height: 24px; }

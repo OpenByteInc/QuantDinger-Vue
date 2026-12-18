@@ -7,6 +7,12 @@
       <div class="empty-checks"><slot name="checks"></slot></div>
     </div>
     <div v-if="$slots.default" class="empty-preview-grid"><slot></slot></div>
+    <section v-if="$slots.recent" class="recent-runs">
+      <button type="button" class="recent-runs__title" @click="$emit('history')">
+        <a-icon type="history" />{{ historyTitle }}<a-icon type="arrow-right" />
+      </button>
+      <slot name="recent"></slot>
+    </section>
   </div>
 </template>
 
@@ -18,7 +24,8 @@ export default {
   props: {
     mode: { type: String, required: true, validator: mode => mode in icons },
     heading: { type: String, required: true },
-    description: { type: String, required: true }
+    description: { type: String, required: true },
+    historyTitle: { type: String, default: '' }
   },
   data () { return { icons } }
 }

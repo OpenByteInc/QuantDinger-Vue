@@ -24,6 +24,7 @@ pnpm-debug.log*
 .env
 .env.local
 .env.*.local
+package-lock.json
 
 # Git
 .git/
@@ -54,8 +55,12 @@ docker-compose*.yml
 # OS junk
 .DS_Store
 Thumbs.db
+*.orig
+*.rej
+*.bak
 
 # Local design references, generation notes, and visual QA output
+.playwright-mcp/
 docs/design-references/
 public/**/*.prompt.txt
 audits/

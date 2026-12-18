@@ -16,3 +16,14 @@ test('user management tabs share the compact operations visual system', () => {
   assert.match(polish, /\.status-dot[\s\S]*?animation: none;/)
   assert.doesNotMatch(polish, /radial-gradient|linear-gradient|animation: pulse/)
 })
+
+test('admin tables share desktop selection and fixed column colors in both themes', () => {
+  const desktop = read('src/styles/desktop.less')
+  const view = read('src/views/user-manage/index.vue')
+  const polish = read('src/views/user-manage/user-manage-polish.less')
+  assert.match(desktop, /--qd-table-body: var\(--qd-surface\)/)
+  assert.match(desktop, /--qd-table-hover: var\(--qd-selected\)/)
+  assert.match(desktop, /&:hover > td, &\.ant-table-row-hover > td \{ background: var\(--qd-table-hover\)/)
+  assert.doesNotMatch(view + polish, /\.ant-table-fixed-(left|right)/)
+  assert.match(view, /recentStatusInfo[\s\S]*?dashboard\.analysis\.status\.\$\{text\}/)
+})

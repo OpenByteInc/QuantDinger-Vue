@@ -190,6 +190,41 @@ test('unified history includes both calculation types in date order regardless o
   }
 })
 
+test('returning to a backtest restores the assistant run after viewing factor and evolution tabs', async () => {
+  const vm = lab({
+    getStrategyBacktestRun: async id => ({ data: { id, source_id: 7, result: { totalReturn: 3 } } }),
+    getStrategyFactorResearchRun: async id => ({ data: { id, universe_id: 5, factor_id: first.factorId, result: { factorParams: first.factorParams } } }),
+    getScriptSourceDetail: async id => ({ data: { id, asset_type: 'script' } }),
+    compileScriptSource: async () => ({ data: { manifest: { codeHash: 'v1' } } })
+  })
+  vm.sources = [{ id: 7, asset_type: 'script' }]
+  vm.$nextTick = fn => fn()
+  vm.loadHistory = async () => {}
+  vm.mode = 'portfolio'
+  await vm.openRun({ id: 123 })
+  const original = vm.selectedRun
+  vm.mode = 'factor'
+  await vm.handleModeChange()
+  assert.equal(vm.selectedRun, null)
+  await vm.openFactorRun({ id: 9 })
+  assert.equal(vm.selectedRunLabel, 'FR-9')
+  vm.mode = 'evolution'
+  await vm.handleModeChange()
+  assert.equal(vm.selectedRun, null)
+  vm.mode = 'portfolio'
+  await vm.handleModeChange()
+  assert.equal(vm.selectedRun, original)
+  assert.equal(vm.selectedRunLabel, '#123')
+  assert.equal(vm.activeResult, original.result)
+  await vm.selectSource(8)
+  assert.equal(vm.selectedRun, null)
+  assert.equal(vm.activeResult, null)
+  vm.mode = 'factor'
+  await vm.handleModeChange()
+  assert.equal(vm.selectedRunLabel, 'FR-9')
+  assert.equal(vm.activeResult, vm.selectedRun.result)
+})
+
 test('opening multi then single history restores saved parameters and clears inapplicable combination settings', async () => {
   const vm = lab({
     getStrategyFactorBenchmarkRun: async () => ({ data: { id: 'multi', universe_id: 5, result: { researchMode: 'benchmark', factorSpecifications: [first, second], combinationRequested: true, evaluationMode: 'segmented' } } }),

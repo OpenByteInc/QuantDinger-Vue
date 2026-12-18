@@ -1205,9 +1205,9 @@
             <!-- Feedback -->
             <template slot="feedbackInfo" slot-scope="text, record">
               <a-tooltip :title="($t('adminAiStats.helpful') || 'Helpful') + ' / ' + ($t('adminAiStats.notHelpful') || 'Not Helpful')">
-                <span style="color: #52c41a;"><a-icon type="like" /> {{ record.helpful || 0 }}</span>
+                <span style="color: var(--qd-positive);"><a-icon type="like" /> {{ record.helpful || 0 }}</span>
                 <span class="text-muted"> / </span>
-                <span style="color: #ff4d4f;"><a-icon type="dislike" /> {{ record.not_helpful || 0 }}</span>
+                <span style="color: var(--qd-negative);"><a-icon type="dislike" /> {{ record.not_helpful || 0 }}</span>
               </a-tooltip>
             </template>
 
@@ -1247,7 +1247,7 @@
             <!-- Status Column -->
             <template slot="recentStatusInfo" slot-scope="text">
               <a-tag :color="text === 'completed' ? 'green' : text === 'failed' ? 'red' : 'blue'">
-                {{ text }}
+                {{ $te(`dashboard.analysis.status.${text}`) ? $t(`dashboard.analysis.status.${text}`) : text }}
               </a-tag>
             </template>
 
@@ -3650,11 +3650,6 @@ export default {
       box-shadow: var(--qd-shadow-card);
       transition: border-color 0.18s ease, box-shadow 0.18s ease;
 
-      &:hover {
-        border-color: color-mix(in srgb, var(--primary-color, #1890ff) 28%, var(--qd-border));
-        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
-      }
-
       .summary-icon {
         display: flex;
         flex-shrink: 0;
@@ -3724,16 +3719,15 @@ export default {
 
         .summary-sub {
           font-size: 12px;
-          color: #64748b;
+          color: var(--qd-text-muted);
           margin-top: 2px;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
+          overflow-wrap: anywhere;
         }
 
         .strategy-class-breakdown {
           display: flex;
-          gap: 8px;
+          flex-wrap: wrap;
+          gap: 2px 8px;
 
           span + span::before {
             margin-right: 8px;
@@ -3744,7 +3738,7 @@ export default {
 
         .summary-label {
           font-size: 13px;
-          color: var(--qd-text-muted);
+          color: var(--qd-text-secondary);
           margin-top: 2px;
         }
       }
@@ -3982,8 +3976,8 @@ export default {
   }
 
   .virtual-ledger-label {
-    color: #1677ff;
-    font-size: 10px;
+    color: var(--primary-text);
+    font-size: 11px;
     font-weight: 500;
     line-height: 1.2;
     white-space: nowrap;
@@ -4220,11 +4214,6 @@ export default {
       background: var(--qd-surface);
       box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
 
-      &:hover {
-        border-color: color-mix(in srgb, var(--primary-color, #1890ff) 30%, #30343b);
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
-      }
-
       .summary-icon-success,
       .summary-icon-running,
       .summary-icon-profit {
@@ -4248,12 +4237,6 @@ export default {
             background: rgba(255, 255, 255, 0.08);
           }
         }
-        .summary-sub {
-          color: #8b949e;
-        }
-        .summary-label {
-          color: #6e7681;
-        }
       }
     }
 
@@ -4264,7 +4247,7 @@ export default {
 
     .universe-cell span,
     .activity-cell small {
-      color: #7f8b9c;
+      color: var(--qd-text-muted);
     }
 
     .runtime-cell span {
@@ -4274,7 +4257,7 @@ export default {
     }
 
     .source-id-link {
-      color: #52c41a;
+      color: var(--qd-text-secondary);
     }
 
     .user-table-card {
@@ -4286,42 +4269,8 @@ export default {
         background: var(--qd-surface);
       }
 
-      ::v-deep .ant-table {
-        background: var(--qd-surface);
-        color: #c9d1d9;
-
-        .ant-table-thead > tr > th {
-          background: var(--qd-surface-subtle);
-          color: #e0e6ed;
-          border-bottom-color: #2a2a2a;
-        }
-
-        .ant-table-tbody > tr > td {
-          border-bottom-color: #2a2a2a;
-        }
-
-        .ant-table-tbody > tr:hover > td {
-          background: #171717;
-        }
-
-        .ant-table-fixed-left .ant-table-thead > tr > th,
-        .ant-table-fixed-right .ant-table-thead > tr > th {
-          background: #252525 !important;
-        }
-
-        .ant-table-fixed-left .ant-table-tbody > tr > td,
-        .ant-table-fixed-right .ant-table-tbody > tr > td {
-          background: var(--qd-surface);
-        }
-
-        .ant-table-fixed-left .ant-table-tbody > tr:hover > td,
-        .ant-table-fixed-right .ant-table-tbody > tr:hover > td {
-          background: #252525;
-        }
-      }
-
       .text-muted {
-        color: #6e7681;
+        color: var(--qd-text-muted);
       }
 
       h4 {

@@ -3,6 +3,9 @@ import { nativeSharedMessages } from './i18n-native-shared-messages.mjs'
 
 // Keep brand names and reviewed shared terms unchanged only while their copy matches.
 const shared = {
+  'assetHome.channel_telegram': 'Telegram',
+  'assetHome.channel_discord': 'Discord',
+  'assetHome.channel_webhook': 'Webhook',
   'brokerAccounts.forthright.name': 'Forthright',
   'settings.venues.name.forthright': 'Forthright',
   'aiToken.errorModelRate': '{model} · {field}: {reason}',
@@ -26,7 +29,23 @@ const exchanges = {
 for (const [id, name] of Object.entries(exchanges)) shared[`trading-assistant.exchangeNames.${id}`] = name
 
 const local = {
+  'vi-VN': {
+    'assetHome.channel_email': 'Email'
+  },
   'de-DE': {
+    'assetHome.screenshotTab': 'Screenshot',
+    'assetHome.performance': 'Performance',
+    'assetHome.drawdown': 'Drawdown',
+    'assetHome.group': 'Portfolio',
+    'assetHome.symbol': 'Symbol',
+    'assetHome.short': 'Short',
+    'assetHome.long': 'Long',
+    'assetHome.status': 'Status',
+    'assetHome.chart': 'Chart',
+    'assetHome.optional': 'Optional',
+    'assetHome.Futures': 'Futures',
+    'assetHome.detail': 'Details',
+    'assetHome.live': 'Live',
     'brokerAccounts.forthright.environment': 'Gateway',
     'brokerAccounts.forthright.futures': 'Futures',
     'brokerAccounts.market.Futures': 'Futures',
@@ -45,6 +64,15 @@ const local = {
     'strategyBuilder.short': 'Short'
   },
   'fr-FR': {
+    'assetHome.indexDay': 'Indices',
+    'assetHome.pageNumber': 'Page {page}',
+    'assetHome.performance': 'Performance',
+    'assetHome.date': 'Date',
+    'assetHome.note': 'Note',
+    'assetHome.actions': 'Actions',
+    'assetHome.action': 'Type',
+    'assetHome.mode': 'Mode',
+    'assetHome.Crypto': 'Crypto',
     'aiToken.effort_minimal': 'Minimal',
     'tradingUnits.lots': 'Lots',
     'fastAnalysis.metricPart.kind': 'Type',

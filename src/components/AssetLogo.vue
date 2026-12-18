@@ -38,36 +38,37 @@ export default {
 
 <style lang="less" scoped>
 .asset-logo {
+  --asset-logo-size: 36px;
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
+  flex: none;
+  width: var(--asset-logo-size);
+  height: var(--asset-logo-size);
   overflow: hidden;
-  border-radius: 8px;
-  color: var(--qd-text-muted, #8c8c8c);
-  background: var(--qd-panel, #fff);
-  box-shadow: inset 0 0 0 1px var(--qd-border-soft, #e8e8e8);
+  border-radius: var(--qd-radius-sm);
+  color: var(--qd-text-secondary);
+  background: var(--qd-surface-subtle);
+  font-size: calc(var(--asset-logo-size) * 0.32);
 
-  &.has-logo { background: #fff; box-shadow: none; }
+  &.has-logo { background: #fff; }
+  &:not(.has-logo) { box-shadow: inset 0 0 0 1px var(--qd-border); }
   img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    padding: 4px;
     box-sizing: border-box;
+    padding: 2px;
     object-fit: contain;
     opacity: 0;
     &.is-loaded { opacity: 1; }
   }
 }
 .asset-logo__monogram {
-  font-size: 11px;
   font-weight: 600;
   line-height: 1;
-  &.is-long { font-size: 8px; }
+  &.is-long { font-size: 0.8em; letter-spacing: -0.03em; }
 }
 </style>

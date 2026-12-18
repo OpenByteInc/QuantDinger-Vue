@@ -16,9 +16,11 @@
     </button>
     <section
       v-show="open"
+      ref="dialog"
       id="review-ai-dialog"
       class="review-window"
       role="dialog"
+      tabindex="-1"
       :aria-label="copy('title')"
       @keydown.esc.stop="minimize">
       <header class="review-header">
@@ -160,6 +162,13 @@ export default {
   props: { strategyId: { type: Number, required: true }, strategies: { type: Array, default: () => [] }, isDark: Boolean, adapter: { type: Object, default: null } },
   data: () => ({ open: false, historyOpen: false, loaded: false, unsaved: false, draft: '', model: '', reasoning: '', lookbackDays: 30, messages: [], history: [], historyId: null, loading: false, historyLoading: false, error: '', failedUsage: null, sequence: 0, prompts: ['why', 'adjust', 'risk', 'validate'] }),
   watch: {
+    historyLoading (busy) {
+      if (busy || !this.open) return
+      this.$nextTick(() => {
+        const { dialog, composer } = this.$refs
+        if (this.open && !this.loading && !this.historyLoading && dialog && dialog.matches(':focus')) composer.focus()
+      })
+    },
     strategyId () {
       this.sequence++
       this.loading = false
@@ -198,10 +207,19 @@ export default {
     },
     show () {
       this.open = true
-      this.$nextTick(() => this.$refs.composer.focus())
-      if (!this.loaded) return this.loadHistory(true)
+      const history = !this.loaded && !this.historyLoading ? this.loadHistory(true) : null
+      this.$nextTick(() => {
+        if (!this.open) return
+        if (this.historyLoading || this.loading) this.$refs.dialog.focus({ preventScroll: true })
+        else this.$refs.composer.focus()
+      })
+      return history
     },
-    minimize () { this.historyOpen = false; this.open = false; this.$nextTick(() => this.$refs.launcher.focus()) },
+    minimize () {
+      this.historyOpen = false
+      this.open = false
+      this.$nextTick(() => this.$refs.launcher?.focus({ preventScroll: true }))
+    },
     usePrompt (key) { this.draft = this.copy('prompt.' + key); this.$refs.composer.focus() },
     newConversation () { this.historyOpen = false; this.messages = []; this.historyId = null; this.draft = ''; this.error = ''; this.failedUsage = null; this.unsaved = false; this.$nextTick(() => this.$refs.composer.focus()) },
     scroll () { this.$nextTick(() => { const element = this.$refs.messages; if (element) element.scrollTop = element.scrollHeight }) },

@@ -19,6 +19,15 @@
     </p>
     <div v-if="view !== 'process' && curves.length" class="curve-controls">
       <span>{{ $t('evolutionAi.curveCount', { visible: visibleCurveCount, total: curves.length }) }}</span>
+      <button
+        v-if="canCompareSelected"
+        type="button"
+        class="compare-selected"
+        :aria-pressed="comparingSelected"
+        @click="toggleComparison">
+        <a-icon type="line-chart" />
+        {{ $t('evolutionAi.compareSelected', { number: selectedNumber }) }}
+      </button>
       <button type="button" @click="selectCurves(false)">{{ $t('evolutionAi.showAll') }}</button>
       <button type="button" @click="selectCurves(true)">{{ $t('evolutionAi.invertSelection') }}</button>
     </div>
@@ -30,7 +39,7 @@
         :aria-pressed="hiddenCurves.includes(row.number) ? 'false' : 'true'"
         :title="formatParams(row.params)"
         @click="toggleCurve(row.number)">
-        <i :style="{ background: curveColor(index) }" />{{ curveName(row) }}
+        <i :style="{ borderColor: curveColor(row, index), borderStyle: row.number === 0 ? 'dashed' : 'solid' }" />{{ curveName(row) }}
       </button>
     </div>
     <div v-if="view !== 'process' && curves.length" ref="comparisonChart" class="research-chart" :aria-label="$t('evolutionAi.comparison')" />
@@ -61,6 +70,18 @@ export default {
   computed: {
     fullPeriod () { return evolutionIsFullPeriod(this.study) },
     curves () { return (this.study.comparisonCurves || []).filter(row => row.points && row.points.length) },
+    selectedNumber () {
+      const selected = this.study.topCandidates && this.study.topCandidates[0]
+      return selected && selected.number
+    },
+    canCompareSelected () {
+      return this.view === 'comparison' && this.curves.length > 2 && this.selectedNumber > 0 &&
+        this.curves.some(row => row.number === 0) && this.curves.some(row => row.number === this.selectedNumber)
+    },
+    comparingSelected () {
+      return this.canCompareSelected && this.visibleCurveCount === 2 &&
+        !this.hiddenCurves.includes(0) && !this.hiddenCurves.includes(this.selectedNumber)
+    },
     visibleCurveCount () { return this.curves.filter(row => !this.hiddenCurves.includes(row.number)).length },
     comparisonHint () {
       const stored = this.curves.filter(row => row.number !== 0).length
@@ -75,7 +96,10 @@ export default {
   },
   watch: {
     '$i18n.locale' () { this.$nextTick(this.draw) },
-    study () { this.$nextTick(this.draw) },
+    study () {
+      if (this.view === 'comparison') this.hiddenCurves = []
+      this.$nextTick(this.draw)
+    },
     view () { this.$nextTick(this.draw) },
     dark () { this.draw() },
     accent () { this.draw() }
@@ -86,13 +110,24 @@ export default {
     candidateMetrics: evolutionCandidateMetrics,
     curveName (row) { return row.number === 0 ? this.$t('evolutionAi.baseline') : '#' + row.number },
     formatParams (params) { return Object.entries(params || {}).map(([key, value]) => `${key}=${value}`).join(' · ') },
-    curveColor (index) {
-      if (index === 0) return this.dark ? '#c4cbd2' : '#56616d'
-      if (index === 1) return this.accent
+    curveColor (row, index) {
+      if (row.number === 0) return this.dark ? '#aaa' : '#777'
+      if (index === 1) {
+        if (!/^#([0-9a-f]{1,2})\1\1$/i.test(this.accent)) return this.accent
+        return this.dark ? '#45c9f5' : '#0279a6'
+      }
       return `hsl(${(index * 137.508 + 210) % 360}, ${this.dark ? 65 : 68}%, ${this.dark ? 65 : 40}%)`
     },
     toggleCurve (number) {
       this.hiddenCurves = this.hiddenCurves.includes(number) ? this.hiddenCurves.filter(value => value !== number) : [...this.hiddenCurves, number]
+      this.draw()
+    },
+    toggleComparison () {
+      if (!this.canCompareSelected) return
+      if (this.comparingSelected) return this.selectCurves(false)
+      this.hiddenCurves = this.curves
+        .map(row => row.number)
+        .filter(number => number !== 0 && number !== this.selectedNumber)
       this.draw()
     },
     selectCurves (invert) {
@@ -124,7 +159,7 @@ export default {
       const text = style.getPropertyValue('--evo-muted').trim() || '#888'
       const border = style.getPropertyValue('--evo-border').trim() || '#888'
       this.chart.setOption({
-        color: this.curves.map((row, index) => this.curveColor(index)),
+        color: this.curves.map((row, index) => this.curveColor(row, index)),
         animation: false,
         tooltip: {
           trigger: 'axis',
@@ -150,7 +185,8 @@ export default {
           emphasis: { focus: 'series' },
           type: 'line',
           showSymbol: false,
-          lineStyle: { width: row.number === 0 ? 2 : 1.8, type: row.number === 0 ? 'dashed' : 'solid' },
+          z: row.number === 0 ? 4 : row.number === this.selectedNumber ? 3 : 2,
+          lineStyle: { width: row.number === this.selectedNumber ? 2.6 : 1.8, type: row.number === 0 ? 'dashed' : 'solid' },
           data: row.points.map(point => [point.time, point.value])
         }))
       }, true)
@@ -160,26 +196,29 @@ export default {
 </script>
 
 <style scoped lang="less">
-.research-progress { margin-bottom: 24px; color: var(--evo-text); }
+.research-progress { margin: 16px 0; color: var(--evo-text); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-h2 { margin: 4px 0 16px; font-size: 19px; color: var(--evo-heading); }
+h2 { margin: 0 0 10px; font-size: 16px; color: var(--evo-heading); }
 .eyebrow, .research-count { font-size: 12px; color: var(--evo-muted); }
 .research-advice { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid var(--evo-border); }
 .research-advice > i { margin-top: 4px; color: var(--evo-accent); }
 .research-advice p { margin: 4px 0; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .research-advice small { color: var(--evo-muted); line-height: 1.6; }
-.research-delta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0; }
+.research-delta { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 10px; font-variant-numeric: tabular-nums; color: var(--qd-text-secondary); }
 .research-delta strong { color: var(--evo-heading); }
 .curve-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--evo-muted); font-size: 12px; }
 .curve-controls button { border: 0; background: transparent; padding: 4px 0; color: var(--evo-accent); cursor: pointer; }
+.curve-controls .compare-selected { padding: 4px 10px; border: 1px solid var(--qd-border); border-radius: 6px; background: var(--qd-surface-subtle); color: var(--qd-heading); font-weight: 600; }
+.curve-controls .compare-selected[aria-pressed="true"] { background: var(--primary-fill); border-color: var(--primary-fill); color: var(--primary-foreground); }
+.curve-controls button:hover { text-decoration: underline; }
 .curve-legend { display: flex; flex-wrap: wrap; gap: 4px 8px; max-height: 96px; overflow: auto; margin: 8px 0 12px; }
 .curve-legend button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--evo-text); font-size: 12px; cursor: pointer; }
 .curve-legend button:hover { background: var(--evo-surface); border-color: var(--evo-border); }
 .curve-legend button[aria-pressed="false"] { opacity: .45; color: var(--evo-muted); text-decoration: line-through; }
 .curve-legend button[aria-pressed="false"] i { filter: grayscale(1); }
-.curve-legend i { width: 14px; height: 3px; border-radius: 2px; }
+.curve-legend i { width: 18px; border-width: 2px 0 0; }
 .curve-controls button:focus-visible, .curve-legend button:focus-visible { outline: 2px solid var(--evo-accent); outline-offset: 1px; }
-.research-chart { width: 100%; height: 260px; }
+.research-chart { width: 100%; height: clamp(260px, 31vh, 390px); }
 .research-table-wrap { overflow: auto; border-top: 1px solid var(--evo-border); }
 .research-table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
 th { color: var(--evo-muted); font-weight: 500; white-space: nowrap; }

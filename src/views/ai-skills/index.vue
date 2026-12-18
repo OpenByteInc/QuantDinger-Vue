@@ -1,37 +1,37 @@
 <template>
-  <div class="ai-skill-center qd-workspace-page qd-page-frame">
-    <div class="page-header qd-page-heading">
-      <div class="page-header-copy qd-page-heading__copy">
-        <h2 class="page-title qd-page-heading__title">
-          <a-icon class="qd-page-heading__icon" type="robot" />
-          <span>{{ text.title }}</span>
-        </h2>
-        <p class="page-desc qd-page-heading__description">{{ text.subtitle }}</p>
+  <div class="ai-skill-center">
+    <header class="skill-header">
+      <div class="skill-heading">
+        <div class="detail-header">
+          <a-icon class="detail-icon" type="experiment" />
+          <h2 class="detail-title">{{ text.title }}</h2>
+        </div>
+        <p>{{ text.subtitle }}</p>
       </div>
       <div class="page-actions">
         <a-button icon="reload" :loading="loading" @click="loadAll">{{ text.refresh }}</a-button>
         <a-button type="primary" icon="plus" @click="activeTab = 'install'">{{ text.install }}</a-button>
       </div>
-    </div>
+    </header>
 
-    <div class="stat-grid">
-      <div v-for="item in stats" :key="item.key" class="stat-card">
-        <span class="stat-label">{{ item.label }}</span>
-        <strong>{{ item.value }}</strong>
-        <small>{{ item.help }}</small>
+    <dl class="skill-summary">
+      <div v-for="item in stats" :key="item.key" class="skill-metric">
+        <dt>{{ item.label }}</dt>
+        <dd><strong>{{ item.value }}</strong><small>{{ item.help }}</small></dd>
       </div>
-    </div>
+    </dl>
 
     <a-tabs v-model="activeTab" class="skill-tabs">
       <a-tab-pane key="skills" :tab="text.skills">
         <div class="toolbar">
-          <a-input-search v-model="keyword" :placeholder="text.searchSkills" class="toolbar-search" allow-clear />
+          <a-input-search v-model="keyword" :placeholder="text.searchSkills" :aria-label="text.searchSkills" class="toolbar-search" allow-clear />
           <a-checkbox v-model="showDisabled" @change="loadSkills">{{ text.showDisabled }}</a-checkbox>
         </div>
         <a-table
           row-key="id"
           :columns="skillColumns"
           :data-source="filteredSkills"
+          :scroll="{ x: 660 }"
           :pagination="{ pageSize: 20, showSizeChanger: true, pageSizeOptions: ['20', '50', '100'] }"
           size="middle"
           class="registry-table"
@@ -46,7 +46,8 @@
             </div>
           </template>
           <template slot="source" slot-scope="textValue, record">
-            <a-tag :color="record.builtin ? 'blue' : 'purple'">{{ record.builtin ? text.builtin : text.installed }}</a-tag>
+            <a-tag v-if="record.builtin" class="skill-builtin">{{ text.builtin }}</a-tag>
+            <a-tag v-else color="purple">{{ text.installed }}</a-tag>
           </template>
           <template slot="category" slot-scope="textValue">
             {{ categoryLabel(textValue) }}
@@ -56,6 +57,7 @@
           </template>
           <template slot="enabled" slot-scope="textValue, record">
             <a-switch
+              :aria-label="record.label"
               :checked="record.enabled !== false"
               :disabled="record.builtin"
               size="small"
@@ -227,17 +229,17 @@ export default {
         { key: 'skills', label: this.text.skills, value: this.skills.length, help: this.text.builtin + ' / ' + this.text.installed },
         { key: 'enabled', label: this.text.enabled, value: enabled, help: this.text.availableToAgent },
         { key: 'installed', label: this.text.installed, value: installed, help: this.text.userExtensions },
-        { key: 'tools', label: this.text.tools, value: this.tools.length, help: `${writeTools} ${this.text.writeTool}` }
+        { key: 'tools', label: this.text.tools, value: this.tools.length, help: this.$t('aiSkills.writeToolCount', { count: writeTools }) }
       ]
     },
     skillColumns () {
       return [
         { title: this.text.skill, dataIndex: 'label', scopedSlots: { customRender: 'label' } },
-        { title: this.text.category, dataIndex: 'category', width: 140, scopedSlots: { customRender: 'category' } },
-        { title: this.text.source, dataIndex: 'source', width: 120, scopedSlots: { customRender: 'source' } },
-        { title: this.text.risk, dataIndex: 'risk_level', width: 130, scopedSlots: { customRender: 'risk' } },
-        { title: this.text.enabled, dataIndex: 'enabled', width: 90, scopedSlots: { customRender: 'enabled' } },
-        { title: this.text.actions, dataIndex: 'actions', width: 140, scopedSlots: { customRender: 'actions' } }
+        { title: this.text.category, dataIndex: 'category', width: 104, scopedSlots: { customRender: 'category' } },
+        { title: this.text.source, dataIndex: 'source', width: 94, scopedSlots: { customRender: 'source' } },
+        { title: this.text.risk, dataIndex: 'risk_level', width: 112, scopedSlots: { customRender: 'risk' } },
+        { title: this.text.enabled, dataIndex: 'enabled', width: 80, scopedSlots: { customRender: 'enabled' } },
+        { title: this.text.actions, dataIndex: 'actions', width: 108, scopedSlots: { customRender: 'actions' } }
       ]
     }
   },
@@ -273,7 +275,7 @@ export default {
       if (risk === 'read') return 'green'
       if (risk === 'write_draft') return 'blue'
       if (risk === 'write_config') return 'orange'
-      return 'default'
+      return undefined
     },
     categoryLabel (category) {
       const key = `aiSkills.categoryLabels.${category}`
@@ -361,193 +363,202 @@ export default {
 
 <style lang="less" scoped>
 .ai-skill-center {
-  min-height: calc(100vh - 104px);
-  padding: var(--qd-page-gutter, 16px);
-  color: var(--text-color, #10213d);
+  color: var(--qd-text);
+  container-type: inline-size;
 }
 
-.page-header {
+.skill-header,
+.page-actions,
+.toolbar,
+.install-actions {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--qd-space-2);
+}
+
+.skill-header {
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: var(--qd-space-3);
+  margin-bottom: var(--qd-space-4);
+}
 
-  .page-header-copy {
-    max-width: 720px;
-  }
+.skill-heading {
+  flex: 1 1 320px;
+  min-width: 0;
 
-  .page-title {
+  .detail-header {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin: 0 0 8px;
-    color: #1e3a5f;
-    font-size: 24px;
-    font-weight: 700;
-
-    .anticon {
-      color: var(--primary-color, #1890ff);
-      font-size: 28px;
-    }
+    gap: 10px;
   }
 
-  .page-desc {
+  .detail-title {
     margin: 0;
-    color: #64748b;
-    font-size: 14px;
-    line-height: 1.6;
+    color: var(--qd-heading);
+    font-size: 18px;
+    font-weight: 650;
+  }
+
+  p {
+    margin: 4px 0 0;
+    margin-inline-start: 38px;
+    color: var(--qd-text-secondary);
+    line-height: 1.55;
   }
 }
 
-.page-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.stat-grid {
+.skill-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin: 0 0 18px;
+  padding-block: 14px;
+  margin: 0 0 var(--qd-space-3);
+  border: 1px solid var(--qd-border);
+  border-radius: var(--qd-radius);
+  background: var(--qd-surface-subtle);
 }
 
-.stat-card {
-  padding: 18px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 14px 34px rgba(28, 47, 90, 0.06);
+.skill-metric {
+  padding-inline: var(--qd-space-4);
+  overflow-wrap: anywhere;
 
+  & + & { border-inline-start: 1px solid var(--qd-border); }
+  dt { color: var(--qd-text-secondary); }
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px var(--qd-space-2);
+    margin: var(--qd-space-1) 0 0;
+  }
   strong {
-    display: block;
-    margin: 6px 0 2px;
-    font-size: 26px;
-    line-height: 1;
+    color: var(--qd-heading);
+    font-size: 22px;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
   }
-
-  small,
-  .stat-label {
-    color: #64748b;
-  }
-}
-
-.skill-tabs {
-  padding: 6px 18px 18px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.88);
+  small { font-size: 12px; color: var(--qd-text-muted); }
 }
 
 .toolbar {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: var(--qd-space-3);
+  color: var(--qd-text-secondary);
+  ::v-deep .ant-checkbox-wrapper { color: inherit; }
 }
 
 .toolbar-search {
-  max-width: 360px;
+  flex: 0 1 320px;
+  ::v-deep .ant-input::placeholder { color: var(--qd-text-muted); }
 }
+
+.skill-tabs ::v-deep {
+  .ant-tabs-bar { border-color: var(--qd-border); }
+  .ant-tabs-tab { color: var(--qd-text-secondary); }
+  .ant-input, .ant-select-selection {
+    background: var(--qd-surface);
+    color: var(--qd-text);
+    border-color: var(--qd-border-strong);
+  }
+  .skill-builtin {
+    background: var(--qd-surface-subtle);
+    border-color: var(--qd-border-strong);
+    color: var(--qd-text-secondary);
+  }
+}
+
+body.light .skill-tabs ::v-deep .ant-tag-blue { color: #1554a1; }
 
 .skill-name {
   display: flex;
   align-items: center;
   gap: 12px;
+  overflow-wrap: anywhere;
 
   i {
-    color: var(--primary-color, #2f6bff);
-    font-size: 18px;
+    color: var(--primary-text);
+    font-size: 17px;
   }
-
-  strong,
+  > div { min-width: 0; }
+  strong, span { display: block; }
   span {
-    display: block;
-  }
-
-  span {
-    margin-top: 3px;
-    color: #7b8ba5;
+    margin-top: 2px;
+    color: var(--qd-text-muted);
     font-size: 12px;
   }
 }
 
-.danger-link {
-  color: #ff4d4f;
-}
+.danger-link { color: var(--qd-negative) !important; }
 
 .tool-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(~"min(265px, 100%)", 1fr));
+  gap: var(--qd-space-3);
 }
 
-.tool-card {
-  padding: 16px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(248, 251, 255, 0.94), rgba(255, 255, 255, 0.84));
+.tool-card,
+.install-panel,
+.install-rules {
+  padding: var(--qd-space-4);
+  border: 1px solid var(--qd-border);
+  border-radius: var(--qd-radius);
+  min-width: 0;
+  overflow-wrap: anywhere;
 
-  p {
-    min-height: 48px;
-    color: #64748b;
-  }
+  p { color: var(--qd-text-secondary); }
+  strong, h3 { color: var(--qd-heading); }
 }
 
 .tool-card-head,
-.tool-meta,
-.install-actions {
+.tool-meta {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 10px;
 }
 
+.tool-card-head {
+  margin-bottom: var(--qd-space-2);
+  .ant-tag { margin: 0; }
+}
+
 .tool-meta {
-  color: #7b8ba5;
+  flex-wrap: wrap;
+  color: var(--qd-text-muted);
   font-size: 12px;
 }
 
 .safety-note {
-  margin-top: 12px;
+  margin-top: var(--qd-space-3);
   padding: 10px;
-  border-radius: 10px;
-  background: rgba(47, 107, 255, 0.08);
-  color: #36527c;
+  border-radius: var(--qd-radius-sm);
+  background: var(--qd-surface-subtle);
+  color: var(--qd-text-secondary);
   font-size: 12px;
 }
 
 .install-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 32%);
+  align-items: start;
+  gap: var(--qd-space-4);
 }
 
-.install-panel,
-.install-rules {
-  padding: 18px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 14px;
-  background: rgba(248, 251, 255, 0.72);
-}
-
-.install-panel > p {
-  color: #64748b;
-}
-
-.manifest-editor {
-  font-family: Consolas, Monaco, monospace;
-}
+.manifest-editor { font-family: Consolas, Monaco, monospace; }
 
 .install-actions {
   justify-content: flex-end;
-  margin-top: 12px;
+  margin-top: var(--qd-space-3);
 }
 
-.install-rules li {
-  margin: 10px 0;
+.install-rules {
+  background: var(--qd-surface-subtle);
+  ul { margin: 0; padding-inline-start: 18px; }
+  li {
+    margin-top: 10px;
+    color: var(--qd-text-secondary);
+  }
 }
 
 .detail-content pre {
@@ -555,341 +566,39 @@ export default {
   overflow: auto;
   margin-top: 12px;
   padding: 12px;
-  border-radius: 10px;
-  background: #0f172a;
-  color: #dbeafe;
+  border-radius: var(--qd-radius-sm);
+  background: var(--qd-surface-subtle);
+  color: var(--qd-text);
 }
 
-:global(body.dark),
-:global(.basic-layout-wrapper.dark) {
-  .ai-skill-center {
-    background: #0b0b0b;
-    color: rgba(255, 255, 255, 0.88);
-  }
-
-  .stat-card,
-  .skill-tabs,
-  .install-panel,
-  .install-rules,
-  .tool-card {
-    border-color: rgba(255, 255, 255, 0.1);
-    background: #121212;
-    box-shadow: none;
-  }
-
-  .page-header .page-desc,
-  .stat-card small,
-  .stat-card .stat-label,
-  .install-panel > p,
-  .tool-card p,
-  .tool-meta,
-  .skill-name span {
-    color: rgba(255, 255, 255, 0.52);
-  }
-
-  .skill-name strong,
-  .tool-card-head strong,
-  .install-panel h3,
-  .install-rules h3 {
-    color: rgba(255, 255, 255, 0.9);
-  }
-
-  .toolbar ::v-deep .ant-checkbox-wrapper {
-    color: rgba(255, 255, 255, 0.78);
-  }
-
-  ::v-deep .ant-tabs-bar {
-    border-bottom-color: rgba(255, 255, 255, 0.1);
-  }
-
-  ::v-deep .ant-tabs-tab {
-    color: rgba(255, 255, 255, 0.58);
-  }
-
-  ::v-deep .ant-tabs-tab:hover,
-  ::v-deep .ant-tabs-tab-active {
-    color: var(--primary-color, #1890ff) !important;
-  }
-
-  ::v-deep .ant-tabs-ink-bar {
-    background: var(--primary-color, #1890ff);
-  }
-
-  ::v-deep .ant-table {
-    background: transparent;
-    color: rgba(255, 255, 255, 0.82);
-  }
-
-  ::v-deep .ant-table-thead > tr > th {
-    background: #161616;
-    border-bottom-color: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.62);
-  }
-
-  ::v-deep .ant-table-tbody > tr > td {
-    border-bottom-color: rgba(255, 255, 255, 0.08);
-  }
-
-  ::v-deep .ant-table-tbody > tr:hover > td {
-    background: rgba(255, 255, 255, 0.05);
-  }
-
-  ::v-deep .ant-table-placeholder {
-    background: transparent;
-    border-color: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.45);
-  }
-
-  ::v-deep .ant-input,
-  ::v-deep .ant-input-search .ant-input,
-  ::v-deep .ant-select-selection,
-  .manifest-editor {
-    background: #0f0f0f;
-    border-color: rgba(255, 255, 255, 0.14);
-    color: rgba(255, 255, 255, 0.86);
-  }
-
-  ::v-deep .ant-input::placeholder,
-  ::v-deep .ant-select-selection__placeholder {
-    color: rgba(255, 255, 255, 0.36);
-  }
-
-  ::v-deep .ant-pagination-item,
-  ::v-deep .ant-pagination-prev .ant-pagination-item-link,
-  ::v-deep .ant-pagination-next .ant-pagination-item-link {
-    background: #121212;
-    border-color: rgba(255, 255, 255, 0.14);
-  }
-
-  ::v-deep .ant-pagination-item a,
-  ::v-deep .ant-pagination-prev .ant-pagination-item-link,
-  ::v-deep .ant-pagination-next .ant-pagination-item-link {
-    color: rgba(255, 255, 255, 0.62);
-  }
+@container (min-width: 621px) and (max-width: 810px) {
+  .skill-metric { padding-inline: var(--qd-space-3); }
+  .skill-metric small { width: 100%; }
 }
 
-:global(.basic-layout-wrapper.dark) {
-  .ai-skill-center {
-    color: #e5e7eb;
-  }
-
-  .stat-card,
-  .skill-tabs,
-  .install-panel,
-  .install-rules {
-    border-color: rgba(255, 255, 255, 0.1);
-    background: rgba(18, 18, 18, 0.82);
-    box-shadow: none;
-  }
-
-  .page-header .page-desc,
-  .stat-card small,
-  .stat-card .stat-label,
-  .tool-card p,
-  .tool-meta,
-  .skill-name span {
-    color: #9ca3af;
-  }
-
-  .tool-card {
-    border-color: rgba(255, 255, 255, 0.1);
-    background: rgba(14, 14, 14, 0.9);
-  }
-
-  .safety-note {
-    background: rgba(47, 107, 255, 0.16);
-    color: #bfdbfe;
-  }
+@container (max-width: 740px) {
+  .install-layout { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 1200px) {
-  .stat-grid,
-  .tool-grid {
+@container (max-width: 620px) {
+  .skill-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--qd-space-4);
   }
-
-  .install-layout {
-    grid-template-columns: 1fr;
-  }
+  .skill-metric:nth-child(odd) { border-inline-start: 0; }
 }
 
-@media (max-width: 760px) {
-  .ai-skill-center {
-    padding: var(--qd-page-gutter, 12px);
-  }
-
-  .page-header,
-  .toolbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .stat-grid,
-  .tool-grid {
-    grid-template-columns: 1fr;
-  }
+@container (max-width: 540px) {
+  .skill-heading p { margin-inline-start: 0; }
+  .page-actions { width: 100%; }
+  .page-actions .ant-btn { flex: 1 1 auto; }
+  .skill-metric { padding-inline: var(--qd-space-3); }
+  .skill-metric small { width: 100%; }
+  .toolbar-search { flex-basis: 100%; }
 }
 </style>
 
 <style lang="less">
-body.dark .ai-skill-center,
-.basic-layout-wrapper.dark .ai-skill-center {
-  min-height: calc(100vh - 104px);
-  background: #080808 !important;
-  color: rgba(255, 255, 255, 0.88) !important;
-}
-
-body.dark .ai-skill-center .page-title,
-.basic-layout-wrapper.dark .ai-skill-center .page-title,
-body.dark .ai-skill-center .stat-card strong,
-.basic-layout-wrapper.dark .ai-skill-center .stat-card strong {
-  color: rgba(255, 255, 255, 0.94) !important;
-}
-
-body.dark .ai-skill-center .page-desc,
-.basic-layout-wrapper.dark .ai-skill-center .page-desc,
-body.dark .ai-skill-center .stat-card small,
-.basic-layout-wrapper.dark .ai-skill-center .stat-card small,
-body.dark .ai-skill-center .stat-card .stat-label,
-.basic-layout-wrapper.dark .ai-skill-center .stat-card .stat-label,
-body.dark .ai-skill-center .install-panel > p,
-.basic-layout-wrapper.dark .ai-skill-center .install-panel > p,
-body.dark .ai-skill-center .tool-card p,
-.basic-layout-wrapper.dark .ai-skill-center .tool-card p,
-body.dark .ai-skill-center .tool-meta,
-.basic-layout-wrapper.dark .ai-skill-center .tool-meta,
-body.dark .ai-skill-center .skill-name span,
-.basic-layout-wrapper.dark .ai-skill-center .skill-name span {
-  color: rgba(255, 255, 255, 0.52) !important;
-}
-
-body.dark .ai-skill-center .stat-card,
-.basic-layout-wrapper.dark .ai-skill-center .stat-card,
-body.dark .ai-skill-center .skill-tabs,
-.basic-layout-wrapper.dark .ai-skill-center .skill-tabs,
-body.dark .ai-skill-center .tool-card,
-.basic-layout-wrapper.dark .ai-skill-center .tool-card,
-body.dark .ai-skill-center .install-panel,
-.basic-layout-wrapper.dark .ai-skill-center .install-panel,
-body.dark .ai-skill-center .install-rules,
-.basic-layout-wrapper.dark .ai-skill-center .install-rules {
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  background: #111 !important;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28) !important;
-}
-
-body.dark .ai-skill-center .skill-tabs,
-.basic-layout-wrapper.dark .ai-skill-center .skill-tabs {
-  padding-top: 8px;
-}
-
-body.dark .ai-skill-center .skill-name strong,
-.basic-layout-wrapper.dark .ai-skill-center .skill-name strong,
-body.dark .ai-skill-center .tool-card-head strong,
-.basic-layout-wrapper.dark .ai-skill-center .tool-card-head strong,
-body.dark .ai-skill-center .install-panel h3,
-.basic-layout-wrapper.dark .ai-skill-center .install-panel h3,
-body.dark .ai-skill-center .install-rules h3,
-.basic-layout-wrapper.dark .ai-skill-center .install-rules h3 {
-  color: rgba(255, 255, 255, 0.9) !important;
-}
-
-body.dark .ai-skill-center .toolbar .ant-checkbox-wrapper,
-.basic-layout-wrapper.dark .ai-skill-center .toolbar .ant-checkbox-wrapper,
-body.dark .ai-skill-center .install-rules li,
-.basic-layout-wrapper.dark .ai-skill-center .install-rules li {
-  color: rgba(255, 255, 255, 0.72) !important;
-}
-
-body.dark .ai-skill-center .ant-tabs-bar,
-.basic-layout-wrapper.dark .ai-skill-center .ant-tabs-bar {
-  border-bottom-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-body.dark .ai-skill-center .ant-tabs-tab,
-.basic-layout-wrapper.dark .ai-skill-center .ant-tabs-tab {
-  color: rgba(255, 255, 255, 0.58) !important;
-}
-
-body.dark .ai-skill-center .ant-tabs-tab:hover,
-.basic-layout-wrapper.dark .ai-skill-center .ant-tabs-tab:hover,
-body.dark .ai-skill-center .ant-tabs-tab-active,
-.basic-layout-wrapper.dark .ai-skill-center .ant-tabs-tab-active {
-  color: var(--primary-color, #1890ff) !important;
-}
-
-body.dark .ai-skill-center .ant-tabs-ink-bar,
-.basic-layout-wrapper.dark .ai-skill-center .ant-tabs-ink-bar {
-  background: var(--primary-color, #1890ff) !important;
-}
-
-body.dark .ai-skill-center .ant-input,
-.basic-layout-wrapper.dark .ai-skill-center .ant-input,
-body.dark .ai-skill-center .ant-input-search .ant-input,
-.basic-layout-wrapper.dark .ai-skill-center .ant-input-search .ant-input,
-body.dark .ai-skill-center .ant-select-selection,
-.basic-layout-wrapper.dark .ai-skill-center .ant-select-selection,
-body.dark .ai-skill-center .manifest-editor,
-.basic-layout-wrapper.dark .ai-skill-center .manifest-editor {
-  background: #0a0a0a !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: rgba(255, 255, 255, 0.86) !important;
-}
-
-body.dark .ai-skill-center .ant-input::placeholder,
-.basic-layout-wrapper.dark .ai-skill-center .ant-input::placeholder {
-  color: rgba(255, 255, 255, 0.36) !important;
-}
-
-body.dark .ai-skill-center .ant-table,
-.basic-layout-wrapper.dark .ai-skill-center .ant-table {
-  background: #101010 !important;
-  color: rgba(255, 255, 255, 0.82) !important;
-}
-
-body.dark .ai-skill-center .ant-table-thead > tr > th,
-.basic-layout-wrapper.dark .ai-skill-center .ant-table-thead > tr > th {
-  background: #0d0d0d !important;
-  border-bottom-color: rgba(255, 255, 255, 0.1) !important;
-  color: rgba(255, 255, 255, 0.68) !important;
-}
-
-body.dark .ai-skill-center .ant-table-tbody > tr > td,
-.basic-layout-wrapper.dark .ai-skill-center .ant-table-tbody > tr > td {
-  background: #111 !important;
-  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
-}
-
-body.dark .ai-skill-center .ant-table-tbody > tr:hover > td,
-.basic-layout-wrapper.dark .ai-skill-center .ant-table-tbody > tr:hover > td {
-  background: #181818 !important;
-}
-
-body.dark .ai-skill-center .ant-table-placeholder,
-.basic-layout-wrapper.dark .ai-skill-center .ant-table-placeholder {
-  background: #111 !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  color: rgba(255, 255, 255, 0.45) !important;
-}
-
-body.dark .ai-skill-center .ant-pagination-item,
-.basic-layout-wrapper.dark .ai-skill-center .ant-pagination-item,
-body.dark .ai-skill-center .ant-pagination-prev .ant-pagination-item-link,
-.basic-layout-wrapper.dark .ai-skill-center .ant-pagination-prev .ant-pagination-item-link,
-body.dark .ai-skill-center .ant-pagination-next .ant-pagination-item-link,
-.basic-layout-wrapper.dark .ai-skill-center .ant-pagination-next .ant-pagination-item-link {
-  background: #111 !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-}
-
-body.dark .ai-skill-center .ant-pagination-item a,
-.basic-layout-wrapper.dark .ai-skill-center .ant-pagination-item a,
-body.dark .ai-skill-center .ant-pagination-prev .ant-pagination-item-link,
-.basic-layout-wrapper.dark .ai-skill-center .ant-pagination-prev .ant-pagination-item-link,
-body.dark .ai-skill-center .ant-pagination-next .ant-pagination-item-link,
-.basic-layout-wrapper.dark .ai-skill-center .ant-pagination-next .ant-pagination-item-link {
-  color: rgba(255, 255, 255, 0.62) !important;
-}
 
 body.dark .ai-skill-modal {
   .ant-modal-content,

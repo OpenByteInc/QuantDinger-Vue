@@ -90,12 +90,7 @@
       border-radius: var(--admin-radius-panel);
       background: var(--admin-panel);
       box-shadow: none;
-      transition: border-color .16s ease, background-color .16s ease;
-
-      &:hover {
-        border-color: color-mix(in srgb, var(--primary-color, #1890ff) 24%, var(--admin-border));
-        box-shadow: none;
-      }
+      border-color: var(--admin-border);
 
       .summary-icon {
         width: 30px;
@@ -117,6 +112,11 @@
       }
 
       .summary-info {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        .summary-sub { order: 1; }
+
         .summary-value {
           color: var(--admin-text);
           font-size: 19px;
@@ -137,8 +137,8 @@
         .summary-sub,
         .summary-label {
           margin-top: 2px;
-          color: var(--admin-text-muted);
-          font-size: 10px;
+          color: var(--admin-text-secondary);
+          font-size: 12px;
           line-height: 1.35;
         }
       }
@@ -299,35 +299,27 @@
     }
 
     ::v-deep .ant-table {
-      background: transparent;
-      color: var(--admin-text-secondary);
-      font-size: 11px;
+      color: var(--admin-text);
+      font-size: 12px;
     }
 
     ::v-deep .ant-table-thead > tr > th {
       height: 36px;
       padding: 8px 10px;
-      border-bottom-color: var(--admin-border);
-      background: var(--admin-panel-subtle);
-      color: var(--admin-text-secondary);
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 600;
     }
 
     ::v-deep .ant-table-tbody > tr > td {
       padding: 9px 10px;
-      border-bottom-color: var(--admin-border);
-      background: transparent;
-      color: var(--admin-text-secondary);
+      color: var(--admin-text);
       font-variant-numeric: tabular-nums;
     }
-
-    ::v-deep .ant-table-tbody > tr:hover > td { background: var(--admin-panel-subtle); }
 
     ::v-deep .ant-tag {
       margin-right: 0;
       border-radius: 4px;
-      font-size: 9px;
+      font-size: 11px;
       line-height: 18px;
     }
 
@@ -386,13 +378,7 @@
   }
 
   &.theme-dark {
-    --admin-panel: #151515;
-    --admin-panel-subtle: #111111;
-    --admin-border: rgba(255, 255, 255, .09);
-    --admin-text: #edf1f7;
-    --admin-text-secondary: #aeb7c4;
-    --admin-text-muted: #788391;
-    background: #0d0d0d;
+    background: var(--qd-page);
 
     .strategy-contract-banner {
       border-color: var(--admin-border);
@@ -409,17 +395,10 @@
       strong { color: var(--admin-text); }
     }
 
-    .summary-cards .summary-card,
-    .summary-cards .summary-card:hover {
+    .summary-cards .summary-card {
       border-color: var(--admin-border);
       background: var(--admin-panel);
       box-shadow: none;
-
-      .summary-info {
-        .summary-value { color: var(--admin-text); }
-        .summary-sub,
-        .summary-label { color: var(--admin-text-muted); }
-      }
     }
 
     .charts-grid .chart-card,
@@ -438,41 +417,6 @@
       background: var(--admin-panel);
     }
 
-    .user-table-card {
-      ::v-deep .ant-table {
-        background: transparent;
-        color: var(--admin-text-secondary);
-
-        .ant-table-thead > tr > th {
-          border-bottom-color: var(--admin-border);
-          background: var(--admin-panel-subtle);
-          color: var(--admin-text-secondary);
-        }
-
-        .ant-table-tbody > tr > td {
-          border-bottom-color: var(--admin-border);
-          background: transparent;
-          color: var(--admin-text-secondary);
-        }
-
-        .ant-table-tbody > tr:hover > td { background: #1a1a1a; }
-
-        .ant-table-fixed-left .ant-table-thead > tr > th,
-        .ant-table-fixed-right .ant-table-thead > tr > th {
-          background: var(--admin-panel-subtle) !important;
-        }
-
-        .ant-table-fixed-left .ant-table-tbody > tr > td,
-        .ant-table-fixed-right .ant-table-tbody > tr > td {
-          background: var(--admin-panel);
-        }
-
-        .ant-table-fixed-left .ant-table-tbody > tr:hover > td,
-        .ant-table-fixed-right .ant-table-tbody > tr:hover > td {
-          background: #1a1a1a;
-        }
-      }
-    }
 
     .runtime-cell span {
       border-color: var(--admin-border);

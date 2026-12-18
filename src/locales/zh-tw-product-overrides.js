@@ -459,12 +459,12 @@ const messages = {
     "user.login.hero.researchDesc": "統一編排行情資料、因子與模型，沉淀可復現的研究過程。",
     "user.login.hero.researchTitle": "AI 研究引擎",
     "user.login.hero.secureAccess": "安全訪問",
-    "user.login.hero.subtitle": "一個工作臺，統一資料、模型、回測與實盤。",
-    "user.login.hero.title": "把不確定的市場規律，\n變成可執行的交易紀律。",
+    "user.login.hero.subtitle": "在同一個工作臺完成 AI 投研、策略回測和實盤交易。",
+    "user.login.hero.title": "從市場訊號，\n到策略執行。",
     "user.login.hero.validateDesc": "在一致的執行契約中完成編譯、回測與策略評估。",
     "user.login.hero.validateTitle": "策略執行時",
     "user.login.hero.welcome": "歡迎回到 QuantDinger",
-    "user.login.hero.welcomeDesc": "登入後繼續你的策略研究與交易工作。"
+    "user.login.hero.welcomeDesc": "登入 {brand}，繼續研究你的策略。"
   }
 }
 

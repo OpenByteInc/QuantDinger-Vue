@@ -1,21 +1,27 @@
 <template>
   <div class="factor-lab" :class="{ 'factor-lab--dark': isDark }">
-    <div class="factor-lab__context"><strong>{{ result.universe && (result.universe.nameI18nKey && $te(result.universe.nameI18nKey) ? $t(result.universe.nameI18nKey) : result.universe.name) }}</strong><span>{{ result.frequency }}</span><span>{{ assumptions.startDate }} — {{ assumptions.endDate }}</span><span>{{ $t(isSegmented ? 'factorLab.segmented' : 'factorLab.fullPeriod') }}</span></div>
-    <div class="factor-lab__selection">
-      <label for="factor-result-selection">{{ $t('factorLab.selectedFactor') }}</label>
-      <a-select
-        id="factor-result-selection"
-        v-model="selectedId"
-        show-search
-        option-filter-prop="children"
-        :aria-label="$t('factorLab.selectedFactor')"
-        @change="selectResult">
-        <a-select-option v-for="row in choices" :key="row.factorId" :value="row.factorId">{{ name(row.factorId) }}</a-select-option>
-      </a-select>
+    <div class="factor-lab__toolbar">
+      <div class="factor-lab__context">
+        <span>{{ $t(isSegmented ? 'factorLab.segmented' : 'factorLab.fullPeriod') }}</span>
+        <span>{{ result.frequency }}</span>
+        <span v-if="assumptions.startDate && assumptions.endDate">{{ assumptions.startDate }} — {{ assumptions.endDate }}</span>
+      </div>
+      <div class="factor-lab__selection">
+        <label for="factor-result-selection">{{ $t('factorLab.selectedFactor') }}</label>
+        <a-select
+          id="factor-result-selection"
+          v-model="selectedId"
+          show-search
+          option-filter-prop="children"
+          :aria-label="$t('factorLab.selectedFactor')"
+          @change="selectResult">
+          <a-select-option v-for="row in choices" :key="row.factorId" :value="row.factorId">{{ name(row.factorId) }}</a-select-option>
+        </a-select>
+      </div>
     </div>
     <a-tabs v-model="tab" :animated="false" class="factor-lab__tabs">
       <a-tab-pane key="overview" :tab="$t('strategyV2.backtest.tabs.overview')">
-        <div class="factor-lab__metrics">
+        <div class="research-metrics">
           <article v-for="metric in metrics" :key="metric.label"><span>{{ metric.label }}</span><strong :class="metric.tone">{{ metric.value }}</strong></article>
         </div>
         <section class="factor-lab__section">
@@ -28,9 +34,10 @@
           <a-table
             :columns="columns"
             :data-source="ranked"
+            :row-class-name="row => row.factorId === selectedId ? 'factor-row-active' : ''"
             row-key="factorId"
             size="middle"
-            :scroll="{ x: 850 }"
+            :scroll="{ x: 735 }"
             :pagination="{ current: page, pageSize, showSizeChanger: true, pageSizeOptions: ['10', '20', '40'] }"
             @change="tableChange">
             <template slot="factor" slot-scope="value"><button type="button" class="factor-lab__link" @click="openAnalysis(value)">{{ name(value) }}</button><code>{{ value }}</code></template>
@@ -59,7 +66,7 @@
           size="small" /></details>
       </a-tab-pane>
       <a-tab-pane key="process" :tab="$t('factorLab.process')">
-        <div class="factor-lab__metrics">
+        <div class="research-metrics research-metrics--compact">
           <article><span>{{ $t('strategyV2.factorResearch.members') }}</span><strong>{{ result.symbolsRequested == null ? '—' : result.symbolsRequested }}</strong></article>
           <article><span>{{ $t('factorLab.availableSymbols') }}</span><strong>{{ result.symbolsUsed == null ? '—' : result.symbolsUsed }}</strong></article>
           <article><span>{{ $t('factorLab.effectiveSymbols') }}</span><strong>{{ number(coverage.medianCrossSectionSize, 0) }}</strong></article>
@@ -131,11 +138,11 @@ export default {
     columns () {
       return [
         { title: '#', width: 55, customRender: (text, row, index) => (this.page - 1) * this.pageSize + index + 1 },
-        { title: this.$t('strategyV2.factorResearch.factor'), dataIndex: 'factorId', width: 240, scopedSlots: { customRender: 'factor' } },
-        { title: this.$t('strategyV2.factorResearch.netReturn'), key: 'netReturn', sorter: true, sortOrder: this.order('netReturn'), scopedSlots: { customRender: 'return' } },
-        { title: this.$t('strategyV2.factorResearch.rankIc'), dataIndex: 'rankIc', sorter: true, sortOrder: this.order('rankIc'), scopedSlots: { customRender: 'ic' } },
-        { title: this.$t('strategyV2.factorResearch.coverage'), dataIndex: 'coverage', sorter: true, sortOrder: this.order('coverage'), scopedSlots: { customRender: 'coverage' } },
-        { title: this.$t('factorLab.drawdown'), key: 'maxDrawdown', sorter: true, sortOrder: this.order('maxDrawdown'), scopedSlots: { customRender: 'drawdown' } }
+        { title: this.$t('strategyV2.factorResearch.factor'), dataIndex: 'factorId', width: 206, scopedSlots: { customRender: 'factor' } },
+        { title: this.$t('strategyV2.factorResearch.netReturn'), key: 'netReturn', align: 'right', sorter: true, sortOrder: this.order('netReturn'), scopedSlots: { customRender: 'return' } },
+        { title: this.$t('strategyV2.factorResearch.rankIc'), dataIndex: 'rankIc', align: 'right', sorter: true, sortOrder: this.order('rankIc'), scopedSlots: { customRender: 'ic' } },
+        { title: this.$t('strategyV2.factorResearch.coverage'), dataIndex: 'coverage', align: 'right', sorter: true, sortOrder: this.order('coverage'), scopedSlots: { customRender: 'coverage' } },
+        { title: this.$t('factorLab.drawdown'), key: 'maxDrawdown', align: 'right', sorter: true, sortOrder: this.order('maxDrawdown'), scopedSlots: { customRender: 'drawdown' } }
       ]
     },
     validationColumns () { return ['factorId', 'trainRankIc', 'testRankIc', 'qValue', 'classification'].map(key => ({ title: this.$t(`strategyV2.factorResearch.${key === 'factorId' ? 'factor' : key === 'qValue' ? 'significance' : key}`), dataIndex: key, customRender: value => key === 'classification' ? this.$t(`strategyV2.factorResearch.classification.${value}`) : key === 'factorId' ? this.name(value) : this.number(value, 4) })) }
@@ -188,17 +195,31 @@ export default {
       if (!this.$refs.comparison.clientWidth || !this.$refs.comparison.clientHeight) return
       if (this.chart && this.chart.getDom() !== this.$refs.comparison) { this.chart.dispose(); this.chart = null; if (this.observer) this.observer.disconnect() }
       if (!this.chart) { this.chart = echarts.init(this.$refs.comparison); this.observer = new ResizeObserver(() => this.chart && this.chart.resize()); this.observer.observe(this.$refs.comparison) }
-      const muted = this.isDark ? '#a3abb6' : '#677489'
+      const muted = this.isDark ? '#b6b6b6' : '#656565'
       const selected = ((this.chart.getOption() || {}).legend || [])[0]?.selected || {}
       this.chart.setOption({
-        color: [this.accent, '#2d9a7b', '#bc62bf', '#d99930', '#528acb', '#c85872', '#7a86bd', '#6aa247'],
+        color: [this.accent, this.isDark ? '#33cea5' : '#09855e', '#bc62bf', '#d99930', '#528acb', '#c85872', '#7a86bd', '#6aa247'],
         animation: false,
-        tooltip: { trigger: 'axis', confine: true, appendToBody: false, backgroundColor: this.isDark ? '#24282d' : '#fff', textStyle: { color: this.isDark ? '#e6ebf0' : '#273444' }, formatter: this.chartTooltip },
+        tooltip: { trigger: 'axis', confine: true, appendToBody: false, backgroundColor: this.isDark ? '#222' : '#fff', textStyle: { color: this.isDark ? '#efefef' : '#272727' }, formatter: this.chartTooltip },
         legend: { type: 'scroll', top: 0, textStyle: { color: muted }, inactiveColor: this.isDark ? '#484b50' : '#c6cbd3', selected, formatter: id => this.name(id), pageTextStyle: { color: muted } },
         grid: { left: 55, right: 20, top: 54, bottom: 65 },
-        xAxis: { type: 'time', axisLabel: { color: muted, formatter: value => moment(value).format('YY/MM/DD') } },
-        yAxis: { type: 'value', axisLabel: { color: muted, formatter: '{value}%' }, splitLine: { lineStyle: { color: this.isDark ? '#30343b' : '#e7ebf1' } } },
-        dataZoom: [{ type: 'inside' }, { type: 'slider', height: 18, bottom: 8, borderColor: 'transparent', textStyle: { color: muted } }],
+        xAxis: { type: 'time', axisLabel: { color: muted, hideOverlap: true, formatter: value => moment(value).format('YY/MM/DD') } },
+        yAxis: { type: 'value', axisLabel: { color: muted, formatter: '{value}%' }, splitLine: { lineStyle: { color: this.isDark ? '#303030' : '#ebebeb' } } },
+        dataZoom: [
+          { type: 'inside' },
+          {
+            type: 'slider',
+            height: 12,
+            bottom: 8,
+            showDataShadow: false,
+            brushSelect: false,
+            borderColor: 'transparent',
+            backgroundColor: this.isDark ? '#282828' : '#f1f1f1',
+            fillerColor: this.isDark ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.1)',
+            handleStyle: { color: muted, borderColor: muted },
+            textStyle: { color: muted }
+          }
+        ],
         series: this.chartRows.map(row => ({ id: row.id, name: row.id, type: 'line', showSymbol: false, connectNulls: false, lineStyle: { width: row.id === this.selectedId ? 3 : 1.5, type: row.id === 'baseline' ? 'dashed' : 'solid' }, ...(row.id === 'baseline' ? { itemStyle: { color: muted } } : {}), data: row.points.map(point => [moment.utc(point.time).valueOf(), (Number(point.net) - 1) * 100]) }))
       }, true)
       this.chart.resize()
@@ -209,26 +230,24 @@ export default {
 
 <style lang="less" scoped>
 .factor-lab {
-  --lab-surface: #f7f8fb; --lab-border: #e7ebf1; --lab-muted: #6c7890; --lab-text: #273444; --lab-positive: #168466; --lab-negative: #dc354c;
-  --evo-muted: var(--lab-muted); --evo-accent: var(--primary-color); --evo-surface: var(--lab-surface);
-  color: var(--lab-text); min-width: 0;
-  &--dark { --lab-surface: #1b1e22; --lab-border: #30343b; --lab-muted: #9aa4b2; --lab-text: #e1e7ef; --lab-positive: #51c99b; --lab-negative: #ff6674; }
-  &__context { display: flex; gap: 12px; flex-wrap: wrap; color: var(--lab-muted); font-size: 12px; margin-bottom: 12px; }
-  &__selection { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; background: var(--backtest-surface, #fff); label { flex: none; margin: 0; font-size: 12px; color: var(--lab-muted); } .ant-select { min-width: 0; flex: 1; max-width: 480px; } }
+  --lab-surface: var(--qd-surface-subtle); --lab-border: var(--qd-border); --lab-muted: var(--qd-text-secondary); --lab-text: var(--qd-heading);
+  --evo-muted: var(--lab-muted); --evo-accent: var(--primary-text); --evo-surface: var(--lab-surface);
+  color: var(--lab-text); min-width: 0; font-variant-numeric: tabular-nums;
+  &__toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 4px; }
+  &__context { display: flex; gap: 6px 12px; flex-wrap: wrap; color: var(--lab-muted); font-size: 12px; }
+  &__selection { display: flex; flex: 0 1 360px; min-width: 0; align-items: center; gap: 10px; label { flex: none; margin: 0; font-size: 12px; color: var(--lab-muted); } .ant-select { min-width: 0; flex: 1; } }
   &__tabs { overflow: visible; }
-  &__tabs /deep/ .ant-tabs-bar { position: sticky; top: 48px; z-index: 5; background: var(--backtest-surface, #fff); }
+  &__tabs /deep/ .ant-tabs-bar { position: sticky; top: -16px; z-index: 5; background: var(--qd-surface); }
   &__tabs /deep/ .factor-detail-tabs .ant-tabs-bar { position: static; }
   &__specification { padding: 14px; border: 1px solid var(--lab-border); border-radius: 8px; margin-bottom: 10px; > strong { display: block; font-size: 13px; } > span { color: var(--lab-muted); font-size: 12px; } dl { margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 20px; div { padding: 8px 0; } } }
-  &__metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 16px 0 24px; article { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--lab-border); border-radius: 10px; padding: 18px; background: var(--lab-surface); } span { color: var(--lab-muted); font-size: 12px; } strong { font-size: 24px; font-variant-numeric: tabular-nums; } }
   &__section { margin: 20px 0; min-width: 0; }
   &__heading { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; h3 { margin: 0; color: var(--lab-text); font-size: 16px; } > span { margin-left: auto; color: var(--lab-muted); font-size: 12px; } }
-  &__chart { height: 360px; width: 100%; }
-  &__link { border: 0; background: none; color: var(--primary-color); cursor: pointer; padding: 0; font-weight: 600; text-align: start; }
+  &__chart { height: clamp(300px, 37vh, 460px); width: 100%; }
+  &__link { border: 0; background: none; color: var(--primary-text); cursor: pointer; padding: 0; font-weight: 600; text-align: start; }
   code { display: block; color: var(--lab-muted); font-size: 11px; overflow-wrap: anywhere; }
   &__details { border: 1px solid var(--lab-border); border-radius: 8px; margin: 16px 0; padding: 14px; summary { cursor: pointer; font-weight: 600; } pre { white-space: pre-wrap; margin: 12px 0 0; } }
   &__matrix { overflow: auto; margin-top: 16px; max-height: 420px; td, th { min-width: 100px; text-align: center; border: 2px solid var(--lab-surface); padding: 10px; font-size: 11px; } }
   dl { margin: 0; div { display: flex; justify-content: space-between; gap: 18px; border-bottom: 1px solid var(--lab-border); padding: 12px 0; } dt { color: var(--lab-muted); } dd { margin: 0; text-align: end; } }
-  .positive { color: var(--lab-positive); } .negative { color: var(--lab-negative); }
   /deep/ .ant-tabs-bar { margin-bottom: 18px; border-color: var(--lab-border); }
   /deep/ .ant-tabs-tabpane { color: var(--lab-text); }
   /deep/ .ant-table { color: var(--lab-text); background: transparent; }
@@ -238,5 +257,4 @@ export default {
   /deep/ .ant-alert { margin-bottom: 12px; }
   button:focus-visible, summary:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
 }
-@media (max-width: 760px) { .factor-lab { &__metrics { grid-template-columns: repeat(2,minmax(0,1fr)); article { padding: 12px; } strong { font-size: 21px; } } &__selection { flex-wrap: wrap; .ant-select { width: 100%; } } } }
 </style>

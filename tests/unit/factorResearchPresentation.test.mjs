@@ -12,7 +12,8 @@ test('factor correlation matrix uses light surfaces by default and dark surfaces
   assert.match(source, /\.correlation-grid \{[^}]*border: 1px solid #e2e8f0;[^}]*background: #e2e8f0;/)
   assert.match(source, /\.correlation-head, \.correlation-corner \{ background: #f8fafc; \}/)
   assert.match(source, /\.factor-result\.theme-dark \.correlation-grid \{[^}]*background: #303030;/)
-  assert.match(source, /\.factor-result\.theme-dark \.correlation-head, \.factor-result\.theme-dark \.correlation-corner \{[^}]*background: #111;/)
+  assert.match(source, /\.factor-result\.theme-dark \{[^}]*--factor-surface: var\(--qd-surface-subtle\)/)
+  assert.match(source, /\.factor-result\.theme-dark \.correlation-head, \.factor-result\.theme-dark \.correlation-corner \{[^}]*background: var\(--factor-surface\);/)
 })
 
 test('factor correlation cells adjust fill intensity and text contrast for the active theme', () => {

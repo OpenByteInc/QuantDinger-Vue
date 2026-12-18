@@ -2,7 +2,7 @@
   <div class="portfolio-result" :class="{ 'theme-dark': isDark }">
     <div class="result-trustbar" :class="trustTone">
       <div>
-        <a-icon :type="auditPassed ? 'check-circle' : 'warning'" />
+        <a-icon :type="trustTone === 'is-success' ? 'check-circle' : 'warning'" />
         <strong>{{ statusLabel }}</strong>
         <span>{{ statusHint }}</span>
       </div>
@@ -39,7 +39,7 @@
       :message="$t('strategyV2.backtest.legacyInsolventTitle')"
       :description="$t('strategyV2.backtest.legacyInsolventHint')" />
 
-    <div class="metrics-grid">
+    <div class="metrics-grid research-metrics">
       <div v-for="item in metrics" :key="item.key" class="metric-card">
         <span class="metric-label">
           {{ item.label }}
@@ -80,124 +80,6 @@
     </a-modal>
 
     <div class="analysis-workspace">
-      <div class="analysis-summary-column">
-        <section v-if="hasDownsideRiskAnalysis" class="benchmark-analysis-card risk-analysis-card">
-          <div class="benchmark-analysis-heading">
-            <div class="benchmark-analysis-title">
-              <h3>
-                {{ $t('strategyV2.backtest.riskMetrics.title') }}
-                <a-tooltip :title="$t('strategyV2.backtest.riskMetrics.subtitle')">
-                  <a-icon
-                    class="section-help-icon"
-                    type="exclamation-circle"
-                    tabindex="0"
-                    :aria-label="$t('strategyV2.backtest.riskMetrics.subtitle')" />
-                </a-tooltip>
-              </h3>
-            </div>
-            <div class="benchmark-analysis-meta">
-              <a-tag v-if="hasTailRiskAnalysis" class="analysis-accent-tag">
-                {{ tailRiskStatusLabel }}
-              </a-tag>
-              <a-tag v-if="hasTailRiskAnalysis">
-                {{ $t('strategyV2.backtest.riskMetrics.tailObservations', { count: result.tailRiskObservations || 0 }) }}
-              </a-tag>
-              <a-tag class="analysis-accent-tag">
-                {{ $t('strategyV2.backtest.riskMetrics.periodsPerYear', { count: formatNumber(result.periodsPerYear, 0) }) }}
-              </a-tag>
-            </div>
-          </div>
-          <div class="benchmark-analysis-grid">
-            <article v-for="item in riskMetricCards" :key="item.key" class="benchmark-analysis-metric">
-              <span>
-                {{ item.label }}
-                <a-tooltip :title="item.hint"><a-icon type="info-circle" /></a-tooltip>
-              </span>
-              <strong :class="item.tone">{{ item.value }}</strong>
-            </article>
-          </div>
-          <template v-if="hasTailRiskAnalysis">
-            <h4 class="benchmark-analysis-subheading">
-              {{ $t('strategyV2.backtest.riskMetrics.tailTitle') }}
-              <a-tooltip :title="$t('strategyV2.backtest.riskMetrics.tailNote')">
-                <a-icon
-                  class="section-help-icon"
-                  type="exclamation-circle"
-                  tabindex="0"
-                  :aria-label="$t('strategyV2.backtest.riskMetrics.tailNote')" />
-              </a-tooltip>
-            </h4>
-            <div class="benchmark-analysis-grid benchmark-analysis-grid--advanced">
-              <article v-for="item in tailRiskMetricCards" :key="item.key" class="benchmark-analysis-metric">
-                <span>
-                  {{ item.label }}
-                  <a-tooltip :title="item.hint"><a-icon type="info-circle" /></a-tooltip>
-                </span>
-                <strong :class="item.tone">{{ item.value }}</strong>
-              </article>
-            </div>
-          </template>
-        </section>
-
-        <section v-if="hasBenchmarkRelativeAnalysis" class="benchmark-analysis-card">
-          <div class="benchmark-analysis-heading">
-            <div class="benchmark-analysis-title">
-              <h3>
-                {{ $t('strategyV2.backtest.benchmarkMetrics.title') }}
-                <a-tooltip :title="$t('strategyV2.backtest.benchmarkMetrics.subtitle')">
-                  <a-icon
-                    class="section-help-icon"
-                    type="exclamation-circle"
-                    tabindex="0"
-                    :aria-label="$t('strategyV2.backtest.benchmarkMetrics.subtitle')" />
-                </a-tooltip>
-              </h3>
-            </div>
-            <div class="benchmark-analysis-meta">
-              <a-tag class="analysis-accent-tag">
-                {{ $t('strategyV2.backtest.benchmarkMetrics.observations', { count: benchmarkRelativeMetrics.observations || 0 }) }}
-              </a-tag>
-              <a-tag>{{ benchmarkRelativeMetrics.frequency || '-' }}</a-tag>
-              <a-tooltip :title="$t('strategyV2.backtest.benchmarkMetrics.riskFreeHint')">
-                <a-tag>
-                  {{ $t('strategyV2.backtest.benchmarkMetrics.riskFreeRate', { value: formatMetricRate(benchmarkRelativeMetrics.riskFreeRate, false) }) }}
-                </a-tag>
-              </a-tooltip>
-            </div>
-          </div>
-          <div class="benchmark-analysis-grid">
-            <article v-for="item in benchmarkMetricCards" :key="item.key" class="benchmark-analysis-metric">
-              <span>
-                {{ item.label }}
-                <a-tooltip :title="item.hint"><a-icon type="info-circle" /></a-tooltip>
-              </span>
-              <strong :class="item.tone">{{ item.value }}</strong>
-            </article>
-          </div>
-          <template v-if="hasAdvancedBenchmarkMetrics">
-            <h4 class="benchmark-analysis-subheading">
-              {{ $t('strategyV2.backtest.benchmarkMetrics.advancedTitle') }}
-              <a-tooltip :title="$t('strategyV2.backtest.benchmarkMetrics.assumption')">
-                <a-icon
-                  class="section-help-icon"
-                  type="exclamation-circle"
-                  tabindex="0"
-                  :aria-label="$t('strategyV2.backtest.benchmarkMetrics.assumption')" />
-              </a-tooltip>
-            </h4>
-            <div class="benchmark-analysis-grid benchmark-analysis-grid--advanced">
-              <article v-for="item in advancedBenchmarkMetricCards" :key="item.key" class="benchmark-analysis-metric">
-                <span>
-                  {{ item.label }}
-                  <a-tooltip :title="item.hint"><a-icon type="info-circle" /></a-tooltip>
-                </span>
-                <strong :class="item.tone">{{ item.value }}</strong>
-              </article>
-            </div>
-          </template>
-        </section>
-      </div>
-
       <section class="chart-card">
         <div class="chart-heading">
           <div class="chart-title-group">
@@ -234,28 +116,129 @@
       </section>
     </div>
 
-    <div v-if="result.executionAssumptions" class="assumption-strip">
-      <div>
-        <span>{{ $t('strategyV2.backtest.engine') }}</span><strong>{{ $t('strategyV2.backtest.engineV2') }}</strong>
-        <button v-if="result.executionAssumptions.equityModel" type="button" class="model-help-button" @click="modelHelpVisible = true">
-          <a-icon type="info-circle" />{{ $t('strategyV2.backtest.modelHelp') }}
-        </button>
-      </div>
-      <div><span>{{ $t('strategyV2.backtest.fillRule') }}</span><strong>{{ $t('strategyV2.backtest.fillRuleNextOpen') }}</strong></div>
-      <div><span>{{ $t('strategyV2.backtest.dateRange') }}</span><strong>{{ formatDateRange(result.executionAssumptions) }}</strong></div>
-      <div><span>{{ $t('backtest-center.initialCapital') }}</span><strong>{{ formatNumber(result.executionAssumptions.initialCapital) }}</strong></div>
-      <div><span>{{ $t('backtest-center.leverage') }}</span><strong>{{ formatLeverage(result.executionAssumptions) }}</strong></div>
-      <div><span>{{ $t('backtest-center.commission') }}</span><strong>{{ formatRate(result.executionAssumptions.commission) }}</strong></div>
-      <div><span>{{ $t('backtest-center.slippage') }}</span><strong>{{ formatRate(result.executionAssumptions.slippage) }}</strong></div>
-      <div><span>{{ $t('trading-assistant.costs.funding') }}</span><strong>{{ $t('backtest-center.fundingNotModeled') }}</strong></div>
-    </div>
-
     <a-modal v-model="modelHelpVisible" :title="$t('strategyV2.backtest.equityModelTitle')" :footer="null" :width="560">
       <p class="model-help-copy">{{ $t('strategyV2.backtest.equityModelHint', { receivable: formatNumber(result.dividendReceivable || 0) }) }}</p>
     </a-modal>
 
-    <a-tabs class="result-tabs" default-active-key="overview">
+    <a-tabs class="result-tabs" default-active-key="overview" :animated="false">
       <a-tab-pane key="overview" :tab="$t('strategyV2.backtest.tabs.overview')">
+        <div class="analysis-summary-column">
+          <section v-if="hasDownsideRiskAnalysis" class="benchmark-analysis-card risk-analysis-card">
+            <div class="benchmark-analysis-heading">
+              <div class="benchmark-analysis-title">
+                <h3>
+                  {{ $t('strategyV2.backtest.riskMetrics.title') }}
+                  <a-tooltip :title="$t('strategyV2.backtest.riskMetrics.subtitle')">
+                    <a-icon
+                      class="section-help-icon"
+                      type="exclamation-circle"
+                      tabindex="0"
+                      :aria-label="$t('strategyV2.backtest.riskMetrics.subtitle')" />
+                  </a-tooltip>
+                </h3>
+              </div>
+              <div class="benchmark-analysis-meta">
+                <a-tag v-if="hasTailRiskAnalysis" class="analysis-accent-tag">
+                  {{ tailRiskStatusLabel }}
+                </a-tag>
+                <a-tag v-if="hasTailRiskAnalysis">
+                  {{ $t('strategyV2.backtest.riskMetrics.tailObservations', { count: result.tailRiskObservations || 0 }) }}
+                </a-tag>
+                <a-tag class="analysis-accent-tag">
+                  {{ $t('strategyV2.backtest.riskMetrics.periodsPerYear', { count: formatNumber(result.periodsPerYear, 0) }) }}
+                </a-tag>
+              </div>
+            </div>
+            <div class="benchmark-analysis-grid">
+              <article v-for="item in riskMetricCards" :key="item.key" class="benchmark-analysis-metric">
+                <span>
+                  {{ item.label }}
+                  <a-tooltip :title="item.hint"><a-icon type="info-circle" /></a-tooltip>
+                </span>
+                <strong :class="item.tone">{{ item.value }}</strong>
+              </article>
+            </div>
+            <template v-if="hasTailRiskAnalysis">
+              <h4 class="benchmark-analysis-subheading">
+                {{ $t('strategyV2.backtest.riskMetrics.tailTitle') }}
+                <a-tooltip :title="$t('strategyV2.backtest.riskMetrics.tailNote')">
+                  <a-icon
+                    class="section-help-icon"
+                    type="exclamation-circle"
+                    tabindex="0"
+                    :aria-label="$t('strategyV2.backtest.riskMetrics.tailNote')" />
+                </a-tooltip>
+              </h4>
+              <div class="benchmark-analysis-grid benchmark-analysis-grid--advanced">
+                <article v-for="item in tailRiskMetricCards" :key="item.key" class="benchmark-analysis-metric">
+                  <span>
+                    {{ item.label }}
+                    <a-tooltip :title="item.hint"><a-icon type="info-circle" /></a-tooltip>
+                  </span>
+                  <strong :class="item.tone">{{ item.value }}</strong>
+                </article>
+              </div>
+            </template>
+          </section>
+
+          <section v-if="hasBenchmarkRelativeAnalysis" class="benchmark-analysis-card">
+            <div class="benchmark-analysis-heading">
+              <div class="benchmark-analysis-title">
+                <h3>
+                  {{ $t('strategyV2.backtest.benchmarkMetrics.title') }}
+                  <a-tooltip :title="$t('strategyV2.backtest.benchmarkMetrics.subtitle')">
+                    <a-icon
+                      class="section-help-icon"
+                      type="exclamation-circle"
+                      tabindex="0"
+                      :aria-label="$t('strategyV2.backtest.benchmarkMetrics.subtitle')" />
+                  </a-tooltip>
+                </h3>
+              </div>
+              <div class="benchmark-analysis-meta">
+                <a-tag class="analysis-accent-tag">
+                  {{ $t('strategyV2.backtest.benchmarkMetrics.observations', { count: benchmarkRelativeMetrics.observations || 0 }) }}
+                </a-tag>
+                <a-tag>{{ benchmarkRelativeMetrics.frequency || '-' }}</a-tag>
+                <a-tooltip :title="$t('strategyV2.backtest.benchmarkMetrics.riskFreeHint')">
+                  <a-tag>
+                    {{ $t('strategyV2.backtest.benchmarkMetrics.riskFreeRate', { value: formatMetricRate(benchmarkRelativeMetrics.riskFreeRate, false) }) }}
+                  </a-tag>
+                </a-tooltip>
+              </div>
+            </div>
+            <div class="benchmark-analysis-grid">
+              <article v-for="item in benchmarkMetricCards" :key="item.key" class="benchmark-analysis-metric">
+                <span>
+                  {{ item.label }}
+                  <a-tooltip :title="item.hint"><a-icon type="info-circle" /></a-tooltip>
+                </span>
+                <strong :class="item.tone">{{ item.value }}</strong>
+              </article>
+            </div>
+            <template v-if="hasAdvancedBenchmarkMetrics">
+              <h4 class="benchmark-analysis-subheading">
+                {{ $t('strategyV2.backtest.benchmarkMetrics.advancedTitle') }}
+                <a-tooltip :title="$t('strategyV2.backtest.benchmarkMetrics.assumption')">
+                  <a-icon
+                    class="section-help-icon"
+                    type="exclamation-circle"
+                    tabindex="0"
+                    :aria-label="$t('strategyV2.backtest.benchmarkMetrics.assumption')" />
+                </a-tooltip>
+              </h4>
+              <div class="benchmark-analysis-grid benchmark-analysis-grid--advanced">
+                <article v-for="item in advancedBenchmarkMetricCards" :key="item.key" class="benchmark-analysis-metric">
+                  <span>
+                    {{ item.label }}
+                    <a-tooltip :title="item.hint"><a-icon type="info-circle" /></a-tooltip>
+                  </span>
+                  <strong :class="item.tone">{{ item.value }}</strong>
+                </article>
+              </div>
+            </template>
+          </section>
+        </div>
         <div class="overview-grid">
           <div class="overview-card">
             <span>
@@ -315,6 +298,21 @@
             <span>{{ $t(`strategyV2.backtest.orderStatus.${name}`) }}</span>
             <strong>{{ Number((attribution.orderStatus || {})[name] || 0) }}</strong>
           </div>
+        </div>
+        <div v-if="result.executionAssumptions" class="assumption-strip">
+          <div>
+            <span>{{ $t('strategyV2.backtest.engine') }}</span><strong>{{ $t('strategyV2.backtest.engineV2') }}</strong>
+            <button v-if="result.executionAssumptions.equityModel" type="button" class="model-help-button" @click="modelHelpVisible = true">
+              <a-icon type="info-circle" />{{ $t('strategyV2.backtest.modelHelp') }}
+            </button>
+          </div>
+          <div><span>{{ $t('strategyV2.backtest.fillRule') }}</span><strong>{{ $t('strategyV2.backtest.fillRuleNextOpen') }}</strong></div>
+          <div><span>{{ $t('strategyV2.backtest.dateRange') }}</span><strong>{{ formatDateRange(result.executionAssumptions) }}</strong></div>
+          <div><span>{{ $t('backtest-center.initialCapital') }}</span><strong>{{ formatNumber(result.executionAssumptions.initialCapital) }}</strong></div>
+          <div><span>{{ $t('backtest-center.leverage') }}</span><strong>{{ formatLeverage(result.executionAssumptions) }}</strong></div>
+          <div><span>{{ $t('backtest-center.commission') }}</span><strong>{{ formatRate(result.executionAssumptions.commission) }}</strong></div>
+          <div><span>{{ $t('backtest-center.slippage') }}</span><strong>{{ formatRate(result.executionAssumptions.slippage) }}</strong></div>
+          <div><span>{{ $t('trading-assistant.costs.funding') }}</span><strong>{{ $t('backtest-center.fundingNotModeled') }}</strong></div>
         </div>
       </a-tab-pane>
 
@@ -1466,11 +1464,11 @@ export default {
         return Number.isFinite(value) ? Math.max(maximum, Math.abs(value)) : maximum
       }, 0)
       const exposureLimit = Math.max(100, Math.ceil(maxExposure / 25) * 25)
-      const text = this.isDark ? '#8c8c8c' : '#64748b'
+      const text = this.isDark ? '#a6a6a6' : '#626262'
       const strongText = this.isDark ? '#d4d4d4' : '#334155'
-      const grid = this.isDark ? '#282828' : '#e7ebf0'
-      const panel = this.isDark ? '#121212' : '#fbfcfd'
-      const panelQuiet = this.isDark ? '#101010' : '#f8fafc'
+      const grid = this.isDark ? '#393939' : '#e7ebf0'
+      const panel = this.isDark ? 'transparent' : '#fbfcfd'
+      const panelQuiet = this.isDark ? 'transparent' : '#f8fafc'
       const strategyColor = this.isDark ? '#2dd4bf' : '#0f9d8a'
       const benchmarkColor = this.isDark ? '#94a3b8' : '#7b8798'
       const drawdownColor = this.isDark ? '#fb7185' : '#e45461'
@@ -1497,24 +1495,29 @@ export default {
         color: [strategyColor, ...(benchmark.length ? [benchmarkColor] : []), drawdownColor, grossColor, netColor, cashColor],
         legend: [
           {
-            type: 'plain',
+            type: 'scroll',
+            pageTextStyle: { color: text },
             data: benchmark.length ? [strategyName, benchmarkName] : [strategyName],
             top: 4,
             left: 54,
+            right: 64,
             itemWidth: 16,
             itemHeight: 6,
             itemGap: 14,
-            textStyle: { color: strongText, fontSize: 10, fontWeight: 500 }
+            textStyle: { color: strongText, fontSize: 11, fontWeight: 500 }
           },
           {
-            type: 'plain',
+            type: 'scroll',
+            pageTextStyle: { color: text },
             data: [grossExposureName, netExposureName, cashAllocationName],
             top: '71.5%',
+            padding: 0,
+            left: '42%',
             right: 64,
             itemWidth: 14,
             itemHeight: 6,
             itemGap: 10,
-            textStyle: { color: strongText, fontSize: 10, fontWeight: 500 }
+            textStyle: { color: strongText, fontSize: 11, fontWeight: 500 }
           }
         ],
         tooltip: {
@@ -1526,7 +1529,7 @@ export default {
           borderColor: grid,
           borderWidth: 1,
           padding: [8, 10],
-          textStyle: { color: this.isDark ? '#f5f5f5' : '#1f2937', fontSize: 11, lineHeight: 18 },
+          textStyle: { color: this.isDark ? '#f5f5f5' : '#1f2937', fontSize: 12, lineHeight: 19 },
           extraCssText: this.isDark ? 'box-shadow:0 8px 24px rgba(0,0,0,.32);border-radius:6px' : 'box-shadow:0 8px 24px rgba(15,23,42,.12);border-radius:6px',
           formatter: values => {
             const items = Array.isArray(values) ? values : [values]
@@ -1545,23 +1548,23 @@ export default {
         xAxis: [0, 1, 2].map((value, index) => ({
           type: 'time',
           gridIndex: index,
-          axisLabel: { show: index === 2, color: text, fontSize: 10, margin: 9, hideOverlap: true, formatter: value => this.formatChartAxisTick(value, chartRangeMilliseconds) },
+          axisLabel: { show: index === 2, color: text, fontSize: 11, margin: 9, hideOverlap: true, formatter: value => this.formatChartAxisTick(value, chartRangeMilliseconds) },
           axisLine: { show: false },
           axisTick: { show: false },
           splitLine: { show: false }
         })),
         yAxis: [
-          { type: equityAxisType, ...equityAxisBounds, logBase: 10, gridIndex: 0, scale: true, splitNumber: 4, name: this.$t('strategyV2.backtest.normalizedBase'), nameGap: 10, nameTextStyle: { color: strongText, fontSize: 10, fontWeight: 500, align: 'left' }, axisLabel: { color: text, fontSize: 10, formatter: value => equityAxisType === 'log' ? Number(value).toFixed(2) : value }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: grid, width: 1, type: 'dashed', opacity: 0.8 } } },
-          { type: 'value', gridIndex: 1, max: 0, splitNumber: 3, name: this.$t('strategyV2.backtest.drawdown'), nameGap: 10, nameTextStyle: { color: strongText, fontSize: 10, fontWeight: 500, align: 'left' }, axisLabel: { color: text, fontSize: 10, formatter: '{value}%' }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: grid, width: 1, type: 'dashed', opacity: 0.72 } } },
-          { type: 'value', gridIndex: 2, min: -exposureLimit, max: exposureLimit, splitNumber: 2, name: this.$t('strategyV2.backtest.positionExposure'), nameGap: 10, nameTextStyle: { color: strongText, fontSize: 10, fontWeight: 500, align: 'left' }, axisLabel: { color: text, fontSize: 10, formatter: '{value}%' }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: grid, width: 1, type: 'dashed', opacity: 0.72 } } }
+          { type: equityAxisType, ...equityAxisBounds, logBase: 10, gridIndex: 0, scale: true, splitNumber: 4, name: this.$t('strategyV2.backtest.normalizedBase'), nameGap: 10, nameTextStyle: { color: strongText, fontSize: 11, fontWeight: 500, align: 'left' }, axisLabel: { color: text, fontSize: 11, formatter: value => equityAxisType === 'log' ? Number(value).toFixed(2) : value }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: grid, width: 1, type: 'dashed', opacity: 0.8 } } },
+          { type: 'value', gridIndex: 1, max: 0, splitNumber: 3, name: this.$t('strategyV2.backtest.drawdown'), nameGap: 10, nameTextStyle: { color: strongText, fontSize: 11, fontWeight: 500, align: 'left' }, axisLabel: { color: text, fontSize: 11, formatter: '{value}%' }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: grid, width: 1, type: 'dashed', opacity: 0.72 } } },
+          { type: 'value', gridIndex: 2, min: -exposureLimit, max: exposureLimit, splitNumber: 2, name: this.$t('strategyV2.backtest.positionExposure'), nameGap: 10, nameTextStyle: { color: strongText, fontSize: 11, fontWeight: 500, align: 'left' }, axisLabel: { color: text, fontSize: 11, formatter: '{value}%' }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: grid, width: 1, type: 'dashed', opacity: 0.72 } } }
         ],
         dataZoom: [
           { type: 'inside', xAxisIndex: [0, 1, 2], filterMode: 'none' },
           { type: 'slider', xAxisIndex: [0, 1, 2], bottom: 4, height: 12, showDetail: false, showDataShadow: false, brushSelect: false, borderColor: 'transparent', backgroundColor: this.isDark ? '#1a1a1a' : '#eef2f5', fillerColor: this.isDark ? 'rgba(45,212,191,.16)' : 'rgba(15,157,138,.12)', handleSize: '80%', handleStyle: { color: strategyColor, borderColor: strategyColor, borderWidth: 0 } }
         ],
         series: [
-          { name: strategyName, type: 'line', data: normalized, xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, smooth: 0.08, sampling: 'lttb', lineStyle: { width: 2.4, color: strategyColor }, areaStyle: { opacity: 0.055, color: strategyColor }, endLabel: { show: true, color: strategyColor, fontSize: 10, fontWeight: 600, formatter: params => Number(params.value[1]).toFixed(1) }, labelLayout: { moveOverlap: 'shiftY' }, markLine: { silent: true, symbol: 'none', label: { show: false }, lineStyle: { width: 1, color: grid, type: 'dashed' }, data: [{ yAxis: 100 }] }, emphasis: { lineStyle: { width: 3 } } },
-          ...(benchmark.length ? [{ name: benchmarkName, type: 'line', data: benchmark, xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, smooth: 0.08, sampling: 'lttb', lineStyle: { width: 1.4, type: 'dashed', color: benchmarkColor }, endLabel: { show: true, color: benchmarkColor, fontSize: 10, fontWeight: 600, formatter: params => Number(params.value[1]).toFixed(1) }, labelLayout: { moveOverlap: 'shiftY' }, emphasis: { lineStyle: { width: 2 } } }] : []),
+          { name: strategyName, type: 'line', data: normalized, xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, smooth: 0.08, sampling: 'lttb', lineStyle: { width: 2.4, color: strategyColor }, areaStyle: { opacity: 0.055, color: strategyColor }, endLabel: { show: true, color: strategyColor, fontSize: 11, fontWeight: 600, formatter: params => Number(params.value[1]).toFixed(1) }, labelLayout: { moveOverlap: 'shiftY' }, markLine: { silent: true, symbol: 'none', label: { show: false }, lineStyle: { width: 1, color: grid, type: 'dashed' }, data: [{ yAxis: 100 }] }, emphasis: { lineStyle: { width: 3 } } },
+          ...(benchmark.length ? [{ name: benchmarkName, type: 'line', data: benchmark, xAxisIndex: 0, yAxisIndex: 0, showSymbol: false, smooth: 0.08, sampling: 'lttb', lineStyle: { width: 1.4, type: 'dashed', color: benchmarkColor }, endLabel: { show: true, color: benchmarkColor, fontSize: 11, fontWeight: 600, formatter: params => Number(params.value[1]).toFixed(1) }, labelLayout: { moveOverlap: 'shiftY' }, emphasis: { lineStyle: { width: 2 } } }] : []),
           { name: drawdownName, type: 'line', data: drawdown, xAxisIndex: 1, yAxisIndex: 1, showSymbol: false, smooth: 0.05, sampling: 'lttb', areaStyle: { opacity: 0.13, color: drawdownColor }, lineStyle: { width: 1.35, color: drawdownColor } },
           { name: grossExposureName, type: 'line', data: grossExposure, xAxisIndex: 2, yAxisIndex: 2, showSymbol: false, step: 'end', sampling: 'lttb', lineStyle: { width: 1.35, color: grossColor }, areaStyle: { opacity: 0.045, color: grossColor }, markLine: { silent: true, symbol: 'none', label: { show: false }, lineStyle: { width: 1, color: grid }, data: [{ yAxis: 0 }] } },
           { name: netExposureName, type: 'line', data: netExposure, xAxisIndex: 2, yAxisIndex: 2, showSymbol: false, step: 'end', sampling: 'lttb', lineStyle: { width: 1.35, color: netColor } },
@@ -1746,7 +1749,7 @@ export default {
 </script>
 
 <style lang="less" scoped>
-.portfolio-result { --type-caption: 10px; --type-body: 11px; --type-metric: 12px; --type-title: 14px; --type-hero: 20px; --section-accent: var(--primary-color, #1890ff); display: flex; min-width: 0; flex-direction: column; font-family: inherit; font-size: var(--type-body); line-height: 1.4; font-variant-numeric: tabular-nums; container-type: inline-size; }
+.portfolio-result { --type-caption: 12px; --type-body: 12px; --type-metric: 14px; --type-title: 14px; --type-hero: 20px; --section-accent: var(--primary-color, #1890ff); display: flex; min-width: 0; flex-direction: column; font-family: inherit; font-size: var(--type-body); line-height: 1.4; font-variant-numeric: tabular-nums; container-type: inline-size; }
 .portfolio-result h3, .portfolio-result h4, .portfolio-result strong { font-weight: 600; }
 .result-trustbar { order: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; padding: 8px 10px; border: 1px solid; border-radius: 7px; }
 .result-trustbar > div { display: flex; align-items: center; gap: 8px; }
@@ -1755,10 +1758,8 @@ export default {
 .result-trustbar.is-warning { border-color: #ffe58f; background: #fffbe6; color: #ad6800; }
 .result-trustbar.is-error { border-color: #ffccc7; background: #fff2f0; color: #cf1322; }
 .liquidation-alert { order: 2; }
-.metrics-grid { order: 3; display: grid; grid-template-columns: repeat(6, minmax(112px, 1fr)); gap: 0; overflow: hidden; margin-top: 10px; border: 1px solid #e5e9ee; border-radius: 8px; }
+.metrics-grid { order: 3; }
 .metric-card, .overview-card, .status-card { min-width: 0; padding: 11px 12px; border: 1px solid #edf0f4; border-radius: 8px; background: #f8fafc; }
-.metrics-grid .metric-card { border-width: 0 1px 0 0; border-radius: 0; background: #fbfcfd; }
-.metrics-grid .metric-card:last-child { border-right: 0; }
 .metric-card { display: flex; flex-direction: column; gap: 3px; }
 .metric-card span, .overview-card span, .status-card span { color: #7c8ca1; font-size: var(--type-body); }
 .metric-label { display: inline-flex; align-items: center; gap: 5px; }
@@ -1768,36 +1769,20 @@ export default {
 .negative { color: #dc2626 !important; }
 .neutral { color: #94a3b8 !important; }
 .chart-card, .trade-review-card { margin-top: 10px; padding: 12px; border: 1px solid #e5e9ee; border-radius: 8px; background: #fff; }
-.analysis-workspace { order: 4; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 10px; min-width: 0; margin-top: 8px; }
-.analysis-summary-column { order: 2; display: flex; min-width: 0; flex-direction: column; gap: 8px; }
-.benchmark-analysis-card { --analysis-accent: var(--primary-color, #1890ff); order: 4; margin-top: 8px; padding: 10px 12px; border: 1px solid #e5e9ee; border-radius: 8px; background: #fff; }
-.analysis-summary-column .benchmark-analysis-card { order: initial; margin-top: 0; padding: 7px 8px; }
-.analysis-summary-column .benchmark-analysis-heading { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; min-height: 0; }
-.analysis-summary-column .benchmark-analysis-title { grid-row: 1; grid-column: 1; }
-.analysis-summary-column .benchmark-analysis-heading h3 { font-size: var(--type-title); line-height: 1.3; }
-.analysis-summary-column .benchmark-analysis-meta { grid-row: 1; grid-column: 2; flex-wrap: nowrap; justify-content: flex-end; gap: 3px; }
-.analysis-summary-column .benchmark-analysis-meta /deep/ .ant-tag { height: 20px; margin-right: 0; padding: 0 5px; font-size: var(--type-caption); font-weight: 500; line-height: 18px; white-space: nowrap; }
-.analysis-summary-column .benchmark-analysis-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 5px; }
-.analysis-summary-column .benchmark-analysis-subheading { margin-top: 5px; padding-top: 4px; font-size: var(--type-body); }
-.analysis-summary-column .benchmark-analysis-grid--advanced { margin-top: 4px; }
-.analysis-summary-column .benchmark-analysis-metric { align-items: center; gap: 0 6px; min-height: 38px; box-sizing: border-box; padding: 0 8px; border-radius: 4px; }
-.analysis-summary-column .benchmark-analysis-metric > span { align-self: center; font-size: var(--type-caption); line-height: 1.2; }
-.analysis-summary-column .benchmark-analysis-metric .anticon { margin-left: 2px; }
-.analysis-summary-column .benchmark-analysis-metric strong { grid-row: 1; align-self: center; font-size: var(--type-metric); line-height: 1.2; }
-.analysis-workspace .chart-card { order: 1; display: flex; min-width: 0; overflow: hidden; flex-direction: column; margin-top: 0; padding: 0; }
-.analysis-workspace .portfolio-chart { flex: 1; min-height: 440px; height: auto; }
-.risk-analysis-card { --analysis-accent: var(--primary-color, #1890ff); }
-.benchmark-analysis-heading { display: grid; grid-template-columns: minmax(190px, .7fr) minmax(420px, 1.3fr); gap: 8px 14px; align-items: center; min-height: 40px; }
-.benchmark-analysis-title { grid-row: 1; grid-column: 1; min-width: 0; }
-.benchmark-analysis-heading h3 { margin: 0; color: #20324a; font-size: var(--type-title); }
-.benchmark-analysis-meta { display: flex; grid-row: 1; grid-column: 2; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; margin-left: 0; }
-.benchmark-analysis-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 9px; }
-.benchmark-analysis-subheading { display: flex; align-items: center; gap: 5px; margin: 10px 0 0; padding-top: 9px; border-top: 1px solid #e5edf6; color: #334155; font-size: var(--type-body); }
-.benchmark-analysis-grid--advanced { margin-top: 6px; }
-.benchmark-analysis-metric { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; min-width: 0; padding: 7px 9px; border: 1px solid #e5edf6; border-radius: 6px; background: rgba(255, 255, 255, .86); }
-.benchmark-analysis-metric > span { overflow: hidden; color: #64748b; font-size: var(--type-caption); text-overflow: ellipsis; white-space: nowrap; }
-.benchmark-analysis-metric .anticon { margin-left: 4px; cursor: help; }
-.benchmark-analysis-metric strong { grid-row: 1 / 3; grid-column: 2; align-self: center; color: #20324a; font-size: var(--type-metric); }
+.analysis-workspace { order: 4; min-width: 0; margin-top: 12px; }
+.analysis-workspace .chart-card { min-width: 0; overflow: hidden; margin: 0; padding: 0; }
+.analysis-summary-column { display: grid; grid-template-columns: repeat(auto-fit, minmax(~"min(100%, 420px)", 1fr)); gap: 12px; }
+.analysis-summary-column:empty { display: none; }
+.benchmark-analysis-card { --analysis-accent: var(--primary-text); min-width: 0; padding: 14px 16px 8px; border: 1px solid var(--qd-border); border-radius: 10px; background: var(--qd-surface); }
+.benchmark-analysis-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.benchmark-analysis-meta { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.benchmark-analysis-meta /deep/ .ant-tag { margin: 0; padding: 2px 6px; font-size: var(--type-caption); line-height: 16px; white-space: normal; }
+.benchmark-analysis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(~"min(100%, 180px)", 1fr)); column-gap: 20px; }
+.benchmark-analysis-subheading { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 12px 0 5px; border-top: 1px solid var(--qd-border); color: var(--qd-heading); font-size: 13px; }
+.benchmark-analysis-metric { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 6px 0; font-variant-numeric: tabular-nums; }
+.benchmark-analysis-metric > span { color: var(--qd-text-secondary); font-size: var(--type-caption); line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+.benchmark-analysis-metric .anticon { margin-left: 3px; cursor: help; }
+.benchmark-analysis-metric strong { color: var(--qd-heading); font-size: var(--type-metric); }
 .benchmark-analysis-meta /deep/ .analysis-accent-tag { border-color: color-mix(in srgb, var(--analysis-accent) 34%, transparent); color: var(--analysis-accent); background: color-mix(in srgb, var(--analysis-accent) 8%, transparent); }
 .chart-card { order: 5; }
 .assumption-strip { order: 6; }
@@ -1854,11 +1839,10 @@ export default {
 .inline-review-chart /deep/ .chart-left,
 .inline-review-chart /deep/ .chart-wrapper { width: 100% !important; height: 100% !important; min-height: 0 !important; max-height: none !important; }
 .inline-review-chart /deep/ .kline-chart-container { height: auto !important; min-height: 0 !important; max-height: none !important; }
-.portfolio-chart { width: 100%; height: 520px; background: #fbfcfd; }
+.portfolio-chart { width: 100%; height: clamp(440px, 49vh, 620px); background: var(--qd-surface); }
 .assumption-strip, .overview-grid, .status-grid { display: grid; gap: 8px; margin-top: 12px; }
-.assumption-strip { grid-template-columns: repeat(8, minmax(104px, 1fr)); overflow: hidden; border: 1px solid #e5e9ee; border-radius: 8px; }
-.assumption-strip div { min-width: 0; padding: 8px 9px; border-right: 1px solid #e5e9ee; background: #f8fafc; }
-.assumption-strip div:last-child { border-right: 0; }
+.assumption-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--qd-border); border-radius: 8px; background: var(--qd-border); }
+.assumption-strip div { min-width: 0; padding: 10px 12px; background: var(--qd-surface-subtle); overflow-wrap: anywhere; }
 .assumption-strip span { display: block; color: #7c8ca1; font-size: var(--type-body); }
 .assumption-strip strong { display: block; color: #334155; font-size: var(--type-body); }
 .overview-grid { grid-template-columns: repeat(4, 1fr); }
@@ -1911,31 +1895,32 @@ export default {
 .audit-summary div { display: flex; flex-direction: column; }
 .audit-summary span { color: #7c8ca1; font-size: var(--type-body); }
 .portfolio-result.theme-dark .metrics-grid, .portfolio-result.theme-dark .assumption-strip { border-color: #2d2d2d; }
-.portfolio-result.theme-dark .benchmark-analysis-card { border-color: #2d2d2d; background: #111111; }
+.portfolio-result.theme-dark {
+  .benchmark-analysis-card, .metric-card, .overview-card, .status-card, .assumption-strip div,
+  .review-facts div, .chart-card, .trade-review-card, .portfolio-contribution-panel {
+    border-color: var(--qd-border);
+    background: var(--qd-surface-subtle);
+  }
+  .chart-heading, .portfolio-chart { background: transparent; }
+  .chart-heading { border-bottom-color: var(--qd-border); }
+}
 .portfolio-result.theme-dark .benchmark-analysis-heading h3, .portfolio-result.theme-dark .benchmark-analysis-metric strong { color: #e8e8e8; }
-.portfolio-result.theme-dark .benchmark-analysis-metric > span { color: #8c8c8c; }
-.portfolio-result.theme-dark .benchmark-analysis-metric { border-color: #303030; background: #171717; }
 .portfolio-result.theme-dark .benchmark-analysis-metric .anticon { color: #737373; }
 .portfolio-result.theme-dark .benchmark-analysis-subheading { border-top-color: #303030; color: #bfbfbf; }
 .portfolio-result.theme-dark .benchmark-analysis-meta /deep/ .ant-tag { border-color: #3a3a3a; color: #bfbfbf; background: #1f1f1f; }
 .portfolio-result.theme-dark .benchmark-analysis-meta /deep/ .analysis-accent-tag { border-color: color-mix(in srgb, var(--analysis-accent) 40%, #303030); color: var(--analysis-accent); background: color-mix(in srgb, var(--analysis-accent) 10%, #151515); }
-.portfolio-result.theme-dark .metric-card, .portfolio-result.theme-dark .overview-card, .portfolio-result.theme-dark .status-card, .portfolio-result.theme-dark .assumption-strip div, .portfolio-result.theme-dark .review-facts div { border-color: #2d2d2d; background: #151515; }
-.portfolio-result.theme-dark .portfolio-contribution-panel { border-color: rgba(255,255,255,.1); background: #0d0d0d; }
 .portfolio-result.theme-dark .contribution-heading strong, .portfolio-result.theme-dark .contribution-item b, .portfolio-result.theme-dark .contribution-symbol { color: #e5e7eb; }
-.portfolio-result.theme-dark .contribution-item { border-color: rgba(255,255,255,.1); background: #151515; color: #e5e7eb; }
+.portfolio-result.theme-dark .contribution-item { border-color: rgba(255,255,255,.1); background: transparent; color: #e5e7eb; }
 .portfolio-result.theme-dark .contribution-item:hover { border-color: #389e0d; }
 .portfolio-result.theme-dark .contribution-item.active { border-color: #52c41a; background: rgba(82,196,26,.12); }
 .portfolio-result.theme-dark .open-position-tag { border-color: rgba(250, 173, 20, .4); background: rgba(250, 173, 20, .12); color: #ffd666; }
 .portfolio-result.theme-dark .metric-card strong, .portfolio-result.theme-dark .overview-card strong, .portfolio-result.theme-dark .status-card strong, .portfolio-result.theme-dark .chart-heading h3, .portfolio-result.theme-dark .trade-review-heading h3, .portfolio-result.theme-dark .review-facts strong, .portfolio-result.theme-dark .assumption-strip strong { color: #e5e7eb; }
 .liquidation-alert { margin-top: 0; margin-bottom: 10px; }
-.portfolio-result.theme-dark .chart-card, .portfolio-result.theme-dark .trade-review-card { border-color: #2d2d2d; background: #111111; }
-.portfolio-result.theme-dark .chart-heading { border-bottom-color: #242424; background: #111111; }
 .portfolio-result.theme-dark .chart-context { color: #7f8a99; }
 .portfolio-result.theme-dark .chart-context span + span::before { color: #4b5563; }
 .portfolio-result.theme-dark .chart-scale-toggle { border-color: #343434; background: #1a1a1a; }
 .portfolio-result.theme-dark .chart-scale-toggle /deep/ .ant-radio-button-wrapper { color: #a3a3a3; }
 .portfolio-result.theme-dark .chart-scale-toggle /deep/ .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) { color: #fff; }
-.portfolio-result.theme-dark .portfolio-chart { background: #101010; }
 .portfolio-result.theme-dark .review-snapshot-empty { border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.025); }
 .portfolio-result.theme-dark .result-trustbar.is-success { border-color: #315d22; background: #13200f; color: #73d13d; }
 .portfolio-result.theme-dark .result-trustbar.is-warning { border-color: #664d03; background: #211b08; color: #ffc53d; }
@@ -1946,18 +1931,14 @@ export default {
 .portfolio-result.theme-dark .result-trustbar /deep/ .trust-tag--error { border-color: #6b2525; background: rgba(255, 77, 79, .18); color: #ffa39e; }
 .portfolio-result.theme-dark .result-trustbar /deep/ .trust-tag--info { border-color: #164c7e; background: rgba(24, 144, 255, .18); color: #91d5ff; }
 .portfolio-result.theme-dark .result-trustbar /deep/ .trust-tag--warning { border-color: #664d03; background: rgba(250, 173, 20, .18); color: #ffe58f; }
-@media (max-width: 1500px) { .metrics-grid { grid-template-columns: repeat(6, minmax(95px, 1fr)); } .assumption-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 900px) { .metrics-grid, .overview-grid, .status-grid, .assumption-strip { grid-template-columns: repeat(2, 1fr); } .metrics-grid .metric-card, .assumption-strip div { border-right: 0; border-bottom: 1px solid #e5e9ee; } }
-@media (max-width: 1280px) { .benchmark-analysis-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 900px) { .benchmark-analysis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .benchmark-analysis-grid { grid-template-columns: 1fr; } }
+@container (max-width: 760px) {
+  .overview-grid, .status-grid, .assumption-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 @container (max-width: 920px) {
-  .analysis-workspace { grid-template-columns: 1fr; }
   .contribution-list { grid-template-columns: 1fr; }
   .review-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .review-facts > div:last-child { grid-column: ~"1 / -1"; }
-  .analysis-workspace .portfolio-chart { height: 520px; }
 }
 @container (max-width: 540px) {
   .contribution-item { grid-template-columns: repeat(3, minmax(0, 1fr)) 18px; }
@@ -1968,14 +1949,9 @@ export default {
 @container (max-width: 860px) {
   .chart-heading { align-items: flex-start; }
   .chart-context span { white-space: normal; }
-  .benchmark-analysis-heading { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .benchmark-analysis-title { grid-row: 1; grid-column: 1; }
-  .benchmark-analysis-meta { grid-row: 2; grid-column: 1; justify-content: flex-start; }
-  .analysis-summary-column .benchmark-analysis-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) { .review-facts { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 1150px) { .contribution-list { grid-template-columns: 1fr; } }
-@media (max-width: 720px) { .result-trustbar { align-items: flex-start; flex-direction: column; }.result-trustbar > div { flex-wrap: wrap; } }
 @media (max-width: 720px) {
   .trade-review-heading { flex-wrap: wrap; }
   .review-symbol-select { width: 100%; min-width: 0; }

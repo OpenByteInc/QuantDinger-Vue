@@ -10,7 +10,6 @@
   --tab-ink: var(--qd-heading);
   --tab-active: var(--qd-selected);
   --tab-hover: var(--qd-surface-hover);
-  --tab-shadow: inset 0 0 0 1px var(--qd-border-strong);
   --tab-accent: var(--primary-color, #1890ff);
   z-index: 9;
   height: var(--qd-multi-tab-height, 40px);
@@ -117,7 +116,7 @@
       &.ant-tabs-tab-active {
         --tab-content: var(--tab-ink);
         background: var(--tab-active);
-        box-shadow: var(--tab-shadow);
+        box-shadow: none;
         font-weight: 600;
 
         .@{multi-tab-prefix-cls}-label .anticon { color: var(--tab-accent); }

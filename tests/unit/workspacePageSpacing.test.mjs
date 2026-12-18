@@ -16,7 +16,6 @@ const framedWorkspaceViews = [
   'src/views/profile/index.vue',
   'src/views/user-manage/index.vue',
   'src/views/agent-tokens/index.vue',
-  'src/views/ai-skills/index.vue',
   'src/views/settings/index.vue'
 ]
 
@@ -25,6 +24,13 @@ test('all routed desktop workspace pages use the shared page frame', () => {
     const source = read(path)
     assert.match(source, /class="[^"]*qd-workspace-page[^"]*qd-page-frame[^"]*"/, path)
   }
+})
+
+test('settings owns the only workspace frame around the embedded AI skill center', () => {
+  const settings = read('src/views/settings/index.vue')
+  const skills = read('src/views/ai-skills/index.vue')
+  assert.match(settings, /<ai-skills [^>]*class="embedded-skills-panel"/)
+  assert.doesNotMatch(skills.split('</template>')[0], /qd-page-frame|qd-workspace-page/)
 })
 
 test('workspace frame owns consistent desktop and compact gutters', () => {

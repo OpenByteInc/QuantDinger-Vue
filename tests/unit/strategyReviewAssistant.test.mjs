@@ -17,7 +17,7 @@ function create(api = {}) {
   const ctx = { module: { exports: {} }, AiComposer: {}, AiModelSelect: {}, AiUsageReceipt: {}, AiMessageFooter: {}, QuantCatIcon: {}, renderSafeMarkdown, escapeMarkdownHtml, highlightReviewValues, reviewAnswer, reviewReferences, getStrategyReviewReport: api.send || (async () => ({})), getStrategyReviewReportHistory: api.history || (async () => ({ code: 1, data: [] })) }
   vm.runInNewContext(script, ctx)
   const component = ctx.module.exports
-  const view = { ...component.data(), strategyId: 7, $i18n: { locale: 'zh-CN' }, $t: key => key, $nextTick: fn => fn(), $refs: { composer: { focus () {} } }, $root: { $emit () {} } }
+  const view = { ...component.data(), strategyId: 7, $i18n: { locale: 'zh-CN' }, $t: key => key, $nextTick: fn => fn(), $refs: { composer: { focus () {} }, dialog: { focus () {} } }, $root: { $emit () {} } }
   for (const [name, fn] of Object.entries(component.methods)) view[name] = fn.bind(view)
   return { view, component }
 }
@@ -123,6 +123,31 @@ test('preset cards only fill the draft without starting a paid request', () => {
   view.usePrompt('risk')
   assert.equal(view.draft, 'reviewChat.prompt.risk')
   assert.equal(calls, 0)
+})
+
+test('the dialog receives Escape during history loading and hands focus to the composer only if still focused', async () => {
+  const { view, component } = create()
+  let focus = 'launcher'
+  view.$refs.dialog = { focus () { focus = 'dialog' }, matches: () => focus === 'dialog' }
+  view.$refs.composer.focus = () => { focus = 'composer' }
+  const loaded = view.show()
+  assert.equal(focus, 'dialog')
+  await loaded
+  component.watch.historyLoading.call(view, false)
+  assert.equal(focus, 'composer')
+  focus = 'model-select'
+  component.watch.historyLoading.call(view, false)
+  assert.equal(focus, 'model-select')
+})
+
+test('minimizing returns focus to the launcher without scrolling the report', () => {
+  const { view } = create()
+  let focusOptions
+  view.open = true
+  view.$refs.launcher = { focus (options) { focusOptions = options } }
+  view.minimize()
+  assert.equal(view.open, false)
+  assert.equal(focusOptions.preventScroll, true)
 })
 
 test('opening only loads history, sending forwards model, scope and parent', async () => {

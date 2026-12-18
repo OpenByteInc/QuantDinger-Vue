@@ -119,7 +119,8 @@ export default {
   &__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
   &__title { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .step-badge { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid color-mix(in srgb, var(--primary-color) 28%, var(--backtest-border)); border-radius: 50%; background: color-mix(in srgb, var(--primary-color) 10%, var(--backtest-surface)); color: color-mix(in srgb, var(--primary-color) 40%, var(--backtest-heading)); font-size: 12px; }
-  &__library { flex: none; margin-inline-start: auto; padding: 0; font-size: 12px; }
+  &__library { flex: none; margin-inline-start: auto; padding: 0 8px; border: 0; border-radius: var(--qd-radius-sm); font-size: 12px; }
+  &__library:hover { background: var(--qd-surface-hover); }
   &__hint { margin: 8px 0 0; color: var(--text-secondary, #8b95a5); font-size: 12px; line-height: 1.6; }
   &__list { margin-top: 12px; display: grid; gap: 8px; }
   &__item { border: 1px solid var(--backtest-border, #e4e9f0); border-radius: 8px; padding: 10px 12px; }
