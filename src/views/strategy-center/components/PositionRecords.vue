@@ -549,7 +549,11 @@ export default {
         if (res.code !== 1) throw new Error(this.$t(res.msg || 'strategyCenter.positionOwnership.loadFailed'))
         const data = res.data
         if (!data || !Array.isArray(data.items)) throw new Error(this.$t('positionOwnership.snapshotUnavailable'))
-        const rows = data.items
+        const rows = data.items.filter(row => {
+          if (row.status !== 'ok' || row.repair_kind === 'allocation_shortfall') return true
+          return [row.account_qty, row.strategy_qty, row.protected_qty, row.unknown_qty]
+            .some(qty => Number(qty) !== 0)
+        })
         this.ownershipExchangeId = String(data.exchange_id || '').toLowerCase()
         this.ownershipRows = rows.map(row => ({
           ...row,

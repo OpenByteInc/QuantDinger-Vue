@@ -21,6 +21,37 @@ function setup (fetch) {
   return { state, repairs: () => repairs }
 }
 
+test('ownership hides settled zero balances but keeps real positions, shortfalls and warnings', async () => {
+  const flat = {
+    side: 'long', status: 'ok', repair_kind: 'none',
+    account_qty: 0, strategy_qty: 0, protected_qty: 0, unknown_qty: 0
+  }
+  const items = [
+    { ...flat, symbol: 'ADBE' },
+    { ...flat, symbol: 'ADI', account_qty: 0.10728242, strategy_qty: 0.10728242 },
+    { ...flat, symbol: 'AXON', account_qty: 0.07902406, protected_qty: 0.07902406, unknown_qty: 0.07902406 },
+    { ...flat, symbol: 'CPRT', strategy_qty: 2, unknown_qty: -2, status: 'drift_blocked', repair_kind: 'allocation_shortfall' },
+    { ...flat, symbol: 'TINY', side: 'short', strategy_qty: 1e-9, unknown_qty: -1e-9 },
+    { ...flat, symbol: 'ALERT', status: 'drift_blocked' }
+  ]
+  const { state } = setup(async () => ({ code: 1, data: { items, exchange_id: 'alpaca' } }))
+  assert.equal(await state.loadOwnership(), true)
+  assert.deepEqual(state.ownershipRows.map(row => row.rowKey), [
+    'ADI:long', 'AXON:long', 'CPRT:long', 'TINY:short', 'ALERT:long'
+  ])
+})
+
+test('a refreshed ownership snapshot with only zero balances is a valid empty table', async () => {
+  const items = [{
+    symbol: '00023.HK', side: 'long', status: 'ok', repair_kind: 'none',
+    account_qty: '0', strategy_qty: '0.00000000', protected_qty: 0, unknown_qty: '-0'
+  }]
+  const { state } = setup(async () => ({ code: 1, data: { items, exchange_id: 'forthright' } }))
+  assert.equal(await state.loadOwnership(), true)
+  assert.deepEqual(state.ownershipRows, [])
+  assert.equal(state.ownershipError, '')
+})
+
 test('ownership read failure clears old rows and remains distinguishable from valid empty data', async () => {
   let fail = true
   const { state } = setup(async () => {
