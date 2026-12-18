@@ -228,7 +228,7 @@
                 :loading="indicatorConvertIndicatorLoading"
                 @click="openIndicatorConvertPicker"
               >
-                <a-icon type="branches" />
+                <a-icon v-if="!indicatorConvertIndicatorLoading" type="branches" />
                 {{ text.indicatorConvertEntry }}
               </a-button>
             </div>
@@ -3122,6 +3122,7 @@ export default {
 
 <style lang="less" scoped>
 @import "../../components/ai-assistant.less";
+@import "../../components/editor-actions.less";
 .strategy-ide-shell {
   position: relative;
   --strategy-radius-icon: 4px;
@@ -3349,38 +3350,19 @@ export default {
 .ide-toolbar .script-save-button { margin-inline-start: 4px; background: var(--strategy-surface-control); }
 .ide-toolbar .script-save-button:not(:disabled) { color: var(--primary-color); border-color: currentColor; }
 .ide-toolbar .script-live-button { margin-inline-start: 4px; }
-.ide-toolbar .ant-btn ::v-deep .anticon + span,
-.strategy-code-tools .ant-btn ::v-deep .anticon + span { margin-inline-start: 6px; }
+.ide-toolbar .ant-btn ::v-deep .anticon + span { margin-inline-start: 6px; }
 
 .strategy-code-tools {
-  gap: 2px;
-  padding-inline-start: 10px;
+  padding-inline-start: 12px;
   border-inline-start: 1px solid var(--strategy-border);
 }
 
 .strategy-code-tools .ant-btn {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0 8px;
-  color: var(--strategy-text-secondary);
-  font-size: var(--strategy-font-body);
-  font-weight: 500;
-  background: transparent;
-  border: none;
-  border-radius: var(--strategy-radius-control);
-  box-shadow: none;
-
-  &:hover, &:focus-visible {
-    color: var(--primary-color);
-    background: color-mix(in srgb, var(--primary-color) 9%, transparent);
-  }
+  .editor-action();
 }
 .strategy-code-tools .universe-library-button {
   max-width: ~"min(270px, 100%)";
-  span { overflow: hidden; text-overflow: ellipsis; }
+  span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .strategy-code-tools .universe-library-button--selected { color: var(--primary-color); }
 .strategy-file-menu .strategy-delete-item:not(.ant-dropdown-menu-item-disabled) { color: var(--error-color, #ff4d4f); }
@@ -3826,7 +3808,6 @@ export default {
 }
 
 .script-panel ::v-deep .current-template-tag,
-.script-panel ::v-deep .verification-status,
 .strategy-ai-contract-badge,
 .strategy-ai-memory-badge,
 .strategy-ai-message__badge {
@@ -3835,8 +3816,6 @@ export default {
   font-weight: 500;
 }
 
-.script-panel ::v-deep .verify-btn,
-.script-panel ::v-deep .developer-guide-link,
 .strategy-ai-header__actions ::v-deep .ant-btn-sm {
   box-sizing: border-box;
   height: 28px;
@@ -3846,19 +3825,6 @@ export default {
   font-size: var(--strategy-font-body);
   font-weight: 500;
   line-height: 26px;
-}
-
-.script-panel ::v-deep .developer-guide-link {
-  border: 1px solid transparent;
-  color: var(--strategy-text-secondary);
-  background: transparent;
-  text-decoration: none;
-}
-
-.script-panel ::v-deep .developer-guide-link:hover,
-.script-panel ::v-deep .developer-guide-link:focus {
-  border-color: color-mix(in srgb, var(--primary-color, #ff5b21) 42%, var(--strategy-border));
-  color: var(--primary-color, #ff5b21);
 }
 
 .strategy-ai-header__title {
@@ -4153,16 +4119,8 @@ export default {
   .ide-toolbar .ant-btn:not(.ide-icon-btn) { padding-inline: 7px; }
   .strategy-workspace-switcher /deep/ .ant-radio-button-wrapper { padding-inline: 8px; }
   .script-panel ::v-deep .section-header { padding-inline: 8px; column-gap: 6px; }
-  .strategy-code-tools { padding-inline-start: 4px; }
-  .strategy-code-tools .ant-btn,
-  .script-panel ::v-deep .verify-btn { padding-inline: 4px; }
-  .script-panel ::v-deep .developer-guide-link { width: 28px; padding: 0; justify-content: center; }
-  .script-panel ::v-deep .developer-guide-label { display: none; }
-}
-
-@media (min-width: 769px) and (max-width: 959px) {
-  .script-panel ::v-deep .verify-btn { width: 28px; padding: 0; }
-  .script-panel ::v-deep .verify-btn .verify-label { display: none; }
+  .strategy-code-tools { display: contents; }
+  .strategy-code-tools .ant-btn { padding-inline: 7px; }
 }
 
 @media (max-width: 768px) {

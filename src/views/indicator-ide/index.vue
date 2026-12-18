@@ -158,38 +158,45 @@
                 </div>
               </details>
               <div class="ide-guide-bar">
-                <div class="ide-guide-copy">
-                  <a-icon type="book" />
-                  <span>{{ $t('indicatorIde.devGuideTooltip') }}</span>
-                </div>
-                <div class="ide-guide-actions">
-                  <a-popover v-if="codeQualityChecked && sortedCodeQualityHints.length" placement="topRight" trigger="hover">
-                    <template slot="content">
-                      <ul class="code-quality-popover-list">
-                        <li
-                          v-for="(h, idx) in sortedCodeQualityHints"
-                          :key="idx"
-                          :class="qualityHintClass(h)"
-                        >{{ formatQualityHint(h) }}</li>
-                      </ul>
-                    </template>
-                    <span class="code-quality-top-status" :class="codeQualityTopStatusClass">
-                      <a-icon :type="codeQualityTopStatusIcon" />
-                      <span>{{ codeQualityTopStatusText }}</span>
-                    </span>
-                  </a-popover>
-                  <span v-else-if="codeQualityChecked" class="code-quality-top-status code-quality-top-status--success">
-                    <a-icon type="check-circle" />
-                    <span>{{ $t('indicatorIde.codeQualityAllGood') }}</span>
+                <a-popover v-if="codeQualityChecked && sortedCodeQualityHints.length" placement="topRight" :trigger="['hover', 'focus']">
+                  <template slot="content">
+                    <ul class="code-quality-popover-list">
+                      <li
+                        v-for="(h, idx) in sortedCodeQualityHints"
+                        :key="idx"
+                        :class="qualityHintClass(h)"
+                      >{{ formatQualityHint(h) }}</li>
+                    </ul>
+                  </template>
+                  <span tabindex="0" class="code-quality-top-status" :class="codeQualityTopStatusClass">
+                    <a-icon :type="codeQualityTopStatusIcon" />
+                    <span>{{ codeQualityTopStatusText }}</span>
                   </span>
+                </a-popover>
+                <span v-else-if="codeQualityChecked" role="status" class="code-quality-top-status code-quality-top-status--success">
+                  <a-icon type="check-circle" />
+                  <span>{{ $t('indicatorIde.codeQualityAllGood') }}</span>
+                </span>
+                <div class="ide-guide-actions">
                   <a-button
                     size="small"
                     class="code-quality-top-button"
                     :loading="codeQualityLoading"
                     @click="runCodeQualityCheck"
-                  ><a-icon v-if="!codeQualityLoading" type="safety-certificate" /> {{ $t('indicatorIde.codeQualityRecheck') }}</a-button>
-                  <a href="https://www.quantdinger.com/doc/trading/INDICATOR_DEV_GUIDE.html" target="_blank" rel="noopener noreferrer" class="ide-guide-link" @click.stop>
-                    {{ $t('indicatorIde.devGuide') }} <a-icon type="arrow-right" />
+                  >
+                    <a-icon v-if="!codeQualityLoading" type="check-circle" />
+                    <span>{{ $t('indicatorIde.codeQualityRecheck') }}</span>
+                  </a-button>
+                  <a
+                    href="https://www.quantdinger.com/doc/trading/INDICATOR_DEV_GUIDE.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="ide-guide-link"
+                    :title="$t('indicatorIde.devGuideTooltip')"
+                    @click.stop
+                  >
+                    <a-icon type="book" />
+                    <span>{{ $t('indicatorIde.devGuide') }}</span>
                   </a>
                 </div>
               </div>
@@ -5021,6 +5028,8 @@ export default {
 </script>
 
 <style lang="less" scoped>
+@import "../../components/editor-actions.less";
+
 @primary-color: #1890ff;
 
 .indicator-ide {
@@ -6412,58 +6421,35 @@ body.dark .ide-signal-alert-modal-wrap {
 }
 .ide-guide-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 5px 12px;
-  font-size: 11px;
-  color: #8c8c8c;
-  background: transparent;
-  border-top: 1px solid #e3e7ec;
+  flex-direction: column;
   flex-shrink: 0;
+  gap: 6px;
+  padding: 7px 10px;
+  background: var(--qd-surface-subtle);
+  border-top: 1px solid var(--qd-border);
 }
-.ide-guide-copy,
 .ide-guide-actions {
   display: flex;
-  align-items: center;
-  min-width: 0;
   gap: 6px;
 }
-.ide-guide-copy {
-  overflow: hidden;
-  > .anticon { flex: 0 0 auto; color: #bfbfbf; font-size: 12px; }
-  > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-}
-.ide-guide-actions { flex: 0 0 auto; }
-.code-quality-top-button {
-  display: inline-flex !important;
-  align-items: center;
-  gap: 4px;
-  height: 24px !important;
-  padding: 0 8px !important;
-  border-radius: 8px !important;
-  color: #475569 !important;
-  font-size: 10px !important;
+.code-quality-top-button,
+.ide-guide-link {
+  .editor-action();
+  flex: 1 1 auto;
+  padding-inline: 8px;
 }
 .code-quality-top-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 190px;
-  height: 22px;
-  padding: 0 7px;
-  overflow: hidden;
-  border: 1px solid #d9d9d9;
-  border-radius: 999px;
-  font-size: 10px;
-  white-space: nowrap;
-  cursor: help;
-  > span { overflow: hidden; text-overflow: ellipsis; }
+  .editor-check-result();
+  align-self: flex-start;
+  &--success { color: var(--qd-positive); }
+  &--error { color: var(--qd-negative); }
+  &--warn { color: #995105; }
+  &--info { color: #0965b5; }
+  &[tabindex] {
+    cursor: help;
+    > span { text-decoration: underline dotted; text-underline-offset: 3px; }
+  }
 }
-.code-quality-top-status--success { color: #389e0d; border-color: #b7eb8f; background: #f6ffed; }
-.code-quality-top-status--error { color: #cf1322; border-color: #ffa39e; background: #fff1f0; }
-.code-quality-top-status--warn { color: #d46b08; border-color: #ffd591; background: #fff7e6; }
-.code-quality-top-status--info { color: #096dd9; border-color: #91d5ff; background: #e6f7ff; }
 .code-quality-popover-list {
   max-width: 420px;
   margin: 0;
@@ -6471,26 +6457,6 @@ body.dark .ide-signal-alert-modal-wrap {
   font-size: 11px;
   line-height: 1.6;
   li + li { margin-top: 4px; }
-}
-.ide-guide-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 8px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--primary-color, #1890ff);
-  background: rgba(24, 144, 255, 0.06);
-  border: 1px solid rgba(24, 144, 255, 0.2);
-  border-radius: 10px;
-  text-decoration: none;
-  transition: all 0.2s;
-  white-space: nowrap;
-  &:hover {
-    color: var(--primary-foreground);
-    background: var(--primary-fill);
-    border-color: var(--primary-fill);
-  }
 }
 
 .code-ai-resizer {
@@ -8561,31 +8527,8 @@ body.dark .ide-signal-alert-modal-wrap {
       border-color: #555 !important;
     }
   }
-  .ide-guide-bar {
-    background: #1a1a1a;
-    border-top-color: #303030;
-    color: rgba(255, 255, 255, 0.45);
-  }
-  .ide-guide-copy > .anticon { color: rgba(255, 255, 255, 0.3); }
-  .code-quality-top-button {
-    border-color: #434343 !important;
-    color: rgba(255,255,255,0.72) !important;
-    background: #262626 !important;
-  }
-  .code-quality-top-status--success { color: #95de64; border-color: rgba(82,196,26,0.4); background: rgba(82,196,26,0.1); }
-  .code-quality-top-status--error { color: #ff7875; border-color: rgba(255,77,79,0.4); background: rgba(255,77,79,0.1); }
-  .code-quality-top-status--warn { color: #ffc069; border-color: rgba(250,140,22,0.4); background: rgba(250,140,22,0.1); }
-  .code-quality-top-status--info { color: #69c0ff; border-color: rgba(24,144,255,0.4); background: rgba(24,144,255,0.1); }
-  .ide-guide-link {
-    color: var(--primary-color, #1890ff);
-    background: var(--primary-color-soft, rgba(24, 144, 255, 0.1));
-    border-color: var(--primary-color-ring, rgba(24, 144, 255, 0.25));
-    &:hover {
-      color: var(--primary-foreground);
-      background: var(--primary-color-active, #177ddc);
-      border-color: var(--primary-color-active, #177ddc);
-    }
-  }
+  .code-quality-top-status--warn { color: #ffc069; }
+  .code-quality-top-status--info { color: #69c0ff; }
   .ai-helper-tip, .publish-form .publish-hint { color: rgba(255,255,255,0.45); }
   .code-ai-resizer { border-color: #303030; background: #1d1d1d; }
   .code-ai-resizer__grip { background: #595959; box-shadow: 0 -3px 0 rgba(89,89,89,0.55), 0 3px 0 rgba(89,89,89,0.55); }
@@ -8844,8 +8787,6 @@ body.dark .ide-signal-alert-modal-wrap {
 
   .chart-panel-action-btn,
   .panel-title-actions ::v-deep .ant-btn.ide-save-button,
-  .code-quality-top-button,
-  .ide-guide-link,
   .ai-quick-prompts button {
     font-size: var(--ide-type-body) !important;
     font-weight: var(--ide-weight-semibold);
@@ -8886,8 +8827,7 @@ body.dark .ide-signal-alert-modal-wrap {
 
   .ai-message__role,
   .ai-message__badge,
-  .ai-memory-badge,
-  .code-quality-top-status {
+  .ai-memory-badge {
     font-size: var(--ide-type-caption);
     font-weight: var(--ide-weight-medium);
     letter-spacing: 0;
@@ -8907,8 +8847,6 @@ body.dark .ide-signal-alert-modal-wrap {
   }
 
   .panel-title-actions ::v-deep .ant-btn.ide-save-button,
-  .code-quality-top-button,
-  .ide-guide-link,
   .ide-market-type-fixed,
   .ide-chart-type-trigger,
   .ide-preset-indicator-trigger,
@@ -8924,14 +8862,6 @@ body.dark .ide-signal-alert-modal-wrap {
   .panel-title-actions ::v-deep .ant-btn.ide-save-button {
     height: 26px !important;
     box-sizing: border-box;
-  }
-
-  .code-quality-top-button,
-  .ide-guide-link {
-    height: 24px !important;
-    box-sizing: border-box;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
   }
 
   .ide-toolbar-select ::v-deep .ant-select-selection {

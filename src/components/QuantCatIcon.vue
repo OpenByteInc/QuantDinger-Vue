@@ -37,7 +37,11 @@ export default { name: 'QuantCatIcon' }
   height: auto;
   left: -23.42%;
   top: -64.96%;
-  filter: brightness(0) invert(1);
+  filter: brightness(0);
+}
+body:is(.dark, .realdark) .quant-cat-icon__art,
+.theme-dark .quant-cat-icon__art {
+  filter: brightness(0) invert(0.96);
 }
 .quant-cat-icon__ears {
   clip-path: polygon(0 0, 100% 0, 100% 100%, 74% 100%, 74% 57%, 26% 57%, 26% 100%, 0 100%);

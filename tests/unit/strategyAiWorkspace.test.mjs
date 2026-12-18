@@ -106,7 +106,8 @@ test('strategy editor places the official development guide beside code verifica
   assert.match(editor, /target="_blank"/)
   assert.match(editor, /rel="noopener noreferrer"/)
   assert.match(editor, /\$t\('dashboard\.indicator\.editor\.guide'\)/)
-  assert.match(editor, /\.developer-guide-link \{[\s\S]*font-size: 14px;[\s\S]*font-weight: 600;[\s\S]*line-height: 1\.5;/)
+  assert.match(editor, /\.verify-btn,\s*\.developer-guide-link \{\s*\.editor-action\(\);/)
+  assert.doesNotMatch(editor, /<a-button[^>]*type="link"[^>]*class="verify-btn"/)
 })
 
 test('strategy editing tools share one compact row beside the code title', () => {
@@ -117,7 +118,18 @@ test('strategy editing tools share one compact row beside the code title', () =>
   for (const name of ['robot-template', 'factor-library', 'indicator-convert', 'universe-library']) {
     assert.ok(tools.includes(name + '-button'))
   }
-  assert.match(page, /\.strategy-code-tools \.ant-btn \{[^}]*font-size: var\(--strategy-font-body\);[^}]*font-weight: 500;/)
+  assert.match(page, /\.strategy-code-tools \.ant-btn \{\s*\.editor-action\(\);/)
+  assert.doesNotMatch(page, /\.(?:verify-label|developer-guide-label)\s*\{[^}]*display: none/)
+  const actions = read('src/components/editor-actions.less')
+  assert.match(actions, /background: var\(--qd-surface\)/)
+  assert.match(actions, /:hover\s*\{[^}]*background: var\(--qd-surface-hover\)/)
+  assert.match(actions, /:focus-visible\s*\{[^}]*outline:/)
+})
+
+test('the shared AI launcher mark stays visible on both themes', () => {
+  const cat = read('src/components/QuantCatIcon.vue')
+  assert.match(cat, /\.quant-cat-icon__art \{[^}]*filter: brightness\(0\);/)
+  assert.match(cat, /body:is\(\.dark, \.realdark\)[^{]*\.theme-dark \.quant-cat-icon__art \{[^}]*invert\(/)
 })
 
 test('strategy file menu separates infrequent actions from save and deployment', () => {

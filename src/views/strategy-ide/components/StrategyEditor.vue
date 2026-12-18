@@ -46,13 +46,13 @@
               <span
                 v-if="lastVerificationState"
                 class="verification-status"
+                role="status"
                 :class="`verification-status--${lastVerificationState}`"
               >
                 <a-icon :type="lastVerificationState === 'passed' ? 'check-circle' : 'exclamation-circle'" />
                 {{ lastVerificationState === 'passed' ? $t('trading-assistant.editor.verifySuccess') : $t('trading-assistant.editor.verifyFailed') }}
               </span>
               <a-button
-                type="link"
                 size="small"
                 @click="handleVerify"
                 :title="$t('trading-assistant.editor.verify')"
@@ -61,7 +61,7 @@
                 :disabled="hiddenSource || readonly"
                 class="verify-btn"
               >
-                <a-icon type="check-circle" />
+                <a-icon v-if="!verifying" type="check-circle" />
                 <span class="verify-label">{{ $t('trading-assistant.editor.verify') }}</span>
               </a-button>
               <a
@@ -1337,6 +1337,8 @@ export default {
 </script>
 
 <style lang="less" scoped>
+@import "../../../components/editor-actions.less";
+
 .strategy-editor {
   width: 100%;
   min-width: 0;
@@ -1535,50 +1537,16 @@ export default {
   border-color: var(--qd-border);
 }
 
-.verify-btn {
-  color: #52c41a;
-  font-weight: 600;
-}
-
+.verify-btn,
 .developer-guide-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 24px;
-  padding: 0 4px;
-  color: #52c41a;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-
-  &:hover,
-  &:focus {
-    color: #389e0d;
-  }
+  .editor-action();
 }
 
 .verification-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-size: 11px;
-  line-height: 20px;
-}
-
-.verification-status--passed {
-  border-color: #b7eb8f;
-  color: #389e0d;
-  background: #f6ffed;
-}
-
-.verification-status--failed {
-  border-color: #ffccc7;
-  color: #cf1322;
-  background: #fff2f0;
+  .editor-check-result();
+  margin-inline-end: 4px;
+  &--passed { color: var(--qd-positive); }
+  &--failed { color: var(--qd-negative); }
 }
 
 .code-editor-container {
@@ -2698,18 +2666,6 @@ export default {
     }
   }
 
-  .verification-status--passed {
-    border-color: rgba(82, 196, 26, 0.35);
-    color: #95de64;
-    background: rgba(82, 196, 26, 0.12);
-  }
-
-  .verification-status--failed {
-    border-color: rgba(255, 77, 79, 0.34);
-    color: #ff7875;
-    background: rgba(255, 77, 79, 0.12);
-  }
-
   .panel-intro {
     background: #171717;
     border-color: #2a2a2a;
@@ -2849,19 +2805,6 @@ export default {
 
     .ant-alert-message {
       color: rgba(255, 255, 255, 0.65);
-    }
-  }
-
-  .verify-btn {
-    color: #52c41a;
-  }
-
-  .developer-guide-link {
-    color: #73d13d;
-
-    &:hover,
-    &:focus {
-      color: #95de64;
     }
   }
 
