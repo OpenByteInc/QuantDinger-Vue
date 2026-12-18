@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runInNewContext } from 'node:vm'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = relativePath => fs.readFileSync(path.join(root, relativePath), 'utf8')
@@ -23,9 +24,20 @@ test('dark account and live controls keep labels and icons readable', () => {
 
 test('equity chart redraws on a swatch change without fetching strategy details', () => {
   const operations = read('src/views/strategy-center/components/LiveOperationsTable.vue')
-  const watch = operations.match(/'\$store\.state\.app\.color' \(\) \{([^}]+)\}/)?.[1]
-  assert.match(watch, /this\.\$nextTick\(this\.renderChart\)/)
-  assert.doesNotMatch(watch, /loadDetails/)
+  const start = operations.indexOf('  computed: {')
+  const end = operations.indexOf('  mounted ()', start)
+  const { computed, watch } = runInNewContext('({' + operations.slice(start, end) + '})')
+  const pending = []
+  const vm = {
+    get isOverviewActive () { return computed.isOverviewActive.call(this) },
+    renderChart () {},
+    $nextTick (callback) { pending.push(callback) }
+  }
+  for (const tab of ['logs', 'overview', 'trades']) {
+    vm.detailTab = tab
+    watch['$store.state.app.color'].call(vm)
+    assert.deepEqual(pending.splice(0), tab === 'overview' ? [vm.renderChart] : [])
+  }
   assert.match(operations, /const lineColor = styles\.getPropertyValue\('--primary-text'\)/)
 })
 

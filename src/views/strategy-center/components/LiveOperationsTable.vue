@@ -327,7 +327,7 @@
                 <span>{{ $t('strategyCenter.console.realtimeData') }}</span>
               </div>
               <position-records
-                v-if="detailTab === 'overview'"
+                v-if="isOverviewActive"
                 compact
                 :strategy-id="Number(selectedStrategy.id)"
                 :execution-mode="executionMode(selectedStrategy)"
@@ -455,6 +455,7 @@ export default {
     }
   },
   computed: {
+    isOverviewActive () { return this.detailTab === 'overview' },
     marketplaceEnabled () {
       return this.$store.state.features.config.marketplace_enabled !== false
     },
@@ -612,7 +613,7 @@ export default {
       this.$nextTick(this.renderChart)
     },
     '$store.state.app.color' () {
-      if (this.detailTab === 'overview') this.$nextTick(this.renderChart)
+      if (this.isOverviewActive) this.$nextTick(this.renderChart)
     },
     detailTab (value) {
       if (value === 'overview') this.$nextTick(this.renderChart)

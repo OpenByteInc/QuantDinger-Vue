@@ -18,7 +18,7 @@
       <span>{{ $t('evolutionAi.drawdownDelta') }} {{ signed(study.comparison.drawdownDelta) }} pp</span>
     </p>
     <div v-if="view !== 'process' && curves.length" class="curve-controls">
-      <span>{{ $t('evolutionAi.curveCount', { visible: visibleCurveCount, total: curves.length }) }}</span>
+      <span>{{ $t('evolutionAi.curveCount', { visible: visibleCurveNumbers.length, total: curves.length }) }}</span>
       <button
         v-if="canCompareSelected"
         type="button"
@@ -69,20 +69,23 @@ export default {
   data () { return { hiddenCurves: [] } },
   computed: {
     fullPeriod () { return evolutionIsFullPeriod(this.study) },
+    isComparisonView () { return this.view === 'comparison' },
     curves () { return (this.study.comparisonCurves || []).filter(row => row.points && row.points.length) },
+    visibleCurveNumbers () {
+      return this.curves.map(row => row.number).filter(number => !this.hiddenCurves.includes(number))
+    },
     selectedNumber () {
       const selected = this.study.topCandidates && this.study.topCandidates[0]
       return selected && selected.number
     },
     canCompareSelected () {
-      return this.view === 'comparison' && this.curves.length > 2 && this.selectedNumber > 0 &&
+      return this.isComparisonView && this.curves.length > 2 && this.selectedNumber > 0 &&
         this.curves.some(row => row.number === 0) && this.curves.some(row => row.number === this.selectedNumber)
     },
     comparingSelected () {
-      return this.canCompareSelected && this.visibleCurveCount === 2 &&
-        !this.hiddenCurves.includes(0) && !this.hiddenCurves.includes(this.selectedNumber)
+      const visible = this.visibleCurveNumbers
+      return this.canCompareSelected && visible.length === 2 && visible.includes(0) && visible.includes(this.selectedNumber)
     },
-    visibleCurveCount () { return this.curves.filter(row => !this.hiddenCurves.includes(row.number)).length },
     comparisonHint () {
       const stored = this.curves.filter(row => row.number !== 0).length
       const completed = Number((this.study.summary || {}).completedTrials || this.study.completed || stored)
@@ -92,12 +95,12 @@ export default {
       return parts.join('\n\n')
     },
     rows () { return [...(this.study.baseline ? [this.study.baseline] : []), ...(this.study.candidates || this.study.topCandidates || [])] },
-    visibleAdvice () { return this.view === 'comparison' ? [] : (this.study.advice || []) }
+    visibleAdvice () { return this.isComparisonView ? [] : (this.study.advice || []) }
   },
   watch: {
     '$i18n.locale' () { this.$nextTick(this.draw) },
     study () {
-      if (this.view === 'comparison') this.hiddenCurves = []
+      if (this.isComparisonView) this.hiddenCurves = []
       this.$nextTick(this.draw)
     },
     view () { this.$nextTick(this.draw) },
@@ -131,7 +134,7 @@ export default {
       this.draw()
     },
     selectCurves (invert) {
-      this.hiddenCurves = invert ? this.curves.filter(row => !this.hiddenCurves.includes(row.number)).map(row => row.number) : []
+      this.hiddenCurves = invert ? this.visibleCurveNumbers : []
       this.draw()
     },
     number (value) { return value !== null && value !== undefined && Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '—' },

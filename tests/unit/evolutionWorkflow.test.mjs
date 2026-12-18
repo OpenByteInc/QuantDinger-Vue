@@ -164,35 +164,49 @@ test('comparison chart retains all candidates and supports reversible per-candid
   assert.match(tooltip, /\+1.20%/)
   assert.equal((tooltip.match(/margin-top:6px/g) || []).length, 25)
   assert.equal(option.tooltip.formatter([]), '')
-  assert.equal(vm.visibleCurveCount, 25)
+  assert.equal(vm.visibleCurveNumbers.length, 25)
   assert.equal(new Set(option.color).size, 25)
   assert.equal(option.color[1], '#1677ff')
   assert.equal(vm.canCompareSelected, false)
   vm.study.topCandidates = [{ number: 7 }]
   vm.toggleComparison()
   assert.equal(vm.comparingSelected, true)
-  assert.equal(vm.visibleCurveCount, 2)
+  assert.deepEqual([...vm.visibleCurveNumbers], [0, 7])
   assert.equal(option.legend.selected['#7'], true)
   assert.equal(option.legend.selected[vm.curveName(vm.curves[0])], true)
   assert.equal(option.series[0].lineStyle.type, 'dashed')
   assert.ok(option.series[7].lineStyle.width > option.series[1].lineStyle.width)
   assert.equal((option.tooltip.formatter(hoverItems).match(/margin-top:6px/g) || []).length, 2)
   vm.toggleComparison()
-  assert.equal(vm.visibleCurveCount, 25)
+  assert.equal(vm.visibleCurveNumbers.length, 25)
   vm.study.topCandidates = [{ number: 27 }]
   assert.equal(vm.canCompareSelected, false)
   vm.toggleCurve(4)
   assert.equal(option.legend.selected['#4'], false)
-  assert.equal(vm.visibleCurveCount, 24)
+  assert.equal(vm.visibleCurveNumbers.length, 24)
   assert.doesNotMatch(option.tooltip.formatter(hoverItems), /#4<|<Original>/)
   vm.selectCurves(true)
-  assert.equal(vm.visibleCurveCount, 1)
+  assert.deepEqual([...vm.visibleCurveNumbers], [4])
   assert.equal(option.legend.selected['#4'], true)
   vm.selectCurves(false)
-  assert.equal(vm.visibleCurveCount, 25)
+  assert.equal(vm.visibleCurveNumbers.length, 25)
   assert.doesNotMatch(vm.comparisonHint, /storedCurves/)
   vm.study.comparisonCurves = vm.study.comparisonCurves.slice(0, 4)
   assert.match(vm.comparisonHint, /storedCurves.*"stored":3,"completed":24/)
+
+  vm.study.topCandidates = [{ number: 2 }]
+  vm.hiddenCurves = [2, 3]
+  assert.equal(vm.comparingSelected, false)
+  vm.hiddenCurves = [0, 3]
+  assert.equal(vm.comparingSelected, false)
+  vm.$nextTick = callback => callback()
+  vm.view = 'live'
+  component.watch.study.call(vm)
+  assert.deepEqual([...vm.visibleCurveNumbers], [1, 2])
+  vm.view = 'comparison'
+  component.watch.study.call(vm)
+  assert.deepEqual([...vm.visibleCurveNumbers], [0, 1, 2, 3])
+  assert.equal(option.legend.selected['#3'], true)
 })
 
 test('diagnostic number colors distinguish negative, positive, zero and missing values', () => {
