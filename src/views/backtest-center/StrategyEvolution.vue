@@ -651,7 +651,7 @@ export default {
   computed: {
     ...mapState({
       navTheme: state => state.app.theme,
-      primaryColor: state => state.app.color || '#52C41A'
+      primaryColor: (state, getters) => getters.workspaceAccent
     }),
     isDarkTheme () { return this.navTheme === 'dark' || this.navTheme === 'realdark' },
     showSettings () { return this.settingsVisible || this.running },
@@ -2009,7 +2009,7 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
   background: color-mix(in srgb, var(--primary-color, #1890ff) 7%, var(--candidate-action-surface));
 }
 .candidate-action--backtest.ant-btn:not([disabled]):hover { border-color: var(--primary-color, #1890ff); background: color-mix(in srgb, var(--primary-color, #1890ff) 12%, var(--candidate-action-surface)); }
-.candidate-action--save.ant-btn:not([disabled]) { border-color: var(--primary-color, #1890ff); color: #fff; background: var(--primary-color, #1890ff); box-shadow: 0 2px 4px color-mix(in srgb, var(--primary-color, #1890ff) 18%, transparent); }
+.candidate-action--save.ant-btn:not([disabled]) { border-color: var(--primary-fill); color: var(--primary-foreground); background: var(--primary-fill); box-shadow: 0 2px 4px color-mix(in srgb, var(--primary-color, #1890ff) 18%, transparent); }
 .candidate-action--save.ant-btn:not([disabled]):hover { border-color: var(--primary-color-hover, #40a9ff); background: var(--primary-color-hover, #40a9ff); }
 .candidate-action.ant-btn:focus-visible { outline: 2px solid var(--primary-color, #1890ff); outline-offset: 3px; }
 .candidate-action.ant-btn[disabled] { border-color: var(--candidate-action-border); color: color-mix(in srgb, var(--candidate-action-text) 65%, var(--candidate-action-surface)); background: color-mix(in srgb, var(--candidate-action-text) 6%, var(--candidate-action-surface)); box-shadow: none; }

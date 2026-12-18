@@ -13,12 +13,20 @@ test('dark account and live controls keep labels and icons readable', () => {
   const operations = read('src/views/strategy-center/components/LiveOperationsTable.vue')
 
   assert.match(brokerPanel, /theme-dark \.bp-account-selector > label/)
-  assert.match(multiTab, /\.realdark \.@\{multi-tab-prefix-cls\}\s*\{[^}]*--tab-label:/)
+  assert.match(multiTab, /--tab-label: var\(--qd-text-muted\)/)
   assert.match(multiTab, /\.ant-tabs-close-x\s*\{[^}]*color: var\(--tab-label\)/)
   assert.match(multiTab, /:not\(\.ant-tabs-tab-active\):not\(:hover\):not\(:focus-within\) \.ant-tabs-close-x/)
   assert.match(operations, /master-search ::v-deep \.ant-input-search-icon/)
   assert.match(operations, /:overlay-class-name="popconfirmClass"/)
   assert.match(operations, /live-operation-popconfirm--dark[\s\S]*?ant-popover-message-title \{ color: #f2f4f7; \}/)
+})
+
+test('equity chart redraws on a swatch change without fetching strategy details', () => {
+  const operations = read('src/views/strategy-center/components/LiveOperationsTable.vue')
+  const watch = operations.match(/'\$store\.state\.app\.color' \(\) \{([^}]+)\}/)?.[1]
+  assert.match(watch, /this\.\$nextTick\(this\.renderChart\)/)
+  assert.doesNotMatch(watch, /loadDetails/)
+  assert.match(operations, /const lineColor = styles\.getPropertyValue\('--primary-text'\)/)
 })
 
 test('saving a live strategy forces a fresh list and selects the saved instance', () => {
@@ -100,7 +108,7 @@ test('live status filters and signal position guidance use compact theme-aware l
   assert.match(center, /@import '\.\/strategy-center-polish\.less'/)
   assert.match(polish, /\.master-tabs button \{[\s\S]*?min-height: 40px;[\s\S]*?flex-direction: row/)
   assert.match(polish, /\.strategy-row\.selected,[\s\S]*?background: var\(--sc-surface-muted\)/)
-  assert.match(polish, /\.financial-strip \.primary-financial-card[\s\S]*?box-shadow: inset 2px 0 0/)
+  assert.match(polish, /\.financial-strip \.primary-financial-card \{[^}]*background: transparent;[^}]*box-shadow: none;/)
   assert.match(polish, /\.log-filter-tab\.active[\s\S]*?background: color-mix/)
   assert.match(polish, /\.execution-records-table \.ant-table-tbody > tr > td \{[\s\S]*?height: 52px;[\s\S]*?padding: 6px 8px !important/)
   assert.match(polish, /\.execution-records-table \.ant-table-pagination\.ant-pagination \{[\s\S]*?margin: 8px 0 0 auto;[\s\S]*?padding: 3px/)

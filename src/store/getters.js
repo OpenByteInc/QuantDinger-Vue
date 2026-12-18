@@ -1,8 +1,11 @@
+import { resolvePrimaryColor } from '../config/defaultSettings.js'
+
 const getters = {
   isMobile: state => state.app.isMobile,
   lang: state => state.app.lang,
   theme: state => state.app.theme,
   color: state => state.app.color,
+  workspaceAccent: state => resolvePrimaryColor(state.app.color, state.app.theme),
   token: state => state.user.token,
   avatar: state => state.user.avatar,
   nickname: state => state.user.name,

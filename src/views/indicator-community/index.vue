@@ -1601,9 +1601,9 @@ export default {
       min-width: 142px;
       height: 36px;
       border-radius: 8px;
-      color: #fff !important;
+      color: var(--primary-foreground) !important;
       font-weight: 600;
-      box-shadow: 0 6px 16px color-mix(in srgb, var(--primary-color, #1890ff) 20%, transparent);
+      box-shadow: none;
 
       .anticon {
         margin-right: 5px;
@@ -1680,7 +1680,7 @@ export default {
     }
 
     > span {
-      color: #94a3b8;
+      color: var(--qd-text-muted);
     }
   }
 
@@ -2254,8 +2254,8 @@ export default {
 
   .admin-tabs {
     border-color: #303030;
-    background: #1f1f1f;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+    background: var(--qd-surface);
+    box-shadow: var(--qd-shadow-card);
 
     ::v-deep .ant-tabs-nav .ant-tabs-tab {
       color: rgba(255, 255, 255, 0.65);
@@ -2275,13 +2275,13 @@ export default {
 
   .review-panel {
     .review-header {
-      background: #1f1f1f;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      background: var(--qd-surface);
+      box-shadow: var(--qd-shadow-card);
     }
 
     .review-item {
-      background: #1f1f1f;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      background: var(--qd-surface);
+      box-shadow: var(--qd-shadow-card);
 
       .item-name {
         color: rgba(255, 255, 255, 0.85);
@@ -2344,7 +2344,7 @@ export default {
 
   .market-header {
     border-color: #303030;
-    background: #1f1f1f;
+    background: var(--qd-surface);
     box-shadow: none;
 
     .market-filter-bar__secondary,
@@ -2360,7 +2360,7 @@ export default {
   .market-catalog-toolbar,
   .market-filter-rail {
     border-color: #303030;
-    background: #1f1f1f;
+    background: var(--qd-surface);
   }
 
   .market-catalog-toolbar__top,
@@ -2407,7 +2407,7 @@ export default {
   }
 
   .empty-state {
-    background: #1f1f1f;
+    background: var(--qd-surface);
   }
 
   .market-empty {
@@ -2419,8 +2419,8 @@ export default {
     }
 
     .market-empty__action {
-      color: #fff !important;
-      box-shadow: 0 6px 18px color-mix(in srgb, var(--primary-color, #1890ff) 26%, transparent);
+      color: var(--primary-foreground) !important;
+      box-shadow: none;
     }
   }
 
@@ -2435,7 +2435,7 @@ export default {
   }
 
   ::v-deep .indicator-card {
-    background: #1f1f1f;
+    background: var(--qd-surface);
     border-color: #303030;
 
     .card-content {
@@ -2510,9 +2510,9 @@ export default {
       }
 
       &.ant-radio-button-wrapper-checked {
-        background: var(--primary-color, #1890ff);
-        border-color: var(--primary-color, #1890ff);
-        color: #fff;
+        background: var(--primary-fill);
+        border-color: var(--primary-fill);
+        color: var(--primary-foreground);
       }
     }
   }
@@ -2563,11 +2563,11 @@ export default {
       }
 
       &.ant-pagination-item-active {
-        background: var(--primary-color, #1890ff);
-        border-color: var(--primary-color, #1890ff);
+        background: var(--primary-fill);
+        border-color: var(--primary-fill);
 
         a {
-          color: #fff;
+          color: var(--primary-foreground) !important;
         }
       }
     }
@@ -2597,10 +2597,10 @@ export default {
   }
 
   ::v-deep .ant-modal-content {
-    background: #1f1f1f;
+    background: var(--qd-surface);
 
     .ant-modal-header {
-      background: #1f1f1f;
+      background: var(--qd-surface);
       border-color: #303030;
 
       .ant-modal-title {
@@ -2950,7 +2950,7 @@ export default {
 .qd-review-performance-modal--dark {
   .ant-modal-content,
   .ant-modal-header {
-    background: #1f1f1f;
+    background: var(--qd-surface);
     border-color: #303030;
   }
 
@@ -3070,12 +3070,12 @@ export default {
 
 .qd-my-purchases-modal--dark {
   .ant-modal-content {
-    background: #1f1f1f;
+    background: var(--qd-surface);
     color: rgba(255, 255, 255, 0.85);
   }
 
   .ant-modal-header {
-    background: #1f1f1f;
+    background: var(--qd-surface);
     border-bottom-color: #303030;
 
     .ant-modal-title {

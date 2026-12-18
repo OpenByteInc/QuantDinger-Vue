@@ -1647,7 +1647,7 @@ export default {
   .strategy-runtime-field__label small { color: #d48806; font-size: 11px; font-weight: 500; white-space: nowrap; }
   .strategy-runtime-product { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .strategy-runtime-product .ant-radio-button-wrapper { min-width: 0; height: 38px; padding: 0 12px; overflow: hidden; line-height: 36px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-  .strategy-runtime-product .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) { border-color: var(--primary-color, #52c41a) !important; background: color-mix(in srgb, var(--primary-color, #52c41a) 9%, #fff) !important; color: var(--primary-color, #52c41a) !important; box-shadow: -1px 0 0 0 var(--primary-color, #52c41a) !important; }
+  .strategy-runtime-product .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) { border-color: var(--primary-color, #52c41a) !important; background: color-mix(in srgb, var(--primary-color, #52c41a) 9%, #fff) !important; color: var(--primary-text) !important; box-shadow: -1px 0 0 0 var(--primary-color, #52c41a) !important; }
   .strategy-source-apply { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: color-mix(in srgb, var(--primary-color, #faad14) 6%, transparent); color: #7c8796; font-size: 11px; line-height: 1.45; }
   .strategy-source-apply > span { min-width: 0; }
   .strategy-source-apply .ant-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; height: 34px; padding: 0 16px; border-radius: 6px; }

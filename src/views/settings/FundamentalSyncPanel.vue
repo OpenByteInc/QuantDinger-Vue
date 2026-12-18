@@ -398,7 +398,7 @@ export default {
   /deep/ .ant-select-selection, /deep/ .ant-input, /deep/ .ant-checkbox-inner, /deep/ .ant-btn, /deep/ .ant-pagination-item, /deep/ .ant-pagination-item-link { background: var(--sync-surface); border-color: var(--sync-border); color: var(--sync-text); }
   /deep/ .ant-select-selection__choice { background: var(--sync-hover); border-color: var(--sync-border); color: var(--sync-text); }
   /deep/ .ant-select-selection__choice__remove, /deep/ .ant-select-arrow, /deep/ .ant-calendar-picker-icon, /deep/ .ant-pagination-item a { color: var(--sync-muted); }
-  /deep/ .ant-btn-primary, /deep/ .ant-checkbox-checked .ant-checkbox-inner { background: var(--primary-color, #1890ff); border-color: var(--primary-color, #1890ff); color: #fff; }
+  /deep/ .ant-btn-primary, /deep/ .ant-checkbox-checked .ant-checkbox-inner { background: var(--primary-fill); border-color: var(--primary-fill); color: var(--primary-foreground); }
   /deep/ .ant-btn[disabled], /deep/ .ant-checkbox-disabled + span { color: var(--sync-disabled); }
   /deep/ .ant-btn[disabled] { background: var(--sync-hover); border-color: var(--sync-border); }
   /deep/ .ant-collapse, /deep/ .ant-collapse-content, /deep/ .ant-collapse-item { background: var(--sync-surface); border-color: var(--sync-border); color: var(--sync-text); }

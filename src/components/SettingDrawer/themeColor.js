@@ -1,7 +1,9 @@
+import { DEFAULT_PRIMARY_COLOR } from '../../config/defaultSettings.js'
+
 const STYLE_ID = 'qd-runtime-theme-color'
 
 function normalizeColor (color) {
-  return /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#1890ff'
+  return /^#[0-9a-fA-F]{6}$/.test(color) ? color : DEFAULT_PRIMARY_COLOR
 }
 
 function hexToRgb (hex) {
@@ -10,6 +12,44 @@ function hexToRgb (hex) {
     r: parseInt(value.slice(0, 2), 16),
     g: parseInt(value.slice(2, 4), 16),
     b: parseInt(value.slice(4, 6), 16)
+  }
+}
+
+function luminance (color) {
+  const { r, g, b } = hexToRgb(color)
+  const [red, green, blue] = [r, g, b].map(channel => {
+    const v = channel / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+export function foregroundFor (color) {
+  return luminance(color) > 0.18 ? '#0d0d0d' : '#fff'
+}
+
+function ensureContrast (color, background, lighten) {
+  const target = lighten ? '#ffffff' : '#000000'
+  const surface = luminance(background) + 0.05
+  for (let step = 0; step < 20; step++) {
+    const candidate = step === 0 ? color : mix(color, target, step / 20)
+    const value = luminance(candidate) + 0.05
+    if ((lighten ? value / surface : surface / value) >= 4.5) return candidate
+  }
+  return target
+}
+
+// Keep the saved accent intact. Only solid controls need a darker base for white labels.
+export function controlPalette (accent) {
+  const color = normalizeColor(accent)
+  const lightFill = luminance(color) >= 0.30
+  const ink = lightFill ? '#0d0d0d' : '#fff'
+  const fill = lightFill ? color : ensureContrast(color, '#ffffff', false)
+  return {
+    fill,
+    ink,
+    hover: mix(fill, lightFill ? '#ffffff' : '#000000', 0.10),
+    active: mix(fill, '#000000', lightFill ? 0.06 : 0.16)
   }
 }
 
@@ -43,8 +83,7 @@ function getStyleElement () {
 
 function buildThemeCss (primaryColor) {
   const color = normalizeColor(primaryColor)
-  const hover = mix(color, '#ffffff', 0.22)
-  const active = mix(color, '#000000', 0.12)
+  const { fill, ink, hover, active } = controlPalette(color)
   const soft = rgba(color, 0.1)
   const softStrong = rgba(color, 0.18)
   const ring = rgba(color, 0.22)
@@ -52,11 +91,18 @@ function buildThemeCss (primaryColor) {
   return `
 :root {
   --primary-color: ${color};
+  --primary-fill: ${fill};
+  --primary-foreground: ${ink};
+  --primary-text: ${ensureContrast(color, '#f4f4f4', false)};
   --primary-color-hover: ${hover};
   --primary-color-active: ${active};
   --primary-color-soft: ${soft};
   --primary-color-soft-strong: ${softStrong};
   --primary-color-ring: ${ring};
+}
+
+body.dark, body.realdark {
+  --primary-text: ${ensureContrast(color, '#292929', true)};
 }
 
 .ant-btn-link,
@@ -163,17 +209,18 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
 .ant-pagination-prev:hover .ant-pagination-item-link,
 .ant-pagination-next:hover .ant-pagination-item-link,
 .ant-breadcrumb a:hover {
-  color: ${color} !important;
+  color: var(--primary-text) !important;
 }
 
-.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)),
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled, .ant-btn-background-ghost)),
 .ant-switch-checked,
 .ant-checkbox-checked .ant-checkbox-inner,
+.ant-tag-checkable-checked {
+  background-color: ${fill} !important;
+  border-color: ${fill} !important;
+}
+
 .ant-radio-checked .ant-radio-inner::after,
-.ant-menu:not(.ant-menu-horizontal) .ant-menu-item-selected,
-.ant-menu-dark:not(.ant-menu-horizontal) .ant-menu-item-selected,
-.ant-menu-dark:not(.ant-menu-horizontal) .ant-menu-item-active,
-.ant-tag-checkable-checked,
 .ant-slider-track,
 .ant-slider-handle,
 .ant-tabs-ink-bar,
@@ -189,10 +236,6 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
   background-color: ${color} !important;
 }
 
-.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)),
-.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):hover,
-.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):focus,
-.ant-checkbox-checked .ant-checkbox-inner,
 .ant-checkbox-wrapper:hover .ant-checkbox-inner,
 .ant-checkbox:hover .ant-checkbox-inner,
 .ant-radio-checked .ant-radio-inner,
@@ -226,13 +269,13 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
   background-color: ${color} !important;
 }
 
-.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):hover,
-.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):focus {
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled, .ant-btn-background-ghost)):hover,
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled, .ant-btn-background-ghost)):focus {
   background-color: ${hover} !important;
   border-color: ${hover} !important;
 }
 
-.ant-btn-primary:where(:not([disabled], .ant-btn-disabled)):active {
+.ant-btn-primary:where(:not([disabled], .ant-btn-disabled, .ant-btn-background-ghost)):active {
   background-color: ${active} !important;
   border-color: ${active} !important;
 }
@@ -241,13 +284,14 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
 .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled):hover::before,
 .ant-radio-button-wrapper:hover::before,
 .ant-radio-button-wrapper:focus-within::before {
-  background-color: ${color} !important;
+  background-color: ${fill} !important;
 }
 
 .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
-  box-shadow: -1px 0 0 0 ${color} !important;
-  background-color: ${color} !important;
-  color: #fff !important;
+  box-shadow: -1px 0 0 0 ${fill} !important;
+  background-color: ${fill} !important;
+  border-color: ${fill} !important;
+  color: ${ink} !important;
 }
 
 .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) > span,
@@ -270,7 +314,7 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
 .ant-menu-horizontal > .ant-menu-item-active,
 .ant-menu-horizontal > .ant-menu-submenu:hover,
 .ant-menu-horizontal > .ant-menu-submenu-active {
-  color: ${color} !important;
+  color: var(--primary-text) !important;
   border-bottom-color: ${color} !important;
 }
 
@@ -338,7 +382,7 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
 .ant-menu-light .ant-menu-submenu-active > .ant-menu-submenu-title,
 .ant-menu-light .ant-menu-submenu-title:hover .anticon,
 .ant-menu-light .ant-menu-submenu-active > .ant-menu-submenu-title .anticon {
-  color: ${color} !important;
+  color: var(--primary-text) !important;
 }
 
 .ant-menu-light:not(.ant-menu-horizontal) .ant-menu-item-selected {
@@ -356,7 +400,7 @@ body.realdark .ant-layout-header .ant-menu-horizontal > .ant-menu-submenu-select
 .ant-menu-submenu-popup .ant-menu-item-active,
 .ant-menu-submenu-popup .ant-menu-item-selected {
   background: ${soft} !important;
-  color: ${color} !important;
+  color: var(--primary-text) !important;
 }
 
 .ant-menu-dark:not(.ant-menu-horizontal) .ant-menu-item-selected,
@@ -366,8 +410,16 @@ body.realdark .ant-menu:not(.ant-menu-horizontal) .ant-menu-item-selected {
   background: ${softStrong} !important;
 }
 
-.setting-drawer-theme-color-swatch {
-  color: #fff !important;
+.ant-btn-primary:not([disabled]):not(.ant-btn-disabled),
+.ant-tag-checkable-checked,
+.ant-switch-checked .ant-switch-inner {
+  color: ${ink} !important;
+}
+.ant-checkbox-checked:not(.ant-checkbox-disabled) .ant-checkbox-inner::after {
+  border-color: ${ink} !important;
+}
+.ant-switch-checked::after {
+  background-color: ${ink} !important;
 }
 `
 }

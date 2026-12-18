@@ -6049,8 +6049,8 @@ export default {
 .quick-task-shelf .welcome-task:hover .task-icon,
 .welcome-prompts button:hover .task-icon {
   border-color: var(--qd-accent-border);
-  color: #fff;
-  background: var(--qd-accent);
+  color: var(--primary-foreground);
+  background: var(--primary-fill);
 }
 
 .task-icon {
@@ -6779,8 +6779,8 @@ export default {
   width: 30px;
   height: 30px;
   border-radius: 7px;
-  background: var(--qd-accent);
-  color: #fff;
+  background: var(--primary-fill);
+  color: var(--primary-foreground);
 }
 
 .composer-coach-copy {
@@ -6970,7 +6970,7 @@ export default {
 }
 
 .watch-market-tag.market-crypto { background: #fa8c16; }
-.watch-market-tag.market-usstock { background: var(--primary-color, #1890ff); }
+.watch-market-tag.market-usstock { background: var(--primary-fill); }
 .watch-market-tag.market-cnstock { background: #eb2f96; }
 .watch-market-tag.market-hkstock { background: #f5222d; }
 .watch-market-tag.market-forex { background: #52c41a; }
@@ -8245,10 +8245,10 @@ body.realdark .copilot-workbench .empty-mini,
 body.dark .copilot-workbench,
 body.realdark .copilot-workbench,
 .theme-dark .copilot-workbench {
-  --qd-bg: #080808;
-  --qd-panel: #141414;
-  --qd-panel-soft: #1a1a1a;
-  --qd-panel-strong: #202020;
+  --qd-bg: var(--qd-page);
+  --qd-panel: var(--qd-surface);
+  --qd-panel-soft: var(--qd-surface-subtle);
+  --qd-panel-strong: var(--qd-selected);
   --qd-text: #f0f0f0;
   --qd-text-muted: #a3a3a3;
   --qd-text-subtle: #808080;

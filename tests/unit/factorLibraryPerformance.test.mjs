@@ -94,7 +94,7 @@ test('custom factor editor keeps every nested surface readable in dark mode', ()
   )
   assert.match(
     factorLibrarySource,
-    /custom-factor-form__direction \.ant-radio-button-wrapper-checked:not\(\.ant-radio-button-wrapper-disabled\)[\s\S]*?background: var\(--primary-color/
+    /custom-factor-form__direction \.ant-radio-button-wrapper-checked:not\(\.ant-radio-button-wrapper-disabled\) \{[^}]*color: var\(--primary-foreground\);[^}]*background: var\(--primary-fill\);/
   )
   assert.match(
     factorLibrarySource,

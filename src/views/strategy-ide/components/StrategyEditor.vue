@@ -34,10 +34,10 @@
               <span class="section-title">
                 <a-icon type="code" /> {{ $t('trading-assistant.editor.title') }}
               </span>
-              <a-tag v-if="selectedTemplate" color="blue" class="current-template-tag">
+              <a-tag v-if="selectedTemplate" class="current-template-tag">
                 {{ getTemplateTitle(selectedTemplate) }}
               </a-tag>
-              <a-tag v-else-if="isBlankScript && !hiddenSource && !(value || '').trim()" color="default" class="current-template-tag">
+              <a-tag v-else-if="isBlankScript && !hiddenSource && !(value || '').trim()" class="current-template-tag">
                 {{ $t('trading-assistant.editor.blankTemplate') }}
               </a-tag>
             </div>
@@ -1530,6 +1530,9 @@ export default {
 
 .current-template-tag {
   margin-right: 0;
+  color: var(--qd-text);
+  background: var(--qd-surface-subtle);
+  border-color: var(--qd-border);
 }
 
 .verify-btn {
@@ -2003,8 +2006,8 @@ export default {
     }
 
     &.ant-radio-button-wrapper-checked {
-      color: #fff;
-      background: var(--primary-color, #faad14);
+      color: var(--primary-foreground);
+      background: var(--primary-fill);
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
     }
   }
@@ -2064,7 +2067,7 @@ export default {
 }
 
 .runtime-symbol-market--crypto { background: #fa8c16; }
-.runtime-symbol-market--usstock { background: var(--primary-color, #1890ff); }
+.runtime-symbol-market--usstock { background: var(--primary-fill); color: var(--primary-foreground); }
 .runtime-symbol-market--cnstock { background: #eb2f96; }
 .runtime-symbol-market--hkstock { background: #f5222d; }
 .runtime-symbol-market--forex { background: #52c41a; }
@@ -2150,8 +2153,8 @@ export default {
       background: transparent;
 
       &.ant-radio-button-wrapper-checked {
-        color: #fff;
-        background: var(--primary-color, #faad14);
+        color: var(--primary-foreground);
+        background: var(--primary-fill);
       }
     }
   }

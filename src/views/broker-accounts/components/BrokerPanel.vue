@@ -439,9 +439,9 @@ export default {
   }
 
   ::v-deep .broker-form.forthright-form .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
-    background: var(--primary-color, #1890ff);
-    border-color: var(--primary-color, #1890ff);
-    color: #fff;
+    background: var(--primary-fill);
+    border-color: var(--primary-fill);
+    color: var(--primary-foreground);
   }
 
   ::v-deep .broker-form .ant-input-password-icon {

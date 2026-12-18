@@ -3354,7 +3354,7 @@ export default {
 
       ::v-deep .ant-menu-item-group-title {
         padding: 14px 20px 4px;
-        color: #94a3b8;
+        color: var(--qd-text-muted);
         font-size: 11px;
         font-weight: 700;
         letter-spacing: 0.08em;
@@ -3379,7 +3379,7 @@ export default {
         align-items: center;
 
         .anticon {
-          color: #94a3b8;
+          color: var(--qd-text-muted);
           flex: 0 0 auto;
         }
 
@@ -3555,7 +3555,7 @@ export default {
 
         small {
           margin-top: 2px;
-          color: #94a3b8;
+          color: var(--qd-text-muted);
           font-size: 10px;
           line-height: 1.4;
         }
@@ -3807,7 +3807,7 @@ export default {
 
         .help-icon {
           font-size: 14px;
-          color: #94a3b8;
+          color: var(--qd-text-muted);
           cursor: help;
           transition: color 0.2s;
 
@@ -3871,7 +3871,7 @@ export default {
     .field-default {
       margin-top: 4px;
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--qd-text-muted);
     }
 
     .market-module-grid {
@@ -4143,7 +4143,7 @@ export default {
     background: #0f0f10;
 
     .restart-alert {
-      background: #1c1c1c;
+      background: var(--qd-surface);
       border-color: rgba(250, 173, 20, 0.32);
     }
 
@@ -4164,7 +4164,7 @@ export default {
     }
 
     .settings-nav {
-      background: #181818;
+      background: var(--qd-surface);
       box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
 
       ::v-deep .ant-menu-item {
@@ -4190,7 +4190,7 @@ export default {
     }
 
     .settings-detail {
-      background: #181818;
+      background: var(--qd-surface);
       box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
 
       .detail-header {
@@ -4416,7 +4416,7 @@ export default {
 
         &:hover {
           border-color: rgba(19, 194, 194, 0.48);
-          background: #171919;
+          background: var(--qd-surface-hover);
           box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
         }
       }
@@ -4490,7 +4490,7 @@ export default {
 
         &:hover {
           border-color: rgba(19, 194, 194, 0.48);
-          background: #171919;
+          background: var(--qd-surface-hover);
           box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
         }
       }
@@ -4502,9 +4502,9 @@ export default {
     }
 
     .settings-footer {
-      background: #1c1c1c;
+      background: var(--qd-surface);
       border-top: 1px solid rgba(255, 255, 255, 0.06);
-      box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.25);
+      box-shadow: var(--qd-shadow-card);
     }
   }
 }
@@ -4785,7 +4785,7 @@ export default {
   .catalog-health-card.is-error {
     border-color: rgba(255, 255, 255, 0.11);
     border-left-color: #65758b;
-    background: #17191c;
+    background: var(--qd-surface);
   }
   .catalog-health-card.is-success { border-left-color: #3fb950; }
   .catalog-health-card.is-info { border-left-color: #58a6ff; }
@@ -4796,11 +4796,11 @@ export default {
   .catalog-summary-item span,
   .catalog-section-heading p { color: #8b949e; }
   .catalog-health-metrics > div { border-left-color: rgba(255, 255, 255, 0.1); }
-  .catalog-content-section { border-color: rgba(255, 255, 255, 0.1); background: #121416; }
-  .catalog-summary-item { border-color: rgba(255, 255, 255, 0.08); background: #181b1f; }
+  .catalog-content-section { border-color: rgba(255, 255, 255, 0.1); background: var(--qd-side); }
+  .catalog-summary-item { border-color: rgba(255, 255, 255, 0.08); background: var(--qd-surface-subtle); }
   .catalog-table th {
     color: #9da7b3;
-    background: #181818;
+    background: var(--qd-surface);
   }
   .catalog-table td { background: #141414; }
   .catalog-table th,
@@ -4948,7 +4948,7 @@ export default {
 }
 
 .theme-dark .billing-plan-manager {
-  background: #181818;
+  background: var(--qd-surface);
   color: #e6edf3;
 
   ::v-deep .ant-card-head {

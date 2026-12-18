@@ -1,17 +1,17 @@
 .broker-accounts {
-  --ba-page: #f5f7fa;
-  --ba-surface: #ffffff;
-  --ba-surface-muted: #f7f8fa;
-  --ba-surface-hover: #f0f2f5;
-  --ba-border: #e2e6ec;
-  --ba-border-strong: #d4dae3;
-  --ba-text: #182338;
-  --ba-text-secondary: #647087;
-  --ba-text-muted: #8a94a6;
+  --ba-page: var(--qd-page);
+  --ba-surface: var(--qd-surface);
+  --ba-surface-muted: var(--qd-surface-subtle);
+  --ba-surface-hover: var(--qd-selected);
+  --ba-border: var(--qd-border);
+  --ba-border-strong: var(--qd-border-strong);
+  --ba-text: var(--qd-heading);
+  --ba-text-secondary: var(--qd-text-secondary);
+  --ba-text-muted: var(--qd-text-muted);
   --ba-success: #2f9e62;
-  --ba-radius-sm: 4px;
-  --ba-radius-md: 6px;
-  --ba-radius-lg: 8px;
+  --ba-radius-sm: 6px;
+  --ba-radius-md: var(--qd-radius-sm);
+  --ba-radius-lg: var(--qd-radius);
 
   background: var(--ba-page) !important;
   font-size: 13px;
@@ -483,15 +483,6 @@
 }
 
 .broker-accounts.theme-dark {
-  --ba-page: #090909;
-  --ba-surface: #111111;
-  --ba-surface-muted: #0d0d0d;
-  --ba-surface-hover: #181818;
-  --ba-border: rgba(255, 255, 255, 0.1);
-  --ba-border-strong: rgba(255, 255, 255, 0.17);
-  --ba-text: rgba(255, 255, 255, 0.9);
-  --ba-text-secondary: rgba(255, 255, 255, 0.62);
-  --ba-text-muted: rgba(255, 255, 255, 0.4);
   --ba-success: #55b985;
 
   .ba-header-actions > .ant-btn:not(.ant-btn-primary):not([disabled]) {

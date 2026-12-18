@@ -824,7 +824,7 @@ export default {
   computed: {
     ...mapState({
       brandConfig: state => state.brand.config,
-      appColor: state => state.app.color
+      appColor: (state, getters) => getters.workspaceAccent
     }),
     themeAccent () {
       return this.appColor || DEFAULT_PRIMARY_COLOR
@@ -2167,17 +2167,17 @@ export default {
   .auth-form {
     .submit-button {
       height: 46px;
-      color: #fff;
+      color: var(--primary-foreground);
       font-size: 15px;
       font-weight: 650;
-      background: #171717;
-      border-color: #171717;
+      background: var(--login-accent);
+      border-color: var(--login-accent);
       border-radius: 6px;
       box-shadow: none;
 
       &:hover,
       &:focus {
-        color: #171717;
+        color: var(--primary-foreground);
         background: var(--login-accent, #faad14);
         border-color: var(--login-accent, #faad14);
       }
@@ -2671,7 +2671,7 @@ html body .ant-modal-wrap.turnstile-modal-wrap {
   .submit-button {
     min-height: 46px;
     border-radius: 8px;
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--login-accent, #1890ff) 18%, transparent);
+    box-shadow: none;
     font-weight: 650;
   }
 
@@ -2866,13 +2866,16 @@ body.dark #userLayout .auth-card {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--login-accent) 18%, transparent) !important;
   }
   .ant-checkbox-checked .ant-checkbox-inner, .submit-button {
-    background: color-mix(in srgb, var(--login-accent) 74%, black);
+    background: var(--login-accent);
     border-color: transparent;
-    color: #fff;
+    color: var(--primary-foreground);
+  }
+  .ant-checkbox-checked .ant-checkbox-inner::after {
+    border-color: var(--primary-foreground);
   }
   .submit-button:hover, .submit-button:focus {
-    background: color-mix(in srgb, var(--login-accent) 80%, black);
-    color: #fff;
+    background: var(--login-hover);
+    color: var(--primary-foreground);
   }
 }
 </style>

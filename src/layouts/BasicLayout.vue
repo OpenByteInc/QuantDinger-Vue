@@ -424,9 +424,10 @@ export default {
       }
     }, { immediate: true })
     this.$watch('$store.state.app.color', (val) => {
+      this.settings.primaryColor = val
+    })
+    this.$watch('$store.getters.workspaceAccent', (val) => {
       if (val) {
-        this.settings.primaryColor = val
-        document.documentElement.style.setProperty('--primary-color', val)
         updateTheme(val, this.isInitialThemeColorLoad)
         if (this.isInitialThemeColorLoad) {
           this.isInitialThemeColorLoad = false

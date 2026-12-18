@@ -310,6 +310,17 @@
             />
           </a-tab-pane>
           <a-tab-pane key="overview" :tab="$t('strategyCenter.tabs.overview')">
+            <section class="equity-panel panel-section overview-equity-panel">
+              <div class="section-head">
+                <h3><a-icon type="area-chart" aria-hidden="true" />{{ $t('strategyCenter.console.equityCurve') }}</h3>
+                <span>{{ $t('strategyCenter.console.realtimeData') }}</span>
+              </div>
+              <div v-show="hasEquitySeries" ref="equityChart" class="equity-chart"></div>
+              <div v-if="!detailLoading && !hasEquitySeries" class="section-empty">
+                <a-icon type="line-chart" />
+                <span>{{ $t('strategyCenter.console.noEquityData') }}</span>
+              </div>
+            </section>
             <section class="positions-panel panel-section overview-positions-panel">
               <div class="section-head">
                 <h3><a-icon type="container" aria-hidden="true" />{{ $t('strategyCenter.console.currentPositions') }}</h3>
@@ -327,17 +338,6 @@
                 @summary-change="positionSummary = $event"
                 @ownership-reconciled="$emit('ownership-reconciled')"
               />
-            </section>
-            <section class="equity-panel panel-section overview-equity-panel">
-              <div class="section-head">
-                <h3><a-icon type="area-chart" aria-hidden="true" />{{ $t('strategyCenter.console.equityCurve') }}</h3>
-                <span>{{ $t('strategyCenter.console.realtimeData') }}</span>
-              </div>
-              <div v-show="hasEquitySeries" ref="equityChart" class="equity-chart"></div>
-              <div v-if="!detailLoading && !hasEquitySeries" class="section-empty">
-                <a-icon type="line-chart" />
-                <span>{{ $t('strategyCenter.console.noEquityData') }}</span>
-              </div>
             </section>
           </a-tab-pane>
           <a-tab-pane key="trades" :tab="$t('trading-assistant.tabs.tradingRecords')">
@@ -611,6 +611,9 @@ export default {
     dark () {
       this.$nextTick(this.renderChart)
     },
+    '$store.state.app.color' () {
+      if (this.detailTab === 'overview') this.$nextTick(this.renderChart)
+    },
     detailTab (value) {
       if (value === 'overview') this.$nextTick(this.renderChart)
     }
@@ -717,7 +720,7 @@ export default {
       if (!this.chart) this.chart = echarts.init(el, null, { renderer: 'canvas' })
       const styles = getComputedStyle(el)
       const textColor = styles.getPropertyValue('--sc-muted').trim()
-      const lineColor = styles.getPropertyValue('--primary-color').trim() || '#1890ff'
+      const lineColor = styles.getPropertyValue('--primary-text').trim() || styles.getPropertyValue('--sc-heading').trim()
       const divider = styles.getPropertyValue('--sc-border').trim()
       this.chart.setOption({
         animation: false,
@@ -983,7 +986,7 @@ export default {
 .performance-strip .drawdown-value { color: #c28818; }
 .panel-section { border: 1px solid #e4e8ed; background: #fff; }.section-head { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 14px; border-bottom: 1px solid #e7eaf0; }.section-head h3 { margin: 0; color: #242e3b; font-size: 14px; font-weight: 650; }.section-head > span { color: #7e8895; font-size: 12px; }
 .equity-chart { height: 310px; }
-.overview-equity-panel { margin-top: 12px; }
+.overview-equity-panel { margin-bottom: var(--qd-space-4); }
 .overview-positions-panel ::v-deep .position-records { min-height: 0; }
 .overview-positions-panel ::v-deep .positions-section { padding: 12px 14px 14px; }
 .overview-positions-panel ::v-deep .strategy-tab-empty { min-height: 132px; border: 0; background: transparent; }
@@ -1305,7 +1308,7 @@ export default {
   .master-tabs button.active { background: #242424; color: var(--primary-color, #52c41a); box-shadow: none; }
   .strategy-list { border-color: rgba(255, 255, 255, 0.1); background: #111; }
   .strategy-row.selected { background: color-mix(in srgb, var(--primary-color, #52c41a) 12%, #111); }
-  .strategy-detail { background: #080808; }
+  .strategy-detail { background: var(--sc-page); }
   .detail-header,
   .panel-section { border-color: rgba(255, 255, 255, 0.1); background: #111; }
   .runtime-tabs ::v-deep .strategy-tab-pane-inner { border-color: rgba(255, 255, 255, 0.1); background: #111; }

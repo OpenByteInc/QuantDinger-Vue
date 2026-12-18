@@ -3976,16 +3976,16 @@ export default {
 
 /* Profile visual system */
 .profile-page {
-  --profile-page-bg: #f4f7fb;
-  --profile-panel: #ffffff;
-  --profile-panel-raised: #ffffff;
-  --profile-panel-muted: #f7f9fc;
-  --profile-border: #e2e8f0;
-  --profile-border-strong: #d5dde8;
-  --profile-text: #182230;
-  --profile-text-secondary: #556274;
-  --profile-text-muted: #8792a2;
-  --profile-shadow: 0 12px 34px rgba(30, 42, 62, 0.06);
+  --profile-page-bg: var(--qd-page);
+  --profile-panel: var(--qd-surface);
+  --profile-panel-raised: var(--qd-surface);
+  --profile-panel-muted: var(--qd-surface-subtle);
+  --profile-border: var(--qd-border);
+  --profile-border-strong: var(--qd-border-strong);
+  --profile-text: var(--qd-heading);
+  --profile-text-secondary: var(--qd-text-secondary);
+  --profile-text-muted: var(--qd-text-muted);
+  --profile-shadow: var(--qd-shadow-card);
   --profile-accent-soft: color-mix(in srgb, var(--primary-color, #1890ff) 10%, var(--profile-panel));
   --profile-accent-border: color-mix(in srgb, var(--primary-color, #1890ff) 30%, var(--profile-border));
 
@@ -4254,23 +4254,6 @@ export default {
   }
 
   &.theme-dark {
-    --qd-border: rgba(255, 255, 255, 0.09);
-    --qd-surface: #181818;
-    --qd-surface-subtle: #1d1d1d;
-    --qd-text: #edf1f7;
-    --qd-text-secondary: #b0bac8;
-    --qd-text-muted: #7f8a9a;
-    --profile-page-bg: #101010;
-    --profile-panel: #181818;
-    --profile-panel-raised: #1b1b1b;
-    --profile-panel-muted: #202020;
-    --profile-border: rgba(255, 255, 255, 0.09);
-    --profile-border-strong: rgba(255, 255, 255, 0.14);
-    --profile-text: #edf1f7;
-    --profile-text-secondary: #b0bac8;
-    --profile-text-muted: #7f8a9a;
-    --profile-shadow: 0 14px 40px rgba(0, 0, 0, 0.2);
-
     background: var(--profile-page-bg);
 
     .profile-overview-grid > .ant-card,

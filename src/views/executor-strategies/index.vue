@@ -1449,9 +1449,9 @@ export default {
 }
 
 .panel-step {
-  border-color: var(--primary-color, #1890ff);
-  color: #fff;
-  background: var(--primary-color, #1890ff);
+  border-color: var(--primary-fill);
+  color: var(--primary-foreground);
+  background: var(--primary-fill);
 }
 
 .executor-header {
@@ -2418,9 +2418,9 @@ export default {
 }
 
 .theme-dark .compact-segmented /deep/ .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
-  border-color: var(--primary-color, #1890ff);
-  color: #fff;
-  background: var(--primary-color, #1890ff);
+  border-color: var(--primary-fill);
+  color: var(--primary-foreground);
+  background: var(--primary-fill);
   box-shadow: -1px 0 0 0 var(--primary-color, #1890ff);
 }
 

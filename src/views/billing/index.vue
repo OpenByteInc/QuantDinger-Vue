@@ -966,14 +966,14 @@ export default {
 @import './billing-polish.less';
 
 .billing-page {
-  --billing-page-bg: #f4f6f8;
-  --billing-surface: #ffffff;
-  --billing-surface-muted: #f7f8fa;
-  --billing-border: #e2e6eb;
-  --billing-text: #17202d;
-  --billing-secondary: #596576;
-  --billing-muted: #8993a2;
-  --billing-shadow: 0 12px 32px rgba(23, 32, 45, 0.06);
+  --billing-page-bg: var(--qd-page);
+  --billing-surface: var(--qd-surface);
+  --billing-surface-muted: var(--qd-surface-subtle);
+  --billing-border: var(--qd-border);
+  --billing-text: var(--qd-heading);
+  --billing-secondary: var(--qd-text-secondary);
+  --billing-muted: var(--qd-text-muted);
+  --billing-shadow: var(--qd-shadow-card);
   --billing-accent-soft: color-mix(in srgb, var(--primary-color, #13c2c2) 10%, transparent);
   --billing-accent-border: color-mix(in srgb, var(--primary-color, #13c2c2) 32%, transparent);
   min-height: 100%;
@@ -1411,9 +1411,9 @@ export default {
     }
 
     &.ant-btn-primary {
-      border-color: var(--primary-color, #13c2c2);
-      color: #fff;
-      background: var(--primary-color, #13c2c2);
+      border-color: var(--primary-fill);
+      color: var(--primary-foreground);
+      background: var(--primary-fill);
       box-shadow: none;
     }
   }
@@ -1424,14 +1424,6 @@ export default {
   }
 
   &.theme-dark {
-    --billing-page-bg: #101010;
-    --billing-surface: #181818;
-    --billing-surface-muted: #202020;
-    --billing-border: rgba(255, 255, 255, .09);
-    --billing-text: #f2f3f5;
-    --billing-secondary: #b0b5bd;
-    --billing-muted: #7e858e;
-    --billing-shadow: 0 10px 28px rgba(0, 0, 0, .22);
 
     .billing-hero {
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025), var(--billing-shadow);

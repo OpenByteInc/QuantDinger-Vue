@@ -266,6 +266,8 @@
     line-height: 20px;
     box-shadow: none;
   }
+  .watch-market-tag.market-usstock { color: var(--primary-foreground); }
+  .watch-market-tag.market-crypto, .watch-market-tag.market-forex { color: #171717; }
   .watch-main .watch-change { padding: 1px 4px; border-radius: 3px; font-size: 12px; font-weight: 600; }
   .watch-name,
   .monitor-card span { color: var(--qd-text-muted); font-style: normal; }
@@ -308,21 +310,21 @@
   .composer-actions ::v-deep .ant-btn:not(.ant-btn-primary):not(:disabled):hover,
   .add-watch ::v-deep .ant-btn:hover { color: var(--qd-accent); border-color: var(--qd-accent); }
   .add-watch ::v-deep .ant-btn {
-    background: var(--qd-accent);
-    border-color: var(--qd-accent);
-    color: #fff;
+    background: var(--primary-fill);
+    border-color: var(--primary-fill);
+    color: var(--primary-foreground);
     font-weight: 600;
   }
   .add-watch ::v-deep .ant-btn:hover,
   .add-watch ::v-deep .ant-btn:focus {
-    background: color-mix(in srgb, var(--qd-accent) 88%, #fff);
-    border-color: var(--qd-accent);
-    color: #fff;
+    background: var(--primary-color-hover);
+    border-color: var(--primary-fill);
+    color: var(--primary-foreground);
   }
   .professional-report-button.ant-btn-primary {
-    color: #fff;
-    background: var(--qd-accent);
-    border-color: var(--qd-accent);
+    color: var(--primary-foreground);
+    background: var(--primary-fill);
+    border-color: var(--primary-fill);
     box-shadow: none;
   }
   .professional-report-button.ant-btn-primary:not(:disabled):hover,

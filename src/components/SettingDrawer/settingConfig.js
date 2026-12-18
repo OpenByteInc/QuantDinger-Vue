@@ -1,11 +1,13 @@
 import message from 'ant-design-vue/es/message'
-// import defaultSettings from '../defaultSettings';
+import { DEFAULT_PRIMARY_COLOR } from '@/config/defaultSettings'
 import themeColor from './themeColor.js'
 import i18n from '@/locales'
 
-// let lessNodesAppended
 const getColorList = () => {
   return [
+    {
+      key: i18n.t('app.setting.themecolor.silver'), color: DEFAULT_PRIMARY_COLOR
+    },
     {
       key: i18n.t('app.setting.themecolor.dust'), color: '#F5222D'
     },

@@ -811,8 +811,8 @@ export default {
 .crypto-view-account-btn:hover,
 .crypto-view-account-btn:focus {
   border-color: var(--primary-color-active, #0958d9);
-  background: var(--primary-color, #1677ff);
-  color: #fff;
+  background: var(--primary-fill);
+  color: var(--primary-foreground);
 }
 .crypto-card.theme-dark {
   .crypto-view-account-btn {
@@ -822,9 +822,9 @@ export default {
   }
   .crypto-view-account-btn:hover,
   .crypto-view-account-btn:focus {
-    border-color: var(--primary-color, #1890ff);
+    border-color: var(--primary-fill);
     background: var(--primary-color-active, #1f6feb);
-    color: #fff;
+    color: var(--primary-foreground);
   }
 }
 .snapshot-loading { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 150px; }

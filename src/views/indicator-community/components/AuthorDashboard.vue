@@ -505,7 +505,7 @@ export default {
 
 .author-dashboard-stat-label {
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--qd-text-secondary);
   margin-bottom: 8px;
 }
 
@@ -517,20 +517,20 @@ export default {
 }
 
 .author-dashboard-stat-value-revenue {
-  color: #fa8c16;
+  color: #995012;
 }
 
 .author-dashboard-stat-unit {
   font-size: 13px;
   font-weight: normal;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--qd-text-secondary);
   margin-left: 4px;
 }
 
 .author-dashboard-stat-sub {
   margin-top: 8px;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--qd-text-muted);
   min-height: 18px;
 }
 
@@ -542,7 +542,7 @@ export default {
 }
 
 .author-dashboard-stat-empty {
-  color: rgba(0, 0, 0, 0.25);
+  color: var(--qd-text-muted);
 }
 
 .author-dashboard-rating-star {
@@ -622,7 +622,7 @@ export default {
   display: inline-block;
   max-width: 220px;
   font-weight: 500;
-  color: var(--primary-color, #1890ff);
+  color: var(--primary-text);
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -658,16 +658,17 @@ export default {
 }
 
 .author-dashboard-free {
-  color: #52c41a;
+  color: #187448;
   font-weight: 500;
 }
 
 .author-dashboard-vip-tag {
   margin-left: 6px;
+  color: #885000;
 }
 
 .author-dashboard-revenue {
-  color: #fa8c16;
+  color: #995012;
   font-weight: 600;
 }
 
@@ -700,12 +701,9 @@ export default {
 
 /* ============ Dark theme ============ */
 .theme-dark {
-  .author-dashboard-stat-label,
-  .author-dashboard-stat-sub,
   .author-dashboard-desc,
   .author-dashboard-rating-count { color: rgba(255, 255, 255, 0.55); }
   .author-dashboard-stat-value { color: rgba(255, 255, 255, 0.92); }
-  .author-dashboard-stat-empty { color: rgba(255, 255, 255, 0.25); }
 
   .author-dashboard-stat-card,
   .author-dashboard-detail {
@@ -749,10 +747,12 @@ export default {
     color: rgba(255, 255, 255, 0.85) !important;
   }
   ::v-deep .ant-pagination-item-active { border-color: var(--primary-color-hover, #40a9ff) !important; }
-  ::v-deep .ant-pagination-item-active a { color: var(--primary-color-hover, #40a9ff) !important; }
+  ::v-deep .ant-pagination-item-active a { color: var(--primary-text) !important; }
 
   .author-dashboard-filter-banner { background: rgba(24, 144, 255, 0.15); color: rgba(255, 255, 255, 0.85); }
-  .author-dashboard-name { color: var(--primary-color-hover, #40a9ff); }
+  .author-dashboard-name { color: var(--primary-text); }
+  .author-dashboard-stat-value-revenue, .author-dashboard-revenue { color: #ffb85e; }
+  .author-dashboard-free { color: var(--qd-positive); }
 }
 
 @media (max-width: 767px) {

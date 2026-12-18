@@ -2,7 +2,7 @@
   <div
     id="userLayout"
     :class="['user-layout-wrapper', isMobile && 'mobile']"
-    :style="{ '--login-accent': themeAccent }"
+    :style="{ '--login-accent': loginPalette.fill, '--primary-foreground': loginPalette.ink, '--login-hover': loginPalette.hover }"
   >
     <div class="auth-shell">
       <section class="brand-panel">
@@ -68,6 +68,7 @@ import { deviceMixin } from '@/store/device-mixin'
 import SelectLang from '@/components/SelectLang'
 import BrandIdentity from '@/components/BrandIdentity'
 import defaultSettings from '@/config/defaultSettings'
+import { controlPalette } from '@/components/SettingDrawer/themeColor'
 
 export default {
   name: 'UserLayout',
@@ -79,8 +80,11 @@ export default {
   computed: {
     ...mapState({
       brandConfig: state => state.brand.config,
-      appColor: state => state.app.color
+      appColor: (state, getters) => getters.workspaceAccent
     }),
+    loginPalette () {
+      return controlPalette(this.themeAccent)
+    },
     themeAccent () {
       return this.appColor || defaultSettings.primaryColor
     },
@@ -294,7 +298,7 @@ export default {
     align-items: center;
     gap: 9px;
     margin-bottom: 28px;
-    color: var(--login-accent, #faad14);
+    color: color-mix(in srgb, var(--login-accent) 48%, white);
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.1em;

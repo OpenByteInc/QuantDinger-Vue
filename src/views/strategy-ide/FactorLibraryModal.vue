@@ -1965,9 +1965,9 @@ export default {
   }
 
   .custom-factor-form__direction .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
-    border-color: var(--primary-color, #52c41a);
-    color: #fff;
-    background: var(--primary-color, #52c41a);
+    border-color: var(--primary-fill);
+    color: var(--primary-foreground);
+    background: var(--primary-fill);
   }
 
   .ant-alert-error {
@@ -2168,9 +2168,9 @@ export default {
   }
 
   .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
-    border-color: var(--primary-color, #faad14);
-    color: #fff;
-    background: var(--primary-color, #faad14);
+    border-color: var(--primary-fill);
+    color: var(--primary-foreground);
+    background: var(--primary-fill);
   }
 
   .ant-alert-info {

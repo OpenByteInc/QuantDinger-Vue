@@ -81,7 +81,7 @@ test('robot risk surfaces use a neutral visual treatment', () => {
 })
 
 test('robot builder accents follow the active system theme', () => {
-  assert.match(builderSource, /\.panel-step \{[\s\S]*?background: var\(--primary-color/)
+  assert.match(builderSource, /\.panel-step \{[^}]*color: var\(--primary-foreground\);[^}]*background: var\(--primary-fill\);/)
   assert.match(builderSource, /\.catalog-item\.active \{[\s\S]*?border-color: var\(--primary-color/)
   assert.match(builderSource, /class="theme-accent-tag"/)
   assert.doesNotMatch(builderSource, /#52c41a|#389e0d|#73d13d|#b7eb8f|#f6ffed/)

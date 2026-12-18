@@ -99,7 +99,7 @@ export default {
   },
   data: () => ({ mode: 'terrain', navigation: 'rotate', ready: false, hasData: false, failed: false, sample: null, judgementEnabled: true, observation: null, selectedObservation: null, historical: false, views: ['terrain', 'touch', 'heatmap'] }),
   computed: {
-    primaryColor () { return this.$store?.state?.app?.color || '#13c2c2' },
+    primaryColor () { return this.$store.getters.workspaceAccent },
     chartPalette () { return dingerPalette(this.primaryColor, this.theme === 'light') },
     navigationHint () {
       return this.mode === 'heatmap' ? this.$t('dinger.panHint') : this.$t('dinger.navigationToggle', { current: this.$t('dinger.' + (this.navigation === 'pan' ? 'pan' : 'rotate')), next: this.$t('dinger.' + (this.navigation === 'pan' ? 'rotate' : 'pan')) })

@@ -4178,8 +4178,8 @@ export default {
   }
   button:hover { color: #334155; }
   button.active {
-    color: #fff;
-    background: var(--primary-color, #52c41a);
+    color: var(--primary-foreground);
+    background: var(--primary-fill);
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
   }
 }
@@ -5838,7 +5838,7 @@ export default {
   .qt-dock-segmented { background: #222; border-color: #3a3a3a; }
   .qt-dock-segmented button { color: rgba(255, 255, 255, 0.56); }
   .qt-dock-segmented button:hover { color: rgba(255, 255, 255, 0.86); }
-  .qt-dock-segmented button.active { color: #fff; background: var(--primary-color, #52c41a); }
+  .qt-dock-segmented button.active { color: var(--primary-foreground); background: var(--primary-fill); }
   .qt-dock-leverage-trigger {
     color: rgba(255, 255, 255, 0.5);
     background: #242424;
@@ -6124,9 +6124,9 @@ export default {
     }
     button:hover,
     button.active {
-      color: #fff;
-      border-color: var(--primary-color, #52c41a);
-      background: var(--primary-color, #52c41a);
+      color: var(--primary-foreground);
+      border-color: var(--primary-fill);
+      background: var(--primary-fill);
     }
   }
 }
@@ -6153,9 +6153,9 @@ body.realdark .qt-leverage-popover,
   }
   .qt-leverage-presets button:hover,
   .qt-leverage-presets button.active {
-    color: #fff;
-    border-color: var(--primary-color, #52c41a);
-    background: var(--primary-color, #52c41a);
+    color: var(--primary-foreground);
+    border-color: var(--primary-fill);
+    background: var(--primary-fill);
   }
 }
 </style>

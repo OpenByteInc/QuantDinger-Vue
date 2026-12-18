@@ -4,30 +4,20 @@
   gap: 8px;
   min-height: 42px;
   padding: 8px 14px;
-  border: 1px solid var(--primary-color, #3154e8);
+  border: 1px solid var(--qd-border-strong);
   border-radius: 21px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.05)), var(--primary-color, #3154e8);
-  color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.14),
-    0 3px 0 color-mix(in srgb, var(--primary-color, #3154e8) 75%, #000),
-    0 8px 18px rgba(0, 0, 0, 0.2);
+  background: var(--qd-surface);
+  color: var(--qd-heading);
+  box-shadow: var(--qd-shadow-raised);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   font: inherit;
   font-size: 13px;
   line-height: 20px;
   font-weight: 600;
-  > .anticon { font-size: 18px; }
+  > .anticon { font-size: 18px; color: var(--primary-color); }
   cursor: pointer;
-  &:hover { transform: translateY(-1px); }
-  &:active {
-    transform: translateY(2px);
-    box-shadow:
-      inset 0 1px 3px rgba(0, 0, 0, 0.16),
-      0 1px 0 color-mix(in srgb, var(--primary-color, #3154e8) 75%, #000),
-      0 3px 8px rgba(0, 0, 0, 0.16);
-  }
+  &:hover { transform: translateY(-1px); background: var(--qd-surface-hover); }
+  &:active { transform: translateY(0); box-shadow: none; }
   @media (prefers-reduced-motion: reduce) { transition: none; }
   &:focus-visible { outline: 2px solid var(--primary-color, #3154e8); outline-offset: 3px; }
 

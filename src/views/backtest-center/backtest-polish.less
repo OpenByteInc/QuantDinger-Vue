@@ -1,28 +1,17 @@
 .backtest-page {
-  --backtest-radius-panel: 8px;
-  --backtest-radius-control: 6px;
+  --backtest-radius-panel: var(--qd-radius);
+  --backtest-radius-control: var(--qd-radius-sm);
   --backtest-radius-tag: 4px;
   --backtest-control-height: 32px;
-  --backtest-border: #e2e6eb;
-  --backtest-border-soft: #edf0f4;
-  --backtest-surface: #ffffff;
-  --backtest-surface-soft: #f7f8fa;
-  --backtest-heading: #17233d;
-  --backtest-text: #445269;
-  --backtest-muted: #718096;
-  --backtest-faint: #8b96a7;
+  --backtest-border: var(--qd-border);
+  --backtest-border-soft: var(--qd-border);
+  --backtest-surface: var(--qd-surface);
+  --backtest-surface-soft: var(--qd-surface-subtle);
+  --backtest-heading: var(--qd-heading);
+  --backtest-text: var(--qd-text);
+  --backtest-muted: var(--qd-text-secondary);
+  --backtest-faint: var(--qd-text-muted);
   color: var(--backtest-text);
-}
-
-.backtest-page.theme-dark {
-  --backtest-border: #2d2d2d;
-  --backtest-border-soft: #242424;
-  --backtest-surface: #111111;
-  --backtest-surface-soft: #151515;
-  --backtest-heading: #f4f7f5;
-  --backtest-text: #dce2de;
-  --backtest-muted: #8d9792;
-  --backtest-faint: #69736f;
 }
 
 .backtest-page .workspace-toolbar,
@@ -72,8 +61,8 @@
 }
 
 .backtest-page .workspace-mode-tabs .ant-radio-button-wrapper-checked {
-  color: #fff;
-  background: var(--primary-color, #52c41a);
+  color: var(--primary-foreground);
+  background: var(--primary-fill);
   box-shadow: none;
 }
 
@@ -540,20 +529,20 @@
 }
 
 .backtest-page .hero-actions .toolbar-theme-button.ant-btn:not(.ant-btn-primary):not([disabled]) {
-  color: var(--primary-color, #1890ff) !important;
+  color: var(--primary-text) !important;
   border-color: color-mix(in srgb, var(--primary-color, #1890ff) 55%, var(--backtest-border)) !important;
   background: var(--backtest-surface) !important;
   box-shadow: none;
 
   &:hover,
   &:focus-visible {
-    color: var(--primary-color, #1890ff) !important;
+    color: var(--primary-text) !important;
     border-color: var(--primary-color, #1890ff) !important;
     background: color-mix(in srgb, var(--primary-color, #1890ff) 8%, var(--backtest-surface)) !important;
   }
 
   &:active {
-    color: var(--primary-color, #1890ff) !important;
+    color: var(--primary-text) !important;
     border-color: var(--primary-color, #1890ff) !important;
     background: color-mix(in srgb, var(--primary-color, #1890ff) 14%, var(--backtest-surface)) !important;
   }

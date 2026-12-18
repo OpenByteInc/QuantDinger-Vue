@@ -747,7 +747,7 @@ export default {
     },
     ...mapState({
       navTheme: state => state.app.theme,
-      primaryColor: state => state.app.color || '#52C41A'
+      primaryColor: (state, getters) => getters.workspaceAccent
     }),
     isDarkTheme () {
       return this.navTheme === 'dark' || this.navTheme === 'realdark'
@@ -2148,20 +2148,20 @@ export default {
 <style lang="less" scoped>
 .factor-history-search { margin-bottom: 16px; }
 .backtest-page {
-  --workspace-heading: #17233d;
-  --workspace-text: #445269;
-  --workspace-muted: #718096;
-  --workspace-faint: #8b96a7;
-  --workspace-border: #e2e6eb;
-  --workspace-surface: #fafbfc;
+  --workspace-heading: var(--qd-heading);
+  --workspace-text: var(--qd-text);
+  --workspace-muted: var(--qd-text-secondary);
+  --workspace-faint: var(--qd-text-muted);
+  --workspace-border: var(--qd-border);
+  --workspace-surface: var(--qd-surface-subtle);
   min-height: 100%;
   padding: var(--qd-page-gutter, 16px);
   background: #f1f3f5;
   color: var(--workspace-text);
   font-size: 12px;
 }
-.workspace-toolbar, .panel { border: 1px solid #e2e6eb; border-radius: 10px; background: #fff; box-shadow: 0 6px 20px rgba(15, 35, 60, 0.045); }
-.workspace-toolbar { position: sticky; z-index: 20; top: 0; display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; margin: 0 0 10px; padding: 7px 16px; border-radius: 10px; }
+.workspace-toolbar, .panel { border: 1px solid var(--qd-border); border-radius: var(--qd-radius); background: var(--qd-surface); box-shadow: var(--qd-shadow-card); }
+.workspace-toolbar { position: sticky; z-index: 20; top: 0; display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; margin: 0 0 10px; padding: 7px 16px; }
 .workspace-toolbar__primary { display: flex; min-width: 0; align-items: center; gap: 12px; }
 .workspace-mode-tabs { display: inline-flex; overflow: hidden; border-radius: 6px; }
 .workspace-mode-tabs /deep/ .ant-radio-button-wrapper { border-radius: 0; }
@@ -2274,7 +2274,7 @@ export default {
 .factor-research-mode /deep/ .ant-radio-button-wrapper { flex: 1 1 0; height: 34px; padding: 0 8px; border-color: var(--workspace-border); color: var(--workspace-muted); background: var(--workspace-surface); font-size: 11px; line-height: 32px; text-align: center; }
 .factor-research-mode /deep/ .ant-radio-button-wrapper:first-child { border-radius: 7px 0 0 7px; }
 .factor-research-mode /deep/ .ant-radio-button-wrapper:last-child { border-radius: 0 7px 7px 0; }
-.factor-research-mode /deep/ .ant-radio-button-wrapper-checked { border-color: var(--primary-color, #52c41a); color: #fff; background: var(--primary-color, #52c41a); box-shadow: -1px 0 0 0 var(--primary-color, #52c41a); }
+.factor-research-mode /deep/ .ant-radio-button-wrapper-checked { border-color: var(--primary-fill); color: var(--primary-foreground); background: var(--primary-fill); box-shadow: -1px 0 0 0 var(--primary-color, #52c41a); }
 .benchmark-selection-summary { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 9px; align-items: center; margin-bottom: 10px; padding: 10px; border: 1px solid color-mix(in srgb, var(--primary-color, #52c41a) 28%, var(--workspace-border)); border-radius: 8px; background: color-mix(in srgb, var(--primary-color, #52c41a) 5%, #fff); }
 .benchmark-selection-summary > span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--primary-color, #52c41a); background: color-mix(in srgb, var(--primary-color, #52c41a) 10%, transparent); }
 .benchmark-selection-summary strong, .benchmark-selection-summary small { display: block; }
@@ -2349,19 +2349,12 @@ export default {
 .factor-history-metrics b { font-variant-numeric: tabular-nums; }
 .run-card__metrics small { color: #8491a4; }
 .theme-dark.backtest-page {
-  --workspace-heading: #f3f4f6;
-  --workspace-text: rgba(255, 255, 255, .76);
-  --workspace-muted: rgba(255, 255, 255, .5);
-  --workspace-faint: rgba(255, 255, 255, .34);
-  --workspace-border: #2d2d2d;
-  --workspace-surface: #151515;
   background: #080808;
   color: var(--workspace-text);
 }
-.theme-dark .workspace-toolbar, .theme-dark .panel { border-color: #2d2d2d; background: #111111; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.24); }
 .theme-dark .result-progress-strip { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 34%, #2d2d2d); background: color-mix(in srgb, var(--primary-color, #52c41a) 7%, #111111); }
 .theme-dark .workspace-toolbar__context { color: rgba(255, 255, 255, 0.42); }
-.theme-dark .run-action-bar { border-color: #2d2d2d; background: #111111; box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.28); }
+.theme-dark .run-action-bar { border-color: var(--qd-border); background: var(--qd-surface); box-shadow: none; }
 .theme-dark .panel-heading h2, .theme-dark .history-title-row h2, .theme-dark .subheading h3, .theme-dark .history-header h3, .theme-dark .result-running h3 { color: #f3f4f6; }
 .theme-dark .config-section { border-color: #2d2d2d; background: #151515; }
 .theme-dark .config-section__heading h2, .theme-dark .config-section__heading h3 { color: #f3f4f6; }
@@ -2403,7 +2396,7 @@ export default {
 .theme-dark .factor-settings { background: #151515; }
 .theme-dark .factor-contract-note { background: #0d0d0d; }
 .theme-dark .factor-research-mode /deep/ .ant-radio-button-wrapper { border-color: #303030; color: rgba(255,255,255,.58); background: #0d0d0d; }
-.theme-dark .factor-research-mode /deep/ .ant-radio-button-wrapper-checked { border-color: var(--primary-color, #52c41a); color: #fff; background: var(--primary-color, #52c41a); }
+.theme-dark .factor-research-mode /deep/ .ant-radio-button-wrapper-checked { border-color: var(--primary-fill); color: var(--primary-foreground); background: var(--primary-fill); }
 .theme-dark .benchmark-selection-summary { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 34%, #2d2d2d); background: color-mix(in srgb, var(--primary-color, #52c41a) 7%, #111); }
 .theme-dark .benchmark-selection-summary strong { color: #f3f4f6; }
 .theme-dark .benchmark-selection-summary em { border-color: color-mix(in srgb, var(--primary-color, #52c41a) 42%, #2d2d2d); background: #0d0d0d; }

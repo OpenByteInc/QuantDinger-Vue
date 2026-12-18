@@ -430,13 +430,13 @@ export default {
       pointer-events: auto;
 
       &.free {
-        background: #52c41a;
+        background: #097950;
         color: #fff;
       }
 
       &.paid {
-        background: var(--primary-color, #f25a2b);
-        color: #fff;
+        background: var(--primary-fill);
+        color: var(--primary-foreground);
       }
     }
 
@@ -454,7 +454,7 @@ export default {
     }
 
     .purchased-tag {
-      background: rgba(82, 196, 26, 0.85);
+      background: #097950;
     }
 
     .asset-type-badge {
@@ -597,17 +597,17 @@ export default {
     }
 
     .strategy-score-badge {
-      color: #fff;
-      &.score-badge--top { background: linear-gradient(135deg, #f5af19, #f12711); }
-      &.score-badge--good { background: linear-gradient(135deg, #36d1dc, #5b86e5); }
-      &.score-badge--mid { background: linear-gradient(135deg, #8e8e8e, #b4b4b4); }
-      &.score-badge--low { background: rgba(0, 0, 0, 0.55); }
+      color: var(--qd-heading);
+      &.score-badge--top { background: #f5c566; color: #442a05; }
+      &.score-badge--good { background: #b2e6d5; color: #0e4937; }
+      &.score-badge--mid { background: var(--qd-border); }
+      &.score-badge--low { background: var(--qd-surface-subtle); color: var(--qd-text-secondary); }
     }
 
     .price-tag {
       color: #fff;
-      &.free { background: #52c41a; }
-      &.paid { background: linear-gradient(135deg, #f5af19 0%, #f12711 100%); }
+      &.free { background: #097950; }
+      &.paid { background: var(--primary-fill); color: var(--primary-foreground); }
     }
 
     .strategy-ownership-tag {
@@ -836,7 +836,7 @@ export default {
 .theme-dark .indicator-card,
 .dark-theme .indicator-card,
 [data-theme='dark'] .indicator-card {
-  background: #1f1f1f;
+  background: var(--qd-surface);
   border-color: #303030;
 
   .card-content {
@@ -918,11 +918,11 @@ export default {
 .theme-dark .indicator-card,
 .dark-theme .indicator-card,
 [data-theme='dark'] .indicator-card {
-  background: #1f1f1f;
+  background: var(--qd-surface);
   border-color: #343434;
 
   .ant-card-body {
-    background: #1f1f1f;
+    background: var(--qd-surface);
   }
 
   .card-content {

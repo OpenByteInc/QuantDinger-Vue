@@ -1043,6 +1043,7 @@ const locale = {
   "app.setting.theme.switching": "Смена темы...",
   "app.setting.themecolor": "Цвет темы",
   "app.setting.themecolor.cyan": "Голубой",
+  "app.setting.themecolor.silver": "Серебристый (по умолчанию)",
   "app.setting.themecolor.daybreak": "День рассвета (синий)",
   "app.setting.themecolor.dust": "Пыльно-красный",
   "app.setting.themecolor.geekblue": "Гик Блю",

@@ -3125,19 +3125,19 @@ export default {
 .strategy-ide-shell {
   position: relative;
   --strategy-radius-icon: 4px;
-  --strategy-radius-control: 6px;
-  --strategy-radius-panel: 8px;
-  --strategy-font-caption: 10px;
-  --strategy-font-meta: 11px;
-  --strategy-font-body: 12px;
-  --strategy-font-title: 13px;
-  --strategy-text-primary: #202633;
-  --strategy-text-secondary: #596579;
-  --strategy-text-muted: #8490a2;
-  --strategy-surface: #ffffff;
-  --strategy-surface-raised: #f7f8fa;
-  --strategy-surface-control: #ffffff;
-  --strategy-border: #e3e7ec;
+  --strategy-radius-control: var(--qd-radius-sm);
+  --strategy-radius-panel: var(--qd-radius);
+  --strategy-font-caption: 11px;
+  --strategy-font-meta: 12px;
+  --strategy-font-body: 13px;
+  --strategy-font-title: 14px;
+  --strategy-text-primary: var(--qd-heading);
+  --strategy-text-secondary: var(--qd-text-secondary);
+  --strategy-text-muted: var(--qd-text-muted);
+  --strategy-surface: var(--qd-surface);
+  --strategy-surface-raised: var(--qd-surface-subtle);
+  --strategy-surface-control: var(--qd-surface-subtle);
+  --strategy-border: var(--qd-border);
   box-sizing: border-box;
   height: calc(100vh - 64px);
   padding: 0;
@@ -3152,21 +3152,14 @@ export default {
 }
 
 .strategy-ide-shell.theme-dark {
-  --ide-bg: #080808;
-  --ide-surface: #111111;
-  --ide-surface-raised: #171717;
-  --ide-control: #1b1b1b;
-  --ide-control-hover: #222222;
-  --ide-border: #2a2a2a;
-  --ide-text: rgba(255, 255, 255, 0.9);
-  --ide-text-muted: rgba(255, 255, 255, 0.58);
-  --strategy-text-primary: rgba(255, 255, 255, 0.9);
-  --strategy-text-secondary: rgba(255, 255, 255, 0.66);
-  --strategy-text-muted: rgba(255, 255, 255, 0.44);
-  --strategy-surface: #111111;
-  --strategy-surface-raised: #171717;
-  --strategy-surface-control: #1b1b1b;
-  --strategy-border: #2a2a2a;
+  --ide-bg: var(--qd-page);
+  --ide-surface: var(--qd-surface);
+  --ide-surface-raised: var(--qd-surface-subtle);
+  --ide-control: var(--qd-surface-subtle);
+  --ide-control-hover: var(--qd-surface-hover);
+  --ide-border: var(--qd-border);
+  --ide-text: var(--qd-heading);
+  --ide-text-muted: var(--qd-text-muted);
 }
 
 .adapted-backtest-alert {
@@ -3332,7 +3325,7 @@ export default {
 
   /deep/ .ant-radio-group .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
     background: var(--strategy-surface-control) !important;
-    color: var(--primary-color) !important;
+    color: var(--primary-text) !important;
     font-weight: 600;
     box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 1px var(--strategy-border) !important;
   }
@@ -4638,8 +4631,8 @@ export default {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    color: #fff;
-    background: var(--primary-color, #ff4d4f);
+    color: var(--primary-foreground);
+    background: var(--primary-fill);
     box-shadow: 0 10px 24px rgba(255, 77, 79, 0.24);
     font-size: 18px;
   }
@@ -4761,18 +4754,19 @@ export default {
     &__button,
     &__button:hover,
     &__button:focus {
-      border-color: var(--primary-color, #52c41a);
-      background: var(--primary-color, #52c41a);
-      color: #fff;
+      border-color: var(--primary-fill);
+      background: var(--primary-fill);
+      color: var(--primary-foreground);
 
       .anticon {
-        color: #fff;
+        color: inherit;
       }
     }
 
     &__button:hover,
     &__button:focus {
-      opacity: 0.9;
+      background: var(--primary-color-hover);
+      border-color: var(--primary-color-hover);
     }
   }
 
@@ -4865,9 +4859,9 @@ export default {
   }
 
   .publish-pricing-group .ant-radio-button-wrapper-checked {
-    color: #fff;
-    border-color: var(--primary-color, #ff4d4f);
-    background: var(--primary-color, #ff4d4f);
+    color: var(--primary-foreground);
+    border-color: var(--primary-fill);
+    background: var(--primary-fill);
     box-shadow: 0 8px 18px rgba(255, 77, 79, 0.24);
   }
 
@@ -5308,9 +5302,9 @@ export default {
   }
 
   .publish-pricing-group .ant-radio-button-wrapper-checked {
-    border-color: var(--primary-color, #ff4d4f);
-    color: #fff;
-    background: var(--primary-color, #ff4d4f);
+    border-color: var(--primary-fill);
+    color: var(--primary-foreground);
+    background: var(--primary-fill);
     box-shadow: none;
   }
 

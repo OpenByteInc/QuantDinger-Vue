@@ -58,7 +58,7 @@ test('backtest source parameters can be compiled and saved as a new strategy ver
 test('backtest center visual accents follow the configured system theme color', () => {
   assert.match(source, /class="[^"]*theme-ready-tag[^"]*"/)
   assert.doesNotMatch(source, /<a-tag v-if="manifest" color="green"/)
-  assert.match(source, /primaryColor: state => state\.app\.color/)
+  assert.match(source, /primaryColor: \(state, getters\) => getters\.workspaceAccent/)
   assert.match(source, /color: \[this\.primaryColor, '#94a3b8'\]/)
   assert.match(source, /\.step-badge \{[^}]*var\(--primary-color/)
   const workspace = fs.readFileSync(new URL('../../src/views/backtest-center/backtest-workspace.less', import.meta.url), 'utf8')
@@ -67,8 +67,8 @@ test('backtest center visual accents follow the configured system theme color', 
 
 test('backtest workspaces and reports share one compact visual system', () => {
   assert.match(source, /@import '\.\/backtest-polish\.less';/)
-  assert.match(polishSource, /--backtest-radius-panel: 8px;/)
-  assert.match(polishSource, /--backtest-radius-control: 6px;/)
+  assert.match(polishSource, /--backtest-radius-panel: var\(--qd-radius\);/)
+  assert.match(polishSource, /--backtest-radius-control: var\(--qd-radius-sm\);/)
   assert.match(polishSource, /--backtest-radius-tag: 4px;/)
   assert.match(polishSource, /\.factor-result \.factor-detail-tabs/)
   assert.match(polishSource, /\.factor-benchmark \.ranking-table th/)
@@ -158,8 +158,9 @@ test('backtest configuration steps share one heading system without squeezing fa
 test('sticky research controls use an opaque surface and cover the seam while scrolling', () => {
   assert.match(source, /\.run-action-bar \{[^}]*background: #fff;/)
   assert.match(source, /box-shadow: 0 -8px 20px rgba\(15, 35, 60, 0\.05\)/)
-  assert.match(source, /\.theme-dark \.run-action-bar \{[^}]*background: #111111;/)
-  assert.match(source, /box-shadow: 0 -10px 24px rgba\(0, 0, 0, 0\.28\)/)
+  assert.match(source, /\.theme-dark \.run-action-bar \{[^}]*background: var\(--qd-surface\);[^}]*box-shadow: none;/)
+  const palette = fs.readFileSync(new URL('../../src/styles/workspace-system.less', import.meta.url), 'utf8')
+  assert.match(palette, /body\.realdark \{[^}]*--qd-surface: #191919;/)
   assert.doesNotMatch(source, /\.run-action-bar \{[^}]*backdrop-filter:/)
 })
 

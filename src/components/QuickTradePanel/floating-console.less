@@ -1,14 +1,14 @@
 .quick-trade-shell.quick-trade-embedded.qt-console {
-  --qtc-bg: #fff;
-  --qtc-muted-bg: #f1f5f9;
-  --qtc-border: #e2e8f0;
-  --qtc-input-border: #d3d9e2;
-  --qtc-text: #17243b;
-  --qtc-muted: #71819b;
+  --qtc-bg: var(--qd-surface);
+  --qtc-muted-bg: var(--qd-surface-subtle);
+  --qtc-border: var(--qd-border);
+  --qtc-input-border: var(--qd-border-strong);
+  --qtc-text: var(--qd-heading);
+  --qtc-muted: var(--qd-text-muted);
   --qtc-green: #079c45;
   --qtc-red: #ef233c;
   --qtc-font-ui: "SF Pro Text", "Segoe UI Variable Text", Inter, "HarmonyOS Sans SC", MiSans, "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
-  --qtc-type-label: 11px;
+  --qtc-type-label: 12px;
   --qtc-type-body: 13px;
   --qtc-type-value: 14px;
   display: flex;
@@ -33,12 +33,6 @@
   textarea { font-family: inherit; }
 
   &.theme-dark {
-    --qtc-bg: #191919;
-    --qtc-muted-bg: #262626;
-    --qtc-border: #343434;
-    --qtc-input-border: #454545;
-    --qtc-text: #ededed;
-    --qtc-muted: #aaa;
     --qtc-green: #57d18a;
     --qtc-red: #ff6b7b;
   }
@@ -93,7 +87,7 @@
   .qtc-percentages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; button { height: 28px; padding: 0; border: 1px solid var(--qtc-input-border); border-radius: 4px; background: var(--qtc-bg); color: var(--qtc-text); font-size: 12px; font-weight: 500; cursor: pointer; &:hover:not(:disabled) { color: var(--primary-color); border-color: var(--primary-color); } &:disabled { opacity: .4; cursor: not-allowed; } } }
   .qtc-protection { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; border-top: 1px solid var(--qtc-border); padding-top: 11px; margin-top: 9px; > div { display: flex; align-items: center; gap: 8px; min-width: 0; } .ant-checkbox-wrapper { flex: 0 0 auto; color: var(--qtc-text); font-size: 13px; } .ant-input-number { width: 100%; min-width: 0; } }
   .qtc-estimates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; .ant-btn { white-space: normal; height: auto; min-height: 26px; font-size: 12px; } }
-  .qtc-submit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 9px; .ant-btn { height: 36px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #fff; border: 0; box-shadow: none; } .qtc-buy { background: #40b90a; } .qtc-sell { background: #f51d35; } .ant-btn[disabled] { opacity: .48; color: #fff; cursor: not-allowed; } .ant-btn:not([disabled]):hover { filter: brightness(1.08); } }
+  .qtc-submit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 9px; .ant-btn { height: 36px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #fff; border: 0; box-shadow: none; } .qtc-buy { background: #07845d; } .qtc-sell { background: #cb3347; } .ant-btn[disabled] { opacity: .48; color: #fff; cursor: not-allowed; } .ant-btn:not([disabled]):hover { filter: brightness(1.08); } }
   .qtc-spot-price { margin-bottom: 9px; }
   .qtc-spot-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; ::v-deep .ant-radio-button-wrapper { font-size: 12px; padding: 0 8px; } }
   .qtc-error { color: var(--qtc-red); padding: 6px 14px; font-size: 12px; }
@@ -115,7 +109,7 @@
   .qtc-settings ::v-deep .ant-select-selection-selected-value { font-size: 13px; }
   ::v-deep .ant-radio-button-wrapper { color: var(--qtc-text); background: var(--qtc-bg); border-color: var(--qtc-input-border); }
   ::v-deep .ant-radio-button-wrapper-checked { color: var(--primary-color); border-color: var(--primary-color); }
-  .qtc-order-type ::v-deep .ant-radio-button-wrapper-checked { color: #fff; background: var(--primary-color); }
+  .qtc-order-type ::v-deep .ant-radio-button-wrapper-checked { color: var(--primary-foreground); background: var(--primary-fill); }
   ::v-deep .ant-checkbox-inner { background: var(--qtc-bg); border-color: var(--qtc-input-border); }
   ::v-deep .ant-checkbox-checked .ant-checkbox-inner { background: var(--primary-color); border-color: var(--primary-color); }
   .qt-embedded-split--cols { display: block; min-height: 0; overflow: visible; padding: 0; gap: 0; }

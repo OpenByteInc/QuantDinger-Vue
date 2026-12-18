@@ -3,14 +3,14 @@
 @multi-tab-prefix-cls: ~"@{ant-pro-prefix}-multi-tab";
 
 .@{multi-tab-prefix-cls} {
-  --tab-rail: #f5f6f8;
-  --tab-line: #e4e7ec;
-  --tab-divider: #d9dfe6;
-  --tab-label: #576274;
-  --tab-ink: #1e293b;
-  --tab-active: #fff;
-  --tab-hover: rgba(0, 0, 0, .045);
-  --tab-shadow: inset 0 0 0 1px rgba(16, 24, 40, .09), 0 1px 3px rgba(16, 24, 40, .07);
+  --tab-rail: var(--qd-side);
+  --tab-line: var(--qd-border);
+  --tab-divider: var(--qd-border);
+  --tab-label: var(--qd-text-muted);
+  --tab-ink: var(--qd-heading);
+  --tab-active: var(--qd-selected);
+  --tab-hover: var(--qd-surface-hover);
+  --tab-shadow: inset 0 0 0 1px var(--qd-border-strong);
   --tab-accent: var(--primary-color, #1890ff);
   z-index: 9;
   height: var(--qd-multi-tab-height, 40px);
@@ -182,16 +182,4 @@
     min-width: 112px;
     font-size: 13px;
   }
-}
-
-.dark .@{multi-tab-prefix-cls},
-.realdark .@{multi-tab-prefix-cls} {
-  --tab-rail: #0f0f10;
-  --tab-line: #242424;
-  --tab-divider: #333;
-  --tab-label: #b2b2b2;
-  --tab-ink: #f5f5f5;
-  --tab-active: #252525;
-  --tab-hover: rgba(255, 255, 255, .065);
-  --tab-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 1px 3px rgba(0, 0, 0, .18);
 }

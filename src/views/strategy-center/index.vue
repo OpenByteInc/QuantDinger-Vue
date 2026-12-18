@@ -312,23 +312,23 @@ export default {
 
 <style lang="less" scoped>
 .strategy-center {
-  --sc-page: #f5f7f9;
-  --sc-surface: #ffffff;
-  --sc-surface-subtle: #f8fafb;
-  --sc-surface-muted: #f1f4f7;
-  --sc-border: #e1e6ec;
-  --sc-border-soft: #ebeff3;
-  --sc-text: #182230;
-  --sc-heading: #111827;
-  --sc-muted: #667085;
-  --sc-subtle: #8a94a3;
-  --sc-positive: #218653;
-  --sc-negative: #d14f5a;
+  --sc-page: var(--qd-page);
+  --sc-surface: var(--qd-surface);
+  --sc-surface-subtle: var(--qd-surface-subtle);
+  --sc-surface-muted: var(--qd-selected);
+  --sc-border: var(--qd-border);
+  --sc-border-soft: var(--qd-border);
+  --sc-text: var(--qd-text);
+  --sc-heading: var(--qd-heading);
+  --sc-muted: var(--qd-text-muted);
+  --sc-subtle: var(--qd-text-muted);
+  --sc-positive: var(--qd-positive);
+  --sc-negative: var(--qd-negative);
   --sc-warning: #b37816;
-  --sc-radius-sm: 6px;
-  --sc-radius-md: 8px;
-  --sc-radius-lg: 10px;
-  --sc-shadow: 0 8px 24px rgba(24, 34, 48, .05);
+  --sc-radius-sm: var(--qd-radius-sm);
+  --sc-radius-md: var(--qd-radius-sm);
+  --sc-radius-lg: var(--qd-radius);
+  --sc-shadow: var(--qd-shadow-card);
   display: flex;
   flex-direction: column;
   height: var(--qd-route-viewport-height, calc(100vh - 64px));
@@ -337,7 +337,7 @@ export default {
   padding: var(--qd-page-gutter, 16px) !important;
   background: var(--sc-page);
   color: var(--sc-text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+  font-family: var(--qd-navigation-font);
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -345,20 +345,7 @@ export default {
 }
 .strategy-center > .operations-workspace { flex: 1 1 auto; min-height: 0; }
 .theme-dark {
-  --sc-page: #080808;
-  --sc-surface: #111111;
-  --sc-surface-subtle: #151515;
-  --sc-surface-muted: #181818;
-  --sc-border: rgba(255, 255, 255, .1);
-  --sc-border-soft: rgba(255, 255, 255, .07);
-  --sc-text: #e4e7ec;
-  --sc-heading: #f2f4f7;
-  --sc-muted: #8f98a6;
-  --sc-subtle: #6f7885;
-  --sc-positive: #55bd7c;
-  --sc-negative: #f06f79;
   --sc-warning: #d5a348;
-  --sc-shadow: none;
   background: var(--sc-page);
   color: var(--sc-text);
 }

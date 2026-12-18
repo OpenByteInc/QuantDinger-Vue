@@ -217,7 +217,7 @@ export default {
   },
   computed: {
     ...mapState({
-      primaryColor: state => state.app.color || '#52C41A'
+      primaryColor: (state, getters) => getters.workspaceAccent
     }),
     shareStyleVars () {
       return { '--share-accent': this.shareAccentColor }

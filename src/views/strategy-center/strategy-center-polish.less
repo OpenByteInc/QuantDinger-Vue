@@ -1,24 +1,10 @@
 .strategy-center {
-  --sc-radius-sm: var(--qd-radius-sm);
-  --sc-radius-md: 8px;
-  --sc-radius-lg: var(--qd-radius);
-  --sc-shadow: 0 6px 18px rgba(24, 34, 48, .04);
   font-size: 13px;
 }
 
-.strategy-center.theme-dark {
-  --sc-page: #090909;
-  --sc-surface: #111111;
-  --sc-surface-subtle: #141414;
-  --sc-surface-muted: #181818;
-  --sc-border: rgba(255, 255, 255, .1);
-  --sc-border-soft: rgba(255, 255, 255, .065);
-  --sc-shadow: none;
-}
-
 .strategy-center .operations-workspace:not(.is-empty) {
-  grid-template-columns: 344px minmax(0, 1fr);
-  gap: var(--qd-space-3);
+  grid-template-columns: clamp(300px, 22vw, 344px) minmax(0, 1fr);
+  gap: var(--qd-space-4);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -33,6 +19,22 @@
     border-radius: var(--sc-radius-lg);
     background: var(--sc-surface);
     box-shadow: var(--sc-shadow);
+  }
+
+  .detail-header {
+    margin-bottom: 0;
+    border-radius: var(--sc-radius-lg) var(--sc-radius-lg) 0 0;
+  }
+
+  .financial-metrics {
+    margin-bottom: 0;
+    border-top: 0;
+    border-radius: 0;
+  }
+
+  .performance-metrics {
+    border-top: 0;
+    border-radius: 0 0 var(--sc-radius-lg) var(--sc-radius-lg);
   }
 }
 
@@ -93,13 +95,17 @@
 }
 
 .strategy-center .operations-workspace .master-tabs button.active {
-  color: var(--qd-accent);
+  color: var(--primary-text);
   background: var(--sc-surface);
   box-shadow: 0 1px 3px rgba(0, 0, 0, .09);
 }
 
 .strategy-center .master-tab__label {
   min-height: auto;
+}
+
+.strategy-center .master-tabs button.active .master-tab__label {
+  color: var(--primary-text);
 }
 
 .strategy-center .master-tabs .master-tab__count {
@@ -230,8 +236,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px 16px;
-  padding: 14px 16px 10px;
-  margin-bottom: 12px;
+  padding: 16px 20px 14px;
 
   > div:first-child { flex: 1 1 310px; min-width: 0; overflow-wrap: anywhere; }
 }
@@ -241,8 +246,9 @@
 }
 
 .strategy-center .detail-title-line h2 {
+  flex-basis: 100%;
   color: var(--sc-heading);
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 600;
   letter-spacing: -.015em;
 }
@@ -252,8 +258,8 @@
 }
 
 .strategy-center .detail-header p {
-  margin-top: 5px;
-  font-size: 11px;
+  margin-top: 7px;
+  font-size: 12px;
 }
 
 .strategy-center .status-pill,
@@ -317,8 +323,8 @@
 }
 
 .strategy-center .metric-section {
-  padding: 14px 16px;
-  margin-bottom: 12px;
+  padding: 14px 20px 16px;
+  margin-bottom: 16px;
 }
 
 .strategy-center .metric-section-head {
@@ -374,15 +380,16 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  span { margin-bottom: 4px; font-size: 12px; line-height: 18px; }
-  strong, .primary-financial-card strong { font-size: 17px; font-weight: 600; line-height: 23px; }
+  span { margin-bottom: 6px; font-size: 13px; line-height: 18px; }
+  strong, .primary-financial-card strong { font-size: clamp(18px, 1.35vw, 24px); font-weight: 600; line-height: 1.3; letter-spacing: -.02em; }
   small { margin-top: 3px; font-size: 11px; color: var(--sc-muted); }
 }
 
 .strategy-center .operations-workspace .financial-strip .primary-financial-card {
   border-color: transparent;
   background: transparent;
-  box-shadow: inset 2px 0 0 var(--qd-accent);
+  box-shadow: none;
+  strong { color: var(--sc-heading); font-size: clamp(20px, 1.5vw, 26px); }
 }
 
 .strategy-center .operations-workspace.theme-dark .detail-actions .ant-btn[disabled] {
@@ -425,11 +432,7 @@
 }
 
 .strategy-center .overview-positions-panel .section-head .anticon { color: var(--qd-accent); }
-.strategy-center .overview-equity-panel .section-head .anticon { color: var(--sc-positive); }
-
-.strategy-center .overview-equity-panel {
-  margin-top: 12px;
-}
+.strategy-center .overview-equity-panel .section-head .anticon { color: var(--qd-accent); }
 
 .strategy-center .equity-chart {
   height: clamp(220px, 28vh, 320px);

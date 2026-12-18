@@ -3744,7 +3744,7 @@ export default {
 
         .summary-label {
           font-size: 13px;
-          color: #94a3b8;
+          color: var(--qd-text-muted);
           margin-top: 2px;
         }
       }
@@ -3870,7 +3870,7 @@ export default {
   }
 
   .summary-currency {
-    color: #94a3b8;
+    color: var(--qd-text-muted);
     font-size: 12px;
     font-weight: 600;
   }
@@ -3915,7 +3915,7 @@ export default {
     }
 
     .text-muted {
-      color: #94a3b8;
+      color: var(--qd-text-muted);
     }
 
     .danger-link {
@@ -3951,12 +3951,12 @@ export default {
 
   // PnL colors
   .text-profit {
-    color: #52c41a;
+    color: var(--qd-positive);
     font-weight: 600;
   }
 
   .text-loss {
-    color: #ff4d4f;
+    color: var(--qd-negative);
     font-weight: 600;
   }
 
@@ -4024,13 +4024,13 @@ export default {
     }
 
     .status-running {
-      color: #52c41a;
+      color: var(--qd-positive);
       font-weight: 500;
       font-size: 13px;
     }
 
     .status-stopped {
-      color: #999;
+      color: var(--qd-text-muted);
       font-size: 13px;
     }
   }
@@ -4217,7 +4217,7 @@ export default {
 
     .summary-cards .summary-card {
       border: 1px solid rgba(255, 255, 255, 0.08);
-      background: #111;
+      background: var(--qd-surface);
       box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
 
       &:hover {
@@ -4269,7 +4269,7 @@ export default {
 
     .runtime-cell span {
       border-color: rgba(255, 255, 255, 0.1);
-      background: #0d0d0d;
+      background: var(--qd-surface-subtle);
       color: #aab4c2;
     }
 
@@ -4279,19 +4279,19 @@ export default {
 
     .user-table-card {
       border: 1px solid rgba(255, 255, 255, 0.08);
-      background: #111;
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+      background: var(--qd-surface);
+      box-shadow: var(--qd-shadow-card);
 
       ::v-deep .ant-card-body {
-        background: #111;
+        background: var(--qd-surface);
       }
 
       ::v-deep .ant-table {
-        background: #111;
+        background: var(--qd-surface);
         color: #c9d1d9;
 
         .ant-table-thead > tr > th {
-          background: #0d0d0d;
+          background: var(--qd-surface-subtle);
           color: #e0e6ed;
           border-bottom-color: #2a2a2a;
         }
@@ -4311,7 +4311,7 @@ export default {
 
         .ant-table-fixed-left .ant-table-tbody > tr > td,
         .ant-table-fixed-right .ant-table-tbody > tr > td {
-          background: #1c1c1c;
+          background: var(--qd-surface);
         }
 
         .ant-table-fixed-left .ant-table-tbody > tr:hover > td,
@@ -4336,11 +4336,11 @@ export default {
     // Charts grid in dark theme
     .charts-grid {
       .chart-card {
-        background: #1c1c1c;
-        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+        background: var(--qd-surface);
+        box-shadow: var(--qd-shadow-card);
 
         ::v-deep .ant-card-body {
-          background: #1c1c1c;
+          background: var(--qd-surface);
         }
       }
 
@@ -4503,7 +4503,7 @@ export default {
 
     .chart-card-hint {
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--qd-text-muted);
       white-space: nowrap;
     }
 
@@ -4524,7 +4524,7 @@ export default {
       align-items: center;
       justify-content: center;
       gap: 8px;
-      color: #94a3b8;
+      color: var(--qd-text-muted);
       font-size: 13px;
       padding: 32px 12px;
       min-height: 200px;
@@ -4569,7 +4569,7 @@ export default {
 
           .recent-sub {
             font-size: 11px;
-            color: #94a3b8;
+            color: var(--qd-text-muted);
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -4578,7 +4578,7 @@ export default {
 
         .recent-time {
           font-size: 11px;
-          color: #94a3b8;
+          color: var(--qd-text-muted);
           white-space: nowrap;
           flex-shrink: 0;
         }
@@ -4797,7 +4797,7 @@ export default {
   .ant-modal-header,
   .ant-modal-body,
   .ant-modal-footer {
-    background: #1c1c1c;
+    background: var(--qd-surface);
   }
 
   .ant-modal-header {

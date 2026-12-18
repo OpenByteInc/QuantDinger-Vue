@@ -976,11 +976,9 @@ export default {
   .ta-pnl-neg {
     color: #f6465d !important;
   }
-  .ta-pnl-zero {
-    color: #64748b !important;
-  }
+  .ta-pnl-zero,
   .ta-pnl-neutral {
-    color: #94a3b8 !important;
+    color: var(--qd-text-muted) !important;
   }
 
   &.theme-dark .trade-type-cell .trade-type-desc {
@@ -993,12 +991,6 @@ export default {
   &.theme-dark .execution-quality-cell {
     strong { color: var(--sc-text, #e4e7ec); }
     small { color: var(--sc-muted, #8f98a6); }
-  }
-  &.theme-dark .ta-pnl-zero {
-    color: rgba(255, 255, 255, 0.45) !important;
-  }
-  &.theme-dark .ta-pnl-neutral {
-    color: rgba(255, 255, 255, 0.35) !important;
   }
 
   .empty-state {

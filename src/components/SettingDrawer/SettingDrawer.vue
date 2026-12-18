@@ -31,7 +31,7 @@
                 :aria-pressed="isDarkNavTheme"
                 @click="handleMenuTheme('realdark')"
               >
-                <span class="appearance-preview appearance-preview--dark" aria-hidden="true">
+                <span class="appearance-preview appearance-preview--dark" :style="{ '--preview-accent': previewAccent('realdark') }" aria-hidden="true">
                   <span class="appearance-preview__sidebar"></span>
                   <span class="appearance-preview__toolbar"></span>
                   <span class="appearance-preview__chart"></span>
@@ -55,7 +55,7 @@
                 :aria-pressed="currentNavTheme === 'light'"
                 @click="handleMenuTheme('light')"
               >
-                <span class="appearance-preview appearance-preview--light" aria-hidden="true">
+                <span class="appearance-preview appearance-preview--light" :style="{ '--preview-accent': previewAccent('light') }" aria-hidden="true">
                   <span class="appearance-preview__sidebar"></span>
                   <span class="appearance-preview__toolbar"></span>
                   <span class="appearance-preview__chart"></span>
@@ -84,7 +84,7 @@
                 type="button"
                 class="setting-drawer-theme-color-swatch"
                 :class="{ 'setting-drawer-theme-color-swatch--active': item.color === currentPrimaryColor }"
-                :style="{ '--swatch-color': item.color }"
+                :style="{ '--swatch-color': item.color, '--swatch-ink': swatchInk(item.color) }"
                 :aria-label="item.key"
                 :aria-pressed="item.color === currentPrimaryColor"
                 @click="changeColor(item.color)"
@@ -194,8 +194,9 @@
 
 <script>
 import SettingItem from './SettingItem'
-import config from '@/config/defaultSettings'
+import config, { resolvePrimaryColor } from '@/config/defaultSettings'
 import { updateColorWeak, getColorList } from './settingConfig'
+import { foregroundFor } from './themeColor'
 import { baseMixin } from '@/store/app-mixin'
 
 export default {
@@ -225,10 +226,10 @@ export default {
       return this.settings.fixSiderbar !== undefined ? this.settings.fixSiderbar : (this.fixedSidebar || false)
     },
     currentNavTheme () {
-      return this.settings.theme || this.navTheme || config.navTheme || 'realdark'
+      return this.settings.theme || this.navTheme || config.navTheme
     },
     currentPrimaryColor () {
-      return this.settings.primaryColor || this.primaryColor || config.primaryColor || '#1890ff'
+      return this.settings.primaryColor || this.primaryColor || config.primaryColor
     },
     currentFixedHeader () {
       return this.settings.fixedHeader !== undefined ? this.settings.fixedHeader : (this.fixedHeader || false)
@@ -338,6 +339,10 @@ export default {
     handleContentWidthChange (type) {
       this.$emit('change', { type: 'contentWidth', value: type })
     },
+    swatchInk: foregroundFor,
+    previewAccent (theme) {
+      return resolvePrimaryColor(this.currentPrimaryColor, theme)
+    },
     changeColor (color) {
       if (this.currentPrimaryColor !== color) {
         this.$emit('change', { type: 'primaryColor', value: color })
@@ -369,11 +374,11 @@ export default {
   --setting-drawer-muted: #737373;
 
   &.setting-drawer--dark {
-    --setting-drawer-bg: #080808;
-    --setting-drawer-panel: #111111;
-    --setting-drawer-border: #292929;
-    --setting-drawer-text: #e6e6e6;
-    --setting-drawer-muted: #a3a3a3;
+    --setting-drawer-bg: var(--qd-side);
+    --setting-drawer-panel: var(--qd-surface);
+    --setting-drawer-border: var(--qd-border);
+    --setting-drawer-text: var(--qd-heading);
+    --setting-drawer-muted: var(--qd-text-muted);
   }
 
   .ant-drawer-content,
@@ -485,8 +490,8 @@ export default {
     &__chart {
       position: absolute;
       inset: 24px 10px 10px 32%;
-      background: var(--primary-color);
-      opacity: 0.7;
+      background: var(--preview-accent);
+      opacity: 0.85;
       clip-path: polygon(0 78%, 19% 56%, 36% 65%, 57% 28%, 75% 39%, 100% 0, 100% 8%, 75% 47%, 57% 36%, 36% 73%, 19% 64%, 0 86%);
     }
     &--dark {
@@ -507,9 +512,9 @@ export default {
   }
 
   .setting-drawer-theme-color-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 3px;
   }
 
   .setting-drawer-theme-color-swatch {
@@ -517,10 +522,10 @@ export default {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 100%;
+    aspect-ratio: 1;
     padding: 0;
-    color: #fff;
+    color: var(--swatch-ink);
     background: transparent;
     border: 1px solid transparent;
     border-radius: 50%;
@@ -533,9 +538,9 @@ export default {
       border-radius: 50%;
       content: '';
     }
-    .anticon { position: relative; font-size: 12px; }
+    .anticon { position: relative; font-size: 12px; color: var(--swatch-ink); }
     &:hover { border-color: var(--setting-drawer-muted); }
-    &--active { border-color: var(--swatch-color); }
+    &--active { border-color: var(--primary-color); }
   }
 
   button:focus-visible,

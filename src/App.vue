@@ -33,7 +33,9 @@ export default {
   watch: {
     theme: {
       handler (val) {
-        if (val === 'dark' || val === 'realdark') {
+        const dark = val === 'dark' || val === 'realdark'
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+        if (dark) {
           document.body.classList.add('dark')
           document.body.classList.toggle('realdark', val === 'realdark')
           document.body.classList.remove('light')

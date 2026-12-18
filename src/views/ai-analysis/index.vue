@@ -2,7 +2,6 @@
   <div
     class="professional-analysis-page qd-workspace-page qd-page-frame"
     :class="{ 'theme-dark': isDarkTheme, embedded }"
-    :style="{ '--primary-color': primaryColor }"
   >
     <CopilotWorkbench />
   </div>
@@ -20,8 +19,7 @@ export default {
   },
   computed: {
     ...mapState({
-      navTheme: state => state.app.theme,
-      primaryColor: state => state.app.color || 'var(--primary-color, #1890ff)'
+      navTheme: state => state.app.theme
     }),
     isDarkTheme () {
       return this.navTheme === 'dark' || this.navTheme === 'realdark'
