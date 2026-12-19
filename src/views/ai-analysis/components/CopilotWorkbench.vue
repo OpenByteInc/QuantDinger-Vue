@@ -264,6 +264,7 @@
               <span>{{ msg.streamWarning }}</span>
             </div>
             <div v-if="msg.meta && msg.meta !== 'platform_agent'" class="message-meta">{{ msg.meta }}</div>
+            <EquityEvidence v-if="messageEquity(msg)" :evidence="messageEquity(msg)" />
             <details v-if="agentUsageItems(msg).length" class="agent-usage">
               <summary>
                 <a-icon type="database" />
@@ -347,6 +348,15 @@
       </div>
 
       <footer class="composer">
+        <EquityEvidence
+          v-if="context.symbol && ['USStock', 'HKStock'].includes(context.market)"
+          :key="context.market + ':' + context.symbol"
+          :market="context.market"
+          :symbol="context.symbol"
+          @ready="equityVersion = $event"
+          @disabled="equityVersion = $event"
+          @reset="equityVersion = null"
+        />
         <div class="composer-box">
           <PastedTextCards v-if="pastedTexts.length" class="composer-pasted-text" :items="pastedTexts" removable @remove="pastedTexts.splice($event, 1)" />
           <DocumentAttachments ref="documents" :items="documentAttachments" :class="{ 'composer-pasted-text': documentAttachments.length }" @change="documentAttachments = $event" />
@@ -778,6 +788,7 @@ import { loadEnabledMarketOptions } from '@/utils/marketModules'
 import { resolveMarketBiasLabelKey, resolveTradeActionLabelKey } from '@/utils/fastAnalysisPresentation'
 import * as echarts from 'echarts'
 import { buildResearchChartOption, parseResearchChartBlock } from '@/utils/researchCharts.mjs'
+import EquityEvidence from './EquityEvidence.vue'
 import ProfessionalAnalysisReport from './ProfessionalAnalysisReport.vue'
 import ResearchCat from './ResearchCat.vue'
 import ResearchObjectPicker from './ResearchObjectPicker.vue'
@@ -812,6 +823,7 @@ export default {
     AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue'),
     ProfileAgentTokens: () => import('@/views/profile/components/ProfileAgentTokens.vue'),
     ProfessionalAnalysisReport,
+    EquityEvidence,
     ResearchCat,
     ResearchObjectPicker,
     AddWatchlistModal
@@ -821,6 +833,7 @@ export default {
       markets: [],
       aiSelectedModel: '',
       context: { market: '', symbol: '' },
+      equityVersion: null,
       selectedSymbolValue: '',
       researchReferences: [],
       researchWatchlistOpen: false,
@@ -2646,6 +2659,9 @@ export default {
       const actions = Array.isArray(msg && msg.actions) ? msg.actions : []
       return actions.find(action => action && action.type === 'agent_usage') || null
     },
+    messageEquity (msg) {
+      return this.agentUsageAction(msg)?.payload?.equity
+    },
     marketObservationRows (msg) {
       const rows = this.agentUsageAction(msg)?.payload?.observations
       if (!Array.isArray(rows)) return []
@@ -3170,6 +3186,16 @@ export default {
         workflow: this.pendingAgentTask.workflow
       }
     },
+    snapshotFor (target, professional = false) {
+      if (!target?.symbol || !['USStock', 'HKStock'].includes(target.market)) return {}
+      const current = this.equityVersion
+      const version = current?.market === target.market && current.symbol === target.symbol ? current : null
+      if (version?.disabled) return {}
+      return {
+        ...(professional ? { use_equity_context: true } : {}),
+        ...(version?.id ? { equity_snapshot_id: version.id } : {})
+      }
+    },
     buildChatContext (message = '', resolvedSymbol = null) {
       const review = this.context?.portfolioReview
       if (review && !resolvedSymbol && message.trim() === review.prompt) {
@@ -3215,6 +3241,7 @@ export default {
           : '',
         use_system_data_source: true,
         active_price: activePrice || null,
+        ...(this.equityVersion ? this.snapshotFor(active) : {}),
         agent_task: this.pendingAgentTaskContext(),
         economic_calendar_context: macroContext.events,
         macro_data_policy: macroContext.enabled
@@ -3381,6 +3408,7 @@ export default {
     },
     async fetchProfessionalAnalysis (target) {
       const res = await fastAnalyze({
+        ...this.snapshotFor(target, true),
         model: this.aiSelectedModel,
         market: target.market,
         symbol: target.symbol,
@@ -3423,6 +3451,7 @@ export default {
       const data = e && e.response && e.response.data
       const raw = String((data && (data.error || data.msg)) || (e && e.message) || '').trim()
       const normalized = raw.toLowerCase()
+      if (raw === 'equityResearch.notReady') return this.$t('equityResearch.notReady')
       if (normalized.includes('professional_report_v1') && normalized.includes('generation failed')) {
         return this.$t('fastAnalysis.professionalGenerationFailed')
       }

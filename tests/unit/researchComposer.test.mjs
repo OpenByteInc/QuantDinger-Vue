@@ -12,7 +12,8 @@ test('conversation messages, composer and followups share a responsive width and
   assert.match(styles, /\.followup-suggestions\s*\{[^}]*width: calc\(100% - 2 \* var\(--research-composer-gutter\)\);[^}]*max-width: var\(--research-composer-width\)/)
   assert.match(styles, /\.composer \.composer-box\s*\{[^}]*max-width: var\(--research-composer-width\)/)
   assert.match(styles, /@container \(max-width: 600px\)[\s\S]*--research-composer-gutter: 12px/)
-  assert.match(styles, /\.chat-panel--empty \.composer-box \{ max-width: 880px;/)
+  assert.match(styles, /\.chat-panel--empty \.composer \{ --research-composer-width: 880px;/)
+  assert.match(styles, /\.composer > \.equity-evidence\s*\{[^}]*max-width: var\(--research-composer-width\); margin-inline: auto;/)
 })
 
 test('questions without selections need no default symbol', () => {

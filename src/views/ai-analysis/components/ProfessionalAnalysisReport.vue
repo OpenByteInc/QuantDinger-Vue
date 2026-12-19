@@ -64,6 +64,7 @@
 
     <template v-else>
       <AiUsageReceipt :usage="result && result.ai_usage" />
+      <EquityEvidence v-if="equityEvidence" :evidence="equityEvidence" />
       <header class="report-header" :class="[decisionClass, biasClass]">
         <div class="report-identity">
           <span class="report-kicker">{{ $t('fastAnalysis.professionalReportTitle') }}</span>
@@ -303,6 +304,8 @@
 </template>
 
 <script>
+import { blsRows, hiborRows } from './equityEvidence.mjs'
+import EquityEvidence from './EquityEvidence.vue'
 import { mapState } from 'vuex'
 import * as echarts from 'echarts'
 import {
@@ -314,7 +317,7 @@ import {
 
 export default {
   name: 'ProfessionalAnalysisReport',
-  components: { AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
+  components: { EquityEvidence, AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
   props: {
     result: { type: Object, default: null },
     loading: { type: Boolean, default: false },
@@ -334,6 +337,7 @@ export default {
     isDarkTheme () {
       return this.navTheme === 'dark' || this.navTheme === 'realdark'
     },
+    equityEvidence () { return this.report?.evidence_snapshot?.collection?.equity },
     report () {
       const candidate = this.result?.report || this.result?.professional_report || this.result
       return candidate && ['professional_report_v1', '1.0'].includes(candidate.schema_version)
@@ -719,17 +723,30 @@ export default {
         }).filter(Boolean)
         return parts.join(this.narrativeSeparator())
       }
-      if (item?.key === 'macro' && code && typeof code === 'object') {
-        const facts = !Array.isArray(code.facts)
-          ? []
-          : code.facts.map(fact => {
-          const labelKey = `fastAnalysis.macroSummary.metric.${String(fact?.metric || '')}`
-          const label = this.$t(labelKey)
-          if (!fact || label === labelKey) return ''
-          return `${label} ${fact.value}${fact.unit || ''}`
-        }).filter(Boolean)
+      if (item?.key === 'macro') {
+        const saved = Array.isArray(code?.facts) ? code.facts : []
+        const rates = hiborRows(this.equityEvidence, saved)
+        const facts = []
+        for (const fact of saved) {
+          if (!fact || fact.source === 'bls' || rates.some(rate => rate.metric === fact.metric)) continue
+          const key = 'fastAnalysis.macroSummary.metric.' + fact.metric
+          const label = this.$t(key)
+          if (label !== key) facts.push(label + ' ' + fact.value + (fact.unit || ''))
+        }
+        for (const rate of rates) {
+          const value = rate.value.toLocaleString(this.$i18n.locale, { maximumFractionDigits: 6 })
+          facts.push(['HKMA', rate.period, 'HIBOR', rate.label, value + '%'].filter(Boolean).join(' '))
+        }
+        for (const entry of blsRows(this.equityEvidence, saved)) {
+          const payroll = entry.series === 'CES0000000001'
+          const label = payroll ? this.$t('equityResearch.payroll') : 'CPI-U'
+          const preliminary = entry.footnotes?.some?.(note => note?.code === 'P')
+          const value = Number(entry.value).toLocaleString(this.$i18n.locale, { maximumFractionDigits: 3 })
+          facts.push(['BLS', entry.period, label, value, preliminary ? this.$t('equityResearch.preliminary') : ''].filter(Boolean).join(' '))
+        }
+        if (!facts.length && !code) return this.cleanNarrative(item.narrative)
         if (!facts.length) return this.$t('fastAnalysis.macroSummary.unavailable')
-        const contextKey = `fastAnalysis.macroSummary.context.${String(code.context || 'global_risk_assets')}`
+        const contextKey = `fastAnalysis.macroSummary.context.${String(code?.context || 'global_risk_assets')}`
         const context = this.$t(contextKey)
         return this.$t('fastAnalysis.macroSummary.available', {
           facts: facts.join(this.narrativeSeparator()),

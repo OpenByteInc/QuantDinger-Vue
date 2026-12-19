@@ -18,6 +18,10 @@ export function fastAnalyze (params) {
   })
 }
 
+export function equityContext (params) {
+  return request({ url: BASE_URL + '/equity-context', method: 'post', data: params, timeout: 4000 })
+}
+
 export function getProfessionalReportDataSources () {
   return request({
     url: `${BASE_URL}/data-sources`,

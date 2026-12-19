@@ -57,6 +57,9 @@
     margin: 0 auto; padding: 8px 0 0;
   }
   .composer { flex: none; width: 100%; padding: 12px var(--research-composer-gutter); border: 0; background: transparent !important; }
+  .composer > .equity-evidence {
+    width: 100%; max-width: var(--research-composer-width); margin-inline: auto; box-sizing: border-box;
+  }
   .composer .composer-box {
     display: flex; flex-direction: column; width: 100%; max-width: var(--research-composer-width); margin: 0 auto;
     border: 1px solid var(--qd-border); border-radius: 16px;
@@ -88,8 +91,7 @@
   .research-starters button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; min-height: 38px; background: transparent; border: 1px solid var(--qd-border-soft); border-radius: 9px; color: var(--qd-text-muted); font-size: 13px; cursor: pointer; }
   .research-starters button:hover { color: var(--qd-accent); border-color: var(--qd-accent); background: var(--qd-panel-soft); }
   .research-starters p, .research-composer-note { width: 100%; margin: 8px 0 0; text-align: center; color: var(--qd-text-muted); font-size: 12px; line-height: 1.5; }
-  .chat-panel--empty .composer { padding: 4px 28px 10px; }
-  .chat-panel--empty .composer-box { max-width: 880px; }
+  .chat-panel--empty .composer { --research-composer-width: 880px; padding: 4px 28px 10px; }
   .chat-panel--empty { overflow-y: auto; }
   .pending-attachments { flex: none; }
 }
