@@ -20,6 +20,22 @@ function component (name, mocks = {}) {
   return { page, options }
 }
 
+test('market data limits distinguish local protection, coordinator failure and exchange responses', () => {
+  const { page } = component('StrategyLogs', { mergeStrategyLogs })
+  page.$t = (key, args) => args ? String(args.seconds) : key
+  const log = { market_data_error: { code: 'rate_limited', symbol: 'TEST', technical_detail: 'local read budget, retry after 9s' } }
+  assert.match(page.marketDataReasonLabel(log), /reason\.local$/)
+  assert.equal(page.marketDataContext(log), 'TEST · 9')
+  log.market_data_error.technical_detail = 'shared coordinator unavailable'
+  assert.match(page.marketDataAction(log), /action\.coordinator$/)
+  log.market_data_error.technical_detail = 'active venue cooldown'
+  assert.match(page.marketDataReasonLabel(log), /reason\.cooldown$/)
+  log.market_data_error.technical_detail = 'HTTP 429'
+  assert.match(page.marketDataReasonLabel(log), /reason\.rate_limited$/)
+  log.market_data_error.limit_source = 'local'
+  assert.match(page.marketDataReasonLabel(log), /reason\.local$/)
+})
+
 function pending () {
   let resolve
   const promise = new Promise(done => { resolve = done })

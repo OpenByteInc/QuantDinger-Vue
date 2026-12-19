@@ -20,6 +20,15 @@ test('the watchlist supplies contract identity to the price formatter', () => {
   assert.equal(vm.formatPriceValue(0.66549999, 'Futures', '6AZ26'), '0.66550')
 })
 
+test('watchlist and holdings show prices without an inline snapshot label', () => {
+  const prices = descriptor.template.content.match(/<strong class="watch-price"[^>]*>[\s\S]*?<\/strong>/g)
+  assert.equal(prices.length, 2)
+  for (const price of prices) {
+    assert.match(price, /formatPriceValue\(/)
+    assert.doesNotMatch(price, /quoteSnapshot|<small/)
+  }
+})
+
 test('research report price cards use the same futures precision as the watchlist', () => {
   const report = { instrument: { market: 'Futures', symbol: '6JZ26' } }
   const context = {

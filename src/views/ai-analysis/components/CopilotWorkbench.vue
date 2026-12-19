@@ -56,7 +56,6 @@
                     <em class="watch-name" :title="watchlistDisplayName(item)">{{ watchlistDisplayName(item) }}</em>
                     <span class="watch-market-data">
                       <strong class="watch-price">
-                        <small v-if="priceFor(item) && (priceFor(item).snapshot_only || priceFor(item).source === 'yahoo:minute')">{{ $t('assetHome.quoteSnapshot') }}</small>
                         {{ formatPriceValue(priceFor(item) && priceFor(item).price, item.market, item.symbol) }}
                       </strong>
                       <em :class="watchChangeClass(item)" class="watch-change">
@@ -120,7 +119,6 @@
                     <em class="watch-name" :title="holdingLabel(item)">{{ holdingLabel(item) }}</em>
                     <span v-if="!holdingsHidden" class="watch-market-data">
                       <strong class="watch-price" :title="$t('assetHome.mark')">
-                        <small v-if="item.snapshotPrice">{{ $t('assetHome.quoteSnapshot') }}</small>
                         {{ item.price == null ? '—' : formatPriceValue(item.price, item.market, item.symbol) }}
                       </strong>
                       <em class="watch-change" :class="{ up: item.changePercent > 0, down: item.changePercent < 0 }">
@@ -10044,7 +10042,6 @@ body.light .copilot-workbench .composer,
       b.up { color: var(--qd-green); }
       b.down { color: var(--qd-red); }
     }
-    .watch-price small { font-size: 11px; font-weight: 400; color: var(--qd-text-muted); }
     .watch-main {
       grid-template-columns: minmax(0, 1fr) fit-content(48%);
       grid-template-areas: 'identity quote' 'name quote' 'stats stats';

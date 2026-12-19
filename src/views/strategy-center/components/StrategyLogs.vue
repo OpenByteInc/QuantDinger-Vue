@@ -58,13 +58,13 @@
             <strong>{{ marketDataReasonLabel(log) }}</strong>
             <span class="market-data-context">{{ marketDataContext(log) }}</span>
           </div>
-          <div class="market-data-error-message">{{ log.message }}</div>
+          <div v-if="marketDataError(log).code !== 'rate_limited'" class="market-data-error-message">{{ log.message }}</div>
           <div class="market-data-error-action">
             <a-icon type="bulb" /> {{ marketDataAction(log) }}
           </div>
           <a-tooltip v-if="marketDataError(log).technical_detail" :title="marketDataError(log).technical_detail">
             <span class="market-data-technical">
-              <a-icon type="code" /> {{ $t('trading-assistant.logs.marketData.technicalDetail') }}
+              <a-icon type="code" /> {{ $t('trading-assistant.logs.marketData.details') }}
             </span>
           </a-tooltip>
         </div>
@@ -251,13 +251,24 @@ export default {
       return log?.market_data_error || {}
     },
 
+    marketDataReasonCode (log) {
+      const { code, limit_source: source, technical_detail: detail = '' } = this.marketDataError(log)
+      if (code !== 'rate_limited') return code || 'no_market_data'
+      if (['local', 'coordinator', 'cooldown'].includes(source)) return source
+      if (source === 'exchange') return code
+      // Older logs carry the reason only in the diagnostic text.
+      if (/shared coordinator unavailable/i.test(detail)) return 'coordinator'
+      if (/local (read budget|ip budget|weight pressure)/i.test(detail)) return 'local'
+      return /\b(418|429)\b|-1003\b|too many requests/i.test(detail) ? code : 'cooldown'
+    },
+
     marketDataReasonLabel (log) {
-      const code = this.marketDataError(log).code || 'no_market_data'
+      const code = this.marketDataReasonCode(log)
       return this.$t(`trading-assistant.logs.marketData.reason.${code}`)
     },
 
     marketDataAction (log) {
-      const code = this.marketDataError(log).code || 'no_market_data'
+      const code = this.marketDataReasonCode(log)
       return this.$t(`trading-assistant.logs.marketData.action.${code}`)
     },
 
@@ -272,7 +283,11 @@ export default {
 
     marketDataContext (log) {
       const item = this.marketDataError(log)
-      return [item.exchange_id, item.symbol, item.market_type, item.timeframe]
+      const seconds = Number(item.retry_after_seconds || /retry after (\d+)s/i.exec(item.technical_detail)?.[1])
+      const retry = item.code === 'rate_limited' && Number.isSafeInteger(seconds) && seconds > 0
+        ? this.$t('trading-assistant.logs.marketData.retryDelay', { seconds })
+        : ''
+      return [item.exchange_id, item.symbol, item.market_type, item.timeframe, retry]
         .filter(Boolean)
         .join(' · ')
     }
