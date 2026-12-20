@@ -210,6 +210,39 @@ export function resolveMarketBiasLabelKey ({ marketBias, biasScore, technicalSco
   return 'fastAnalysis.marketBiasNeutral'
 }
 
+const researchText = value => typeof value === 'string' ? value.trim() : ''
+const directionCodes = ['bullish', 'bearish', 'neutral', 'uncertain']
+const valuationCodes = ['undervalued', 'fair', 'overvalued', 'unknown', 'not_applicable']
+const timingCodes = ['ready', 'wait_pullback', 'wait_breakout', 'wait_rebound', 'wait_breakdown', 'wait_confirmation', 'high_risk']
+
+export function researchOutlooks (view) {
+  const rows = []
+  for (const key of ['short_term', 'long_term', 'opportunity']) {
+    const item = view?.[key]
+    if (!item) continue
+    const label = key === 'opportunity'
+      ? timingCodes.includes(item.status) && item.status
+      : directionCodes.includes(item.direction) && item.direction
+    const valuation = key === 'long_term' && valuationCodes.includes(item.valuation) && item.valuation
+    if (label || valuation) rows.push({ key, label, valuation, rationale: researchText(item.rationale) })
+  }
+  return rows
+}
+
+export function reportScenarios (report) {
+  const scenarios = Array.isArray(report?.scenarios) ? [...report.scenarios] : []
+  for (const side of ['bull', 'bear']) {
+    const item = report?.research_view?.[`${side}_case`]
+    const trigger = researchText(item?.trigger)
+    const invalidation = researchText(item?.invalidation)
+    if (!trigger || !invalidation) continue
+    const index = scenarios.findIndex(entry => entry.case === side)
+    if (index < 0) scenarios.push({ case: side, trigger, invalidation })
+    else scenarios[index] = { ...scenarios[index], trigger, invalidation }
+  }
+  return scenarios
+}
+
 export function resolveTradeActionLabelKey (decision) {
   const action = normalizedDecision(decision)
   if (action === 'BUY') return 'fastAnalysis.tradeActionBuy'

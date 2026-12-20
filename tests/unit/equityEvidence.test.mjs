@@ -35,15 +35,34 @@ test('a selected equity only uses a matching response and reports never collect'
   assert.equal(calls, 1)
 })
 
-test('daily professional requests opt in only on supported markets and keep matching evidence', async () => {
+function workbenchMethods () {
   const workbench = readFileSync(new URL('../../src/views/ai-analysis/components/CopilotWorkbench.vue', import.meta.url), 'utf8')
   const parsed = compiler.parse({ source: workbench })
   const ast = compiler.compileScript(parsed, { id: 'equity-opt-in' }).scriptAst
   const methods = ast.find(node => node.type === 'ExportDefaultDeclaration').declaration.properties.find(node => node.key.name === 'methods').value.properties
-  const code = methods.filter(node => ['snapshotFor', 'fetchProfessionalAnalysis'].includes(node.key.name))
+  const code = methods.filter(node => ['snapshotFor', 'fetchProfessionalAnalysis', 'retryProfessionalAnalysis',
+    'professionalAnalysisError', 'isInProgressError'].includes(node.key.name))
     .map(node => parsed.script.content.slice(node.start, node.end)).join(',')
+  return new Function('fastAnalyze', 'return ({' + code + '})')
+}
+
+test('retry translates missing daily evidence and clears the running state', async () => {
+  const vm = workbenchMethods()(async () => ({ code: 0, msg: 'equityResearch.notReady' }))
+  vm.text = { analysisRunning: 'Running' }
+  vm.i18nText = () => 'Failed'
+  vm.$t = key => key === 'equityResearch.notReady' ? 'Waiting for daily data' : key
+  vm.loadBilling = async () => {}
+  const msg = { reportTarget: { market: 'HKStock', symbol: '09636' } }
+  await vm.retryProfessionalAnalysis(msg)
+  assert.equal(msg.reportError, 'Waiting for daily data')
+  assert.equal(msg.meta, 'Failed')
+  assert.equal(msg.reportLoading, false)
+  assert.equal(vm.sending, false)
+})
+
+test('daily professional requests opt in only on supported markets and keep matching evidence', async () => {
   const requests = []
-  const vm = new Function('fastAnalyze', 'return ({' + code + '})')(async payload => {
+  const vm = workbenchMethods()(async payload => {
     requests.push(payload)
     return { code: 1, data: {} }
   })

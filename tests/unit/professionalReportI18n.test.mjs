@@ -69,6 +69,20 @@ test('professional report core labels are localized outside English', () => {
   }
 })
 
+test('all research outlook, timing and dual scenario labels are translated', () => {
+  for (const [locale, messages] of Object.entries(reportLocales)) {
+    for (const key of [
+      'title', 'technical', 'actionStrength', 'short_term', 'long_term', 'opportunity', 'bull_case', 'bear_case',
+      'bullish', 'neutral', 'bearish', 'uncertain', 'undervalued', 'fair', 'overvalued', 'unknown', 'not_applicable',
+      'ready', 'wait_pullback', 'wait_breakout', 'wait_rebound', 'wait_breakdown', 'wait_confirmation', 'high_risk'
+    ]) {
+      const path = 'fastAnalysis.view.' + key
+      assert.ok(messages[path], `${locale}: ${key}`)
+      if (locale !== 'en-US') assert.notEqual(messages[path], reportLocales['en-US'][path], `${locale}: ${key}`)
+    }
+  }
+})
+
 test('crypto and macro summaries have localized structured-copy tokens', () => {
   for (const locale of Object.keys(reportLocales)) {
     assert.ok(reportLocales[locale]['fastAnalysis.cryptoSummary.volume.expanding'], locale)

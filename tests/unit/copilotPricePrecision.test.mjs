@@ -11,7 +11,7 @@ const descriptor = compiler.parse({ source })
 const ast = compiler.compileScript(descriptor, { id: 'copilot-price-precision' }).scriptAst
 const declaration = ast.find(node => node.type === 'ExportDefaultDeclaration').declaration
 const methods = declaration.properties.find(node => node.key.name === 'methods').value.properties
-const code = methods.filter(node => ['formatPriceValue', 'reportCurrentPrice'].includes(node.key.name))
+const code = methods.filter(node => ['formatPriceValue', 'reportCurrentPrice', 'reportPriceLabel'].includes(node.key.name))
   .map(node => descriptor.script.content.slice(node.start, node.end)).join(',')
 const vm = new Function('formatMarketPrice', `return ({${code}})`)(formatMarketPrice)
 
@@ -27,6 +27,16 @@ test('watchlist and holdings show prices without an inline snapshot label', () =
     assert.match(price, /formatPriceValue\(/)
     assert.doesNotMatch(price, /quoteSnapshot|<small/)
   }
+})
+
+test('a daily close is distinguished from a current quote in report cards', () => {
+  const context = { ...vm, professionalArtifact: value => value, $t: key => key, text: { currentPrice: 'current' } }
+  const price = { basis: 'daily_close' }
+  const report = { evidence_snapshot: { collection: { equity: { price } } } }
+  assert.equal(context.reportPriceLabel({ report }), 'fastAnalysis.refClose')
+  delete price.basis
+  assert.equal(context.reportPriceLabel({ report }), 'current')
+  assert.equal(context.reportPriceLabel({ report: {} }), 'current')
 })
 
 test('research report price cards use the same futures precision as the watchlist', () => {

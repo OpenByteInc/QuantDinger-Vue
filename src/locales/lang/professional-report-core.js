@@ -251,6 +251,72 @@ const messages = {
   )
 }
 
+const viewKeys = [
+  'title', 'technical', 'actionStrength', 'short_term', 'long_term', 'opportunity', 'bull_case', 'bear_case',
+  'bullish', 'neutral', 'bearish', 'uncertain', 'undervalued', 'fair', 'overvalued', 'unknown', 'not_applicable',
+  'ready', 'wait_pullback', 'wait_breakout', 'wait_rebound', 'wait_breakdown', 'wait_confirmation', 'high_risk'
+]
+const researchViews = {
+  'zh-CN': [
+    '投研观点', '技术倾向', '交易判断强度', '短期', '中长期 · 3–12 个月', '当前时机', '多头触发条件', '空头触发条件',
+    '偏多', '中性', '偏空', '方向未明', '低估', '估值合理', '高估', '估值待定', '估值不适用',
+    '条件已满足', '等待回调', '等待向上突破', '等待反弹', '等待向下破位', '等待确认', '风险较高'
+  ],
+  'zh-TW': [
+    '投研觀點', '技術傾向', '交易判斷強度', '短期', '中長期 · 3–12 個月', '目前時機', '多頭觸發條件', '空頭觸發條件',
+    '偏多', '中性', '偏空', '方向未明', '低估', '估值合理', '高估', '估值待定', '估值不適用',
+    '條件已滿足', '等待回檔', '等待向上突破', '等待反彈', '等待向下跌破', '等待確認', '風險偏高'
+  ],
+  'en-US': [
+    'Research outlook', 'Technical bias', 'Trade conviction', 'Short term', 'Outlook · 3–12 months', 'Timing', 'Bullish trigger', 'Bearish trigger',
+    'Bullish', 'Neutral', 'Bearish', 'Uncertain', 'Undervalued', 'Fairly valued', 'Overvalued', 'Valuation unclear', 'Valuation not applicable',
+    'Conditions met', 'Wait for a pullback', 'Wait for a breakout', 'Wait for a rebound', 'Wait for a breakdown', 'Await confirmation', 'High risk'
+  ],
+  'ja-JP': [
+    '投資見通し', 'テクニカルの方向', '売買判断の確度', '短期', '中長期 · 3～12か月', 'タイミング', '上昇シナリオの条件', '下落シナリオの条件',
+    '強気', '中立', '弱気', '方向不明', '割安', '適正価格', '割高', '評価未確定', '評価対象外',
+    '条件成立', '押し目待ち', '上抜け待ち', '反発待ち', '下抜け待ち', '確認待ち', '高リスク'
+  ],
+  'ko-KR': [
+    '투자 전망', '기술적 방향', '매매 판단 강도', '단기', '중장기 · 3~12개월', '현재 시점', '상승 조건', '하락 조건',
+    '강세', '중립', '약세', '방향 불확실', '저평가', '적정 가치', '고평가', '가치 평가 보류', '가치 평가 해당 없음',
+    '조건 충족', '조정 대기', '상향 돌파 대기', '반등 대기', '하향 이탈 대기', '확인 대기', '위험 높음'
+  ],
+  'de-DE': [
+    'Markteinschätzung', 'Technische Tendenz', 'Überzeugung zur Aktion', 'Kurzfristig', 'Ausblick · 3–12 Monate', 'Zeitpunkt', 'Signal für Anstieg', 'Signal für Rückgang',
+    'Positiv', 'Ausgeglichen', 'Negativ', 'Unklar', 'Unterbewertet', 'Fair bewertet', 'Überbewertet', 'Bewertung offen', 'Bewertung entfällt',
+    'Bedingungen erfüllt', 'Rücksetzer abwarten', 'Ausbruch nach oben abwarten', 'Erholung abwarten', 'Ausbruch nach unten abwarten', 'Bestätigung abwarten', 'Hohes Risiko'
+  ],
+  'fr-FR': [
+    'Perspectives de marché', 'Tendance technique', 'Conviction sur la décision', 'Court terme', 'Horizon de 3 à 12 mois', 'Opportunité actuelle', 'Signal haussier', 'Signal baissier',
+    'Haussier', 'Neutre', 'Baissier', 'Incertain', 'Sous-évalué', 'Juste valeur', 'Surévalué', 'Valorisation incertaine', 'Valorisation sans objet',
+    'Conditions réunies', 'Attendre un repli', 'Attendre une cassure haussière', 'Attendre un rebond', 'Attendre une cassure baissière', 'Attendre confirmation', 'Risque élevé'
+  ],
+  'ru-RU': [
+    'Прогноз рынка', 'Технический уклон', 'Уверенность в действии', 'Краткосрочно', 'Прогноз на 3–12 месяцев', 'Текущий момент', 'Условие роста', 'Условие снижения',
+    'Рост', 'Нейтрально', 'Снижение', 'Неопределённо', 'Недооценка', 'Справедливая цена', 'Переоценка', 'Оценка неясна', 'Оценка неприменима',
+    'Условия выполнены', 'Ждать отката', 'Ждать пробоя вверх', 'Ждать отскока', 'Ждать пробоя вниз', 'Ждать подтверждения', 'Высокий риск'
+  ],
+  'th-TH': [
+    'มุมมองการลงทุน', 'แนวโน้มทางเทคนิค', 'ความมั่นใจในการตัดสินใจ', 'ระยะสั้น', 'ระยะกลางถึงยาว · 3–12 เดือน', 'จังหวะปัจจุบัน', 'เงื่อนไขขาขึ้น', 'เงื่อนไขขาลง',
+    'ขาขึ้น', 'เป็นกลาง', 'ขาลง', 'ไม่แน่นอน', 'ต่ำกว่ามูลค่า', 'มูลค่าเหมาะสม', 'สูงกว่ามูลค่า', 'ยังประเมินมูลค่าไม่ได้', 'ไม่ใช้การประเมินมูลค่า',
+    'ครบเงื่อนไข', 'รอราคาย่อตัว', 'รอทะลุแนวต้าน', 'รอราคาฟื้นตัว', 'รอหลุดแนวรับ', 'รอการยืนยัน', 'ความเสี่ยงสูง'
+  ],
+  'vi-VN': [
+    'Triển vọng thị trường', 'Xu hướng kỹ thuật', 'Mức tin cậy của quyết định', 'Ngắn hạn', 'Trung và dài hạn · 3–12 tháng', 'Thời điểm hiện tại', 'Điều kiện tăng giá', 'Điều kiện giảm giá',
+    'Thiên tăng', 'Trung lập', 'Thiên giảm', 'Chưa rõ hướng', 'Định giá thấp', 'Định giá hợp lý', 'Định giá cao', 'Chưa rõ định giá', 'Không áp dụng định giá',
+    'Đủ điều kiện', 'Chờ điều chỉnh', 'Chờ vượt kháng cự', 'Chờ phục hồi', 'Chờ thủng hỗ trợ', 'Chờ xác nhận', 'Rủi ro cao'
+  ],
+  'ar-SA': [
+    'نظرة بحثية', 'الميل الفني', 'الثقة بقرار التداول', 'المدى القصير', 'توقعات 3–12 شهرًا', 'التوقيت الحالي', 'شرط الصعود', 'شرط الهبوط',
+    'صاعد', 'محايد', 'هابط', 'الاتجاه غير واضح', 'دون القيمة العادلة', 'قيمة عادلة', 'فوق القيمة العادلة', 'تقييم غير واضح', 'التقييم لا ينطبق',
+    'تحققت الشروط', 'انتظار تراجع', 'انتظار اختراق صعودي', 'انتظار ارتداد', 'انتظار كسر هبوطي', 'انتظار التأكيد', 'مخاطر مرتفعة'
+  ]
+}
+for (const [language, values] of Object.entries(researchViews)) {
+  viewKeys.forEach((key, index) => { messages[language]['fastAnalysis.view.' + key] = values[index] })
+}
+
 const dimensionCoverageCopy = {
   'zh-CN': ['部分数据可用', '覆盖率 {value}%'],
   'zh-TW': ['部分資料可用', '覆蓋率 {value}%'],

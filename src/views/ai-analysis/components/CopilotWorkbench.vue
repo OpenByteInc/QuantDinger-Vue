@@ -221,9 +221,10 @@
                   <em :class="reportDecisionClass(msg)">{{ reportDecision(msg) }}</em>
                 </div>
                 <p>{{ reportSummary(msg) }}</p>
+                <ResearchOutlooks compact :rows="reportOutlooks(msg)" />
                 <div class="report-artifact-summary__metrics">
-                  <span><small>{{ text.confidence }}</small><strong>{{ reportConfidence(msg) }}%</strong></span>
-                  <span><small>{{ text.currentPrice }}</small><strong>{{ reportCurrentPrice(msg) }}</strong></span>
+                  <span><small>{{ reportOutlooks(msg).length ? $t('fastAnalysis.view.actionStrength') : text.confidence }}</small><strong>{{ reportConfidence(msg) }}%</strong></span>
+                  <span><small>{{ reportPriceLabel(msg) }}</small><strong>{{ reportCurrentPrice(msg) }}</strong></span>
                   <span :class="{ warning: reportHasRrWarning(msg) }"><small>R/R</small><strong>{{ reportRiskReward(msg) }}</strong></span>
                 </div>
                 <div v-if="reportHasRrWarning(msg)" class="report-artifact-summary__warning">
@@ -785,11 +786,12 @@ import { subscribeChart } from '@/utils/brokerChartStream'
 import quoteRequest from '@/utils/request'
 import { ACCESS_TOKEN } from '@/store/mutation-types'
 import { loadEnabledMarketOptions } from '@/utils/marketModules'
-import { resolveMarketBiasLabelKey, resolveTradeActionLabelKey } from '@/utils/fastAnalysisPresentation'
+import { researchOutlooks, resolveMarketBiasLabelKey, resolveTradeActionLabelKey } from '@/utils/fastAnalysisPresentation'
 import * as echarts from 'echarts'
 import { buildResearchChartOption, parseResearchChartBlock } from '@/utils/researchCharts.mjs'
 import EquityEvidence from './EquityEvidence.vue'
 import ProfessionalAnalysisReport from './ProfessionalAnalysisReport.vue'
+import ResearchOutlooks from './ResearchOutlooks.vue'
 import ResearchCat from './ResearchCat.vue'
 import ResearchObjectPicker from './ResearchObjectPicker.vue'
 import { researchRequest, mergeResearchReference } from './researchComposer.mjs'
@@ -823,6 +825,7 @@ export default {
     AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue'),
     ProfileAgentTokens: () => import('@/views/profile/components/ProfileAgentTokens.vue'),
     ProfessionalAnalysisReport,
+    ResearchOutlooks,
     EquityEvidence,
     ResearchCat,
     ResearchObjectPicker,
@@ -3490,9 +3493,14 @@ export default {
       const target = (msg && msg.reportTarget) || {}
       return [instrument.market || target.market, instrument.canonical_symbol || instrument.symbol || target.symbol].filter(Boolean).join(':') || '--'
     },
+    reportOutlooks (msg) {
+      return researchOutlooks(this.professionalArtifact(msg?.report)?.research_view)
+    },
     reportDecision (msg) {
       const report = this.professionalArtifact(msg && msg.report) || {}
       const profile = report.decision_profile || {}
+      const action = this.$t(resolveTradeActionLabelKey(profile.decision))
+      if (this.reportOutlooks(msg).length) return `${this.$t('fastAnalysis.tradeAction')} · ${action}`
       const dimensions = Array.isArray(report.dimensions) ? report.dimensions : []
       const technicalScore = Number((dimensions.find(item => item.key === 'technical') || {}).score)
       const bias = this.$t(resolveMarketBiasLabelKey({
@@ -3500,12 +3508,14 @@ export default {
         biasScore: profile.market_bias_score,
         technicalScore
       }))
-      const action = this.$t(resolveTradeActionLabelKey(profile.decision))
       return `${bias} · ${action}`
     },
     reportDecisionClass (msg) {
       const report = this.professionalArtifact(msg && msg.report) || {}
       const profile = report.decision_profile || {}
+      if (this.reportOutlooks(msg).length) {
+        return ['BUY', 'SELL'].includes(profile.decision) ? `decision-${profile.decision.toLowerCase()}` : 'decision-hold'
+      }
       const dimensions = Array.isArray(report.dimensions) ? report.dimensions : []
       const technicalScore = Number((dimensions.find(item => item.key === 'technical') || {}).score)
       const key = resolveMarketBiasLabelKey({
@@ -3526,6 +3536,10 @@ export default {
     reportConfidence (msg) {
       const report = this.professionalArtifact(msg && msg.report) || {}
       return Math.round(Number((report.decision_profile && report.decision_profile.confidence) || 0))
+    },
+    reportPriceLabel (msg) {
+      const price = this.professionalArtifact(msg?.report)?.evidence_snapshot?.collection?.equity?.price
+      return price?.basis === 'daily_close' ? this.$t('fastAnalysis.refClose') : this.text.currentPrice
     },
     reportCurrentPrice (msg) {
       const report = this.professionalArtifact(msg && msg.report) || {}
@@ -3643,8 +3657,10 @@ export default {
         msg.meta = this.text.analysisComplete
       } catch (e) {
         msg.reportLoading = false
-        msg.reportError = (e && e.response && e.response.data && e.response.data.msg) || (e && e.message) || this.i18nText('aiAssetAnalysis.copilot.analysisFailed', 'Analysis failed')
+        const fallback = this.i18nText('aiAssetAnalysis.copilot.analysisFailed', 'Analysis failed')
+        msg.reportError = this.professionalAnalysisError(e, fallback)
         msg.reportErrorTone = this.isInProgressError(e) ? 'warning' : 'error'
+        msg.meta = fallback
       } finally {
         await this.loadBilling()
         this.sending = false

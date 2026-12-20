@@ -4,6 +4,8 @@ import test from 'node:test'
 import {
   evidenceProviderTokens,
   formatEvidenceObservation,
+  reportScenarios,
+  researchOutlooks,
   resolveDecisionLabelKey,
   resolveMarketBiasLabelKey,
   resolveTradeActionLabelKey
@@ -300,6 +302,38 @@ test('market bias and trade action are independent presentation concepts', () =>
   assert.equal(resolveMarketBiasLabelKey({ technicalScore: 58 }), 'fastAnalysis.marketBiasBullish')
   assert.equal(resolveTradeActionLabelKey('HOLD'), 'fastAnalysis.tradeActionHold')
   assert.equal(resolveTradeActionLabelKey('SELL'), 'fastAnalysis.tradeActionSell')
+})
+
+test('outlooks are independent from technical bias and the current action', () => {
+  const report = {
+    decision_profile: { market_bias: 'BEARISH', decision: 'HOLD' },
+    research_view: {
+      short_term: { direction: 'bullish', rationale: 'Short-term rebound' },
+      long_term: { direction: 'neutral', valuation: 'fair', rationale: 'Margins remain stable' },
+      opportunity: { status: 'wait_pullback', rationale: 'At resistance' }
+    }
+  }
+  const rows = researchOutlooks(report.research_view)
+  assert.deepEqual(rows.map(item => item.label), ['bullish', 'neutral', 'wait_pullback'])
+  assert.equal(rows[1].valuation, 'fair')
+  assert.equal(rows[2].rationale, 'At resistance')
+  assert.equal(resolveTradeActionLabelKey(report.decision_profile.decision), 'fastAnalysis.tradeActionHold')
+  assert.deepEqual(researchOutlooks(undefined), [])
+  assert.deepEqual(researchOutlooks({ short_term: { direction: 'buy' }, opportunity: { status: '__proto__' } }), [])
+  assert.equal(researchOutlooks({ long_term: { direction: 'uncertain', valuation: 'not_applicable' } })[0].label, 'uncertain')
+})
+
+test('both scenario triggers and invalidations survive HOLD without replacing archived prices or mutating the report', () => {
+  const original = [{ case: 'bull', target_price: 123, trigger: 'Original', invalidation: 92 }]
+  const bull = { trigger: 'Break above 121', invalidation: 'Close below 117' }
+  const bear = { trigger: 'Fall below 95', invalidation: 'Reclaim 102' }
+  const report = { scenarios: original, research_view: { bull_case: bull, bear_case: bear } }
+  const scenarios = reportScenarios(report)
+  assert.deepEqual(scenarios, [{ case: 'bull', target_price: 123, ...bull }, { case: 'bear', ...bear }])
+  assert.equal(original[0].invalidation, 92)
+  assert.deepEqual(reportScenarios({ scenarios: original }), original)
+  assert.deepEqual(reportScenarios({ research_view: { bull_case: bull } }), [{ case: 'bull', ...bull }])
+  assert.deepEqual(reportScenarios({}), [])
 })
 
 test('professional report shows watch-only candidate levels without making HOLD actionable', () => {

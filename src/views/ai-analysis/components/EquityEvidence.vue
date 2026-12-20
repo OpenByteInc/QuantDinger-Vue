@@ -6,7 +6,10 @@
         {{ number(view.price.price) }} {{ view.currency }}
         <template v-if="view.price.changePercent != null"> · {{ number(view.price.changePercent) }}%</template>
       </span>
-      <span v-if="view.status !== 'ready'" role="status">{{ stateLabel }}</span>
+      <span v-if="view.price && view.price.basis === 'daily_close'" role="status">
+        {{ view.last_session }} · {{ $t('fastAnalysis.refClose') }}
+      </span>
+      <span v-else-if="view.status !== 'ready'" role="status">{{ stateLabel }}</span>
       <span v-else-if="view.last_session">{{ view.last_session }} · {{ view.sessions }} {{ label('sessions') }}</span>
       <span v-else role="status">{{ label('partial') }}</span>
       <span class="equity-evidence__toggle">{{ label('sources') }} <a-icon type="down" /></span>
@@ -14,7 +17,7 @@
     <section>
       <p v-if="view.company">{{ view.company.name }} <small>{{ view.company.isin || view.company.cik }}</small></p>
       <p v-if="view.price && view.price.price != null">
-        {{ view.price.source }} · {{ localTime(view.price.timestamp) }} · {{ view.timezone }}
+        {{ view.price.source }} · {{ view.price.basis === 'daily_close' ? view.last_session : localTime(view.price.timestamp) }} · {{ view.timezone }}
         <template v-if="view.price.session"> · {{ label(view.price.session === 'regular' ? 'regular' : 'closed') }}</template>
       </p>
       <p v-if="view.adjustment === 'qfq'">{{ label('adjusted') }}</p>

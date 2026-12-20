@@ -73,7 +73,7 @@
         </div>
         <div class="decision-panel">
           <div class="decision-bias">
-            <small class="decision-heading">{{ $t('fastAnalysis.marketBias') }}</small>
+            <small class="decision-heading">{{ $t(outlooks.length ? 'fastAnalysis.view.technical' : 'fastAnalysis.marketBias') }}</small>
             <strong>{{ marketBiasLabel }}</strong>
           </div>
           <div class="decision-confidence">
@@ -95,8 +95,21 @@
       </header>
 
       <section class="executive-summary">
-        <div class="section-title"><a-icon type="file-search" /> {{ $t('fastAnalysis.executiveSummary') }}</div>
+        <div class="section-title"><a-icon type="file-search" /> {{ $t(outlooks.length ? 'fastAnalysis.view.title' : 'fastAnalysis.executiveSummary') }}</div>
         <p>{{ cleanNarrative(report.executive_summary || decisionProfile.rationale) }}</p>
+        <ResearchOutlooks :rows="outlooks" :timeframe="priceChart.timeframe || decisionProfile.horizon" />
+      </section>
+
+      <section v-if="scenarios.length" class="report-section">
+        <div class="section-title"><a-icon type="branches" /> {{ $t('fastAnalysis.scenarioAnalysis') }}</div>
+        <div class="scenario-grid">
+          <article v-for="scenario in scenarios" :key="scenario.case" :class="`scenario-${scenario.case}`">
+            <strong>{{ scenarioLabel(scenario.case) }}</strong>
+            <span v-if="scenario.target_price != null">{{ formatMoney(scenario.target_price) }}</span>
+            <p>{{ scenarioTriggerLabel(scenario) }}</p>
+            <small v-if="scenario.invalidation != null">{{ $t('fastAnalysis.invalidation') }}: {{ formatInvalidation(scenario.invalidation) }}</small>
+          </article>
+        </div>
       </section>
 
       <section v-if="priceChartBars.length" class="report-section price-chart-section">
@@ -223,18 +236,6 @@
         </div>
       </section>
 
-      <section v-if="scenarios.length" class="report-section">
-        <div class="section-title"><a-icon type="branches" /> {{ $t('fastAnalysis.scenarioAnalysis') }}</div>
-        <div class="scenario-grid">
-          <article v-for="scenario in scenarios" :key="scenario.case" :class="`scenario-${scenario.case}`">
-            <strong>{{ scenarioLabel(scenario.case) }}</strong>
-            <span>{{ scenario.target_price == null ? '--' : formatMoney(scenario.target_price) }}</span>
-            <p>{{ scenarioTriggerLabel(scenario) }}</p>
-            <small v-if="scenario.invalidation != null">{{ $t('fastAnalysis.invalidation') }}: {{ formatInvalidation(scenario.invalidation) }}</small>
-          </article>
-        </div>
-      </section>
-
       <section v-if="riskPlan" class="report-section">
         <div class="section-title"><a-icon type="safety-certificate" /> {{ isCandidateSetup ? $t('fastAnalysis.candidateSetup') : $t('fastAnalysis.riskPlan') }}</div>
         <a-alert
@@ -306,18 +307,21 @@
 <script>
 import { blsRows, hiborRows } from './equityEvidence.mjs'
 import EquityEvidence from './EquityEvidence.vue'
+import ResearchOutlooks from './ResearchOutlooks.vue'
 import { mapState } from 'vuex'
 import * as echarts from 'echarts'
 import {
   evidenceProviderTokens,
   formatEvidenceObservation,
+  reportScenarios,
+  researchOutlooks,
   resolveMarketBiasLabelKey,
   resolveTradeActionLabelKey
 } from '@/utils/fastAnalysisPresentation'
 
 export default {
   name: 'ProfessionalAnalysisReport',
-  components: { EquityEvidence, AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
+  components: { EquityEvidence, ResearchOutlooks, AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
   props: {
     result: { type: Object, default: null },
     loading: { type: Boolean, default: false },
@@ -338,6 +342,7 @@ export default {
       return this.navTheme === 'dark' || this.navTheme === 'realdark'
     },
     equityEvidence () { return this.report?.evidence_snapshot?.collection?.equity },
+    outlooks () { return researchOutlooks(this.report?.research_view) },
     report () {
       const candidate = this.result?.report || this.result?.professional_report || this.result
       return candidate && ['professional_report_v1', '1.0'].includes(candidate.schema_version)
@@ -398,7 +403,9 @@ export default {
         ? this.researchBrief.catalysts.map(item => ({ ...item, kind: 'catalyst' }))
         : []
       const watchItems = Array.isArray(this.researchBrief.watch_items) ? this.researchBrief.watch_items : []
-      return [...catalysts, ...watchItems]
+      return [...catalysts, ...watchItems.filter(item => item.kind !== 'scenario' || !this.scenarios.some(scenario =>
+        scenario.case === item.case && scenario.trigger === item.text && scenario.invalidation === item.invalidation
+      ))]
     },
     hasResearchBrief () {
       return Boolean(this.researchBrief.core_thesis || this.researchBrief.variant_view || this.monitoringItems.length)
@@ -451,7 +458,7 @@ export default {
       return Array.isArray(this.report?.dimensions) ? this.report.dimensions : []
     },
     scenarios () {
-      return Array.isArray(this.report?.scenarios) ? this.report.scenarios : []
+      return reportScenarios(this.report)
     },
     claims () {
       return Array.isArray(this.report?.claims) ? this.report.claims : []
@@ -843,6 +850,9 @@ export default {
       }).join(' + ')
     },
     scenarioLabel (value) {
+      if (this.report?.research_view?.[`${value}_case`] && ['bull', 'bear'].includes(value)) {
+        return this.$t(`fastAnalysis.view.${value}_case`)
+      }
       return this.$t(`fastAnalysis.scenario.${String(value || 'base')}`)
     },
     monitoringLabel (item) {
@@ -1123,7 +1133,7 @@ export default {
 .event-list li { padding: 9px 0; line-height: 1.5; }
 .event-list small { display: block; margin-top: 3px; color: var(--report-muted); font-size: 11px; }
 .scenario-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.scenario-grid article { display: grid; gap: 5px; border-top-width: 3px; }
+.scenario-grid article { display: grid; align-content: start; gap: 5px; border-top-width: 3px; overflow-wrap: anywhere; }
 .scenario-bull { border-top-color: #10b981 !important; }
 .scenario-base { border-top-color: #f59e0b !important; }
 .scenario-bear { border-top-color: #ef4444 !important; }
