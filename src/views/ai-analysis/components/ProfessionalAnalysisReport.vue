@@ -724,6 +724,10 @@ export default {
         return parts.join(this.narrativeSeparator())
       }
       if (item?.key === 'macro') {
+        if (item.narrative_code?.use_report_text === true && typeof item.narrative === 'string') {
+          const analysis = this.cleanNarrative(item.narrative).trim()
+          if (analysis) return analysis
+        }
         const saved = Array.isArray(code?.facts) ? code.facts : []
         const rates = hiborRows(this.equityEvidence, saved)
         const facts = []

@@ -204,3 +204,55 @@ test('HKMA accepts as_of and Hong Kong ratios preserve signs and zeroes', () => 
   vm.view.market = 'USStock'
   assert.deepEqual(ratios.call(vm), [])
 })
+
+test('financial periods show genuine zeroes and keep legacy annual points only for missing years', () => {
+  const options = component()
+  const view = {
+    financial_periods: [
+      { period_end: '2025-12-31', period_type: 'annual', currency: 'CNY', total_revenue: 100, net_income: -5 },
+      { period_end: '2026-06-30', period_type: 'interim', currency: 'CNY', net_income: 0 },
+      { period_end: '2026-06-30', period_type: 'quarterly', currency: 'USD', net_income: null },
+      { period_end: '2026-06-30', period_type: 'quarterly', total_revenue: 432 }
+    ],
+    revenue: [{ period_end: '2024-12-31' }, { period_end: '2025-12-31' }]
+  }
+  const vm = { ...options.methods, view, $i18n: { locale: 'en-US' } }
+  vm.periods = options.computed.periods.call(vm)
+  assert.deepEqual(vm.periods, view.financial_periods.slice(0, 2))
+  assert.deepEqual(options.computed.annualHistory.call(vm), [view.revenue[0]])
+  assert.equal(vm.delta(0), '0')
+  assert.equal(vm.delta(-5), '-5')
+  assert.equal(vm.delta(0.123), '+0.12')
+  assert.doesNotMatch(source, /v-html/)
+  assert.match(source, /row\.transactions/)
+  assert.match(source, /item\.observed_window\.volume_vs_prior_20x/)
+})
+
+test('macro explanations override templates only when explicitly selected and nonempty', () => {
+  const report = readFileSync(new URL('../../src/views/ai-analysis/components/ProfessionalAnalysisReport.vue', import.meta.url), 'utf8')
+  const method = report.slice(report.indexOf('    dimensionNarrative (item)'), report.indexOf('    legacyCryptoNarrativeCode (narrative)'))
+  const vm = {
+    ...new Function('blsRows', 'hiborRows', 'return ({' + method + '})')(blsRows, hiborRows),
+    cleanNarrative: text => text.trim(), $i18n: { locale: 'en-US' },
+    $t: (key, args) => args?.facts || key, narrativeSeparator: () => ' · ',
+    equityEvidence: { macro_series: [{ series: 'CUUR0000SA0', period: '2025-06', value: 333 }] }
+  }
+  const selected = { key: 'macro', narrative: '  Rate changes  ', narrative_code: { use_report_text: true } }
+  assert.equal(vm.dimensionNarrative(selected), 'Rate changes')
+  assert.match(vm.dimensionNarrative({ ...selected, narrative: ' ' }), /333/)
+  assert.match(vm.dimensionNarrative({ ...selected, narrative_code: { use_report_text: false } }), /333/)
+})
+
+test('monthly changes preserve their units, signs and observation periods', () => {
+  const vm = { ...component().methods, $i18n: { locale: 'en-US' }, $t: key => key }
+  const months = { period: '2025-02', previous_period: '2025-01', year_ago_period: '2024-02' }
+  const cpi = vm.blsChanges({ ...months, series: 'CUUR0000SA0', mom_pct: 0, yoy_pct: 4.2 })
+  assert.match(cpi, /2025-01\) 0%.*2024-02\) \+4.2%/)
+  assert.match(vm.blsChanges({ ...months, series: 'CES0000000001', mom_change_thousands: -2 }), /-2$/)
+  assert.equal(vm.blsChanges({ series: 'CUUR0000SA0', mom_pct: 5 }), '')
+  const [rate] = hiborRows({ macro: { HKMA: {
+    one_month_pct: 3, end_of_day: '2026-01-12', previous_end_of_day: '2026-01-09', one_month_change_bps: 0
+  } } })
+  assert.equal(rate.previousDate, '2026-01-09')
+  assert.equal(rate.changeBps, 0)
+})

@@ -23,7 +23,7 @@
         {{ label('cap') }} · {{ number(view.fundamental.market_cap) }} {{ view.currency }} · Eastmoney
       </p>
       <p v-if="ratios.length">{{ ratios.join(' · ') }} · Eastmoney</p>
-      <a v-if="quarter" :href="link(quarter.source_url)" target="_blank" rel="noopener noreferrer">
+      <a v-if="showQuarter" :href="link(quarter.source_url)" target="_blank" rel="noopener noreferrer">
         <strong>SEC · {{ label('quarter') }} · {{ quarter.period_start }} — {{ quarter.period_end }}</strong>
         <span v-if="quarter.income_statement.total_revenue != null">
           {{ label('quarterRevenue') }} {{ number(quarter.income_statement.total_revenue) }} {{ quarter.currency }}
@@ -35,27 +35,79 @@
           {{ label('netIncome') }} {{ number(quarter.income_statement.net_income) }} {{ quarter.currency }}
         </span>
       </a>
-      <template v-if="view.revenue && view.revenue.length">
+      <template v-if="annualHistory.length">
         <strong>{{ label('revenue') }} · SEC</strong>
-        <a v-for="point in view.revenue" :key="point.period_end" :href="link(point.source_url)" target="_blank" rel="noopener noreferrer">
+        <a v-for="point in annualHistory" :key="point.period_end" :href="link(point.source_url)" target="_blank" rel="noopener noreferrer">
           {{ point.period_end }} · {{ number(point.value) }} {{ point.unit }} <a-icon type="export" />
         </a>
       </template>
-      <a v-for="row in view.events" :key="row.event_id" :href="link(row.url)" target="_blank" rel="noopener noreferrer">
-        <small>{{ row.source }} · {{ row.filing_date || localTime(row.datetime) }} · {{ label(row.evidence_depth === 'document_excerpt' ? 'excerpt' : 'title') }}</small>
-        {{ row.form || row.headline }} <a-icon type="export" />
-      </a>
+      <details v-if="periods.length" open class="equity-evidence__more">
+        <summary>{{ label('periods') }} · {{ periods.length }}</summary>
+        <div v-for="row in periods" :key="row.period_type + row.period_end" class="equity-evidence__row">
+          <a :href="link(row.source_url)" target="_blank" rel="noopener noreferrer">
+            {{ label(row.period_type === 'quarterly' ? 'quarter' : row.period_type) }} · {{ row.period_end }} · {{ row.source }}
+          </a>
+          <p v-if="numeric(row.total_revenue)">
+            {{ label('sales') }} {{ number(row.total_revenue) }} {{ row.currency }}
+            <small v-if="numeric(row.revenue_yoy_pct)"> · {{ label('yoy') }} {{ delta(row.revenue_yoy_pct) }}%</small>
+            <small v-if="numeric(row.revenue_qoq_pct)"> · {{ label('qoq') }} {{ delta(row.revenue_qoq_pct) }}%</small>
+          </p>
+          <p v-if="numeric(row.net_income)">
+            {{ label('netIncome') }} {{ number(row.net_income) }} {{ row.currency }}
+            <small v-if="numeric(row.net_income_yoy_pct)"> · {{ label('yoy') }} {{ delta(row.net_income_yoy_pct) }}%</small>
+            <small v-if="numeric(row.net_income_qoq_pct)"> · {{ label('qoq') }} {{ delta(row.net_income_qoq_pct) }}%</small>
+          </p>
+          <p v-if="numeric(row.net_margin_change_pp)">{{ label('marginChange') }} {{ delta(row.net_margin_change_pp) }}</p>
+        </div>
+      </details>
+      <div v-for="row in view.events" :key="row.event_id" class="equity-evidence__row">
+        <a :href="link(row.url)" target="_blank" rel="noopener noreferrer">
+          <small>{{ row.source }} · {{ row.filing_date || localTime(row.datetime) }}</small>
+          {{ row.form || row.headline }} <a-icon type="export" />
+        </a>
+        <details v-if="row.transactions && row.transactions.length" class="equity-evidence__more">
+          <summary>{{ label('transactions') }} · {{ row.transactions.length }}</summary>
+          <p v-for="(entry, index) in row.transactions" :key="index">
+            {{ entry.date }} · {{ entry.security }}
+            <template v-if="entry.kind === 'derivative'"> · {{ label('derivative') }}</template>
+            · {{ label('transactionCode') }} {{ entry.code }}
+            <template v-if="entry.side === 'A' || entry.side === 'D'"> · {{ label(entry.side === 'A' ? 'acquired' : 'disposed') }}</template>
+            · {{ label('quantity') }} {{ entry.shares }}
+            <template v-if="entry.price != null"> · {{ label('unitPrice') }} {{ entry.price }}</template>
+          </p>
+        </details>
+        <details v-else-if="row.summary" class="equity-evidence__more">
+          <summary>{{ label('excerpt') }}</summary>
+          <p class="equity-evidence__excerpt">{{ row.summary }}</p>
+        </details>
+        <small v-else>{{ label('title') }}</small>
+      </div>
       <template v-if="view.news && view.news.length">
         <strong>{{ label('news') }}</strong>
-        <a v-for="item in view.news" :key="item.event_id" :href="link(item.url)" target="_blank" rel="noopener noreferrer">
-          <small>{{ localTime(item.datetime) }} · {{ item.source }}</small> {{ item.headline }}
-        </a>
+        <div v-for="item in view.news" :key="item.event_id" class="equity-evidence__row">
+          <a :href="link(item.url)" target="_blank" rel="noopener noreferrer">
+            <small>{{ localTime(item.datetime) }} · {{ item.source }}</small> {{ item.headline }}
+          </a>
+          <p v-if="item.summary">{{ item.summary }}</p>
+          <p v-if="item.observed_window && item.observed_window.first_session && numeric(item.observed_window.return_pct)">
+            {{ label('firstClose') }} · {{ item.observed_window.first_session }} · {{ delta(item.observed_window.return_pct) }}%
+            <small v-if="numeric(item.observed_window.volume_vs_prior_20x)">
+              · {{ label('volumeRatio') }} {{ number(item.observed_window.volume_vs_prior_20x, 3) }}×
+            </small>
+          </p>
+        </div>
       </template>
-      <a v-for="item in macroRows" :key="item.series" :href="link(item.source_url)" target="_blank" rel="noopener noreferrer">
-        BLS · {{ item.period }} · {{ item.series === 'CES0000000001' ? label('payroll') : 'CPI-U' }} {{ number(item.value) }}
-        <small v-if="preliminary(item)"> · {{ label('preliminary') }}</small>
-      </a>
-      <p v-for="rate in rates" :key="rate.metric">HKMA · {{ rate.period }} · HIBOR {{ rate.label }} {{ number(rate.value) }}%</p>
+      <div v-for="item in macroRows" :key="item.series" class="equity-evidence__row">
+        <a :href="link(item.source_url)" target="_blank" rel="noopener noreferrer">
+          BLS · {{ item.period }} · {{ label(item.series === 'CES0000000001' ? 'payroll' : 'rawCpi') }} {{ number(item.value) }}
+          <small v-if="preliminary(item)"> · {{ label('preliminary') }}</small>
+        </a>
+        <p v-if="blsChanges(item)">{{ blsChanges(item) }}</p>
+      </div>
+      <p v-for="rate in rates" :key="rate.metric">
+        HKMA · {{ rate.period }} · HIBOR {{ rate.label }} {{ number(rate.value) }}%
+        <small v-if="rate.previousDate"> · {{ label('versus') }} {{ rate.previousDate }} {{ delta(rate.changeBps, 3) }} bp</small>
+      </p>
       <p v-if="gaps.length" class="equity-evidence__gaps">{{ label('gaps') }} · {{ gaps.join(' · ') }}</p>
       <p v-if="view.id"><small>{{ label('collected') }} · {{ localTime(view.as_of) }} · {{ view.timezone }} · {{ view.id.slice(0, 12) }}</small></p>
       <button v-if="!evidence && view.status !== 'pending'" type="button" @click="refresh">{{ $t('common.refresh') }}</button>
@@ -80,6 +132,21 @@ export default {
   computed: {
     target () { return this.evidence ? '' : [this.market, this.symbol].join(':') },
     view () { return this.evidence || this.current },
+    periods () {
+      if (!Array.isArray(this.view?.financial_periods)) return []
+      return this.view.financial_periods.filter(row =>
+        row?.period_end && row.currency && ['quarterly', 'annual', 'interim'].includes(row.period_type) &&
+        (this.numeric(row.total_revenue) || this.numeric(row.net_income))
+      )
+    },
+    annualHistory () {
+      return (this.view?.revenue || []).filter(point =>
+        !this.periods.some(row => row.period_type === 'annual' && row.period_end === point.period_end && this.numeric(row.total_revenue))
+      )
+    },
+    showQuarter () {
+      return this.quarter && !this.periods.some(row => row.period_type === 'quarterly' && row.period_end === this.quarter.period_end)
+    },
     quarter () {
       const period = this.view?.fundamental?.financial_statements?.latest_quarter
       return period?.income_statement ? period : null
@@ -116,6 +183,7 @@ export default {
         quote: 'stale',
         quote_identity: 'stale',
         financials: 'quarter',
+        financial_periods: 'periods',
         fundamental: 'cap',
         us_macro: 'macro',
         hibor: 'historical'
@@ -143,6 +211,21 @@ export default {
     this.suspend()
   },
   methods: {
+    numeric (value) { return Number.isFinite(value) },
+    delta (value, digits = 2) { return (value > 0 ? '+' : '') + this.number(value, digits) },
+    blsChanges (row) {
+      const payroll = row.series === 'CES0000000001'
+      const changes = []
+      for (const [key, base] of [['mom', 'previous'], ['yoy', 'year_ago']]) {
+        const period = row[base + '_period']
+        const change = row[key + (payroll ? '_change_thousands' : '_pct')]
+        if (!period || period >= row.period || !this.numeric(change)) continue
+        const notes = row[base + '_footnotes']
+        const flag = notes?.some?.(note => note?.code === 'P') ? ' ' + this.label('preliminary') : ''
+        changes.push(this.label(key) + ' (' + period + flag + ') ' + this.delta(change, 4) + (payroll ? '' : '%'))
+      }
+      return changes.join(' · ')
+    },
     preliminary (item) { return item.footnotes?.some?.(note => note?.code === 'P') },
     label (key) { return this.$t('equityResearch.' + key) },
     number (value, digits = 6) { return Number(value).toLocaleString(this.$i18n.locale, { maximumFractionDigits: digits }) },
@@ -218,7 +301,7 @@ export default {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.equity-evidence summary {
+.equity-evidence > summary {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -242,5 +325,10 @@ export default {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.equity-evidence__row { min-width: 0; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.equity-evidence__row + .equity-evidence__row { border-top: 1px solid var(--report-border, var(--qd-border)); }
+.equity-evidence__more > summary { padding: 6px 0; cursor: pointer; font-weight: 600; }
+.equity-evidence__more > summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.equity-evidence__excerpt { white-space: pre-line; line-height: 1.65; }
 .equity-evidence__gaps { font-weight: 600; }
 </style>

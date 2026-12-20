@@ -18,7 +18,14 @@ export function hiborRows (view, facts = []) {
   for (const [metric, field, label] of HIBOR) {
     const saved = facts.find(fact => fact?.metric === metric)
     const value = numericValue(rates?.[field]) ?? numericValue(saved?.value)
-    if (value != null) rows.push({ metric, label, value, period: rates?.end_of_day || rates?.as_of || saved?.period || saved?.as_of })
+    if (value == null) continue
+    const row = { metric, label, value, period: rates?.end_of_day || rates?.as_of || saved?.period || saved?.as_of }
+    const delta = numericValue(rates?.[field.replace(/_pct$/, '_change_bps')])
+    if (delta != null && rates.previous_end_of_day && rates.previous_end_of_day < row.period && numericValue(rates[field]) != null) {
+      row.changeBps = delta
+      row.previousDate = rates.previous_end_of_day
+    }
+    rows.push(row)
   }
   return rows
 }
