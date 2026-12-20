@@ -110,7 +110,9 @@
                     <template v-if="entry.item.type === 'text'">
                       <a-input
                         v-decorator="[entry.item.key, { initialValue: getFieldValue(entry.groupKey, entry.item.key) }]"
-                        :placeholder="entry.item.default ? `${$t('settings.default')}: ${entry.item.default}` : ''"
+                        :placeholder="getTextPlaceholder(entry.item)"
+                        :dir="entry.item.key.startsWith('FORTHRIGHT_') ? 'ltr' : undefined"
+                        :aria-label="getItemLabel(entry.groupKey, entry.item)"
                         :name="getSafeInputName(entry.item)"
                         :autocomplete="getAutocomplete(entry.item)"
                         data-lpignore="true"
@@ -865,6 +867,7 @@
                     :lg="entry.type !== 'field' ? 24 : (activeGroupKey === 'market_modules' ? 24 : 12)"
                     :xl="entry.type !== 'field' ? 24 : (activeGroupKey === 'market_modules' ? (entry.item.type === 'market_multiselect' ? 13 : 11) : 12)"
                     :class="{
+                      'market-settings-heading': activeGroupKey === 'market_modules' && entry.type === 'heading',
                       'market-modules-column': activeGroupKey === 'market_modules' && entry.type === 'field' && entry.item.type === 'market_multiselect',
                       'trading-venues-column': activeGroupKey === 'market_modules' && entry.type === 'field' && entry.item.type === 'venue_multiselect'
                     }"
@@ -912,7 +915,9 @@
                       <template v-if="entry.item.type === 'text'">
                         <a-input
                           v-decorator="[entry.item.key, { initialValue: getFieldValue(activeGroupKey, entry.item.key) }]"
-                          :placeholder="entry.item.default ? `${$t('settings.default')}: ${entry.item.default}` : ''"
+                          :placeholder="getTextPlaceholder(entry.item)"
+                          :dir="entry.item.key.startsWith('FORTHRIGHT_') ? 'ltr' : undefined"
+                          :aria-label="getItemLabel(activeGroupKey, entry.item)"
                           :name="getSafeInputName(entry.item)"
                           :autocomplete="getAutocomplete(entry.item)"
                           data-lpignore="true"
@@ -1347,6 +1352,19 @@ export default {
       let items = this.currentGroup && Array.isArray(this.currentGroup.items)
         ? this.currentGroup.items
         : []
+      if (this.activeGroupKey === 'market_modules') {
+        const entries = this.buildSettingEntries(items, this.activeGroupKey)
+        const firstGateway = entries.findIndex(entry => entry.item && entry.item.key.startsWith('FORTHRIGHT_'))
+        if (firstGateway >= 0) {
+          entries.splice(firstGateway, 0, {
+            type: 'heading',
+            key: 'forthright-gateways',
+            title: this.$t('settings.forthright.title'),
+            description: this.$t('settings.forthright.hint')
+          })
+        }
+        return entries
+      }
       if (this.activeGroupKey === 'billing') {
         const referralKeys = new Set([
           'REFERRAL_PROGRAM_ENABLED',
@@ -3005,6 +3023,13 @@ export default {
       return groupValues[key] || ''
     },
 
+    getTextPlaceholder (item) {
+      if (item.key.startsWith('FORTHRIGHT_')) {
+        return item.placeholder || this.$t('settings.forthright.unconfigured')
+      }
+      return item.default ? `${this.$t('settings.default')}: ${item.default}` : ''
+    },
+
     isSecretConfigured (groupKey, key) {
       const groupValues = this.values[groupKey] || {}
       return !!groupValues[`${key}_configured`]
@@ -3018,7 +3043,7 @@ export default {
     },
 
     getCsvListValue (groupKey, key, defaultVal) {
-      const raw = this.getFieldValue(groupKey, key) || defaultVal || ''
+      const raw = (this.values[groupKey] || {})[key] ?? defaultVal ?? ''
       if (Array.isArray(raw)) return raw
       return String(raw)
         .split(',')
@@ -3202,6 +3227,9 @@ export default {
                   value = value ? 'True' : 'False'
                 } else if (item.type === 'market_multiselect' || item.type === 'venue_multiselect') {
                   value = Array.isArray(value) ? value.join(',') : String(value || '')
+                  if (groupKey === 'market_modules' && value === this.getCsvListValue(groupKey, item.key, item.default).join(',')) continue
+                } else if (groupKey === 'market_modules' && item.type === 'text' && value === this.getFieldValue(groupKey, item.key)) {
+                  continue
                 }
                 data[groupKey][item.key] = value
               }
@@ -3236,14 +3264,20 @@ export default {
             // the change without a hard reload.
             this.$store.dispatch('LoadBrandConfig', { force: true }).catch(() => {})
           } else {
-            this.$message.error(res.msg || this.$t('settings.saveFailed'))
+            this.$message.error(this.settingsSaveError(res.msg))
           }
         } catch (error) {
-          this.$message.error(this.$t('settings.saveFailed') + ': ' + error.message)
+          this.$message.error(this.settingsSaveError(error.backendMessage || error.message))
         } finally {
           this.saving = false
         }
       })
+    },
+
+    settingsSaveError (message) {
+      const fallback = this.$t('settings.saveFailed')
+      if (!message || typeof message !== 'string') return fallback
+      return message.startsWith('settings.') ? this.tOr(message, fallback) : `${fallback}: ${message}`
     }
   }
 }
@@ -4541,6 +4575,7 @@ export default {
     }
 
     .settings-detail {
+      width: 100%;
       padding: 16px;
     }
 
