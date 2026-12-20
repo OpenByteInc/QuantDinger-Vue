@@ -213,19 +213,17 @@
             >
               <div v-if="msg.report && !isReportExpanded(msg)" class="report-artifact-summary">
                 <div class="report-artifact-summary__top">
-                  <span class="report-artifact-summary__icon"><img src="@/assets/slogo.png" alt="QuantDinger"></span>
-                  <div>
-                    <span>{{ text.professionalReport }}</span>
-                    <strong>{{ reportTargetLabel(msg) }}</strong>
-                  </div>
-                  <em :class="reportDecisionClass(msg)">{{ reportDecision(msg) }}</em>
+                  <span dir="ltr"><img src="@/assets/slogo.png" alt="">QuantDinger <small>{{ $t('fastAnalysis.publication.imprint') }}</small></span>
+                  <strong dir="ltr">{{ reportTargetLabel(msg) }}</strong>
                 </div>
-                <p>{{ reportSummary(msg) }}</p>
+                <h3 v-if="reportHeadline(msg)"><ResearchText :value="reportHeadline(msg)" /></h3>
+                <p><ResearchText :value="reportSummary(msg)" /></p>
+                <small v-if="reportPresentation(msg).incomplete" class="report-artifact-summary__incomplete" role="status">{{ $t('fastAnalysis.publication.incomplete') }}</small>
                 <ResearchOutlooks compact :rows="reportOutlooks(msg)" />
                 <div class="report-artifact-summary__metrics">
-                  <span><small>{{ reportOutlooks(msg).length ? $t('fastAnalysis.view.actionStrength') : text.confidence }}</small><strong>{{ reportConfidence(msg) }}%</strong></span>
-                  <span><small>{{ reportPriceLabel(msg) }}</small><strong>{{ reportCurrentPrice(msg) }}</strong></span>
-                  <span :class="{ warning: reportHasRrWarning(msg) }"><small>R/R</small><strong>{{ reportRiskReward(msg) }}</strong></span>
+                  <span v-if="reportCurrentPrice(msg) !== '--'">{{ reportPriceLabel(msg) }} <strong>{{ reportCurrentPrice(msg) }} {{ reportCurrency(msg) }}</strong></span>
+                  <strong v-if="reportDecision(msg)" :class="reportDecisionClass(msg)">{{ reportDecision(msg) }}</strong>
+                  <span v-if="reportRiskReward(msg) !== '--'">{{ reportRiskRewardLabel(msg) }} <strong>{{ reportRiskReward(msg) }}</strong></span>
                 </div>
                 <div v-if="reportHasRrWarning(msg)" class="report-artifact-summary__warning">
                   <a-icon type="warning" /> {{ reportRiskRewardWarning(msg) }}
@@ -805,6 +803,7 @@ import { researchHoldings } from './researchHoldings.mjs'
 import AddWatchlistModal from '@/components/Watchlist/AddWatchlistModal.vue'
 import { groupWatchlistAssets, watchlistContextLabel, watchlistDisplayName, watchlistPayload, watchlistMarketCounts, filterWatchlistMarket } from '@/utils/watchlistAssets'
 import { formatMarketPrice } from '@/utils/marketPricePrecision.mjs'
+import { publicationDecision, reportQuote, ResearchText } from '@/utils/researchNote'
 import {
   buildContextualFollowups,
   buildResearchStarterPrompts,
@@ -826,6 +825,7 @@ export default {
     ProfileAgentTokens: () => import('@/views/profile/components/ProfileAgentTokens.vue'),
     ProfessionalAnalysisReport,
     ResearchOutlooks,
+    ResearchText,
     EquityEvidence,
     ResearchCat,
     ResearchObjectPicker,
@@ -3480,25 +3480,31 @@ export default {
         ? candidate
         : null
     },
-    reportObservation (msg, metric) {
-      const report = this.professionalArtifact(msg && msg.report)
-      const rows = report && report.evidence_snapshot && report.evidence_snapshot.observations
-      if (!Array.isArray(rows)) return null
-      const metrics = (Array.isArray(metric) ? metric : [metric]).map(value => String(value || '').toLowerCase())
-      return rows.find(item => metrics.includes(String(item && item.metric || '').toLowerCase())) || null
-    },
     reportTargetLabel (msg) {
       const report = this.professionalArtifact(msg && msg.report) || {}
       const instrument = report.instrument || {}
       const target = (msg && msg.reportTarget) || {}
       return [instrument.market || target.market, instrument.canonical_symbol || instrument.symbol || target.symbol].filter(Boolean).join(':') || '--'
     },
+    reportHeadline (msg) {
+      const report = this.professionalArtifact(msg?.report)
+      const headline = report?.research_note?.headline
+      if (typeof headline === 'string' && headline.trim()) return headline.trim()
+      return report?.instrument?.name !== report?.instrument?.symbol ? report?.instrument?.name : ''
+    },
+    reportCurrency (msg) {
+      return reportQuote(this.professionalArtifact(msg?.report))?.currency || ''
+    },
     reportOutlooks (msg) {
       return researchOutlooks(this.professionalArtifact(msg?.report)?.research_view)
+    },
+    reportPresentation (msg) {
+      return publicationDecision(this.professionalArtifact(msg?.report))
     },
     reportDecision (msg) {
       const report = this.professionalArtifact(msg && msg.report) || {}
       const profile = report.decision_profile || {}
+      if (!publicationDecision(report).action) return ''
       const action = this.$t(resolveTradeActionLabelKey(profile.decision))
       if (this.reportOutlooks(msg).length) return `${this.$t('fastAnalysis.tradeAction')} · ${action}`
       const dimensions = Array.isArray(report.dimensions) ? report.dimensions : []
@@ -3529,34 +3535,36 @@ export default {
     },
     reportSummary (msg) {
       const report = this.professionalArtifact(msg && msg.report) || {}
-      return String(report.executive_summary || (report.decision_profile && report.decision_profile.rationale) || this.text.reportReady)
+      const standfirst = report.research_note?.standfirst
+      return String((typeof standfirst === 'string' && standfirst.trim()) || report.executive_summary || (report.decision_profile && report.decision_profile.rationale) || this.text.reportReady)
         .replace(/\s*\[(?:ev_[a-f0-9]+(?:\s*,\s*)?)+\]/gi, '')
         .trim()
     },
-    reportConfidence (msg) {
-      const report = this.professionalArtifact(msg && msg.report) || {}
-      return Math.round(Number((report.decision_profile && report.decision_profile.confidence) || 0))
-    },
     reportPriceLabel (msg) {
-      const price = this.professionalArtifact(msg?.report)?.evidence_snapshot?.collection?.equity?.price
-      return price?.basis === 'daily_close' ? this.$t('fastAnalysis.refClose') : this.text.currentPrice
+      const quote = reportQuote(this.professionalArtifact(msg?.report))
+      if (quote?.close) return this.$t('fastAnalysis.refClose')
+      if (quote?.chart) return this.$t('fastAnalysis.publication.chartPrice')
+      return this.text.currentPrice
     },
     reportCurrentPrice (msg) {
-      const report = this.professionalArtifact(msg && msg.report) || {}
-      const observation = this.reportObservation(msg, ['quote.price', 'current_price'])
-      const value = observation && observation.value
-      const market = report.instrument && report.instrument.market
-      const symbol = report.instrument && report.instrument.symbol
-      return value === null || value === undefined || value === '' ? '--' : this.formatPriceValue(value, market, symbol)
+      const report = this.professionalArtifact(msg?.report)
+      const quote = reportQuote(report)
+      return quote ? this.formatPriceValue(quote.value, report.instrument?.market, report.instrument?.symbol) : '--'
+    },
+    reportRiskRewardLabel (msg) {
+      const plan = this.professionalArtifact(msg?.report)?.risk_plan
+      return this.$t(plan?.net_risk_reward != null ? 'fastAnalysis.netRiskReward' : 'fastAnalysis.grossRiskReward')
     },
     reportRiskReward (msg) {
+      if (!this.reportPresentation(msg).action) return '--'
       const report = this.professionalArtifact(msg && msg.report) || {}
       if (String((report.decision_profile && report.decision_profile.decision) || '').toUpperCase() === 'HOLD') return '--'
       const plan = report.risk_plan || {}
       const value = plan.net_risk_reward ?? plan.gross_risk_reward
-      return value === null || value === undefined || value === '' ? '--' : Number(value).toFixed(2)
+      return value == null || value === '' || !Number.isFinite(Number(value)) ? '--' : Number(value).toFixed(2)
     },
     reportHasRrWarning (msg) {
+      if (!this.reportPresentation(msg).action) return false
       const report = this.professionalArtifact(msg && msg.report) || {}
       if (String((report.decision_profile && report.decision_profile.decision) || '').toUpperCase() === 'HOLD') return false
       const plan = report.risk_plan || {}
@@ -6185,90 +6193,48 @@ export default {
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--qd-border-soft);
-  border-radius: 8px;
   background: var(--qd-panel);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .report-artifact-summary {
-  padding: 16px;
+  padding: clamp(16px, 3%, 30px);
+  color: var(--qd-text);
+  --note-accent: #007a73;
+}
+
+.report-artifact-summary__top,
+.report-artifact-summary__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
 }
 
 .report-artifact-summary__top {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) max-content;
-  align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 2px solid currentColor;
+  font-size: 13px;
+  img { width: 20px; height: 20px; margin: 0 6px 3px 0; object-fit: contain; }
+  span { font-family: Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: 700; letter-spacing: -.03em; }
+  small { font: 700 10px Arial, sans-serif; color: var(--note-accent); text-transform: uppercase; letter-spacing: .14em; margin-left: 5px; }
 }
 
-.report-artifact-summary__icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--qd-border-soft);
-  border-radius: 8px;
-  background: var(--qd-panel-soft);
-}
-
-.report-artifact-summary__icon img {
-  display: block;
-  width: 32px;
-  height: 32px;
-  object-fit: contain;
-}
-
-.report-artifact-summary__top > div {
-  display: grid;
-  gap: 2px;
-}
-
-.report-artifact-summary__top span,
-.report-artifact-summary__metrics small {
-  color: var(--qd-text-muted);
-  font-size: 10px;
-}
-
-.report-artifact-summary__top strong {
+.report-artifact-summary > h3 {
+  margin: 15px 0 0;
+  font: 700 24px/1.35 Georgia, 'Times New Roman', 'Songti SC', SimSun, serif;
   color: var(--qd-text);
-  font-size: 14px;
 }
 
-.report-artifact-summary__top em {
-  padding: 4px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 900;
-}
-
-.decision-buy { background: rgba(16, 185, 129, 0.13); color: #10b981; }
-.decision-sell { background: rgba(239, 68, 68, 0.13); color: #ef4444; }
-.decision-hold, .decision-neutral { background: rgba(245, 158, 11, 0.13); color: #f59e0b; }
-
-.report-artifact-summary > p {
-  margin: 12px 0;
-  color: var(--qd-text-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.report-artifact-summary__metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.report-artifact-summary__metrics > span {
-  display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid var(--qd-border-soft);
-  border-radius: 7px;
-  background: var(--qd-panel-soft);
-}
-
+.report-artifact-summary > p { margin: 12px 0 16px; font-size: 15px; line-height: 1.75; }
+.report-artifact-summary__metrics { border-top: 1px solid var(--qd-border-soft); padding-top: 10px; font-size: 13px; }
+.report-artifact-summary__metrics:empty { display: none; }
+.report-artifact-summary__incomplete { display: block; margin: 0 0 14px; border-inline-start: 2px solid var(--note-accent); padding-inline-start: 10px; font-size: 13px; }
 .report-artifact-summary__metrics strong { color: var(--qd-text); }
-.report-artifact-summary__metrics .warning strong { color: #f59e0b; }
+.report-artifact-summary__metrics .decision-buy { color: var(--note-accent); }
+.report-artifact-summary__metrics .decision-sell { color: var(--qd-negative, #b23d39); }
 
 .report-artifact-summary__warning {
   margin-top: 10px;
@@ -8256,10 +8222,16 @@ body.realdark .copilot-workbench .bubble,
 body.dark .copilot-workbench .message-brand-logo,
 body.realdark .copilot-workbench .message-brand-logo,
 .theme-dark .copilot-workbench .message-brand-logo,
-body.dark .copilot-workbench .report-artifact-summary__icon img,
-body.realdark .copilot-workbench .report-artifact-summary__icon img,
-.theme-dark .copilot-workbench .report-artifact-summary__icon img {
+body.dark .copilot-workbench .report-artifact-summary__top img,
+body.realdark .copilot-workbench .report-artifact-summary__top img,
+.theme-dark .copilot-workbench .report-artifact-summary__top img {
   filter: drop-shadow(0 0 0.8px rgba(255, 255, 255, 0.78));
+}
+
+body.dark .copilot-workbench .report-artifact-summary,
+body.realdark .copilot-workbench .report-artifact-summary,
+.theme-dark .copilot-workbench .report-artifact-summary {
+  --note-accent: #6ed5c7;
 }
 
 body.dark .copilot-workbench .message.user .bubble,

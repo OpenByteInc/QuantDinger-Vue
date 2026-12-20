@@ -2,21 +2,24 @@
   <div v-if="rows.length" class="research-outlooks" :class="{ compact }">
     <article v-for="item in rows" :key="item.key">
       <span>
-        {{ $t('fastAnalysis.view.' + item.key) }}
+        <ResearchText :value="$t('fastAnalysis.view.' + item.key)" />
         <template v-if="item.key === 'short_term' && timeframe"> · {{ timeframe }}</template>
       </span>
       <div>
         <strong v-if="item.label" :class="item.label">{{ $t('fastAnalysis.view.' + item.label) }}</strong>
         <span v-if="item.valuation" class="valuation">{{ $t('fastAnalysis.view.' + item.valuation) }}</span>
       </div>
-      <p v-if="!compact && item.rationale">{{ item.rationale }}</p>
+      <p v-if="!compact && item.rationale"><ResearchText :value="item.rationale" /></p>
     </article>
   </div>
 </template>
 
 <script>
+import { ResearchText } from '@/utils/researchNote'
+
 export default {
   name: 'ResearchOutlooks',
+  components: { ResearchText },
   props: {
     rows: { type: Array, required: true },
     timeframe: { type: String, default: '' },

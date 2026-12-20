@@ -63,243 +63,235 @@
     />
 
     <template v-else>
-      <AiUsageReceipt :usage="result && result.ai_usage" />
-      <EquityEvidence v-if="equityEvidence" :evidence="equityEvidence" />
-      <header class="report-header" :class="[decisionClass, biasClass]">
-        <div class="report-identity">
-          <span class="report-kicker">{{ $t('fastAnalysis.professionalReportTitle') }}</span>
-          <h2>{{ instrument.market }}:{{ instrument.canonical_symbol || instrument.symbol }}</h2>
-          <p>{{ instrument.name || instrument.symbol }} · {{ report.data_tier === 'professional' ? $t('fastAnalysis.professionalTier') : $t('fastAnalysis.communityTier') }}</p>
-        </div>
-        <div class="decision-panel">
-          <div class="decision-bias">
-            <small class="decision-heading">{{ $t(outlooks.length ? 'fastAnalysis.view.technical' : 'fastAnalysis.marketBias') }}</small>
-            <strong>{{ marketBiasLabel }}</strong>
+      <article class="publication">
+        <header class="publication-header">
+          <div class="masthead">
+            <div class="imprint" dir="ltr"><strong>QuantDinger</strong><span>{{ $t('fastAnalysis.publication.imprint') }}</span></div>
+            <time v-if="report.generated_at || dataAsOf">{{ dateLabel(report.generated_at || dataAsOf) }}</time>
           </div>
-          <div class="decision-confidence">
-            <span class="trade-action">{{ $t('fastAnalysis.tradeAction') }} · {{ tradeActionLabel }}</span>
-            <span class="confidence-value">{{ formatNumber(confidencePercent, 0) }}%</span>
-          </div>
-          <div
-            class="confidence-meter"
-            role="progressbar"
-            :aria-label="$t('fastAnalysis.modelStrength')"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-valuenow="confidencePercent"
-          >
-            <span :style="{ width: `${confidencePercent}%` }" />
-          </div>
-          <small class="confidence-caption">{{ $t('fastAnalysis.modelStrength') }}</small>
-        </div>
-      </header>
-
-      <section class="executive-summary">
-        <div class="section-title"><a-icon type="file-search" /> {{ $t(outlooks.length ? 'fastAnalysis.view.title' : 'fastAnalysis.executiveSummary') }}</div>
-        <p>{{ cleanNarrative(report.executive_summary || decisionProfile.rationale) }}</p>
-        <ResearchOutlooks :rows="outlooks" :timeframe="priceChart.timeframe || decisionProfile.horizon" />
-      </section>
-
-      <section v-if="scenarios.length" class="report-section">
-        <div class="section-title"><a-icon type="branches" /> {{ $t('fastAnalysis.scenarioAnalysis') }}</div>
-        <div class="scenario-grid">
-          <article v-for="scenario in scenarios" :key="scenario.case" :class="`scenario-${scenario.case}`">
-            <strong>{{ scenarioLabel(scenario.case) }}</strong>
-            <span v-if="scenario.target_price != null">{{ formatMoney(scenario.target_price) }}</span>
-            <p>{{ scenarioTriggerLabel(scenario) }}</p>
-            <small v-if="scenario.invalidation != null">{{ $t('fastAnalysis.invalidation') }}: {{ formatInvalidation(scenario.invalidation) }}</small>
-          </article>
-        </div>
-      </section>
-
-      <section v-if="priceChartBars.length" class="report-section price-chart-section">
-        <div class="price-chart-heading">
-          <div class="section-title"><a-icon type="stock" /> {{ $t('fastAnalysis.priceChartTitle') }}</div>
-          <span>{{ $t('fastAnalysis.priceChartBars', { count: priceChartBars.length, timeframe: priceChart.timeframe || '1D' }) }} · {{ $t('fastAnalysis.dataAsOf') }} {{ priceChartCutoff }}</span>
-        </div>
-        <div ref="priceChart" class="price-chart" role="img" :aria-label="$t('fastAnalysis.priceChartAriaLabel')" />
-        <p class="price-chart-note"><a-icon type="info-circle" /> {{ $t('fastAnalysis.priceChartEvidenceNote') }}</p>
-      </section>
-
-      <section v-if="hasResearchBrief" class="report-section research-brief">
-        <div class="section-title"><a-icon type="compass" /> {{ $t('fastAnalysis.researchBrief') }}</div>
-        <div class="brief-grid">
-          <article v-if="researchBrief.core_thesis" class="brief-card thesis-card">
-            <span>{{ $t('fastAnalysis.coreThesis') }}</span>
-            <p>{{ cleanNarrative(researchBrief.core_thesis.text) }}</p>
-            <small v-if="researchBrief.core_thesis.evidence_refs && researchBrief.core_thesis.evidence_refs.length">
-              {{ $t('fastAnalysis.evidenceReferences') }}: {{ researchBrief.core_thesis.evidence_refs.join(', ') }}
-            </small>
-          </article>
-          <article v-if="researchBrief.variant_view" class="brief-card variant-card">
-            <span>{{ $t('fastAnalysis.variantView') }}</span>
-            <p>{{ cleanNarrative(researchBrief.variant_view.text) }}</p>
-            <small v-if="researchBrief.variant_view.evidence_refs && researchBrief.variant_view.evidence_refs.length">
-              {{ $t('fastAnalysis.evidenceReferences') }}: {{ researchBrief.variant_view.evidence_refs.join(', ') }}
-            </small>
-          </article>
-        </div>
-        <div v-if="monitoringItems.length" class="monitoring-list">
-          <strong>{{ $t('fastAnalysis.monitoringChecklist') }}</strong>
-          <ul>
-            <li v-for="(item, index) in monitoringItems" :key="`${item.kind}-${item.case || index}-${index}`">
-              <a-tag :color="monitoringColor(item)">{{ monitoringLabel(item) }}</a-tag>
-              <span>{{ item.kind === 'scenario' ? scenarioTriggerLabel({ ...item, trigger: item.text }) : cleanNarrative(item.text) }}</span>
-              <small v-if="item.invalidation != null">{{ $t('fastAnalysis.invalidation') }}: {{ formatInvalidation(item.invalidation) }}</small>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <section class="quality-panel">
-        <div class="quality-score">
-          <a-progress type="circle" :percent="qualityPercent" :width="72" :stroke-color="qualityColor" />
-          <span>{{ $t('fastAnalysis.dataQuality') }}</span>
-        </div>
-        <div class="quality-grid">
-          <div><span>{{ $t('fastAnalysis.dataCoverage') }}</span><strong>{{ formatRatio(quality.coverage_ratio) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.qualityScope') }}</span><small>{{ $t('fastAnalysis.qualityScopeNote') }}</small></div>
-          <div><span>{{ $t('fastAnalysis.dataFreshness') }}</span><strong>{{ formatRatio(quality.freshness_ratio) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.dataConflict') }}</span><strong>{{ formatRatio(quality.conflict_ratio) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.conclusionStrength') }}</span><strong>{{ strengthLabel(quality.max_conclusion_strength) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.dataAsOf') }}</span><strong>{{ formatTimestamp(dataAsOf) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.instrumentTimezone') }}</span><strong>{{ instrument.timezone || 'UTC' }}</strong></div>
-        </div>
-      </section>
-
-      <a-alert
-        v-if="quality.directional_conclusion_allowed === false"
-        type="warning"
-        show-icon
-        :message="$t('fastAnalysis.directionBlockedTitle')"
-        :description="$t('fastAnalysis.directionBlockedDescription')"
-      />
-
-      <section v-if="researchIntelligence.workflow_id" class="report-section research-intelligence">
-        <div class="section-title"><a-icon type="fund" /> {{ $t('fastAnalysis.researchIntelligence') }}</div>
-        <div class="research-summary">
-          <div>
-            <span>{{ $t('fastAnalysis.researchWorkflow') }}</span>
-            <strong>{{ capabilityLabel(researchIntelligence.workflow_id) }}</strong>
-          </div>
-          <div>
-            <span>{{ $t('fastAnalysis.researchReadiness') }}</span>
-            <a-tag :color="readinessColor">{{ readinessLabel }}</a-tag>
-          </div>
-          <div v-for="item in performanceRows" :key="item.key">
-            <span>{{ capabilityLabel(item.key) }}</span>
-            <strong>{{ item.value }}</strong>
-          </div>
-        </div>
-        <div v-if="researchIntelligence.available_capabilities && researchIntelligence.available_capabilities.length" class="tag-list research-capabilities">
-          <a-tag v-for="item in researchIntelligence.available_capabilities" :key="item" color="blue">{{ capabilityLabel(item) }}</a-tag>
-        </div>
-      </section>
-
-      <section v-if="missingItems.length" class="report-section gaps-section">
-        <div class="section-title"><a-icon type="warning" /> {{ $t('fastAnalysis.missingData') }}</div>
-        <div class="tag-list">
-          <a-tag v-for="item in missingItems" :key="item" color="orange">{{ capabilityLabel(item) }}</a-tag>
-        </div>
-      </section>
-
-      <section class="report-section">
-        <div class="section-title"><a-icon type="dashboard" /> {{ $t('fastAnalysis.analysisDimensions') }}</div>
-        <div class="dimension-grid">
-          <article v-for="item in dimensions" :key="item.key" class="dimension-card">
-            <header>
-              <strong>{{ dimensionLabel(item.key) }}</strong>
-              <a-tag :color="item.score_kind === 'evidence_coverage' ? 'blue' : item.status === 'available' ? scoreColor(item.score) : 'orange'">
-                <template v-if="item.status === 'partial'">{{ $t('fastAnalysis.partialData') }}</template>
-                <template v-else-if="item.status !== 'available'">{{ $t('fastAnalysis.insufficientData') }}</template>
-                <template v-else-if="item.score_kind === 'capability_coverage'">{{ $t('fastAnalysis.capabilityCoverage', { value: formatNumber(item.score, 0) }) }}</template>
-                <template v-else-if="item.score_kind === 'evidence_coverage'">{{ $t('fastAnalysis.events.available') }}</template>
-                <template v-else>{{ formatNumber(item.score, 0) }}</template>
-              </a-tag>
-            </header>
-            <p>{{ dimensionNarrative(item) || $t('fastAnalysis.noNarrative') }}</p>
-            <div v-if="item.news_status" class="event-status">
-              <span>{{ $t('fastAnalysis.events.news') }} · {{ eventStatus(item.news_status) }}</span>
-              <span>{{ $t('fastAnalysis.events.positioning') }} · {{ eventStatus(item.sentiment_status) }}</span>
+          <div class="security-line">
+            <div class="security-symbol">
+              <bdi>{{ ticker }}</bdi>
+              <span v-if="researchIntelligence.workflow_id">{{ capabilityLabel(researchIntelligence.workflow_id) }}</span>
+              <span v-else>{{ instrument.market }}</span>
+              <span v-if="note.headline && issuer !== ticker">{{ issuer }}</span>
             </div>
-            <ul v-if="item.events && item.events.length" class="event-list">
-              <li v-for="event in item.events" :key="event.evidence_id">
-                <a v-if="safeUrl(event.url)" :href="safeUrl(event.url)" target="_blank" rel="noopener noreferrer">{{ event.title }}</a>
-                <span v-else>{{ event.title }}</span>
-                <small>{{ event.source }} · {{ event.published_at ? formatTimestamp(event.published_at) : $t('fastAnalysis.events.date_unknown') }} · {{ $t('fastAnalysis.events.' + (event.evidence_depth || 'headline')) }}</small>
-              </li>
-            </ul>
-            <div v-if="item.missing_data && item.missing_data.length" class="tag-list compact">
-              <a-tag v-for="missing in item.missing_data" :key="missing">{{ capabilityLabel(missing) }}</a-tag>
+            <div v-if="quote" class="security-quote">
+              <small v-if="quote.close">{{ $t('fastAnalysis.refClose') }}</small>
+              <small v-else-if="quote.chart">{{ $t('fastAnalysis.publication.chartPrice') }}</small>
+              <time v-if="quote.timestamp">{{ dateLabel(quote.timestamp, marketTimeZone) }}</time>
+              <bdi>{{ formatPrice(quote.value) }} {{ quote.currency }}</bdi>
+              <span v-if="quote.change != null" :class="direction(quote.change)" dir="ltr">{{ formatChange(quote.change) }}</span>
             </div>
-          </article>
-        </div>
-      </section>
+          </div>
+          <h1><ResearchText :value="note.headline || issuer" /></h1>
+          <p v-if="standfirst" class="standfirst"><ResearchText :value="standfirst" /></p>
+        </header>
 
-      <section v-if="riskPlan" class="report-section">
-        <div class="section-title"><a-icon type="safety-certificate" /> {{ isCandidateSetup ? $t('fastAnalysis.candidateSetup') : $t('fastAnalysis.riskPlan') }}</div>
-        <a-alert
-          v-if="isCandidateSetup"
-          class="candidate-notice"
-          type="info"
-          show-icon
-          :message="$t('fastAnalysis.candidateSetupDescription')"
-        />
-        <div class="risk-grid">
-          <div><span>{{ $t('fastAnalysis.entryPrice') }}</span><strong>{{ formatMoney(displayRiskPlan.entry_price) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.stopLoss') }}</span><strong>{{ formatMoney(displayRiskPlan.stop_loss) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.takeProfit') }}</span><strong>{{ formatMoney(displayRiskPlan.take_profit) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.grossRiskReward') }}</span><strong>{{ formatRiskReward(displayRiskPlan.gross_risk_reward) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.netRiskReward') }}</span><strong>{{ formatRiskReward(displayRiskPlan.net_risk_reward) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.riskBudget') }}</span><strong>{{ formatPercent(riskPlan.risk_budget_pct) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.recommendedPosition') }}</span><strong>{{ formatPercent(riskPlan.recommended_position_pct) }}</strong></div>
-          <div><span>{{ $t('fastAnalysis.estimatedCost') }}</span><strong>{{ formatBps(riskPlan.estimated_roundtrip_cost_bps) }}</strong></div>
-        </div>
-        <div v-if="riskWarnings.length" class="tag-list risk-warnings">
-          <a-tag v-for="warning in riskWarnings" :key="warning" color="orange">{{ warningLabel(warning) }}</a-tag>
-        </div>
-      </section>
+        <p v-if="decision.incomplete" class="publication-warning" role="status">{{ $t('fastAnalysis.publication.incomplete') }}</p>
+        <p v-if="quality.directional_conclusion_allowed === false" class="publication-warning">
+          {{ $t('fastAnalysis.publication.limitedData') }}
+        </p>
 
-      <section v-if="claims.length" class="report-section">
-        <div class="section-title"><a-icon type="link" /> {{ $t('fastAnalysis.evidenceClaims') }}</div>
-        <div class="claim-list">
-          <article v-for="(claim, index) in claims" :key="claim.claim_id || index">
-            <a-tag :color="claim.kind === 'risk' ? 'orange' : claim.kind === 'counter_argument' ? 'purple' : 'blue'">
-              {{ claimKindLabel(claim.kind) }}
-            </a-tag>
-            <p>{{ cleanNarrative(claim.text) }}</p>
-            <small>{{ $t('fastAnalysis.evidenceReferences') }}: {{ claim.evidence_refs.join(', ') }}</small>
-          </article>
-        </div>
-      </section>
+        <div class="research-body">
+          <aside v-if="hasRail" class="margin-notes">
+            <h2>{{ $t('fastAnalysis.view.title') }}</h2>
+            <ResearchOutlooks :rows="outlooks" :timeframe="priceChart.timeframe || decisionProfile.horizon" />
+            <dl class="decision-record">
+              <template v-if="hasBias && !outlooks.length">
+                <dt>{{ $t('fastAnalysis.marketBias') }}</dt>
+                <dd :class="biasClass">{{ marketBiasLabel }}</dd>
+              </template>
+              <template v-if="decision.action">
+                <dt>{{ $t('fastAnalysis.tradeAction') }}</dt>
+                <dd>{{ tradeActionLabel }}</dd>
+              </template>
+            </dl>
+            <table v-if="financials" class="figures">
+              <caption>
+                <component :is="safeUrl(financials.period.source_url) ? 'a' : 'span'" :href="safeUrl(financials.period.source_url) || undefined" rel="noopener noreferrer" target="_blank">
+                  {{ $t('equityResearch.' + (financials.period.period_type === 'quarterly' ? 'quarter' : financials.period.period_type)) }}
+                  · {{ financials.period.period_end }}
+                </component>
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ financials.period.currency }}</th>
+                  <th scope="col">{{ $t('fastAnalysis.evidenceValue') }}</th>
+                  <th scope="col">{{ $t('equityResearch.yoy') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in financials.figures" :key="row.label">
+                  <th scope="row">{{ $t('equityResearch.' + row.label) }}</th>
+                  <td :title="row.value.toLocaleString($i18n.locale)">{{ compactFigure(row.value) }}</td>
+                  <td :class="direction(row.change)" dir="ltr">{{ formatChange(row.change) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </aside>
 
-      <a-collapse v-if="evidenceRows.length" class="evidence-collapse" :bordered="false">
-        <a-collapse-panel key="evidence" :header="$t('fastAnalysis.viewEvidence')">
-          <div class="evidence-table">
-            <div class="evidence-head">
-              <span>{{ $t('fastAnalysis.evidenceMetric') }}</span>
-              <span>{{ $t('fastAnalysis.evidenceValue') }}</span>
-              <span>{{ $t('fastAnalysis.evidenceSource') }}</span>
-              <span>{{ $t('fastAnalysis.dataAsOf') }}</span>
-            </div>
-            <div v-for="item in evidenceRows" :key="item.evidence_id" class="evidence-row">
-              <div class="evidence-metric"><strong :title="capabilityLabel(item.metric)">{{ capabilityLabel(item.metric) }}</strong><small :title="item.evidence_id">{{ item.evidence_id }}</small></div>
-              <span class="evidence-observed" :title="evidenceValueTitle(item)">{{ evidenceValue(item) }}</span>
-              <span class="evidence-provider" :title="providerLabel(item.source)">
-                <a v-if="safeUrl(item.source_url)" :href="safeUrl(item.source_url)" target="_blank" rel="noopener noreferrer">{{ providerLabel(item.source) }}</a>
-                <template v-else>{{ providerLabel(item.source) }}</template>
+          <figure v-if="priceChartBars.length" class="exhibit">
+            <figcaption>
+              <strong>{{ $t('fastAnalysis.priceChartTitle') }}</strong>
+              <span>{{ $t('fastAnalysis.priceChartBars', { count: priceChartBars.length, timeframe: priceChart.timeframe || '1D' }) }} · {{ priceChartCutoff }}</span>
+            </figcaption>
+            <div ref="priceChart" class="price-chart" dir="ltr" role="img" :aria-label="$t('fastAnalysis.priceChartAriaLabel')" />
+            <div v-if="chartLevels.length" class="chart-levels">
+              <span v-for="level in chartLevels" :key="level.name">
+                <i :style="{ borderColor: level.lineStyle.color }" aria-hidden="true" />{{ level.name }} <strong>{{ formatPrice(level.yAxis) }}</strong>
               </span>
-              <span class="evidence-timestamp">{{ formatTimestamp(item.as_of) }}</span>
             </div>
-          </div>
-        </a-collapse-panel>
-      </a-collapse>
+          </figure>
 
-      <footer class="report-footer">
-        <span>{{ $t('fastAnalysis.reportContract') }}: {{ report.schema_version }}</span>
-        <span>{{ $t('fastAnalysis.reportId') }}: {{ report.report_id }}</span>
-        <span v-if="runtime.analysis_time_ms">{{ $t('fastAnalysis.analysisTime') }}: {{ runtime.analysis_time_ms }}ms</span>
-      </footer>
+          <section v-for="(section, index) in essays" :key="index" class="essay">
+            <h2 v-if="section.title"><span class="folio">{{ serial(index) }}</span><ResearchText :value="section.title" /></h2>
+            <p v-for="(paragraph, i) in section.paragraphs" :key="i">
+              <ResearchText :value="paragraph" />
+              <template v-if="i === section.paragraphs.length - 1">
+                <sup v-for="source in section.citations" :key="source.number" class="citation">
+                  <a v-if="source.url" :href="source.url" :title="source.title" target="_blank" rel="noopener noreferrer">[{{ source.number }}]</a>
+                  <span v-else :title="source.title">[{{ source.number }}]</span>
+                </sup>
+              </template>
+            </p>
+          </section>
+        </div>
+
+        <section v-if="scenarios.length" class="ruled scenarios">
+          <h2>{{ $t('fastAnalysis.scenarioAnalysis') }}</h2>
+          <div v-for="scenario in scenarios" :key="scenario.case" class="scenario">
+            <strong :class="'scenario-' + scenario.case">{{ scenarioLabel(scenario.case) }}</strong>
+            <div>
+              <p><ResearchText :value="scenarioTriggerLabel(scenario)" /></p>
+              <small v-if="scenario.invalidation != null">{{ $t('fastAnalysis.invalidation') }} · <ResearchText :value="formatInvalidation(scenario.invalidation)" /></small>
+            </div>
+            <bdi v-if="scenario.target_price != null" dir="ltr">{{ formatMoney(scenario.target_price) }}</bdi>
+          </div>
+        </section>
+
+        <section v-if="riskPlan && (riskRows.length || riskWarnings.length)" class="ruled">
+          <h2>{{ isCandidateSetup ? $t('fastAnalysis.candidateSetup') : $t('fastAnalysis.riskPlan') }}</h2>
+          <p v-if="isCandidateSetup" class="candidate-notice">{{ $t('fastAnalysis.candidateSetupDescription') }}</p>
+          <div v-if="riskRows.length" class="ledger">
+            <div v-for="row in riskRows" :key="row.key"><span>{{ $t('fastAnalysis.' + row.key) }}</span><strong dir="ltr">{{ row.value }}</strong></div>
+          </div>
+          <p v-if="riskWarnings.length" class="warning-line">{{ riskWarnings.map(warningLabel).join(narrativeSeparator()) }}</p>
+        </section>
+
+        <section v-if="note.sources.length" class="ruled bibliography">
+          <h2>{{ $t('fastAnalysis.publication.sources') }}</h2>
+          <ol>
+            <li v-for="source in note.sources" :key="source.number">
+              <span>[{{ source.number }}]</span>
+              <div>
+                <a v-if="source.url" :href="source.url" rel="noopener noreferrer" target="_blank"><ResearchText :value="source.title" /></a>
+                <strong v-else><ResearchText :value="source.title" /></strong>
+                <small>{{ [source.source !== source.title && source.source, source.date].filter(Boolean).join(' · ') }}</small>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section class="appendices">
+          <details v-if="hasResearchBrief || claims.length">
+            <summary>{{ $t('fastAnalysis.evidenceClaims') }}</summary>
+            <div v-for="entry in briefEntries" :key="entry.key" class="finding">
+              <strong>{{ $t('fastAnalysis.' + entry.key) }}</strong>
+              <p><ResearchText :value="cleanNarrative(entry.item.text)" /></p>
+              <small v-if="entry.item.evidence_refs && entry.item.evidence_refs.length">{{ $t('fastAnalysis.evidenceReferences') }} · {{ entry.item.evidence_refs.join(', ') }}</small>
+            </div>
+            <div v-if="monitoringItems.length" class="finding">
+              <strong>{{ $t('fastAnalysis.monitoringChecklist') }}</strong>
+              <ul>
+                <li v-for="(item, index) in monitoringItems" :key="index">
+                  {{ monitoringLabel(item) }} · <ResearchText :value="item.kind === 'scenario' ? scenarioTriggerLabel({ ...item, trigger: item.text }) : cleanNarrative(item.text)" />
+                  <small v-if="item.invalidation != null">{{ $t('fastAnalysis.invalidation') }} · <ResearchText :value="formatInvalidation(item.invalidation)" /></small>
+                </li>
+              </ul>
+            </div>
+            <div v-for="(claim, index) in claims" :key="claim.claim_id || index" class="finding">
+              <strong>{{ claimKindLabel(claim.kind) }}</strong>
+              <p><ResearchText :value="cleanNarrative(claim.text)" /></p>
+              <small v-if="claim.evidence_refs && claim.evidence_refs.length">{{ $t('fastAnalysis.evidenceReferences') }} · {{ claim.evidence_refs.join(', ') }}</small>
+            </div>
+          </details>
+          <details v-if="dimensions.length">
+            <summary>{{ $t('fastAnalysis.analysisDimensions') }}</summary>
+            <div v-for="item in dimensions" :key="item.key" class="finding">
+              <strong>{{ dimensionLabel(item.key) }}</strong>
+              <span v-if="item.status === 'partial'">{{ $t('fastAnalysis.partialData') }}</span>
+              <span v-else-if="item.status !== 'available'">{{ $t('fastAnalysis.insufficientData') }}</span>
+              <span v-else-if="item.score_kind === 'capability_coverage'">{{ $t('fastAnalysis.capabilityCoverage', { value: formatNumber(item.score, 0) }) }}</span>
+              <span v-else-if="item.score_kind === 'evidence_coverage'">{{ $t('fastAnalysis.events.available') }}</span>
+              <span v-else-if="item.score != null">{{ formatNumber(item.score, 0) }}</span>
+              <small v-if="item.news_status">
+                {{ $t('fastAnalysis.events.news') }} · {{ eventStatus(item.news_status) }}
+                {{ $t('fastAnalysis.events.positioning') }} · {{ eventStatus(item.sentiment_status) }}
+              </small>
+              <ul v-if="item.events && item.events.length">
+                <li v-for="event in item.events" :key="event.evidence_id">
+                  <a v-if="safeUrl(event.url)" :href="safeUrl(event.url)" target="_blank" rel="noopener noreferrer">{{ event.title }}</a>
+                  <span v-else>{{ event.title }}</span>
+                  <small>{{ event.source }} · {{ event.published_at ? formatTimestamp(event.published_at) : $t('fastAnalysis.events.date_unknown') }} · {{ $t('fastAnalysis.events.' + (event.evidence_depth || 'headline')) }}</small>
+                </li>
+              </ul>
+              <small v-if="item.missing_data && item.missing_data.length">{{ $t('fastAnalysis.missingData') }} · {{ item.missing_data.map(capabilityLabel).join(narrativeSeparator()) }}</small>
+            </div>
+          </details>
+          <details>
+            <summary>{{ $t('fastAnalysis.dataQuality') }}</summary>
+            <div class="ledger">
+              <div v-if="qualityPercent != null"><span>{{ $t('fastAnalysis.dataQuality') }}</span><strong>{{ qualityPercent }}%</strong></div>
+              <div v-if="quality.coverage_ratio != null"><span>{{ $t('fastAnalysis.dataCoverage') }}</span><strong>{{ formatRatio(quality.coverage_ratio) }}</strong></div>
+              <div v-if="quality.freshness_ratio != null"><span>{{ $t('fastAnalysis.dataFreshness') }}</span><strong>{{ formatRatio(quality.freshness_ratio) }}</strong></div>
+              <div v-if="quality.conflict_ratio != null"><span>{{ $t('fastAnalysis.dataConflict') }}</span><strong>{{ formatRatio(quality.conflict_ratio) }}</strong></div>
+              <div v-if="quality.max_conclusion_strength"><span>{{ $t('fastAnalysis.conclusionStrength') }}</span><strong>{{ strengthLabel(quality.max_conclusion_strength) }}</strong></div>
+              <div v-if="hasBias"><span>{{ $t('fastAnalysis.view.technical') }}</span><strong>{{ marketBiasLabel }}</strong></div>
+              <div v-if="confidencePercent != null"><span>{{ $t('fastAnalysis.modelStrength') }}</span><strong>{{ formatNumber(confidencePercent, 0) }}%</strong></div>
+              <div v-if="dataAsOf"><span>{{ $t('fastAnalysis.dataAsOf') }}</span><strong>{{ formatTimestamp(dataAsOf) }}</strong></div>
+              <div v-if="instrument.timezone"><span>{{ $t('fastAnalysis.instrumentTimezone') }}</span><strong>{{ instrument.timezone }}</strong></div>
+              <div v-if="researchIntelligence.readiness_posture"><span>{{ $t('fastAnalysis.researchReadiness') }}</span><strong>{{ readinessLabel }}</strong></div>
+              <div v-for="item in performanceRows" :key="item.key"><span>{{ capabilityLabel(item.key) }}</span><strong>{{ item.value }}</strong></div>
+            </div>
+            <small>{{ $t('fastAnalysis.qualityScopeNote') }}</small>
+            <p v-if="researchIntelligence.available_capabilities && researchIntelligence.available_capabilities.length">{{ $t('fastAnalysis.researchIntelligence') }} · {{ researchIntelligence.available_capabilities.map(capabilityLabel).join(narrativeSeparator()) }}</p>
+            <p v-if="missingItems.length">{{ $t('fastAnalysis.missingData') }} · {{ missingItems.map(capabilityLabel).join(narrativeSeparator()) }}</p>
+          </details>
+          <EquityEvidence v-if="equityEvidence" :evidence="equityEvidence" />
+          <a-collapse v-if="evidenceRows.length" class="evidence-collapse" :bordered="false">
+            <a-collapse-panel key="evidence" :header="$t('fastAnalysis.viewEvidence')">
+              <div class="evidence-table">
+                <div class="evidence-head">
+                  <span>{{ $t('fastAnalysis.evidenceMetric') }}</span>
+                  <span>{{ $t('fastAnalysis.evidenceValue') }}</span>
+                  <span>{{ $t('fastAnalysis.evidenceSource') }}</span>
+                  <span>{{ $t('fastAnalysis.dataAsOf') }}</span>
+                </div>
+                <div v-for="item in evidenceRows" :key="item.evidence_id" class="evidence-row">
+                  <div class="evidence-metric"><strong :title="capabilityLabel(item.metric)">{{ capabilityLabel(item.metric) }}</strong><small :title="item.evidence_id">{{ item.evidence_id }}</small></div>
+                  <span class="evidence-observed" :title="evidenceValueTitle(item)">{{ evidenceValue(item) }}</span>
+                  <span class="evidence-provider" :title="providerLabel(item.source)">
+                    <a v-if="safeUrl(item.source_url)" :href="safeUrl(item.source_url)" target="_blank" rel="noopener noreferrer">{{ providerLabel(item.source) }}</a>
+                    <template v-else>{{ providerLabel(item.source) }}</template>
+                  </span>
+                  <span class="evidence-timestamp">{{ formatTimestamp(item.as_of) }}</span>
+                </div>
+              </div>
+            </a-collapse-panel>
+          </a-collapse>
+        </section>
+
+        <footer class="report-footer">
+          <p>{{ $t('fastAnalysis.sharedReportDisclaimer') }}</p>
+          <div>
+            <span v-if="report.data_tier">{{ report.data_tier === 'professional' ? $t('fastAnalysis.professionalTier') : $t('fastAnalysis.communityTier') }}</span>
+            <span>{{ $t('fastAnalysis.reportContract') }} · {{ report.schema_version }}</span>
+            <span v-if="report.report_id">{{ $t('fastAnalysis.reportId') }} · {{ report.report_id }}</span>
+            <span v-if="runtime.analysis_time_ms">{{ $t('fastAnalysis.analysisTime') }} · {{ runtime.analysis_time_ms }}ms</span>
+          </div>
+        </footer>
+      </article>
     </template>
   </section>
 </template>
@@ -309,6 +301,7 @@ import { blsRows, hiborRows } from './equityEvidence.mjs'
 import EquityEvidence from './EquityEvidence.vue'
 import ResearchOutlooks from './ResearchOutlooks.vue'
 import { mapState } from 'vuex'
+import { chartSessionDates, latestFinancials, publicationDecision, reportQuote, researchNote, ResearchText, sourceUrl } from '@/utils/researchNote'
 import * as echarts from 'echarts'
 import {
   evidenceProviderTokens,
@@ -321,7 +314,7 @@ import {
 
 export default {
   name: 'ProfessionalAnalysisReport',
-  components: { EquityEvidence, ResearchOutlooks, AiUsageReceipt: () => import('@/components/AiUsageReceipt.vue') },
+  components: { EquityEvidence, ResearchOutlooks, ResearchText },
   props: {
     result: { type: Object, default: null },
     loading: { type: Boolean, default: false },
@@ -361,12 +354,62 @@ export default {
     decisionProfile () {
       return this.report?.decision_profile || {}
     },
-    confidencePercent () {
-      const value = Number(this.decisionProfile.confidence)
-      return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0
+    ticker () { return this.instrument.canonical_symbol || this.instrument.symbol || this.target?.symbol },
+    issuer () { return this.instrument.name || this.equityEvidence?.company?.name || this.ticker },
+    quote () { return reportQuote(this.report) },
+    financials () { return latestFinancials(this.equityEvidence) },
+    note () {
+      const note = researchNote(this.report)
+      for (const citation of note.sources) {
+        const provider = citation.source
+        const normalized = provider === 'yahoo' ? 'yahoo_finance' : provider
+        const key = 'fastAnalysis.provider.' + normalized
+        if (provider === 'bls' || provider === 'hkex') citation.source = provider.toUpperCase()
+        else if (/^[a-z_]+$/.test(normalized) && this.$te(key)) citation.source = this.$t(key)
+        if (citation.title === provider) citation.title = citation.source
+      }
+      return note
     },
+    standfirst () {
+      return this.note.standfirst || this.cleanNarrative(this.report?.executive_summary || this.decisionProfile.rationale)
+    },
+    essays () {
+      if (this.note.sections.length) return this.note.sections
+      return this.dimensions.map(item => ({
+        title: this.dimensionLabel(item.key),
+        paragraphs: [this.dimensionNarrative(item)?.trim()].filter(Boolean)
+      })).filter(section => section.paragraphs.length)
+    },
+    briefEntries () {
+      return [
+        { key: 'coreThesis', item: this.researchBrief.core_thesis },
+        { key: 'variantView', item: this.researchBrief.variant_view }
+      ].filter(entry => entry.item?.text)
+    },
+    riskRows () {
+      const setup = this.displayRiskPlan
+      return [
+        ['entryPrice', this.formatMoney(setup.entry_price)],
+        ['stopLoss', this.formatMoney(setup.stop_loss)],
+        ['takeProfit', this.formatMoney(setup.take_profit)],
+        ['grossRiskReward', this.formatRiskReward(setup.gross_risk_reward)],
+        ['netRiskReward', this.formatRiskReward(setup.net_risk_reward)],
+        ['riskBudget', this.formatPercent(this.riskPlan?.risk_budget_pct)],
+        ['recommendedPosition', this.formatPercent(this.riskPlan?.recommended_position_pct)],
+        ['estimatedCost', this.formatBps(this.riskPlan?.estimated_roundtrip_cost_bps)]
+      ].filter(([, value]) => value !== '--').map(([key, value]) => ({ key, value }))
+    },
+    decision () { return publicationDecision(this.report) },
+    confidencePercent () { return this.decision.confidence },
     technicalDimensionScore () {
-      return Number(this.dimensions.find(item => item.key === 'technical')?.score)
+      const score = this.dimensions.find(item => item.key === 'technical')?.score
+      return score == null ? undefined : Number(score)
+    },
+    hasBias () {
+      return Boolean(this.decisionProfile.market_bias || this.decisionProfile.market_bias_score != null || Number.isFinite(this.technicalDimensionScore))
+    },
+    hasRail () {
+      return Boolean(this.outlooks.length || this.financials || this.decision.action || this.hasBias)
     },
     marketBiasLabelKey () {
       return resolveMarketBiasLabelKey({
@@ -379,10 +422,7 @@ export default {
       return this.$t(this.marketBiasLabelKey)
     },
     tradeActionLabel () {
-      return this.$t(resolveTradeActionLabelKey(this.decisionProfile.decision))
-    },
-    decisionClass () {
-      return `decision-${String(this.decisionProfile.decision || 'HOLD').toLowerCase()}`
+      return this.$t(resolveTradeActionLabelKey(this.decision.action))
     },
     biasClass () {
       if (this.marketBiasLabelKey.endsWith('Bullish')) return 'bias-bullish'
@@ -414,10 +454,6 @@ export default {
       const value = String(this.researchIntelligence.readiness_posture || 'insufficient')
       return this.$t(`fastAnalysis.readiness.${value}`)
     },
-    readinessColor () {
-      const value = this.researchIntelligence.readiness_posture
-      return value === 'decision_ready' ? 'green' : value === 'conditional' ? 'orange' : 'red'
-    },
     performanceRows () {
       const performance = this.researchIntelligence.performance || {}
       return Object.entries(performance).map(([key, value]) => ({
@@ -426,15 +462,8 @@ export default {
       }))
     },
     qualityPercent () {
-      const direct = Number(this.quality.overall_score)
-      if (Number.isFinite(direct)) return Math.max(0, Math.min(100, Math.round(direct)))
-      const ratio = Number(this.quality.quality_score)
-      return Number.isFinite(ratio) ? Math.max(0, Math.min(100, Math.round(ratio * 100))) : 0
-    },
-    qualityColor () {
-      if (this.qualityPercent >= 85) return '#10b981'
-      if (this.qualityPercent >= 65) return '#f59e0b'
-      return '#ef4444'
+      const value = this.quality.overall_score ?? (this.quality.quality_score == null ? NaN : this.quality.quality_score * 100)
+      return Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Math.round(value))) : null
     },
     dataAsOf () {
       const asOf = this.report?.as_of
@@ -464,6 +493,7 @@ export default {
       return Array.isArray(this.report?.claims) ? this.report.claims : []
     },
     riskPlan () {
+      if (this.report?.research_note && !this.decision.action) return null
       return this.report?.risk_plan || null
     },
     displayRiskPlan () {
@@ -482,6 +512,7 @@ export default {
       const rows = this.report?.evidence_snapshot?.observations
       if (!Array.isArray(rows)) return []
       const referenced = new Set([
+        ...this.note.sources.map(source => source.id),
         ...this.claims.flatMap(claim => claim.evidence_refs || []),
         ...this.dimensions.flatMap(item => item.evidence_refs || [])
       ])
@@ -545,11 +576,19 @@ export default {
       return this.report?.price_chart || {}
     },
     priceChartBars () {
-      return Array.isArray(this.priceChart.bars) ? this.priceChart.bars : []
+      if (!Array.isArray(this.priceChart.bars)) return []
+      return this.priceChart.bars.filter(bar => bar?.timestamp && [bar.open, bar.high, bar.low, bar.close].every(n => n != null && n !== '' && Number.isFinite(Number(n))))
     },
+    chartLevels () {
+      return [
+        { name: this.$t('fastAnalysis.priceChartSupport'), yAxis: Number(this.priceChart.support), lineStyle: { color: '#16a085' } },
+        { name: this.$t('fastAnalysis.priceChartResistance'), yAxis: Number(this.priceChart.resistance), lineStyle: { color: '#c78130' } }
+      ].filter(item => Number.isFinite(item.yAxis) && item.yAxis > 0)
+    },
+    marketTimeZone () { return this.instrument.timezone || this.equityEvidence?.timezone || 'UTC' },
     priceChartCutoff () {
       const last = this.priceChartBars[this.priceChartBars.length - 1]
-      return this.formatTimestamp(last && last.timestamp)
+      return this.dateLabel(last?.timestamp, this.marketTimeZone)
     },
     elapsedText () {
       const minutes = Math.floor(this.elapsedSeconds / 60)
@@ -581,6 +620,7 @@ export default {
   beforeDestroy () {
     this.stopTimer()
     window.removeEventListener('resize', this.resizePriceChart)
+    this.chartObserver?.disconnect()
     if (this.priceChartInstance) this.priceChartInstance.dispose()
     this.priceChartInstance = null
   },
@@ -602,67 +642,93 @@ export default {
     },
     renderPriceChart () {
       const element = this.$refs.priceChart
-      if (!element || !this.priceChartBars.length) return
+      this.chartObserver?.disconnect()
       if (this.priceChartInstance) this.priceChartInstance.dispose()
-      this.priceChartInstance = echarts.init(element, null, { renderer: 'canvas' })
-      const dates = this.priceChartBars.map(item => String(item.timestamp || '').slice(0, 10))
+      this.priceChartInstance = null
+      if (!element || !this.priceChartBars.length) return
+      this.priceChartInstance = echarts.init(element, null, { renderer: 'svg' })
+      if (window.ResizeObserver) {
+        this.chartObserver = new window.ResizeObserver(this.resizePriceChart)
+        this.chartObserver.observe(element)
+      }
+      const dates = chartSessionDates(this.priceChartBars, this.marketTimeZone)
       const candles = this.priceChartBars.map(item => [item.open, item.close, item.low, item.high])
-      const volumes = this.priceChartBars.map((item, index) => ({
-        value: Number(item.volume || 0),
-        itemStyle: { color: Number(item.close) >= Number(item.open) ? '#12a87d' : '#ef5b5b' },
-        index
+      const upColor = this.isDarkTheme ? '#5ac9ac' : '#0b8b7a'
+      const downColor = this.isDarkTheme ? '#ed8b81' : '#c05047'
+      const volumes = this.priceChartBars.map(item => ({
+        value: item.volume == null ? null : Number(item.volume),
+        itemStyle: { color: Number(item.close) >= Number(item.open) ? upColor : downColor, opacity: 0.76 }
       }))
       const textColor = this.isDarkTheme ? '#b7c3d5' : '#64748b'
       const splitColor = this.isDarkTheme ? 'rgba(148, 163, 184, .12)' : '#edf1f7'
-      const markLineData = []
-      if (Number(this.priceChart.support) > 0) markLineData.push({ name: this.$t('fastAnalysis.priceChartSupport'), yAxis: Number(this.priceChart.support), lineStyle: { color: '#16a085' } })
-      if (Number(this.priceChart.resistance) > 0) markLineData.push({ name: this.$t('fastAnalysis.priceChartResistance'), yAxis: Number(this.priceChart.resistance), lineStyle: { color: '#e67e22' } })
       const periods = Array.isArray(this.priceChart.moving_average_periods) ? this.priceChart.moving_average_periods : [5, 10, 20]
-      const primaryColor = window.getComputedStyle(element).getPropertyValue('--primary-color').trim() || '#1890ff'
-      const maColors = [primaryColor, '#8b5cf6', '#f59e0b']
-      const maSeries = periods.slice(0, 3).map((period, index) => ({
+      const primaryColor = window.getComputedStyle(element).getPropertyValue('--primary-color').trim() || '#456ca2'
+      const maColors = [this.isDarkTheme ? '#83bfff' : '#356490', this.isDarkTheme ? '#d3a7ec' : '#8766a0', this.isDarkTheme ? '#edc267' : '#af741c']
+      const visiblePeriods = periods.filter(n => Number.isInteger(n) && n > 0 && n <= candles.length).slice(0, 3)
+      const maSeries = visiblePeriods.map((period, index) => ({
         name: `MA${period}`,
         type: 'line',
         data: this.movingAverage(Number(period)),
-        smooth: true,
+        smooth: false,
         symbol: 'none',
         lineStyle: { width: 1.4, color: maColors[index] },
         xAxisIndex: 0,
         yAxisIndex: 0
       }))
       this.priceChartInstance.setOption({
-        animationDuration: 350,
+        animation: false,
         textStyle: { color: textColor },
-        tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
-        legend: { top: 0, right: 8, data: periods.slice(0, 3).map(period => `MA${period}`), textStyle: { color: textColor } },
+        tooltip: { trigger: 'axis', confine: true, renderMode: 'richText', axisPointer: { type: 'cross', lineStyle: { color: primaryColor } } },
+        legend: { top: 0, right: 0, itemWidth: 17, itemHeight: 8, data: visiblePeriods.map(period => `MA${period}`), textStyle: { color: textColor, fontSize: 11 } },
         axisPointer: { link: [{ xAxisIndex: 'all' }] },
         grid: [
-          { left: 12, right: 58, top: 34, height: '60%', containLabel: true },
-          { left: 12, right: 58, top: '77%', height: '15%', containLabel: true }
+          { left: 10, right: 60, top: 35, height: '57%' },
+          { left: 10, right: 60, top: '74%', height: '13%' }
         ],
         xAxis: [
           { type: 'category', data: dates, boundaryGap: true, axisLine: { lineStyle: { color: splitColor } }, axisLabel: { show: false }, splitLine: { show: false } },
-          { type: 'category', gridIndex: 1, data: dates, boundaryGap: true, axisLine: { lineStyle: { color: splitColor } }, axisLabel: { color: textColor, fontSize: 10 }, splitLine: { show: false } }
+          { type: 'category', gridIndex: 1, data: dates, boundaryGap: true, axisLine: { lineStyle: { color: splitColor } }, axisLabel: { color: textColor, fontSize: 10, hideOverlap: true, formatter: value => value.slice(5) }, splitLine: { show: false } }
         ],
         yAxis: [
           { scale: true, position: 'right', axisLabel: { color: textColor, fontSize: 10 }, splitLine: { lineStyle: { color: splitColor } } },
           { scale: true, gridIndex: 1, position: 'right', axisLabel: { show: false }, splitLine: { show: false } }
         ],
-        dataZoom: [{ type: 'inside', xAxisIndex: [0, 1], start: Math.max(0, 100 - (40 / this.priceChartBars.length) * 100), end: 100 }],
+        dataZoom: [{ type: 'inside', xAxisIndex: [0, 1], zoomOnMouseWheel: 'ctrl', preventDefaultMouseMove: false, start: 0, end: 100 }],
         series: [
           {
             name: this.$t('fastAnalysis.priceChartCandles'),
             type: 'candlestick',
             data: candles,
-            itemStyle: { color: '#12a87d', color0: '#ef5b5b', borderColor: '#12a87d', borderColor0: '#ef5b5b' },
-            markLine: { symbol: 'none', label: { color: textColor, formatter: '{b}' }, data: markLineData }
+            itemStyle: { color: upColor, color0: downColor, borderColor: upColor, borderColor0: downColor },
+            markLine: { symbol: 'none', label: { show: false }, data: this.chartLevels }
           },
           ...maSeries,
           { name: this.$t('fastAnalysis.priceChartVolume'), type: 'bar', xAxisIndex: 1, yAxisIndex: 1, data: volumes, barMaxWidth: 8 }
         ]
       }, true)
     },
+    serial (index) { return String(index + 1).padStart(2, '0') },
+    direction (value) { return value > 0 ? 'bias-bullish' : value < 0 ? 'bias-bearish' : '' },
+    compactFigure (value) {
+      return value.toLocaleString(this.$i18n.locale, { notation: 'compact', maximumFractionDigits: 2 })
+    },
+    formatChange (value) {
+      if (value == null) return '—'
+      return (value / 100).toLocaleString(this.$i18n.locale, { style: 'percent', signDisplay: 'exceptZero', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    },
+    dateLabel (value, timeZone) {
+      if (!value) return ''
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+      const date = new Date(value)
+      if (!Number.isFinite(date.getTime())) return ''
+      try {
+        return date.toLocaleDateString(this.$i18n.locale, { calendar: 'gregory', year: 'numeric', month: 'short', day: 'numeric', timeZone: timeZone || undefined })
+      } catch {
+        return date.toISOString().slice(0, 10)
+      }
+    },
     formatNumber (value, decimals = 2) {
+      if (value == null || value === '') return '--'
       const number = Number(value)
       return Number.isFinite(number) ? number.toFixed(decimals) : '--'
     },
@@ -681,9 +747,9 @@ export default {
       if (value === null || value === undefined || value === '') return '--'
       const number = Number(value)
       if (!Number.isFinite(number)) return '--'
-      if (number < 1) return number.toFixed(6)
-      if (number < 100) return number.toFixed(4)
-      return number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      const maximumFractionDigits = Math.abs(number) < 1 ? 8 : Math.abs(number) < 100 ? 4 : 2
+      const quoteDigits = ['HKStock', 'USStock'].includes(this.instrument.market) && number >= 1 ? 2 : maximumFractionDigits
+      return number.toLocaleString(this.$i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: quoteDigits })
     },
     formatMoney (value) {
       const price = this.formatPrice(value)
@@ -696,7 +762,7 @@ export default {
     formatTimestamp (value) {
       if (!value) return '--'
       const date = new Date(value)
-      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString()
+      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(this.$i18n.locale, { calendar: 'gregory' })
     },
     cleanNarrative (value) {
       return String(value || '')
@@ -860,11 +926,6 @@ export default {
       if (item?.kind === 'catalyst') return this.$t('fastAnalysis.monitoredCatalyst')
       return this.$t('fastAnalysis.monitoredInvalidation')
     },
-    monitoringColor (item) {
-      if (item?.kind === 'catalyst' || item?.case === 'bull') return 'green'
-      if (item?.case === 'bear' || item?.kind === 'invalidation') return 'red'
-      return 'orange'
-    },
     scenarioTriggerLabel (scenario) {
       const direct = scenario?.trigger || (Array.isArray(scenario?.triggers) ? scenario.triggers.join('；') : '')
       const normalized = String(direct || '').trim().toLowerCase()
@@ -896,13 +957,6 @@ export default {
     },
     formatInvalidation (value) {
       return typeof value === 'number' ? this.formatMoney(value) : this.cleanNarrative(value)
-    },
-    scoreColor (score) {
-      const value = Number(score)
-      if (value >= 70) return 'green'
-      if (value >= 50) return 'blue'
-      if (value >= 30) return 'orange'
-      return 'red'
     },
     evidenceValue (item) {
       const rawValue = item?.value
@@ -945,14 +999,7 @@ export default {
         })}`)
         .join(' · ') || '--'
     },
-    safeUrl (value) {
-      try {
-        const url = new URL(String(value || ''))
-        return ['http:', 'https:'].includes(url.protocol) ? url.href : ''
-      } catch (_) {
-        return ''
-      }
-    }
+    safeUrl: sourceUrl
   }
 }
 </script>
@@ -960,90 +1007,224 @@ export default {
 <style scoped lang="less">
 .professional-report {
   --report-bg: #fff;
-  --report-soft: #f7f9fc;
-  --report-border: #e4eaf2;
-  --report-text: #17243a;
-  --report-muted: #718096;
-  --report-header-base: #f8fafc;
-  --report-header-end: #f1f4f8;
-  --report-header-text: #17243a;
-  --report-header-muted: #667085;
-  --report-header-shadow: rgba(15, 23, 42, 0.08);
-  --report-bullish: #087a5b;
-  --report-bearish: #c9364f;
-  --report-neutral: #9a6200;
-  display: grid;
-  box-sizing: border-box;
+  --report-soft: #f4f7f8;
+  --report-border: #ccd6dc;
+  --report-text: #233b4e;
+  --report-muted: #52687a;
+  --report-ink: #112840;
+  --report-accent: #007a73;
+  --report-bullish: #007466;
+  --report-bearish: #af3836;
+  --serif: Georgia, 'Times New Roman', 'Songti SC', SimSun, 'Noto Serif CJK SC', serif;
   width: 100%;
   min-width: 0;
-  gap: 14px;
-  padding: 18px;
-  border: 1px solid var(--report-border);
-  border-radius: 12px;
-  background: var(--report-bg);
   color: var(--report-text);
+  background: var(--report-bg);
+  box-sizing: border-box;
+  white-space: normal;
+  container: report / inline-size;
 }
 
-.professional-report *,
-.professional-report *::before,
-.professional-report *::after { box-sizing: border-box; }
+.theme-dark {
+  --report-bg: #121312;
+  --report-soft: #1d201f;
+  --report-border: #3d4747;
+  --report-text: #e0e7e6;
+  --report-muted: #a7b6bb;
+  --report-ink: #f3f6f4;
+  --report-accent: #6ed5c7;
+  --report-bullish: #6ed5c7;
+  --report-bearish: #ff9d92;
+}
 
-.professional-report > * { min-width: 0; max-width: 100%; }
+.publication {
+  padding: clamp(18px, 4.7cqw, 52px) clamp(18px, 5.4cqw, 66px);
+  font-size: 15px;
+  font-size: clamp(14px, 1.64cqw, 17px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
 
-.report-header {
+  p, h1, h2, figure, dl, dd, ol { margin: 0; }
+  h1, h2, strong { color: var(--report-ink); }
+  h1, h2 { font-family: var(--serif); text-wrap: balance; }
+  h1 { font-size: clamp(26px, 4.35cqw, 48px); line-height: 1.22; letter-spacing: -.028em; font-weight: 700; }
+  h2 { font-size: 1.4em; line-height: 1.35; font-weight: 700; }
+  a { color: var(--report-accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { color: var(--report-ink); }
+  time, small { color: var(--report-muted); font-size: 12px; }
+}
+
+.masthead, .security-line, .security-symbol, .security-quote, .exhibit figcaption {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+
+.masthead, .security-line, .exhibit figcaption { justify-content: space-between; }
+.masthead {
+  padding-bottom: 14px;
+  border-bottom: 3px solid var(--report-ink);
+  .imprint { display: flex; align-items: baseline; gap: 12px; line-height: 1; }
+  strong { font-family: var(--serif); font-size: clamp(21px, 2.9cqw, 32px); letter-spacing: -.045em; }
+  span { font-size: 11px; color: var(--report-accent); font-weight: 700; letter-spacing: .19em; text-transform: uppercase; }
+  time { font-size: 13px; }
+}
+.security-line { margin: 16px 0 22px; color: var(--report-muted); font-size: 13px; line-height: 1.5; }
+.security-symbol bdi { color: var(--report-accent); font-size: 15px; font-weight: 750; letter-spacing: .06em; }
+.security-symbol span { padding-inline-start: 12px; border-inline-start: 1px solid var(--report-border); }
+.security-quote bdi { color: var(--report-ink); font-weight: 700; font-size: 15px; }
+.security-quote span { font-weight: 600; }
+.publication .standfirst { margin-top: 16px; color: var(--report-text); font-size: 1.12em; line-height: 1.75; text-wrap: pretty; }
+.publication-warning, .candidate-notice { color: var(--report-muted); border-inline-start: 2px solid var(--report-accent); padding-inline-start: 1em; font-size: .94em; }
+.publication .publication-warning { margin-top: 1em; font-size: 13px; }
+
+.research-body {
+  display: flow-root;
+  margin-top: 27px;
+  border-top: 1px solid var(--report-border);
+  padding-top: 26px;
+}
+
+.margin-notes {
+  width: 31%;
+  float: right;
+  float: inline-end;
+  margin-inline-start: 4%;
+  margin-bottom: 24px;
+  border-top: 3px solid var(--report-accent);
+  font-size: 13px;
+  line-height: 1.65;
+  h2 { font-family: inherit; font-size: 15px; padding: 12px 0; }
+  /deep/ .research-outlooks { display: grid; gap: 12px; margin: 0; padding-top: 10px; }
+  /deep/ .research-outlooks article > span { color: var(--report-muted); }
+  /deep/ .research-outlooks article p { margin-top: 3px; }
+  /deep/ .research-outlooks .valuation { color: var(--report-muted); }
+}
+.decision-record {
   display: grid;
-  position: relative;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 36%);
-  align-items: stretch;
-  gap: 18px;
-  overflow: hidden;
-  padding: 18px;
-  border: 1px solid color-mix(in srgb, var(--primary-color, #1890ff) 22%, var(--report-border));
-  border-radius: 12px;
-  background:
-    radial-gradient(circle at 88% 0, color-mix(in srgb, var(--primary-color, #1890ff) 16%, transparent), transparent 42%),
-    linear-gradient(135deg, color-mix(in srgb, var(--primary-color, #1890ff) 4%, var(--report-header-base)), var(--report-header-end));
-  box-shadow:
-    inset 3px 0 0 color-mix(in srgb, var(--primary-color, #1890ff) 78%, transparent),
-    0 12px 28px var(--report-header-shadow);
-  color: var(--report-header-text);
-  h2 { margin: 6px 0; color: var(--report-header-text); font-size: 24px; line-height: 1.25; }
-  p { margin: 0; color: var(--report-header-muted); }
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  padding: 11px 0;
+  border-block: 1px solid var(--report-border);
+  &:empty { display: none; }
+  dt { color: var(--report-muted); }
+  dd { text-align: end; font-weight: 700; }
 }
-
-.report-identity { display: grid; align-content: center; min-width: 0; padding: 4px 10px; }
-.report-kicker { color: var(--primary-color, #1890ff); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.decision-panel {
+.research-body .decision-record { margin-top: 14px; }
+.figures {
+  width: 100%;
+  margin-top: 18px;
+  font-size: 12px;
+  line-height: 1.55;
+  caption { caption-side: top; text-align: start; font-weight: 700; padding: 0 0 6px; }
+  th, td { font-weight: 500; text-align: end; border-bottom: 1px solid var(--report-border); padding: 6px 0; }
+  th:first-child { text-align: start; }
+  th + *, td + * { padding-inline-start: 4px; }
+  thead th { color: var(--report-muted); font-size: 11px; }
+}
+.exhibit { display: flow-root; }
+.exhibit figcaption { line-height: 1.45; font-size: 14px; margin-bottom: 9px; }
+.exhibit figcaption span { font-size: 11px; color: var(--report-muted); }
+.price-chart { height: clamp(225px, 29cqw, 320px); width: 100%; min-width: 0; }
+.chart-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--report-muted);
+  font-size: 12px;
+  i { display: inline-block; width: 18px; margin-inline-end: 6px; vertical-align: middle; border-top: 2px dashed; }
+}
+.essay { display: flow-root; }
+.essay + .essay, .exhibit + .essay { margin-top: 1.8em; }
+.essay p { margin-top: .65em; white-space: pre-line; text-wrap: pretty; }
+.folio { color: var(--report-accent); padding-inline-end: 12px; font: 600 .65em/1.25 Arial, sans-serif; letter-spacing: .08em; vertical-align: .12em; }
+.citation { padding-inline-start: .35em; color: var(--report-accent); font-size: .74em; }
+.citation a { text-decoration: none; }
+.citation a:hover { text-decoration: underline; }
+.ruled { border-top: 1px solid var(--report-ink); padding-top: 1.25em; margin-top: 2.1em; }
+.ruled h2 { margin-bottom: .65em; }
+.scenario {
   display: grid;
-  grid-template-columns: minmax(94px, auto) minmax(130px, 1fr);
-  grid-template-areas:
-    'bias confidence'
-    'meter meter'
-    'caption caption';
-  align-content: center;
-  gap: 9px 18px;
-  min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--primary-color, #1890ff) 14%, var(--report-border));
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--primary-color, #1890ff) 4%, var(--report-bg));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 42%, transparent);
+  grid-template-columns: minmax(108px, 23%) 1fr auto;
+  gap: 5px 16px;
+  align-items: baseline;
+  border-top: 1px solid var(--report-border);
+  padding: 13px 0;
+  font-size: .94em;
+  small { display: block; font-size: .89em; }
+  > bdi { font-weight: 600; }
 }
-.decision-bias { display: grid; grid-area: bias; align-content: center; gap: 2px; }
-.decision-bias strong { color: var(--report-neutral); font-size: 22px; line-height: 1.2; }
-.decision-confidence { display: grid; grid-area: confidence; justify-items: end; align-content: center; gap: 2px; text-align: right; }
-.decision-panel .decision-heading { font-size: 10px; letter-spacing: 0.06em; }
-.decision-panel .decision-heading,
-.decision-panel .confidence-caption { color: var(--report-header-muted); }
-.decision-panel .trade-action { color: var(--report-header-text); font-size: 12px; font-weight: 600; }
-.decision-panel .confidence-value { color: var(--report-header-text); font-size: 25px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.15; }
-.confidence-meter { grid-area: meter; height: 5px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--report-header-muted) 18%, transparent); }
-.confidence-meter span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--primary-color, #1890ff) 72%, #fff), var(--primary-color, #1890ff)); box-shadow: 0 0 10px color-mix(in srgb, var(--primary-color, #1890ff) 35%, transparent); transition: width 0.35s ease; }
-.confidence-caption { grid-area: caption; text-align: right; }
-.bias-bullish .decision-bias strong { color: var(--report-bullish); }
-.bias-bearish .decision-bias strong { color: var(--report-bearish); }
-.bias-neutral .decision-bias strong { color: var(--report-neutral); }
-.candidate-notice { margin-bottom: 12px; }
+.publication .scenario-bull, .bias-bullish { color: var(--report-bullish); }
+.publication .scenario-bear, .bias-bearish { color: var(--report-bearish); }
+
+.ledger {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 5%;
+  font-size: 14px;
+  margin: 14px 0;
+  > div { display: flex; justify-content: space-between; gap: 3px 14px; align-items: baseline; border-bottom: 1px solid var(--report-border); padding: 9px 0; }
+  span { color: var(--report-muted); }
+  strong { text-align: end; }
+}
+.warning-line { color: var(--report-muted); font-size: 13px; }
+.bibliography {
+  ol { padding: 0; list-style: none; columns: 2; column-gap: 30px; }
+  li { display: flex; align-items: baseline; padding: 6px 0; gap: 12px; font-size: 14px; break-inside: avoid; }
+  li > span { min-width: 23px; color: var(--report-muted); }
+  small { display: block; }
+}
+.appendices {
+  margin-top: 2em;
+  padding-top: 6px;
+  border-top: 1px solid var(--report-ink);
+  font-size: 13px;
+  details { border-bottom: 1px solid var(--report-border); padding-bottom: 12px; }
+  details:not([open]) { padding-bottom: 0; }
+  summary { padding: 12px 0; color: var(--report-ink); cursor: pointer; font-weight: 600; }
+  summary:hover { color: var(--report-accent); }
+  p { margin-top: .5em; }
+  small { display: block; }
+  /deep/ .equity-evidence { background: transparent; color: var(--report-text); border-radius: 0; }
+  /deep/ .equity-evidence > summary { padding-inline: 0; }
+}
+.finding { border-top: 1px solid var(--report-border); padding: 12px 0; }
+.finding > strong { margin-inline-end: 12px; }
+.finding > span, .finding small { color: var(--report-muted); }
+.finding ul { margin: 6px 0; padding-inline-start: 18px; }
+.finding li + li { margin-top: 6px; }
+.report-footer { margin-top: 2em; border-top: 2px solid var(--report-ink); padding-top: 16px; color: var(--report-muted); font-size: 13px; }
+.report-footer > div { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11px; margin-top: 7px; }
+
+@container report (max-width: 780px) {
+  .margin-notes { width: auto; float: none; margin-inline: 0; }
+  .margin-notes /deep/ .research-outlooks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .figures { font-size: 13px; }
+  .bibliography ol { columns: 1; }
+}
+@container report (max-width: 560px) {
+  .masthead { gap: 8px; padding-bottom: 11px; }
+  .masthead .imprint { gap: 8px; }
+  .masthead span { font-size: 9px; }
+  .masthead time { font-size: 11px; }
+  .security-line { margin: 12px 0 16px; }
+  .security-symbol, .security-quote { gap: 5px 8px; font-size: 12px; }
+  .security-symbol span { border: none; padding-inline-start: 0; }
+  .margin-notes /deep/ .research-outlooks { grid-template-columns: 1fr; gap: 8px; }
+  .margin-notes /deep/ .research-outlooks article > div { display: inline-flex; margin-inline-start: 9px; }
+  .margin-notes /deep/ .research-outlooks article strong { font-size: 14px; }
+  .ledger, .scenario { grid-template-columns: 1fr; }
+}
+@media print {
+  .professional-report { --report-bg: white; --report-ink: #112840; --report-accent: #007a73; --report-text: #233b4e; --report-muted: #52687a; --report-border: #ccd6dc; --report-bullish: #007466; --report-bearish: #af3836; }
+  .publication { padding: 0; }
+  .publication h2 { break-after: avoid; }
+  .publication p { orphans: 3; widows: 3; }
+  .exhibit, .scenario, .figures, .bibliography li { break-inside: avoid; }
+  .appendices details:not([open]), .evidence-collapse { display: none; }
+}
 
 .report-state { display: grid; place-items: center; gap: 10px; min-height: 260px; color: var(--report-muted); }
 .state-icon { color: #f59e0b; font-size: 30px; }
@@ -1094,61 +1275,7 @@ export default {
 .report-preview article strong { overflow: hidden; color: var(--report-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .report-preview article span { overflow: hidden; color: var(--report-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 
-.executive-summary, .quality-panel, .report-section { padding: 16px; border: 1px solid var(--report-border); border-radius: 10px; background: var(--report-soft); }
-.executive-summary p, .dimension-card p, .scenario-grid p, .claim-list p { margin: 8px 0 0; color: var(--report-text); line-height: 1.75; }
-.section-title { margin-bottom: 12px; color: var(--report-text); font-size: 15px; font-weight: 700; .anticon { margin-right: 6px; color: var(--primary-color, #1677ff); } }
-.price-chart-section { background: var(--report-bg); }
-.price-chart-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.price-chart-heading > span { color: var(--report-muted); font-size: 11px; text-align: right; }
-.price-chart { width: 100%; height: 310px; }
-.price-chart-note { margin: 6px 0 0; color: var(--report-muted); font-size: 11px; }
-.price-chart-note .anticon { margin-right: 4px; color: var(--primary-color, #1890ff); }
-
-.brief-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.brief-card { display: grid; gap: 7px; padding: 14px; border: 1px solid var(--report-border); border-left-width: 4px; border-radius: 9px; background: var(--report-bg); }
-.brief-card > span { color: var(--report-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.brief-card p { margin: 0; color: var(--report-text); line-height: 1.75; }
-.brief-card small { color: var(--report-muted); overflow-wrap: anywhere; }
-.thesis-card { border-left-color: var(--primary-color, #1890ff); }
-.variant-card { border-left-color: #8b5cf6; }
-.monitoring-list { margin-top: 14px; }
-.monitoring-list > strong { color: var(--report-text); font-size: 13px; }
-.monitoring-list ul { display: grid; gap: 8px; margin: 9px 0 0; padding: 0; list-style: none; }
-.monitoring-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; background: var(--report-bg); color: var(--report-text); }
-.monitoring-list li small { color: var(--report-muted); }
-
-.quality-panel { display: grid; grid-template-columns: 100px 1fr; gap: 18px; }
-.quality-score { display: grid; justify-items: center; gap: 6px; color: var(--report-muted); font-size: 12px; }
-.quality-grid, .risk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.quality-grid > div, .risk-grid > div { display: grid; gap: 4px; padding: 10px; border-radius: 8px; background: var(--report-bg); span { color: var(--report-muted); font-size: 12px; } strong { color: var(--report-text); } }
-.research-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.research-summary > div { display: grid; gap: 4px; padding: 10px; border-radius: 8px; background: var(--report-bg); span { color: var(--report-muted); font-size: 12px; } strong { color: var(--report-text); overflow-wrap: anywhere; } }
-.research-capabilities { margin-top: 10px; }
-
-.dimension-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.dimension-card, .scenario-grid article, .claim-list article { min-width: 0; padding: 13px; border: 1px solid var(--report-border); border-radius: 9px; background: var(--report-bg); overflow-wrap: anywhere; }
-.dimension-card header { display: flex; align-items: center; justify-content: space-between; }
-.event-status { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; color: var(--report-muted); font-size: 12px; }
-.event-list { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--report-border); }
-.event-list li { padding: 9px 0; line-height: 1.5; }
-.event-list small { display: block; margin-top: 3px; color: var(--report-muted); font-size: 11px; }
-.scenario-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.scenario-grid article { display: grid; align-content: start; gap: 5px; border-top-width: 3px; overflow-wrap: anywhere; }
-.scenario-bull { border-top-color: #10b981 !important; }
-.scenario-base { border-top-color: #f59e0b !important; }
-.scenario-bear { border-top-color: #ef4444 !important; }
-.scenario-grid article > span { font-size: 18px; font-weight: 700; }
-.scenario-grid small, .claim-list small { color: var(--report-muted); overflow-wrap: anywhere; }
-
-.claim-list { display: grid; gap: 8px; }
-.claim-list article { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 8px; }
-.claim-list article p { margin: 0; }
-.claim-list article small { grid-column: 2; }
-.tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
-.tag-list.compact { margin-top: 8px; }
-.risk-warnings { margin-top: 10px; }
-
-.evidence-collapse { overflow: hidden; border: 1px solid var(--report-border); border-radius: 10px; background: var(--report-soft); }
+.evidence-collapse { overflow: hidden; background: var(--report-bg); }
 .evidence-collapse /deep/ .ant-collapse-item { border-color: var(--report-border); }
 .evidence-collapse /deep/ .ant-collapse-header {
   color: var(--report-text);
@@ -1172,58 +1299,17 @@ export default {
 .evidence-observed { display: -webkit-box; max-height: 3em; overflow: hidden; font-variant-numeric: tabular-nums; line-height: 1.5; overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .evidence-row small { color: var(--report-muted); }
 .evidence-timestamp { white-space: nowrap; }
-.evidence-row a { color: var(--primary-color, #60a5fa); }
-.report-footer { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--report-muted); font-size: 11px; }
-
-.theme-dark {
-  --report-bg: #121312;
-  --report-soft: #121312;
-  --report-border: rgba(255, 255, 255, 0.11);
-  --report-text: #e5e7eb;
-  --report-muted: #9ca3af;
-  --report-header-base: #121312;
-  --report-header-end: #121312;
-  --report-header-text: #f3f4f6;
-  --report-header-muted: #a3a3a3;
-  --report-header-shadow: rgba(0, 0, 0, 0.32);
-  --report-bullish: #65d9af;
-  --report-bearish: #ff9aa8;
-  --report-neutral: #f2c45e;
-}
-.theme-dark .report-header,
-.theme-dark .decision-panel,
-.theme-dark .research-loading {
-  background: var(--report-bg);
-}
-.theme-dark .decision-panel { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
-.theme-dark /deep/ .ant-progress-circle .ant-progress-text {
-  color: var(--report-text) !important;
-}
+.evidence-row a { color: var(--report-accent); }
 
 @media (max-width: 900px) {
-  .quality-grid, .risk-grid, .dimension-grid, .research-summary, .brief-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scenario-grid { grid-template-columns: 1fr; }
   .report-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
 @media (max-width: 600px) {
-  .professional-report { padding: 10px; }
-  .report-header { grid-template-columns: minmax(0, 1fr); padding: 14px; }
-  .report-identity { padding: 2px 4px; }
-  .decision-panel { grid-template-columns: minmax(84px, auto) minmax(0, 1fr); padding: 12px; }
-  .confidence-caption { text-align: left; }
-  .quality-panel { grid-template-columns: 1fr; }
-  .quality-grid, .risk-grid, .dimension-grid, .scenario-grid, .research-summary, .brief-grid { grid-template-columns: minmax(0, 1fr); }
-  .monitoring-list li { grid-template-columns: auto minmax(0, 1fr); }
-  .monitoring-list li small { grid-column: 2; }
   .research-loading { min-height: 0; padding: 16px; }
   .research-loading__header { grid-template-columns: auto minmax(0, 1fr); }
   .research-loading__header time { grid-column: 2; }
   .research-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; }
   .research-pipeline::before { display: none; }
   .report-preview { grid-template-columns: minmax(0, 1fr); }
-  .price-chart-heading { display: grid; }
-  .price-chart-heading > span { text-align: left; }
-  .price-chart { height: 270px; }
 }
 </style>

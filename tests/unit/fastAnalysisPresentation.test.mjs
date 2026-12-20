@@ -169,7 +169,9 @@ test('professional evidence table inherits report theme colors in dark mode', ()
   assert.match(report, /\.evidence-collapse \/deep\/ \.ant-collapse-header[\s\S]*?color: var\(--report-text\)/)
   assert.match(report, /\.evidence-collapse \/deep\/ \.ant-collapse-content[\s\S]*?background: var\(--report-bg\)/)
   assert.match(report, /\.evidence-row strong, \.evidence-row > span \{ color: var\(--report-text\)/)
-  assert.match(report, /\.theme-dark \/deep\/ \.ant-progress-circle \.ant-progress-text[\s\S]*?color: var\(--report-text\) !important/)
+  assert.match(report, /\.theme-dark \{[\s\S]*?--report-text:/)
+  assert.doesNotMatch(report, /<a-progress|confidence-meter/)
+  assert.match(report, /qualityPercent != null/)
 })
 
 test('professional loading workflow follows the active theme color', () => {

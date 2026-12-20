@@ -241,7 +241,7 @@ export default {
       const date = new Date(value)
       if (!Number.isFinite(date.getTime())) return ''
       try {
-        return date.toLocaleString(this.$i18n.locale, { timeZone: this.view.timezone })
+        return date.toLocaleString(this.$i18n.locale, { calendar: 'gregory', timeZone: this.view.timezone })
       } catch {
         return date.toISOString()
       }

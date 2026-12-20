@@ -10,6 +10,7 @@ const shared = {
   'settings.venues.name.forthright': 'Forthright',
   'aiToken.errorModelRate': '{model} · {field}: {reason}',
   'aiToken.sourceCost': '{value} USD/M-Token',
+  'fastAnalysis.publication.imprint': 'Research',
   'fastAnalysis.unit.bps': 'bps',
   'trading-assistant.brokerNames.ibkr': 'Interactive Brokers (IBKR)',
   'trading-assistant.brokerNames.tiger': 'Tiger Brokers',
