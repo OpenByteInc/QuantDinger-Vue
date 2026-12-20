@@ -2,12 +2,28 @@ import test from 'node:test'
 import { blsRows, hiborRows, pollDelay } from '../../src/views/ai-analysis/components/equityEvidence.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import locales from '../../src/locales/lang/equity-research.js'
 import { createRequire } from 'node:module'
 
 const compiler = createRequire(import.meta.url)('vue/compiler-sfc')
 const source = readFileSync(new URL('../../src/views/ai-analysis/components/EquityEvidence.vue', import.meta.url), 'utf8')
 const descriptor = compiler.parse({ source })
 const component = input => new Function('equityContext', 'blsRows', 'hiborRows', 'pollDelay', descriptor.script.content.replace(/^import .+$/gm, '').replace('export default', 'return'))(input, blsRows, hiborRows, pollDelay)
+
+test('daily gaps show missing sessions once without counting observed bars or guessing a legacy count', () => {
+  const { methods, computed } = component()
+  const view = { sessions: 116, gaps: ['daily_window', 'daily', 'news'], missing_sessions: ['2026-11-02', '2026-11-13', '2026-11-17', '2026-11-23'] }
+  for (const locale of Object.values(locales)) {
+    const vm = { ...methods, view, $t: key => locale[key] }
+    const daily = locale['equityResearch.dailyBars']
+    assert.ok(daily)
+    assert.deepEqual(computed.gaps.call(vm), [daily + ' (4)', locale['equityResearch.news']])
+    vm.view = { gaps: ['daily'] }
+    assert.deepEqual(computed.gaps.call(vm), [daily])
+    vm.view = { gaps: [] }
+    assert.deepEqual(computed.gaps.call(vm), [])
+  }
+})
 
 test('a selected equity only uses a matching response and reports never collect', async () => {
   const events = []

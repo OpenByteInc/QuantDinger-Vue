@@ -173,7 +173,7 @@ export default {
     gaps () {
       const keys = {
         directory: 'directory',
-        daily_window: 'sessions',
+        daily_window: 'dailyBars',
         annual_revenue: 'revenue',
         historical_hibor: 'historical',
         disclosures: 'title',
@@ -181,7 +181,7 @@ export default {
         company: 'listed',
         security: 'listed',
         news: 'news',
-        daily: 'sessions',
+        daily: 'dailyBars',
         stale_quote: 'stale',
         quote: 'stale',
         quote_identity: 'stale',
@@ -191,7 +191,11 @@ export default {
         us_macro: 'macro',
         hibor: 'historical'
       }
-      return [...new Set((this.view?.gaps || []).map(key => this.label(keys[key] || 'excerpt')))]
+      const missing = this.view?.missing_sessions
+      return [...new Set((this.view?.gaps || []).map(key => {
+        const label = this.label(keys[key] || 'excerpt')
+        return keys[key] === 'dailyBars' && Array.isArray(missing) && missing.length ? `${label} (${missing.length})` : label
+      }))]
     }
   },
   watch: {
