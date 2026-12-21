@@ -36,6 +36,25 @@ test('options range uses the option currency, keeps zero ratios and signed skew,
   }
 })
 
+test('positioning-only chains show available ratios and strikes without implying a price range', () => {
+  const value = { scope: 'positioning_only', expiry: base.expiry, spot: 130, spot_currency: 'USD', put_call_volume_ratio: 0 }
+  const volumeOnly = snapshot(value, 'en-US', 'yahoo')
+  assert.equal(volumeOnly.positioningOnly, true)
+  assert.equal(volumeOnly.source, 'Yahoo Finance')
+  assert.deepEqual(volumeOnly.rows, [{ key: 'optionVolume', value: '0.00' }])
+  assert.deepEqual([volumeOnly.low, volumeOnly.high, volumeOnly.move, volumeOnly.days], ['', '', '', ''])
+  const oi = snapshot({ ...value, put_call_volume_ratio: null, put_call_open_interest_ratio: 1.245, call_oi_peak_strike: 135 })
+  assert.deepEqual(oi.rows, [{ key: 'optionOI', value: '1.25' }, { key: 'optionCall', value: '135.00' }])
+  assert.equal(snapshot({ ...value, put_call_volume_ratio: null }), null)
+  assert.equal(snapshot({ ...value, put_call_volume_ratio: -1, put_call_open_interest_ratio: '' }), null)
+  assert.equal(snapshot({ ...value, scope: undefined }), null)
+  assert.equal(snapshot(base).positioningOnly, false)
+  for (const [locale, messages] of Object.entries(locales)) {
+    assert.ok(messages['equityResearch.optionActivity'], locale)
+    assert.ok(messages['equityResearch.optionActivityNote'], locale)
+  }
+})
+
 test('market close timestamps stay in the exchange time zone and tiny moves remain visible', () => {
   const hk = snapshot({ ...base, implied_move_pct: 0.0012 }, 'en-US', 'hkex', '2026-12-18T08:00:00Z')
   const us = snapshot(base, 'en-US', 'yahoo', '2026-12-18T21:00:00Z')

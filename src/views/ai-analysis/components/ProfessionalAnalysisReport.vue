@@ -159,8 +159,8 @@
         </div>
 
         <section v-if="optionMarket" class="ruled option-market">
-          <h2>{{ $t('equityResearch.optionTitle') }}</h2>
-          <div class="option-range">
+          <h2>{{ $t(optionMarket.positioningOnly ? 'equityResearch.optionActivity' : 'equityResearch.optionTitle') }}</h2>
+          <div v-if="optionMarket.move" class="option-range">
             <strong dir="ltr">{{ optionMarket.move }}</strong>
             <bdi v-if="optionMarket.low" dir="ltr">{{ optionMarket.low }} – {{ optionMarket.high }} {{ optionMarket.currency }}</bdi>
           </div>
@@ -174,7 +174,7 @@
               <dd><bdi dir="ltr">{{ row.value }}</bdi></dd>
             </div>
           </dl>
-          <small>{{ $t('equityResearch.optionNote') }}
+          <small>{{ $t(optionMarket.positioningOnly ? 'equityResearch.optionActivityNote' : 'equityResearch.optionNote') }}
             <span v-if="optionMarket.delay">{{ $t('equityResearch.optionDelay', { hours: optionMarket.delay }) }}</span>
           </small>
           <small v-if="optionMarket.source || optionMarket.asOf" class="option-basis">

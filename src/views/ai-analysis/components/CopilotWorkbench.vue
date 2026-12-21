@@ -776,7 +776,8 @@ import { getEconomicCalendar } from '@/api/global-market'
 import { getMembershipPlans } from '@/api/billing'
 import { messageAiUsage } from '@/utils/aiUsageDisplay'
 import { getMonitors, addMonitor, updateMonitor, deleteMonitor } from '@/api/portfolio'
-import { fastAnalyze } from '@/api/fast-analysis'
+import { fastAnalyze, professionalTask } from '@/api/fast-analysis'
+import { resolveProfessionalTask } from '@/utils/professionalTask.mjs'
 import { formatUserDateTime } from '@/utils/userTime'
 import storage from 'store'
 import { startWatchlistQuoteStream } from '@/utils/watchlistQuoteStream'
@@ -3196,7 +3197,7 @@ export default {
       if (version?.disabled) return {}
       return {
         ...(professional ? { use_equity_context: true } : {}),
-        ...(version?.id ? { equity_snapshot_id: version.id } : {})
+        ...(version?.id && (version.expiresAt == null || version.expiresAt > Date.now()) ? { equity_snapshot_id: version.id } : {})
       }
     },
     buildChatContext (message = '', resolvedSymbol = null) {
@@ -3410,7 +3411,8 @@ export default {
       }
     },
     async fetchProfessionalAnalysis (target) {
-      const res = await fastAnalyze({
+      const submitted = await fastAnalyze({
+        prefer_background: true,
         ...this.snapshotFor(target, true),
         model: this.aiSelectedModel,
         market: target.market,
@@ -3423,6 +3425,7 @@ export default {
         research_mode: this.activeResearchMode,
         response_contract: 'professional_report_v1'
       })
+      const res = await resolveProfessionalTask(submitted, professionalTask)
       if (!res || res.code === 0) {
         const err = new Error((res && res.msg) || this.i18nText('aiAssetAnalysis.copilot.analysisFailed', 'Analysis failed'))
         err.response = { data: res || {} }

@@ -144,7 +144,7 @@
 </template>
 
 <script>
-import { blsRows, hiborRows, pollDelay } from './equityEvidence.mjs'
+import { blsRows, hiborRows, pollDelay, previewTiming } from './equityEvidence.mjs'
 import { financialPeriodKey } from '@/utils/researchNote'
 import { equityContext } from '@/api/fast-analysis'
 
@@ -363,8 +363,9 @@ export default {
       if (record.status === 'disabled') {
         this.$emit('disabled', { market: this.market, symbol: this.symbol, disabled: true })
       } else if (record.status === 'ready') {
-        this.$emit('ready', { market: this.market, symbol: this.symbol, id: record.id })
-        this.timer = setTimeout(() => this.refresh(), 600000)
+        const { expiresAt, refreshIn } = previewTiming(record)
+        this.$emit('ready', { market: this.market, symbol: this.symbol, id: record.id, expiresAt })
+        this.timer = setTimeout(() => this.refresh(), refreshIn)
       } else {
         const delay = pollDelay(record.status, Date.now() - startedAt)
         if (delay) this.timer = setTimeout(() => this.load(generation, startedAt), delay)

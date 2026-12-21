@@ -1,5 +1,6 @@
 import test from 'node:test'
-import { blsRows, hiborRows, pollDelay } from '../../src/views/ai-analysis/components/equityEvidence.mjs'
+import { resolveProfessionalTask } from '../../src/utils/professionalTask.mjs'
+import { blsRows, hiborRows, pollDelay, previewTiming } from '../../src/views/ai-analysis/components/equityEvidence.mjs'
 import { financialPeriodKey } from '../../src/utils/researchNote.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -9,7 +10,22 @@ import { createRequire } from 'node:module'
 const compiler = createRequire(import.meta.url)('vue/compiler-sfc')
 const source = readFileSync(new URL('../../src/views/ai-analysis/components/EquityEvidence.vue', import.meta.url), 'utf8')
 const descriptor = compiler.parse({ source })
-const component = input => new Function('equityContext', 'blsRows', 'hiborRows', 'pollDelay', 'financialPeriodKey', descriptor.script.content.replace(/^import .+$/gm, '').replace('export default', 'return'))(input, blsRows, hiborRows, pollDelay, financialPeriodKey)
+const component = input => new Function('equityContext', 'blsRows', 'hiborRows', 'pollDelay', 'previewTiming', 'financialPeriodKey', descriptor.script.content.replace(/^import .+$/gm, '').replace('export default', 'return'))(input, blsRows, hiborRows, pollDelay, previewTiming, financialPeriodKey)
+
+test('preview lifetime follows collection time, including on market holidays', async () => {
+  const now = Date.parse('2026-12-20T15:21:00+08:00')
+  const record = { status: 'ready', id: 'fresh', last_session: '2026-12-18', available_at: '2026-12-20T15:19:00+08:00' }
+  assert.deepEqual(previewTiming(record, now), { expiresAt: now + 480000, refreshIn: 600000 })
+  assert.ok(previewTiming({ as_of: '2026-12-20T00:39:00+08:00' }, now).expiresAt < now)
+  assert.equal(previewTiming({ as_of: 'invalid' }, now).expiresAt, 0)
+  record.available_at = new Date(Date.now() - 120000).toISOString()
+  const events = []
+  const vm = { ...component(async () => ({ data: record })).methods, market: 'HKStock', symbol: '09636', generation: 1,
+    $emit: (...args) => events.push(args) }
+  await vm.load(1)
+  vm.cancel()
+  assert.deepEqual(events, [['ready', { market: vm.market, symbol: vm.symbol, id: record.id, expiresAt: Date.parse(record.available_at) + 600000 }]])
+})
 
 test('company evidence is optional and limits labels, dates, trend rows and outbound links', () => {
   const { methods, computed } = component()
@@ -96,7 +112,7 @@ test('a selected equity only uses a matching response and reports never collect'
   assert.equal(events.length, 0)
   await vm.load(2)
   vm.cancel()
-  assert.deepEqual(events[0], ['ready', { market: 'HKStock', symbol: '00700.HK', id: 'abc' }])
+  assert.deepEqual(events[0], ['ready', { market: 'HKStock', symbol: '00700.HK', id: 'abc', expiresAt: 0 }])
   vm.evidence = { id: 'abc' }
   vm.refresh()
   assert.equal(vm.timer, null)
@@ -115,7 +131,8 @@ function workbenchMethods () {
   const code = methods.filter(node => ['snapshotFor', 'fetchProfessionalAnalysis', 'retryProfessionalAnalysis',
     'professionalAnalysisError', 'isInProgressError'].includes(node.key.name))
     .map(node => parsed.script.content.slice(node.start, node.end)).join(',')
-  return new Function('fastAnalyze', 'return ({' + code + '})')
+  return new Function('resolveProfessionalTask', 'professionalTask', 'fastAnalyze', 'return ({' + code + '})')
+    .bind(null, resolveProfessionalTask, assert.fail)
 }
 
 test('retry translates missing daily evidence and clears the running state', async () => {
@@ -142,6 +159,7 @@ test('daily professional requests opt in only on supported markets and keep matc
   const target = { market: 'HKStock', symbol: '00700' }
   await vm.fetchProfessionalAnalysis(target)
   assert.equal(requests[0].timeframe, '1D')
+  assert.equal(requests[0].prefer_background, true)
   assert.equal(requests[0].use_equity_context, true)
   assert.equal(requests[0].equity_snapshot_id, undefined)
   vm.equityVersion = { ...target, id: 'v1' }
@@ -149,6 +167,13 @@ test('daily professional requests opt in only on supported markets and keep matc
   await vm.fetchProfessionalAnalysis(target)
   assert.equal(requests[1].use_equity_context, true)
   assert.equal(requests[1].equity_snapshot_id, 'v1')
+  vm.equityVersion = { ...target, id: 'old', expiresAt: Date.now() - 1 }
+  assert.deepEqual(vm.snapshotFor(target), {})
+  await vm.fetchProfessionalAnalysis(target)
+  assert.equal(requests[2].use_equity_context, true)
+  assert.equal(requests[2].equity_snapshot_id, undefined)
+  vm.equityVersion = { ...target, id: 'fresh', expiresAt: Date.now() + 600000 }
+  assert.deepEqual(vm.snapshotFor(target, true), { use_equity_context: true, equity_snapshot_id: 'fresh' })
   assert.deepEqual(vm.snapshotFor({ market: 'USStock', symbol: 'AAPL' }, true), { use_equity_context: true })
   assert.deepEqual(vm.snapshotFor({ market: 'Crypto', symbol: 'BTC/USDT' }, true), {})
   vm.equityVersion = { ...target, disabled: true }

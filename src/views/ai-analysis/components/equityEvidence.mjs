@@ -44,6 +44,14 @@ export function blsRows (view, facts = []) {
   return rows
 }
 
+export function previewTiming (record, now = Date.now()) {
+  const refreshIn = 600000
+  // Research collection time can be fresh even when the last trading session is days old.
+  const collected = Date.parse(record.available_at || record.as_of)
+  const expiresAt = Number.isFinite(collected) ? Math.min(now, collected) + refreshIn : 0
+  return { refreshIn, expiresAt }
+}
+
 export function pollDelay (status, elapsed) {
   if (!['pending', 'stale', 'partial'].includes(status) || elapsed >= 600000) return 0
   let interval = 3000
