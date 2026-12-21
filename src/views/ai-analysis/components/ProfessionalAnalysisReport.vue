@@ -110,7 +110,7 @@
             <table v-if="financials" class="figures">
               <caption>
                 <component :is="safeUrl(financials.period.source_url) ? 'a' : 'span'" :href="safeUrl(financials.period.source_url) || undefined" rel="noopener noreferrer" target="_blank">
-                  {{ $t('equityResearch.' + (financials.period.period_type === 'quarterly' ? 'quarter' : financials.period.period_type)) }}
+                  {{ $t(financials.periodKey) }}
                   · {{ financials.period.period_end }}
                 </component>
               </caption>
@@ -157,6 +157,32 @@
             </p>
           </section>
         </div>
+
+        <section v-if="optionMarket" class="ruled option-market">
+          <h2>{{ $t('equityResearch.optionTitle') }}</h2>
+          <div class="option-range">
+            <strong dir="ltr">{{ optionMarket.move }}</strong>
+            <bdi v-if="optionMarket.low" dir="ltr">{{ optionMarket.low }} – {{ optionMarket.high }} {{ optionMarket.currency }}</bdi>
+          </div>
+          <div class="option-basis">
+            <span>{{ $t('equityResearch.optionExpiry') }} <bdi dir="ltr">{{ optionMarket.expiry }}</bdi></span>
+            <span>{{ $t('equityResearch.optionSpot') }} <bdi dir="ltr">{{ optionMarket.spot }} {{ optionMarket.currency }}</bdi></span>
+          </div>
+          <dl class="option-metrics">
+            <div v-for="row in optionMarket.rows" :key="row.key">
+              <dt>{{ $t('equityResearch.' + row.key, { days: optionMarket.days }) }}</dt>
+              <dd><bdi dir="ltr">{{ row.value }}</bdi></dd>
+            </div>
+          </dl>
+          <small>{{ $t('equityResearch.optionNote') }}
+            <span v-if="optionMarket.delay">{{ $t('equityResearch.optionDelay', { hours: optionMarket.delay }) }}</span>
+          </small>
+          <small v-if="optionMarket.source || optionMarket.asOf" class="option-basis">
+            <a v-if="optionMarket.source && safeUrl(optionMarket.url)" :href="safeUrl(optionMarket.url)" target="_blank" rel="noopener noreferrer">{{ optionMarket.source }}</a>
+            <span v-else-if="optionMarket.source">{{ optionMarket.source }}</span>
+            <time v-if="optionMarket.asOf" :datetime="optionMarket.timestamp">{{ optionMarket.asOf }}</time>
+          </small>
+        </section>
 
         <section v-if="scenarios.length" class="ruled scenarios">
           <h2>{{ $t('fastAnalysis.scenarioAnalysis') }}</h2>
@@ -301,6 +327,8 @@ import { blsRows, hiborRows } from './equityEvidence.mjs'
 import EquityEvidence from './EquityEvidence.vue'
 import ResearchOutlooks from './ResearchOutlooks.vue'
 import { mapState } from 'vuex'
+import { optionSnapshot } from '@/utils/optionSnapshot.mjs'
+import { formatMarketPrice } from '@/utils/marketPricePrecision.mjs'
 import { chartSessionDates, latestFinancials, publicationDecision, reportQuote, researchNote, ResearchText, sourceUrl } from '@/utils/researchNote'
 import * as echarts from 'echarts'
 import {
@@ -358,6 +386,7 @@ export default {
     issuer () { return this.instrument.name || this.equityEvidence?.company?.name || this.ticker },
     quote () { return reportQuote(this.report) },
     financials () { return latestFinancials(this.equityEvidence) },
+    optionMarket () { return optionSnapshot(this.report, this.$i18n.locale, this.formatPrice) },
     note () {
       const note = researchNote(this.report)
       for (const citation of note.sources) {
@@ -636,8 +665,7 @@ export default {
       return this.priceChartBars.map((bar, index) => {
         if (index < period - 1) return '-'
         const windowBars = this.priceChartBars.slice(index - period + 1, index + 1)
-        const value = windowBars.reduce((sum, item) => sum + Number(item.close || 0), 0) / period
-        return Number(value.toFixed(4))
+        return windowBars.reduce((sum, item) => sum + Number(item.close || 0), 0) / period
       })
     },
     renderPriceChart () {
@@ -653,6 +681,7 @@ export default {
       }
       const dates = chartSessionDates(this.priceChartBars, this.marketTimeZone)
       const candles = this.priceChartBars.map(item => [item.open, item.close, item.low, item.high])
+      const priceTooltip = { valueFormatter: value => Array.isArray(value) ? value.map(this.formatPrice) : this.formatPrice(value) }
       const upColor = this.isDarkTheme ? '#5ac9ac' : '#0b8b7a'
       const downColor = this.isDarkTheme ? '#ed8b81' : '#c05047'
       const volumes = this.priceChartBars.map(item => ({
@@ -669,6 +698,7 @@ export default {
         name: `MA${period}`,
         type: 'line',
         data: this.movingAverage(Number(period)),
+        tooltip: priceTooltip,
         smooth: false,
         symbol: 'none',
         lineStyle: { width: 1.4, color: maColors[index] },
@@ -690,7 +720,13 @@ export default {
           { type: 'category', gridIndex: 1, data: dates, boundaryGap: true, axisLine: { lineStyle: { color: splitColor } }, axisLabel: { color: textColor, fontSize: 10, hideOverlap: true, formatter: value => value.slice(5) }, splitLine: { show: false } }
         ],
         yAxis: [
-          { scale: true, position: 'right', axisLabel: { color: textColor, fontSize: 10 }, splitLine: { lineStyle: { color: splitColor } } },
+          {
+            scale: true,
+            position: 'right',
+            axisLabel: { color: textColor, fontSize: 10, hideOverlap: true },
+            axisPointer: { label: { formatter: ({ value }) => this.formatPrice(value) } },
+            splitLine: { lineStyle: { color: splitColor } }
+          },
           { scale: true, gridIndex: 1, position: 'right', axisLabel: { show: false }, splitLine: { show: false } }
         ],
         dataZoom: [{ type: 'inside', xAxisIndex: [0, 1], zoomOnMouseWheel: 'ctrl', preventDefaultMouseMove: false, start: 0, end: 100 }],
@@ -699,6 +735,7 @@ export default {
             name: this.$t('fastAnalysis.priceChartCandles'),
             type: 'candlestick',
             data: candles,
+            tooltip: priceTooltip,
             itemStyle: { color: upColor, color0: downColor, borderColor: upColor, borderColor0: downColor },
             markLine: { symbol: 'none', label: { show: false }, data: this.chartLevels }
           },
@@ -747,9 +784,8 @@ export default {
       if (value === null || value === undefined || value === '') return '--'
       const number = Number(value)
       if (!Number.isFinite(number)) return '--'
-      const maximumFractionDigits = Math.abs(number) < 1 ? 8 : Math.abs(number) < 100 ? 4 : 2
-      const quoteDigits = ['HKStock', 'USStock'].includes(this.instrument.market) && number >= 1 ? 2 : maximumFractionDigits
-      return number.toLocaleString(this.$i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: quoteDigits })
+      if (number > 0) return formatMarketPrice(number, this.instrument.market, this.instrument.symbol || this.ticker, this.$i18n.locale)
+      return number.toLocaleString(this.$i18n.locale, { minimumFractionDigits: 2, maximumFractionDigits: 8 })
     },
     formatMoney (value) {
       const price = this.formatPrice(value)
@@ -1145,6 +1181,33 @@ export default {
 .citation a:hover { text-decoration: underline; }
 .ruled { border-top: 1px solid var(--report-ink); padding-top: 1.25em; margin-top: 2.1em; }
 .ruled h2 { margin-bottom: .65em; }
+.option-market { break-inside: avoid; }
+.option-range, .option-basis { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; }
+.option-range { font-size: 17px; font-weight: 600; line-height: 1.5; }
+.option-market .option-range strong { font-size: 26px; color: var(--report-accent); }
+.option-market small, .option-basis { color: var(--report-muted); font-size: 12px; line-height: 1.55; }
+.option-market small { display: block; }
+.option-market small.option-basis { display: flex; margin-top: 4px; }
+.option-market .option-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 16px;
+  margin: 12px 0;
+  border-bottom: 1px solid var(--report-border);
+}
+.option-metrics > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
+  padding-block: 10px;
+  border-top: 1px solid var(--report-border);
+  line-height: 1.45;
+}
+.option-metrics dt { color: var(--report-muted); font-size: 12px; }
+.option-metrics dd { margin: 0; color: var(--report-ink); font-size: 15px; font-weight: 650; }
+@container report (max-width: 760px) {
+  .option-market .option-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .scenario {
   display: grid;
   grid-template-columns: minmax(108px, 23%) 1fr auto;

@@ -26,6 +26,36 @@
         {{ label('cap') }} · {{ number(view.fundamental.market_cap) }} {{ view.currency }} · Eastmoney
       </p>
       <p v-if="ratios.length">{{ ratios.join(' · ') }} · Eastmoney</p>
+      <details v-if="hiring || companyEvents.length" class="equity-evidence__more">
+        <summary>{{ label('companySignals') }} · {{ companyEvents.length + (hiring ? 1 : 0) }}</summary>
+        <div v-if="hiring" class="equity-evidence__row">
+          <a :href="hiring.href" target="_blank" rel="noopener noreferrer">
+            {{ hiring.title }} · {{ label(hiring.basis === 'distinct_internal_job_ids' ? 'boardPositions' : 'boardAds') }}
+            <strong>{{ number(hiring.count) }}</strong> · {{ hiring.as_of.slice(0, 10) }} UTC
+          </a>
+          <small>{{ label('boardScope') }}</small>
+          <p v-for="point in hiring.comparisons" :key="point.prior_as_of">
+            {{ label('versus') }} {{ point.prior_as_of.slice(0, 10) }} · {{ delta(point.change) }}
+            <small v-if="numeric(point.change_pct)"> ({{ delta(point.change_pct) }}%)</small>
+          </p>
+          <p v-if="hiring.roles.length">{{ label('roleExamples') }} · {{ hiring.roles.join(' · ') }}</p>
+        </div>
+        <div v-for="(item, index) in companyEvents" :key="'signal-' + index" class="equity-evidence__row">
+          <strong>{{ label(item.kind) }}</strong> · {{ item.date }}
+          <small v-if="item.basis === 'news_lead'"> · {{ label('newsLead') }}</small>
+          <small v-else-if="item.basis === 'filing_title'"> · {{ label('title') }}</small>
+          <small v-if="item.filing_mentions_10b5_1_plan"> · {{ label('planMention') }}</small>
+          <a v-if="item.href" :href="item.href" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
+          <p v-else>{{ item.title }}</p>
+          <template v-if="item.transactions && item.transactions.length">
+            <p v-for="(owner, ownerIndex) in item.reporting_owners" :key="'owner-' + ownerIndex">
+              {{ owner.name }}<template v-if="owner.title"> · {{ owner.title }}</template>
+            </p>
+            <p v-for="(entry, entryIndex) in item.transactions" :key="'trade-' + entryIndex">{{ transactionLine(entry) }}</p>
+          </template>
+          <p v-else-if="item.excerpt && item.excerpt !== item.title" class="equity-evidence__excerpt">{{ item.excerpt }}</p>
+        </div>
+      </details>
       <a v-if="showQuarter" :href="link(quarter.source_url)" target="_blank" rel="noopener noreferrer">
         <strong>SEC · {{ label('quarter') }} · {{ quarter.period_start }} — {{ quarter.period_end }}</strong>
         <span v-if="quarter.income_statement.total_revenue != null">
@@ -48,7 +78,7 @@
         <summary>{{ label('periods') }} · {{ periods.length }}</summary>
         <div v-for="row in periods" :key="row.period_type + row.period_end" class="equity-evidence__row">
           <a :href="link(row.source_url)" target="_blank" rel="noopener noreferrer">
-            {{ label(row.period_type === 'quarterly' ? 'quarter' : row.period_type) }} · {{ row.period_end }} · {{ row.source }}
+            {{ $t(financialPeriodKey(row.period_type)) }} · {{ row.period_end }} · {{ row.source }}
           </a>
           <p v-if="numeric(row.total_revenue)">
             {{ label('sales') }} {{ number(row.total_revenue) }} {{ row.currency }}
@@ -66,17 +96,12 @@
       <div v-for="row in view.events" :key="row.event_id" class="equity-evidence__row">
         <a :href="link(row.url)" target="_blank" rel="noopener noreferrer">
           <small>{{ row.source }} · {{ row.filing_date || localTime(row.datetime) }}</small>
-          {{ row.form || row.headline }} <a-icon type="export" />
+          {{ row.form ? filingTitle(row.form) : row.headline }} <a-icon type="export" />
         </a>
         <details v-if="row.transactions && row.transactions.length" class="equity-evidence__more">
           <summary>{{ label('transactions') }} · {{ row.transactions.length }}</summary>
           <p v-for="(entry, index) in row.transactions" :key="index">
-            {{ entry.date }} · {{ entry.security }}
-            <template v-if="entry.kind === 'derivative'"> · {{ label('derivative') }}</template>
-            · {{ label('transactionCode') }} {{ entry.code }}
-            <template v-if="entry.side === 'A' || entry.side === 'D'"> · {{ label(entry.side === 'A' ? 'acquired' : 'disposed') }}</template>
-            · {{ label('quantity') }} {{ entry.shares }}
-            <template v-if="entry.price != null"> · {{ label('unitPrice') }} {{ entry.price }}</template>
+            {{ transactionLine(entry) }}
           </p>
         </details>
         <details v-else-if="row.summary" class="equity-evidence__more">
@@ -120,6 +145,7 @@
 
 <script>
 import { blsRows, hiborRows, pollDelay } from './equityEvidence.mjs'
+import { financialPeriodKey } from '@/utils/researchNote'
 import { equityContext } from '@/api/fast-analysis'
 
 export default {
@@ -135,10 +161,34 @@ export default {
   computed: {
     target () { return this.evidence ? '' : [this.market, this.symbol].join(':') },
     view () { return this.evidence || this.current },
+    hiring () {
+      const value = this.view?.hiring
+      const href = this.companyLink(value?.display_url) || this.companyLink(value?.source_url)
+      if (!href || !value.title || typeof value.as_of !== 'string' || !Number.isInteger(value.count) || value.count < 0) return null
+      return {
+        ...value,
+        href,
+        roles: Array.isArray(value.roles) ? value.roles.filter(role => typeof role === 'string').slice(0, 4) : [],
+        comparisons: Array.isArray(value.comparisons)
+          ? value.comparisons.filter(point => typeof point?.prior_as_of === 'string' && this.numeric(point.change)).slice(0, 3)
+          : []
+      }
+    },
+    companyEvents () {
+      const kinds = ['upstream', 'downstream', 'industry_chain', 'executive_change', 'insider_trade', 'buyback', 'issuance']
+      return [this.view?.supply_chain, this.view?.capital_events].filter(Array.isArray).flat()
+        .filter(item => kinds.includes(item?.kind) && item.date && (item.title || item.excerpt))
+        .map(item => ({
+          ...item,
+          title: item.basis === 'ownership_filing' ? this.filingTitle(item.title) : item.title || item.excerpt,
+          href: this.companyLink(item.source_url)
+        }))
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    },
     periods () {
       if (!Array.isArray(this.view?.financial_periods)) return []
       return this.view.financial_periods.filter(row =>
-        row?.period_end && row.currency && ['quarterly', 'annual', 'interim'].includes(row.period_type) &&
+        row?.period_end && row.currency && ['quarterly', 'annual', 'interim', 'ttm'].includes(row.period_type) &&
         (this.numeric(row.total_revenue) || this.numeric(row.net_income))
       )
     },
@@ -218,6 +268,32 @@ export default {
     this.suspend()
   },
   methods: {
+    filingTitle (form) {
+      return this.$t('equityResearch.secForm', { id: String(form).replace(/^Form\s+/i, '') })
+    },
+    transactionLine (entry) {
+      const actions = { P: 'purchase', S: 'sale', M: 'exercise', F: 'taxOrExercise', A: 'award', D: 'issuerTransfer', C: 'conversion', G: 'gift' }
+      const parts = [entry.date, entry.security]
+      if (entry.kind === 'derivative') parts.push(this.label('derivative'))
+      if (Object.prototype.hasOwnProperty.call(actions, entry.code)) parts.push(this.label(actions[entry.code]))
+      if (entry.side === 'A' || entry.side === 'D') parts.push(this.label(entry.side === 'A' ? 'acquired' : 'disposed'))
+      if (entry.shares != null) parts.push(this.label('quantity') + ' ' + entry.shares)
+      if (entry.price != null) parts.push(this.label('unitPrice') + ' ' + entry.price)
+      if (entry.plan_10b5_1) parts.push('10b5-1')
+      return parts.filter(Boolean).join(' · ')
+    },
+    companyLink (raw) {
+      try {
+        const url = new URL(raw)
+        const hosts = ['jobs.apple.com', 'careers.tencent.com', 'boards-api.greenhouse.io', 'job-boards.greenhouse.io',
+          'www.asana.com', 'www.sec.gov', 'di.hkex.com.hk', 'www1.hkexnews.hk', 'www.hkexnews.hk',
+          'static.cninfo.com.cn', 'news.google.com', 'www.msn.com']
+        if (url.protocol === 'https:' && !url.username && !url.password && hosts.includes(url.host)) return url.href
+      } catch {
+        return undefined
+      }
+    },
+    financialPeriodKey,
     numeric (value) { return Number.isFinite(value) },
     delta (value, digits = 2) { return (value > 0 ? '+' : '') + this.number(value, digits) },
     blsChanges (row) {

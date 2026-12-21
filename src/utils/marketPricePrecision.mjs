@@ -29,11 +29,15 @@ export function formatMarketPrice (value, market = '', symbol = '', locale) {
       return price.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
     }
   }
-  if (marketKey === 'usstock' || marketKey === 'hkstock') {
-    return price.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  if (marketKey === 'usstock' || marketKey === 'usequity') {
+    return price.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: price < 1 ? 4 : 2 })
+  }
+  if (['hkstock', 'hshare', 'ashare', 'astock', 'cnstock'].includes(marketKey)) {
+    return price.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 3 })
   }
   if (price >= 1000) return price.toLocaleString(locale, { maximumFractionDigits: 2 })
   if (price >= 1) return price.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+  if (price < 1e-6) return price.toLocaleString(locale, { maximumSignificantDigits: 5 })
   return price.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 8 })
 }
 

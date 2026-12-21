@@ -120,6 +120,18 @@ test('margin figures retain filing currency, negatives and genuine zero without 
   assert.deepEqual(result.figures, [{ label: 'netIncome', value: -20, change: 0 }])
 })
 
+test('trailing figures keep their own label and defer to same-date filings', () => {
+  const ttm = { period_type: 'ttm', period_end: '2026-06-30', currency: 'CNY', net_income: 88416000 }
+  const annual = { ...ttm, period_type: 'annual', period_end: '2025-12-31' }
+  const interim = { ...ttm, period_type: 'interim', net_income: 31940000 }
+  const latest = (...financial_periods) => latestFinancials({ financial_periods })
+  assert.equal(latest(ttm).periodKey, 'fastAnalysis.metricPart.ttm')
+  assert.equal(latest(annual, ttm).period, ttm)
+  assert.equal(latest(ttm, interim).period, interim)
+  assert.equal(latest(interim, ttm).periodKey, 'equityResearch.interim')
+  assert.equal(latest({ ...ttm, period_type: 'quarterly' }, ttm).periodKey, 'equityResearch.quarter')
+})
+
 test('publication uses localizable controls and escaped content on private and public report surfaces', () => {
   for (const copy of Object.values(translations)) {
     for (const key of ['imprint', 'sources', 'print', 'limitedData', 'chartPrice', 'incomplete']) assert.ok(copy['fastAnalysis.publication.' + key])

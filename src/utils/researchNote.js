@@ -109,14 +109,20 @@ export function chartSessionDates (bars, timeZone) {
   })
 }
 
+export function financialPeriodKey (type) {
+  if (type === 'ttm') return 'fastAnalysis.metricPart.ttm'
+  return 'equityResearch.' + (type === 'quarterly' ? 'quarter' : type)
+}
+
 export function latestFinancials (equity) {
   const [period] = rows(equity?.financial_periods)
-    .filter(row => row?.period_end && row.currency && ['quarterly', 'annual', 'interim'].includes(row.period_type) &&
+    .filter(row => row?.period_end && row.currency && ['quarterly', 'annual', 'interim', 'ttm'].includes(row.period_type) &&
       (finite(row.total_revenue) != null || finite(row.net_income) != null))
-    .sort((a, b) => String(b.period_end).localeCompare(String(a.period_end)))
+    .sort((a, b) => String(b.period_end).localeCompare(String(a.period_end)) ||
+      Number(a.period_type === 'ttm') - Number(b.period_type === 'ttm'))
   if (!period) return null
   const figures = [['sales', 'total_revenue', 'revenue_yoy_pct'], ['netIncome', 'net_income', 'net_income_yoy_pct']]
     .map(([label, key, yoy]) => ({ label, value: finite(period[key]), change: finite(period[yoy]) }))
     .filter(row => row.value != null)
-  return { period, figures }
+  return { period, figures, periodKey: financialPeriodKey(period.period_type) }
 }
