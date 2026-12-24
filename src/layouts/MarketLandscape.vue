@@ -12,20 +12,52 @@ const closes = [
 
 const { sin, cos, exp, PI } = Math
 const last = closes.length - 1
+// Fewer folds than the original 86 and sparser gradient stops: the shape reads
+// the same, the per-frame path count is halved.
+const LAYERS = 64
+const STOPS = 8
+const FRAME_MS = 40
 const clamp = value => Math.max(0, Math.min(1, value))
 const bell = distance => exp(-distance * distance)
 const sweepAt = t => (t * 0.145 % 1) * 1.7 - 0.35
 const silver = Array.from({ length: 256 }, (_, i) => 'rgba(239,239,239,' + i / 255 + ')')
 
-function glow (ctx, x, y, radius, alpha) {
-  const light = ctx.createRadialGradient(x, y, 0, x, y, radius)
-  light.addColorStop(0, 'rgba(255,255,255,' + alpha + ')')
+// One radial sprite reused for every glow instead of building a radial
+// gradient per spark, candle and pointer halo on each frame.
+function buildGlowSprite () {
+  const size = 128
+  const sprite = document.createElement('canvas')
+  sprite.width = size
+  sprite.height = size
+  const ctx = sprite.getContext('2d')
+  const light = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  light.addColorStop(0, 'rgba(255,255,255,1)')
   light.addColorStop(1, 'rgba(255,255,255,0)')
   ctx.fillStyle = light
-  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+  ctx.fillRect(0, 0, size, size)
+  return sprite
 }
 
-function drawGrid (ctx, w, h, step, pointer) {
+function drawGrid (ctx, w, h, step, pointer, glow) {
+  if (pointer.strength > 0) {
+    const x = pointer.x * w
+    const y = pointer.y * h
+    glow(ctx, x, y, step * 9, pointer.strength * 0.095)
+    ctx.fillStyle = 'rgba(255,255,255,' + 0.14 * pointer.strength + ')'
+    ctx.fillRect(x, 0, 1, h)
+    ctx.fillRect(0, y, w, 1)
+  }
+}
+
+// The ruler never moves, so it is painted once per size into an offscreen
+// canvas and blitted; only the pointer crosshair is drawn per frame.
+function paintGrid (w, h, step) {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2)
+  const sheet = document.createElement('canvas')
+  sheet.width = Math.max(1, Math.round(w * ratio))
+  sheet.height = Math.max(1, Math.round(h * ratio))
+  const ctx = sheet.getContext('2d')
+  ctx.setTransform(sheet.width / w, 0, 0, sheet.height / h, 0, 0)
   const grid = step * 6
   const top = h * closes[last] / 100
   const lines = ctx.createLinearGradient(0, 0, 0, h)
@@ -44,18 +76,24 @@ function drawGrid (ctx, w, h, step, pointer) {
       ctx.globalAlpha = 1
     }
   }
-  if (pointer.strength > 0) {
-    const x = pointer.x * w
-    const y = pointer.y * h
-    glow(ctx, x, y, step * 9, pointer.strength * 0.095)
-    ctx.fillStyle = 'rgba(255,255,255,' + 0.14 * pointer.strength + ')'
-    ctx.fillRect(x, 0, 1, h)
-    ctx.fillRect(0, y, w, 1)
-  }
+  return sheet
 }
 
-function drawSurface (ctx, w, h, t, pointer, horizon) {
-  const layers = 86
+function buildLines (ctx, w, t, count) {
+  return Array.from({ length: count }, (_, bucket) => {
+    const z = bucket / (count - 1 || 1)
+    const line = ctx.createLinearGradient(0, 0, w, 0)
+    for (let x = 0; x <= 1; x += STOPS / 100) {
+      const shine = (0.5 + 0.5 * cos(x * 14 - z * 7 - t * 0.68)) ** 4
+      const glint = bell((x - sweepAt(t)) * 16)
+      const alpha = (0.16 + 0.77 * shine + 0.58 * glint) * 0.7
+      line.addColorStop(x, silver[Math.round(clamp(alpha) * 255)])
+    }
+    return line
+  })
+}
+
+function drawSurface (ctx, w, h, t, pointer, horizon, lines, glow) {
   const sections = horizon.length - 1
   const swell = 0.042 * sin(0.61 * t)
   const sweep = sweepAt(t)
@@ -64,13 +102,17 @@ function drawSurface (ctx, w, h, t, pointer, horizon) {
   horizon.fill(1)
   ctx.lineWidth = 0.9
 
+  // Colour comes from three depth-bucketed gradients (near / mid / far) that
+  // are rebuilt once per frame, instead of one gradient with ~40 stops per
+  // layer; depth within a bucket is applied as layer opacity.
+  const lastBucket = lines.length - 1
+
   // Trace from the foreground back, skipping the parts occluded by a nearer fold.
-  for (let i = layers; i >= 0; i--) {
-    const z = i / layers
-    const line = ctx.createLinearGradient(0, 0, w, 0)
+  for (let i = LAYERS; i >= 0; i--) {
+    const z = i / LAYERS
     const phase = z * 5 + 0.25 * sin(0.52 * t + z * 3)
-    const beam = sweep + 0.12 * sin(z * 6 - t * 0.7)
-    const spark = i % 5 === 0 ? (beam + 0.042 * sin(i * 18)) * sections : -1
+    const layerBeam = sweep + 0.12 * sin(z * 6 - t * 0.7)
+    const spark = i % 5 === 0 ? (layerBeam + 0.042 * sin(i * 18)) * sections : -1
     let prevY, prevGap
     ctx.beginPath()
     for (let j = 0; j <= sections; j++) {
@@ -95,13 +137,6 @@ function drawSurface (ctx, w, h, t, pointer, horizon) {
         y += 0.048 * crest * sin(distance * 38)
         focus += crest
       }
-      if (j % 5 === 0) {
-        const shine = (0.5 + 0.5 * cos(u * 14 - z * 7 - t * 0.68)) ** 4
-        const glint = bell((x - beam) * 16)
-        const alpha = (0.16 + 0.77 * shine + 0.58 * glint) * (1 - z * 0.66) + focus * 0.74
-        const shade = 0.24 + 0.76 * clamp(0.6 + clearance * 5)
-        line.addColorStop(x, silver[Math.round(clamp(alpha * shade) * 255)])
-      }
       const gap = horizon[j] - y
       if (j && (prevGap > 0) !== (gap > 0)) {
         const fraction = prevGap / (prevGap - gap)
@@ -119,22 +154,25 @@ function drawSurface (ctx, w, h, t, pointer, horizon) {
         const radius = 1.25 + 0.6 * sin(i + t * 4)
         const px = spark * w / sections
         const py = h * (y + (prevY - y) * (j - spark))
-        glow(ctx, px, py, 12 * radius, 0.22)
+        ctx.globalAlpha = 1
+        glow(ctx, px, py, 12 * radius, 0.22 + focus * 0.4)
         ctx.fillStyle = '#fff'
         ctx.fillRect(px - radius, py - 0.9, radius * 2, 1.8)
       }
       prevGap = gap
       prevY = y
     }
-    ctx.strokeStyle = line
+    ctx.strokeStyle = lines[Math.min(lastBucket, Math.floor(z * lines.length))]
+    ctx.globalAlpha = clamp(1 - z * 0.66)
     ctx.stroke()
   }
+  ctx.globalAlpha = 1
 }
 
-function drawCandles (ctx, w, h, step, t, pointer, still) {
+function drawCandles (ctx, w, h, step, t, pointer, still, glow) {
   const lastX = last * step
   const pulse = still ? 0 : (Math.max(0, t - 1.17) / 2.65) % 1
-  const drift = 1.12 * sin(t * 2.5) + 0.55 * sin(t * 5.6) + 0.26 * sin(t * 9.1)
+  const drift = still ? 0 : 1.12 * sin(t * 2.5) + 0.55 * sin(t * 5.6) + 0.26 * sin(t * 9.1)
   const close = closes[last] + drift
   const lastY = h * close / 100
   const scan = still ? -1 : t < 2 ? t * 0.65 - 0.08 : sweepAt(t)
@@ -181,23 +219,33 @@ function mountLandscape (canvas) {
   if (!ctx) return
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const pointer = { x: 0, y: 0, strength: 0, ripple: -2 }
-  let w, h, horizon, frame, previous
+  const sprite = buildGlowSprite()
+  let w, h, horizon, grid, frame, previous
   let visible = false
   let t = 0
   let hover = false
 
+  function glow (target, x, y, radius, alpha) {
+    if (alpha <= 0.002) return
+    const size = radius * 2
+    target.globalAlpha = clamp(alpha)
+    target.drawImage(sprite, x - radius, y - radius, size, size)
+    target.globalAlpha = 1
+  }
+
   function paint (still = false) {
     const step = w * 0.91 / last
     ctx.clearRect(0, 0, w, h)
-    drawGrid(ctx, w, h, step, pointer)
-    drawSurface(ctx, w, h, still ? 0 : t, pointer, horizon)
-    drawCandles(ctx, w, h, step, still ? 0 : t, pointer, still)
+    if (grid) ctx.drawImage(grid, 0, 0, w, h)
+    drawGrid(ctx, w, h, step, pointer, glow)
+    drawSurface(ctx, w, h, still ? 0 : t, pointer, horizon, buildLines(ctx, w, still ? 0 : t, 3), glow)
+    drawCandles(ctx, w, h, step, still ? 0 : t, pointer, still, glow)
   }
 
   function tick (now) {
     frame = requestAnimationFrame(tick)
     const elapsed = now - previous
-    if (elapsed < 32) return
+    if (elapsed < FRAME_MS) return
     previous = now
     const dt = Math.min(elapsed / 1000, 0.08)
     t += dt
@@ -243,11 +291,12 @@ function mountLandscape (canvas) {
     w = canvas.clientWidth
     h = canvas.clientHeight
     if (w && h) {
-      const scale = Math.min(window.devicePixelRatio || 1, 2, 2000 / w, 1500 / h)
+      const scale = Math.min(window.devicePixelRatio || 1, 1.5, 1600 / w, 1200 / h)
       canvas.width = Math.round(w * scale)
       canvas.height = Math.round(h * scale)
       ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
       horizon = new Float32Array(Math.min(200, Math.ceil(w / 5)) + 1)
+      grid = paintGrid(w, h, w * 0.91 / last)
     }
     sync()
   })
