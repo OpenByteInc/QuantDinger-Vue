@@ -66,6 +66,17 @@ const ENDPOINTS = {
     orders: '/api/webull/orders',
     fills: '/api/webull/fills',
     order: '/api/webull/order'
+  },
+  futu: {
+    accounts: '/api/futu/accounts',
+    status: '/api/futu/status',
+    connect: '/api/futu/connect',
+    disconnect: '/api/futu/disconnect',
+    account: '/api/futu/account',
+    positions: '/api/futu/positions',
+    orders: '/api/futu/orders',
+    order: '/api/futu/order',
+    quote: '/api/futu/quote'
   }
 }
 
@@ -142,10 +153,11 @@ export const broker = {
   alpaca: makeBrokerClient('alpaca'),
   tiger: makeBrokerClient('tiger'),
   forthright: makeBrokerClient('forthright'),
-  webull: makeBrokerClient('webull')
+  webull: makeBrokerClient('webull'),
+  futu: makeBrokerClient('futu')
 }
 
-export const BROKER_IDS = ['alpaca', 'forthright', 'tiger', 'webull', 'ibkr']
+export const BROKER_IDS = ['alpaca', 'forthright', 'tiger', 'webull', 'futu', 'ibkr']
 
 /**
  * Static descriptor for each broker (logo color, market focus, connect form
@@ -188,5 +200,14 @@ export const BROKER_META = {
     markets: ['USStock'],
     badges: ['direct_openapi', 'sandbox_available'],
     cloudFriendly: true
+  },
+  futu: {
+    id: 'futu',
+    icon: 'stock',
+    color: '#ff6a00',
+    accent: '#ff9a3c',
+    markets: ['HKStock', 'USStock'],
+    badges: ['opend_required'],
+    cloudFriendly: false
   }
 }

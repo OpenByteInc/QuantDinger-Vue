@@ -151,7 +151,7 @@ import AdvertisementSlot from '@/components/AdvertisementSlot.vue'
 import { baseMixin } from '@/store/app-mixin'
 import { normalizeEnabledTradingVenues } from '@/utils/tradingVenueConfig'
 
-const ALL_TRADING_VENUE_IDS = ['alpaca', 'ibkr', 'tiger', 'webull', 'forthright', 'binance', 'okx', 'bybit', 'bitget', 'gate', 'htx']
+const ALL_TRADING_VENUE_IDS = ['alpaca', 'ibkr', 'futu', 'tiger', 'webull', 'forthright', 'binance', 'okx', 'bybit', 'bitget', 'gate', 'htx']
 
 const CRYPTO_PROVIDERS = [
   { id: 'binance', name: 'Binance', color: '#f0b90b' },
@@ -181,6 +181,7 @@ export default {
       signupModalVisible: false,
       desktopBrokersAllowed: true,
       desktopBrokersAllowedLoading: true,
+      futuLocalBrokerAllowed: true,
       enabledTradingVenues: [...ALL_TRADING_VENUE_IDS]
     }
   },
@@ -311,16 +312,21 @@ export default {
         } else {
           this.desktopBrokersAllowed = !!flag
         }
+        const futuFlag = payload.allow_futu_local_broker
+        this.futuLocalBrokerAllowed = futuFlag === undefined || futuFlag === null
+          ? this.desktopBrokersAllowed
+          : !!futuFlag
       } catch (_) {
         this.desktopBrokersAllowed = true
+        this.futuLocalBrokerAllowed = true
       } finally {
         this.desktopBrokersAllowedLoading = false
       }
     },
     isBrokerBlocked (id) {
-      const meta = BROKER_META[id]
-      if (!meta) return false
-      return !this.desktopBrokersAllowed && !meta.cloudFriendly
+      if (id === 'ibkr') return !this.desktopBrokersAllowed
+      if (id === 'futu') return !this.futuLocalBrokerAllowed
+      return false
     },
     onBrokerChange (id) {
       if (this.isBrokerBlocked(id)) {
@@ -397,7 +403,7 @@ export default {
       return {
         connected: !!payload.connected,
         accountId: payload.account_id || payload.account || payload.login || null,
-        paper: payload.paper === true || payload.paper === 'true',
+        paper: payload.paper === true || payload.paper === 'true' || payload.trade_env === 'demo',
         environment: payload.environment || '',
         baseUrl: payload.base_url || payload.baseUrl || '',
         host: payload.host || '',

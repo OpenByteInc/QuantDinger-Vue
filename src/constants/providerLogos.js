@@ -9,6 +9,7 @@ import gateLogo from '@/assets/provider-logos/gate.svg'
 import htxLogo from '@/assets/provider-logos/htx.ico'
 import tigerLogo from '@/assets/provider-logos/tiger-official.png'
 import webullLogo from '@/assets/provider-logos/webull.ico'
+import futuLogo from '@/assets/provider-logos/futu.svg'
 
 export const PROVIDER_LOGOS = Object.freeze({
   forthright: forthrightLogo,
@@ -21,7 +22,8 @@ export const PROVIDER_LOGOS = Object.freeze({
   gate: gateLogo,
   htx: htxLogo,
   tiger: tigerLogo,
-  webull: webullLogo
+  webull: webullLogo,
+  futu: futuLogo
 })
 
 export function getProviderLogo (provider) {

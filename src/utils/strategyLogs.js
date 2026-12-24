@@ -35,10 +35,13 @@ const EXCHANGE_ERROR_RULES = Object.freeze([
 
 const legacyExchangeError = text => {
   const lower = text.toLowerCase()
-  const isWrapped = /^(?:exchange order failed|unexpected order error|auto-stopped|leverage or margin-mode setup failed|exchange client creation failed|(?:ibkr|alpaca|tiger|webull|forthright) order (?:failed|exception|rejected)\b)/i.test(text)
+  const isWrapped = /^(?:exchange order failed|unexpected order error|auto-stopped|leverage or margin-mode setup failed|exchange client creation failed|(?:ibkr|alpaca|tiger|webull|forthright|futu) order (?:failed|exception|rejected)\b)/i.test(text)
   if (!isWrapped) return null
   const rule = EXCHANGE_ERROR_RULES.find(([, pattern]) => pattern.test(text))
-  const exchange = ['binance', 'okx', 'gate', 'bybit', 'bitget', 'htx', 'alpaca', 'ibkr', 'tiger', 'webull', 'forthright'].find(value => lower.includes(value)) || 'exchange'
+  const leadingBroker = text.match(/^(ibkr|alpaca|tiger|webull|forthright|futu)\b/i)
+  const exchange = leadingBroker
+    ? leadingBroker[1].toLowerCase()
+    : (['binance', 'okx', 'gate', 'bybit', 'bitget', 'htx', 'alpaca', 'ibkr', 'tiger', 'webull', 'forthright'].find(value => lower.includes(value)) || 'exchange')
   const context = text.match(/^[^(]+\(([^)]+)\)/)?.[1] || text.match(/^Leverage or margin-mode setup failed for\s+([^:]+)/i)?.[1] || ''
   return {
     category: rule?.[0] || 'exchange_rejected',
@@ -55,7 +58,7 @@ export const translateStrategyRuntimeMessage = (message, translate, exchangeErro
     return value && value !== key ? value : ''
   }
 
-  const submitted = text.match(/^(?:alpaca|ibkr|tiger|webull|forthright) order submitted: (\w+) (\S+) status=([^,]+), awaiting fill$/i)
+  const submitted = text.match(/^(?:alpaca|ibkr|tiger|webull|forthright|futu) order submitted: (\w+) (\S+) status=([^,]+), awaiting fill$/i)
   if (submitted) {
     return localize('trading-assistant.logs.message.brokerOrderSubmitted', {
       symbol: submitted[2], status: submitted[3]

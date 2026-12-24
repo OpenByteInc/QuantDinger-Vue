@@ -6597,6 +6597,7 @@ const locale = {
   "brokerAccounts.badges.pro_features": "Pro features",
   "brokerAccounts.badges.terminal_required": "Local terminal",
   "brokerAccounts.badges.windows_only": "Windows only",
+  "brokerAccounts.badges.opend_required": "OpenD required",
   "brokerAccounts.kpi.equity": "Equity",
   "brokerAccounts.kpi.cash": "Cash",
   "brokerAccounts.kpi.buyingPower": "Buying power",

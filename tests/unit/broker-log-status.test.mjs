@@ -4,7 +4,7 @@ import { translateStrategyRuntimeMessage } from '../../src/utils/strategyLogs.js
 import messages from '../../src/locales/lang/strategy-live-risk.js'
 
 test('submission acknowledgments are not broker rejections, including legacy logs', () => {
-  for (const broker of ['Alpaca', 'IBKR', 'forthright', 'tiger', 'webull']) {
+  for (const broker of ['Alpaca', 'IBKR', 'forthright', 'tiger', 'webull', 'futu']) {
     const raw = `${broker} order submitted: open_long 00780.HK status=submitted, awaiting fill`
     for (const locale of Object.keys(messages)) {
       const key = 'trading-assistant.logs.message.brokerOrderSubmitted'
@@ -25,7 +25,7 @@ test('submission acknowledgments are not broker rejections, including legacy log
 })
 
 test('actual broker failures still show the broker and size category', () => {
-  for (const broker of ['forthright', 'tiger', 'webull', 'alpaca', 'ibkr']) {
+  for (const broker of ['forthright', 'tiger', 'webull', 'alpaca', 'ibkr', 'futu']) {
     const raw = `${broker} order exception (00941.HK open_long): brokerAccounts.forthright.belowBoardLot`
     const rendered = translateStrategyRuntimeMessage(raw, (key, params = {}) => `${key}:${JSON.stringify(params)}`)
     assert.match(rendered, /exchangeError.order_size/)

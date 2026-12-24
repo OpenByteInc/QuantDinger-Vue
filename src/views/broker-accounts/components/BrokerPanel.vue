@@ -113,6 +113,7 @@ import AlpacaConnectForm from './forms/AlpacaConnectForm.vue'
 import IbkrConnectForm from './forms/IbkrConnectForm.vue'
 import TigerConnectForm from './forms/TigerConnectForm.vue'
 import WebullConnectForm from './forms/WebullConnectForm.vue'
+import FutuConnectForm from './forms/FutuConnectForm.vue'
 import BrokerAccountCard from './BrokerAccountCard.vue'
 import BrokerPositionsTable from './BrokerPositionsTable.vue'
 import BrokerOrdersTable from './BrokerOrdersTable.vue'
@@ -124,7 +125,8 @@ const FORM_BY_BROKER = {
   alpaca: 'AlpacaConnectForm',
   ibkr: 'IbkrConnectForm',
   tiger: 'TigerConnectForm',
-  webull: 'WebullConnectForm'
+  webull: 'WebullConnectForm',
+  futu: 'FutuConnectForm'
 }
 
 const DOCS = {
@@ -132,12 +134,13 @@ const DOCS = {
   alpaca: 'https://app.alpaca.markets/paper/dashboard/overview',
   ibkr: 'https://www.interactivebrokers.com/en/trading/tws.php',
   tiger: 'https://docs-en.itigerup.com/docs/',
-  webull: 'https://developer.webull.com/apis/docs/'
+  webull: 'https://developer.webull.com/apis/docs/',
+  futu: 'https://openapi.futunn.com/futu-api-doc/'
 }
 
 export default {
   name: 'BrokerPanel',
-  components: { ForthrightConnectForm, ForthrightUnlock, AlpacaConnectForm, IbkrConnectForm, TigerConnectForm, WebullConnectForm, BrokerAccountCard, BrokerPositionsTable, BrokerOrdersTable, ProviderLogo },
+  components: { ForthrightConnectForm, ForthrightUnlock, AlpacaConnectForm, IbkrConnectForm, TigerConnectForm, WebullConnectForm, FutuConnectForm, BrokerAccountCard, BrokerPositionsTable, BrokerOrdersTable, ProviderLogo },
   props: {
     broker: { type: Object, required: true },
     accounts: { type: Array, default: () => [] },
@@ -165,7 +168,7 @@ export default {
       return this.broker.id !== 'ibkr'
     },
     supportsAccountEnvironment () {
-      return this.broker.id === 'alpaca' || this.broker.id === 'tiger' || this.broker.id === 'webull'
+      return this.broker.id === 'alpaca' || this.broker.id === 'tiger' || this.broker.id === 'webull' || this.broker.id === 'futu'
     },
     connectionStateClass () {
       return this.isConnected ? 'is-connected' : 'is-disconnected'
@@ -202,7 +205,7 @@ export default {
     clearConnectionSecrets () {
       const form = this.$refs.connectForm?.form
       if (!form) return
-      for (const key of ['privateKey', 'tradePassword', 'secretKey', 'apiKey', 'appKey', 'appSecret', 'accessToken']) {
+      for (const key of ['privateKey', 'tradePassword', 'secretKey', 'apiKey', 'appKey', 'appSecret', 'accessToken', 'unlockPassword']) {
         if (Object.prototype.hasOwnProperty.call(form, key)) form[key] = ''
       }
     },

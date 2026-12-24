@@ -46,6 +46,7 @@ const locale = {
   'brokerAccounts.badges.direct_openapi': 'Direct OpenAPI',
   'brokerAccounts.badges.cloud_ready': 'Cloud ready',
   'brokerAccounts.badges.sandbox_available': 'Sandbox available',
+  'brokerAccounts.badges.opend_required': 'OpenD required',
   'brokerAccounts.brokerAccountOptional': 'Broker account ID (optional)',
   'brokerAccounts.brokerAccountOptionalPh': 'Auto-select when left empty',
   'brokerAccounts.credentialsRequired': 'Enter all required API credentials.',
@@ -119,6 +120,7 @@ const zhCN = {
   'brokerAccounts.badges.direct_openapi': 'OpenAPI 直连',
   'brokerAccounts.badges.cloud_ready': '支持云部署',
   'brokerAccounts.badges.sandbox_available': '支持沙盒',
+  'brokerAccounts.badges.opend_required': '需要 OpenD',
   'brokerAccounts.brokerAccountOptional': '券商账户 ID（可选）',
   'brokerAccounts.brokerAccountOptionalPh': '留空时自动选择首个授权账户',
   'brokerAccounts.credentialsRequired': '请填写全部必需的 API 凭证。',
@@ -192,6 +194,7 @@ const zhTW = {
   'brokerAccounts.badges.direct_openapi': 'OpenAPI 直連',
   'brokerAccounts.badges.cloud_ready': '支援雲端部署',
   'brokerAccounts.badges.sandbox_available': '支援沙盒',
+  'brokerAccounts.badges.opend_required': '需要 OpenD',
   'brokerAccounts.brokerAccountOptional': '券商帳戶 ID（選填）',
   'brokerAccounts.brokerAccountOptionalPh': '留空時自動選擇首個授權帳戶',
   'brokerAccounts.credentialsRequired': '請填寫所有必要的 API 憑證。',
@@ -574,6 +577,47 @@ const tigerOpenApiBase = {
   'brokerAccounts.tiger.sdkUnavailable': 'The official Tiger OpenAPI SDK is not installed on the server.'
 }
 
+const futuOpenApiBase = {
+  'brokerAccounts.futu.name': 'Futu',
+  'brokerAccounts.futu.host': 'OpenD host',
+  'brokerAccounts.futu.hostPh': '127.0.0.1 or host.docker.internal',
+  'brokerAccounts.futu.port': 'OpenD port',
+  'brokerAccounts.futu.dockerHint': 'If QuantDinger runs in Docker, use host.docker.internal so the container can reach OpenD on the host.',
+  'brokerAccounts.futu.environment': 'Account environment',
+  'brokerAccounts.futu.demo': 'Demo',
+  'brokerAccounts.futu.live': 'Live',
+  'brokerAccounts.futu.market': 'Trading market',
+  'brokerAccounts.futu.securityFirm': 'Security firm',
+  'brokerAccounts.futu.accIdOptional': 'Account ID (optional)',
+  'brokerAccounts.futu.accIdPh': 'Leave empty to use the first authorized account',
+  'brokerAccounts.futu.unlockPasswordOptional': 'Unlock password (optional)',
+  'brokerAccounts.futu.unlockPasswordPh': 'Prefer unlocking in the OpenD GUI for live trading',
+  'brokerAccounts.futu.unlockPasswordHint': 'Stored only in the encrypted credential vault. Never logged or kept in the browser.',
+  'brokerAccounts.futu.helpText': 'Futu requires a running FutuOpenD on this machine or the local LAN. {docs}',
+  'brokerAccounts.futu.docsLabel': 'Open Futu OpenAPI documentation →'
+}
+
+const futuOpenApiChinese = {
+  ...futuOpenApiBase,
+  'brokerAccounts.futu.name': '富途证券',
+  'brokerAccounts.futu.host': 'OpenD 主机',
+  'brokerAccounts.futu.hostPh': '127.0.0.1 或 host.docker.internal',
+  'brokerAccounts.futu.port': 'OpenD 端口',
+  'brokerAccounts.futu.dockerHint': '若 QuantDinger 运行在 Docker 中，请使用 host.docker.internal，以便容器访问宿主机上的 OpenD。',
+  'brokerAccounts.futu.environment': '账户环境',
+  'brokerAccounts.futu.demo': '模拟盘',
+  'brokerAccounts.futu.live': '正式实盘',
+  'brokerAccounts.futu.market': '交易市场',
+  'brokerAccounts.futu.securityFirm': '券商主体',
+  'brokerAccounts.futu.accIdOptional': '账户 ID（可选）',
+  'brokerAccounts.futu.accIdPh': '留空则使用首个授权账户',
+  'brokerAccounts.futu.unlockPasswordOptional': '解锁密码（可选）',
+  'brokerAccounts.futu.unlockPasswordPh': '实盘建议在 OpenD 图形界面解锁',
+  'brokerAccounts.futu.unlockPasswordHint': '仅加密保存在凭证库中，不会写入日志或浏览器本地存储。',
+  'brokerAccounts.futu.helpText': '富途需要本机或局域网内正在运行的 FutuOpenD。{docs}',
+  'brokerAccounts.futu.docsLabel': '打开富途 OpenAPI 文档 →'
+}
+
 const tigerOpenApiChinese = {
   ...tigerOpenApiBase,
   'brokerAccounts.tiger.name': '老虎证券',
@@ -597,10 +641,10 @@ const tigerOpenApiChinese = {
 }
 
 export default locales.reduce((messages, localeName) => {
-  messages[localeName] = { ...credentialMetaLocales[localeName], ...brokerOpenApiLocales[localeName], ...tigerOpenApiBase }
+  messages[localeName] = { ...credentialMetaLocales[localeName], ...brokerOpenApiLocales[localeName], ...tigerOpenApiBase, ...futuOpenApiBase }
   return messages
 }, {
-  'en-US': { ...locale, ...tigerOpenApiBase },
-  'zh-CN': { ...zhCN, ...tigerOpenApiChinese },
-  'zh-TW': { ...zhTW, ...tigerOpenApiChinese }
+  'en-US': { ...locale, ...tigerOpenApiBase, ...futuOpenApiBase },
+  'zh-CN': { ...zhCN, ...tigerOpenApiChinese, ...futuOpenApiChinese },
+  'zh-TW': { ...zhTW, ...tigerOpenApiChinese, ...futuOpenApiChinese, 'brokerAccounts.futu.name': '富途證券' }
 })

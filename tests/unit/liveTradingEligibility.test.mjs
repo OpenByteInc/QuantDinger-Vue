@@ -28,7 +28,7 @@ test('same-market crypto portfolios support live execution with crypto credentia
 test('US stock strategies support all configured stock brokers', () => {
   const manifest = { strategyType: 'portfolio', markets: ['USStock'] }
   assert.equal(supportsLiveExecutionMode(manifest), true)
-  for (const exchangeId of ['alpaca', 'IBKR', 'tiger', 'webull']) {
+  for (const exchangeId of ['alpaca', 'IBKR', 'tiger', 'webull', 'futu']) {
     assert.equal(credentialMatchesLiveStrategy(manifest, exchangeId), true)
   }
   assert.equal(credentialMatchesLiveStrategy(manifest, 'okx'), false)
@@ -38,6 +38,7 @@ test('Hong Kong stock strategies use Tiger credentials', () => {
   const manifest = { strategyType: 'portfolio', markets: ['HKStock'] }
   assert.equal(supportsLiveExecutionMode(manifest), true)
   assert.equal(credentialMatchesLiveStrategy(manifest, 'tiger'), true)
+  assert.equal(credentialMatchesLiveStrategy(manifest, 'futu'), true)
   assert.equal(credentialMatchesLiveStrategy(manifest, 'webull'), false)
   assert.equal(credentialMatchesLiveStrategy(manifest, 'alpaca'), false)
 })

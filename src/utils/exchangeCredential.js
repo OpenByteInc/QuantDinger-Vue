@@ -10,7 +10,8 @@ export const CRYPTO_EXCHANGE_DISPLAY_NAMES = {
   ibkr: 'IBKR',
   tiger: 'Tiger Brokers',
   forthright: 'Forthright',
-  webull: 'Webull'
+  webull: 'Webull',
+  futu: 'Futu'
 }
 
 export const CRYPTO_EXCHANGE_IDS = new Set([
@@ -27,12 +28,14 @@ export const US_STOCK_EXCHANGE_IDS = new Set([
   'ibkr',
   'tiger',
   'forthright',
-  'webull'
+  'webull',
+  'futu'
 ])
 
 export const HK_STOCK_EXCHANGE_IDS = new Set([
   'tiger',
-  'forthright'
+  'forthright',
+  'futu'
 ])
 
 export const QUICK_TRADE_EXCHANGE_IDS = new Set([
