@@ -16,7 +16,17 @@
         </template>
       </a-alert>
       <div v-if="executionMode === 'live'" class="ownership-toolbar">
-        <span>{{ $t('strategyCenter.positionOwnership.summary') }}</span>
+        <a-button
+          v-if="externalCloseRow"
+          type="primary"
+          size="small"
+          :loading="!!ownershipRepairKey"
+          :disabled="ownershipLoading"
+          @click="repairOwnership(externalCloseRow, 'reconcile_external_close')"
+        >
+          {{ $t('strategyCenter.positionOwnership.fix') }} · {{ externalCloseRow.symbol }}
+        </a-button>
+        <span v-else>{{ $t('strategyCenter.positionOwnership.summary') }}</span>
         <a-button size="small" icon="safety-certificate" @click="openOwnershipRepair">
           {{ $t('strategyCenter.positionOwnership.openRepair') }}
         </a-button>
@@ -66,11 +76,6 @@
               <strong>{{ record.symbol || text }}</strong>
               <small v-if="record.symbol_name" class="position-company">{{ record.symbol_name }}</small>
             </span>
-            <a-tooltip v-if="record.position_state === 'exit_residual'" :title="$t('quickTrade.dustBalanceHint')">
-              <a-tag color="orange" class="position-residual-tag">
-                {{ $t('quickTrade.dustBalance') }}
-              </a-tag>
-            </a-tooltip>
           </span>
         </template>
         <template slot="side" slot-scope="text, record">
@@ -149,7 +154,7 @@
       :width="1120"
       destroy-on-close
     >
-      <div class="ownership-guidance" :class="{ 'is-dark': isDark }">
+      <div v-if="!ownershipRows.some(canFixPosition)" class="ownership-guidance" :class="{ 'is-dark': isDark }">
         <div class="ownership-guidance__main">
           <span class="ownership-guidance__icon">
             <a-icon type="safety-certificate" />
@@ -227,7 +232,17 @@
           </a-tag>
         </template>
         <template slot="ownershipActions" slot-scope="text, record">
-          <span v-if="record.repair_kind === 'allocation_shortfall'">
+          <a-button
+            v-if="canFixPosition(record)"
+            type="primary"
+            size="small"
+            :loading="ownershipRepairKey === record.rowKey"
+            :disabled="ownershipLoading || !!ownershipRepairKey"
+            @click="repairOwnership(record, 'reconcile_external_close')"
+          >
+            {{ $t('strategyCenter.positionOwnership.fix') }}
+          </a-button>
+          <span v-else-if="record.repair_kind === 'allocation_shortfall'">
             <a-tooltip :title="$t('strategyCenter.positionOwnership.shortfallHelp')">
               <a-tag color="red">{{ $t('strategyCenter.positionOwnership.shortfall') }}</a-tag>
             </a-tooltip>
@@ -238,7 +253,7 @@
         </template>
       </a-table>
       <a-alert
-        v-if="ownershipRows.some(row => row.repair_kind === 'allocation_shortfall')"
+        v-if="ownershipRows.some(row => row.repair_kind === 'allocation_shortfall' && !canFixPosition(row))"
         class="ownership-warning-alert ownership-shortfall-alert"
         :class="{ 'is-dark': isDark }"
         type="warning"
@@ -314,9 +329,15 @@ export default {
     }
   },
   computed: {
+    externalCloseRow () {
+      if (this.ownershipError) return null
+      const rows = this.reconciliation?.ownership?.filter(this.canFixPosition) || []
+      return rows.length === 1 ? rows[0] : null
+    },
     showReconciliationAlert () {
       const status = String((this.reconciliation && this.reconciliation.status) || 'not_checked')
-      return !['ok', 'not_checked'].includes(status)
+      return !['ok', 'not_checked'].includes(status) &&
+        !(this.externalCloseRow && this.reconciliation.notes?.length === 1)
     },
     reconciliationMessage () {
       const status = String((this.reconciliation && this.reconciliation.status) || '')
@@ -481,7 +502,7 @@ export default {
         { title: this.$t('strategyCenter.positionOwnership.protectedQty'), dataIndex: 'protected_qty', width: 112, scopedSlots: quantitySlot },
         { title: this.$t('strategyCenter.positionOwnership.unknownQty'), dataIndex: 'unknown_qty', width: 150, scopedSlots: { customRender: 'ownershipDifference' } },
         { title: this.$t('strategyCenter.positionOwnership.status'), dataIndex: 'status', width: 90, scopedSlots: { customRender: 'ownershipStatus' } },
-        { title: this.$t('common.actions'), key: 'actions', fixed: 'right', width: 120, scopedSlots: { customRender: 'ownershipActions' } }
+        { title: this.$t('common.actions'), key: 'actions', fixed: 'right', width: 150, scopedSlots: { customRender: 'ownershipActions' } }
       ]
     },
     effectiveLeverage () {
@@ -491,7 +512,6 @@ export default {
     },
     positionSummary () {
       return this.positions.reduce((summary, position) => {
-        if (position.position_state === 'exit_residual') return summary
         summary.count += 1
         summary.cost += this.getPositionCost(position)
         summary.marketValue += this.getMarketValue(position)
@@ -571,11 +591,16 @@ export default {
         if (requestId === this.ownershipRequestId) this.ownershipLoading = false
       }
     },
+    canFixPosition (row) {
+      return this.executionMode === 'live' && this.strategyId > 0 && Number(row.reconcile_strategy_id) === this.strategyId
+    },
     async repairOwnership (record, action) {
       if (this.ownershipLoading || this.ownershipError || this.ownershipRepairKey) return
       const strategyId = this.strategyId
       const requestId = this.ownershipRequestId
-      this.ownershipRepairKey = record.rowKey
+      const external = action === 'reconcile_external_close'
+      if (external && !this.canFixPosition(record)) return
+      this.ownershipRepairKey = record.rowKey || `${record.symbol}:${record.side}`
       try {
         const res = await repairStrategyPositionOwnership({
           id: strategyId,
@@ -585,12 +610,26 @@ export default {
         })
         if (requestId !== this.ownershipRequestId || strategyId !== this.strategyId) return
         if (res.code !== 1) throw new Error(res.msg ? this.$t(res.msg) : this.$t('strategyCenter.positionOwnership.repairFailed'))
-        this.$message.success(this.$t('strategyCenter.positionOwnership.repairSuccess'))
-        await this.loadOwnership()
+        const result = res.data || {}
+        if (external && !['reconciled', 'adjusted'].includes(result.status)) {
+          const reason = ['balance', 'orders'].includes(result.reason) ? result.reason : 'retry'
+          this.$message.info(this.$t(`strategyCenter.positionOwnership.${reason}`))
+          return
+        }
+        if (external) {
+          this.$message.success(this.$t(result.status === 'adjusted' ? 'strategyCenter.positionOwnership.adjusted' : 'strategyCenter.positionOwnership.fixed'))
+        } else {
+          this.$message.success(this.$t('strategyCenter.positionOwnership.repairSuccess'))
+        }
+        if (this.ownershipVisible) await this.loadOwnership()
         await this.loadPositions()
         this.$emit('ownership-reconciled')
       } catch (error) {
         if (strategyId !== this.strategyId) return
+        if (external) {
+          this.$message.info(this.$t('strategyCenter.positionOwnership.retry'))
+          return
+        }
         this.$message.error((error && error.message) || this.$t('strategyCenter.positionOwnership.repairFailed'))
       } finally {
         if (strategyId === this.strategyId) this.ownershipRepairKey = ''
@@ -606,7 +645,9 @@ export default {
       try {
         const res = await getStrategyPositions(this.strategyId)
         if (res.code === 1) {
-          const rawPositions = res.data.positions || res.data.items || []
+          const rawPositions = (res.data.positions || res.data.items || []).filter(row =>
+            !(this.executionMode === 'live' && row.market_type === 'spot' && row.position_state === 'exit_residual')
+          )
           this.reconciliation = res.data.account_reconciliation || {
             status: 'not_checked',
             notes: [],
@@ -894,12 +935,6 @@ export default {
     white-space: nowrap;
   }
   &.theme-dark .position-company { color: var(--sc-muted, #8f98a5); }
-
-  .position-residual-tag {
-    margin-right: 0;
-    font-size: 10px;
-    line-height: 18px;
-  }
 
   &.theme-dark .portfolio-position-summary > div {
     border-color: #333333;

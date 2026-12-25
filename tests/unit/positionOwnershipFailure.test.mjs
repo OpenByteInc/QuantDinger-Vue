@@ -106,3 +106,52 @@ test('failed or loading snapshots cannot trigger repairs', async () => {
   await state.repairOwnership({ rowKey: 'CPRT:long' }, 'recheck')
   assert.equal(repairs(), 0)
 })
+
+test('external exit needs just one click and never submits a client quantity', async () => {
+  const calls = []
+  const messages = []
+  const methods = createMethods(null, async payload => {
+    calls.push(payload)
+    return { code: 1, data: { status: 'adjusted' } }
+  })
+  const state = {
+    ...methods, strategyId: 7, executionMode: 'live', ownershipRequestId: 2,
+    $t: key => key, $message: { success: key => messages.push(key) },
+    loadPositions: async () => messages.push('refresh'), $emit: event => messages.push(event)
+  }
+  const row = { symbol: 'PYTH/USDT', side: 'long', strategy_qty: 69.56037, reconcile_strategy_id: 7 }
+  const repair = () => state.repairOwnership(row, 'reconcile_external_close')
+  assert.equal(state.canFixPosition({ ...row, reconcile_strategy_id: 42 }), false)
+  await Promise.all([repair(), repair()])
+  assert.deepEqual(calls, [{ id: 7, action: 'reconcile_external_close', symbol: row.symbol, side: 'long' }])
+  assert.deepEqual(messages, ['strategyCenter.positionOwnership.adjusted', 'refresh', 'ownership-reconciled'])
+  assert.equal(state.ownershipRepairKey, '')
+})
+
+test('pending orders produce one short message without claiming success', async () => {
+  const messages = []
+  const state = {
+    ...createMethods(null, async () => ({ code: 1, data: { status: 'needs_review', reason: 'orders' } })),
+    strategyId: 7, executionMode: 'live', $t: key => key, $message: { info: key => messages.push(key) }
+  }
+  await state.repairOwnership({ symbol: '00152.HK', side: 'long', reconcile_strategy_id: 7 }, 'reconcile_external_close')
+  assert.deepEqual(messages, ['strategyCenter.positionOwnership.orders'])
+})
+
+test('position list ignores confirmed live spot residuals without hiding small sellable quantities', async () => {
+  const positions = [
+    { symbol: 'PYTH/USDT', market_type: 'spot', size: 0.00037, position_state: 'exit_residual' },
+    { symbol: 'BTC/USDT', market_type: 'spot', size: 0.00037, position_state: 'open' },
+    { symbol: 'MSFT', market_type: 'USStock', size: 0.01 }
+  ]
+  const fragment = source.slice(source.indexOf('    async loadPositions ()'), source.indexOf('    emitSummary ()'))
+  const loadPositions = new Function('getStrategyPositions', `return ({${fragment}}).loadPositions`)(
+    async () => ({ code: 1, data: { positions } })
+  )
+  const state = { strategyId: 7, executionMode: 'live', loadPositions, safeNumber: Number, emitSummary () {} }
+  await state.loadPositions()
+  assert.deepEqual(state.positions.map(row => row.symbol), ['BTC/USDT', 'MSFT'])
+  state.executionMode = 'signal'
+  await state.loadPositions()
+  assert.equal(state.positions.length, 3)
+})

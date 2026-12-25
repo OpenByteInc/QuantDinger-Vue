@@ -3,7 +3,7 @@
     <div class="fundamental-config">
       <header class="fundamental-heading">
         <h4>{{ $t('fundamentalSync.title') }}</h4>
-        <a-popover :trigger="['hover', 'focus', 'click']" placement="bottomLeft">
+        <a-popover overlay-class-name="fundamental-popover" :trigger="['hover', 'focus', 'click']" placement="bottomLeft">
           <template slot="content"><div class="fundamental-tip">{{ $t('dataGovernance.fundamentalNotice') }}</div></template>
           <button type="button" class="fundamental-info" :aria-label="$t('dataGovernance.fundamentalNotice')"><a-icon type="info-circle" /></button>
         </a-popover>
@@ -16,7 +16,7 @@
         </label>
         <div class="fundamental-control">
           <div class="fundamental-label"><span id="fundamental-as-of-label">{{ $t('fundamentalSync.asOf') }}</span>
-            <a-popover :trigger="['hover', 'focus', 'click']" placement="bottomLeft">
+            <a-popover overlay-class-name="fundamental-popover" :trigger="['hover', 'focus', 'click']" placement="bottomLeft">
               <template slot="content"><div class="fundamental-tip">{{ $t('fundamentalSync.dateNotice') }}</div></template>
               <button type="button" class="fundamental-info" :aria-label="$t('fundamentalSync.dateNotice')"><a-icon type="info-circle" /></button>
             </a-popover>
@@ -34,7 +34,7 @@
         <div class="field-selector fundamental-control">
           <div class="fundamental-label">
             <span id="fundamental-fields-label">{{ $t('fundamentalSync.acceptanceFields') }}</span>
-            <a-popover :trigger="['hover', 'focus', 'click']" placement="bottomLeft">
+            <a-popover overlay-class-name="fundamental-popover" :trigger="['hover', 'focus', 'click']" placement="bottomLeft">
               <template slot="content"><div class="fundamental-tip">{{ $t('fundamentalSync.collectionNotice', { count: availableFields.length }) }}</div></template>
               <button type="button" class="fundamental-info" :aria-label="$t('fundamentalSync.collectionNotice', { count: availableFields.length })"><a-icon type="info-circle" /></button>
             </a-popover>
@@ -61,7 +61,7 @@
         </div>
       </div>
       <div class="fundamental-footer">
-        <a-popover :trigger="['hover', 'focus', 'click']" placement="topLeft">
+        <a-popover overlay-class-name="fundamental-popover" :trigger="['hover', 'focus', 'click']" placement="topLeft">
           <template slot="content"><div class="fundamental-tip"><p>{{ $t('fundamentalSync.incrementalNotice') }}</p><p>{{ $t('fundamentalSync.workerNotice') }}</p></div></template>
           <button type="button" class="fundamental-help"><a-icon type="question-circle" />{{ $t('fundamentalSync.help') }}</button>
         </a-popover>
@@ -121,7 +121,7 @@
         </template>
         <template slot="missing" slot-scope="values">
           <span v-if="!values.length">—</span>
-          <a-popover v-else :trigger="['hover', 'focus', 'click']" :title="$t('fundamentalSync.missingFields')" placement="topLeft">
+          <a-popover v-else overlay-class-name="fundamental-popover" :trigger="['hover', 'focus', 'click']" :title="$t('fundamentalSync.missingFields')" placement="topLeft">
             <template slot="content">
               <div class="fundamental-field-details" :class="{ 'fundamental-dark': dark }">
                 <a-tag v-for="field in values" :key="field" class="fundamental-field-tag">{{ fieldLabel(field) }}</a-tag>
@@ -429,5 +429,23 @@ export default {
   .fundamental-coverage-heading { align-items: flex-start; flex-direction: column; }
   .fundamental-actions /deep/ .ant-btn { flex: 1 1 auto; }
   .fundamental-failure { grid-template-columns: 1fr; gap: 4px; }
+}
+</style>
+
+<style lang="less">
+body:is(.dark, .realdark) .fundamental-popover {
+  .ant-popover-title {
+    color: var(--qd-heading);
+    border-bottom-color: var(--qd-border);
+  }
+  .ant-popover-inner-content { color: var(--qd-text); }
+  &[class*='ant-popover-placement-top'] .ant-popover-arrow {
+    border-right-color: var(--qd-surface);
+    border-bottom-color: var(--qd-surface);
+  }
+  &[class*='ant-popover-placement-bottom'] .ant-popover-arrow {
+    border-top-color: var(--qd-surface);
+    border-left-color: var(--qd-surface);
+  }
 }
 </style>

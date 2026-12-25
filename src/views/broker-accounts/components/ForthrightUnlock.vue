@@ -10,7 +10,7 @@
       <a-button :loading="busy" @click="unlock('')">{{ $t(phase === 'unlocked' ? 'brokerAccounts.forthright.reverify' : 'brokerAccounts.forthright.unlock') }}</a-button>
     </div>
     <input
-      v-if="phase !== 'unlocked'"
+      v-if="!inline || phase !== 'unlocked'"
       v-model="password"
       type="password"
       autocomplete="off"
@@ -21,6 +21,7 @@
       maxlength="256"
       @keydown.enter.prevent="unlock('')"
     />
+    <p v-if="password" class="unlock-save">{{ $t('brokerAccounts.forthright.saveTradePassword') }}</p>
     <form v-if="phase === 'verify'" class="unlock-controls" @submit.prevent="unlock(code)">
       <label :for="`forthright-sms-${credentialId}`">{{ $t('brokerAccounts.forthright.smsCode') }}</label>
       <div class="unlock-entry">
@@ -74,10 +75,12 @@ export default {
         if (this.credentialId !== selectedId || requestId !== this.requestId) return
         if (!res.success || !res.data) throw new Error('brokerAccounts.accountLoadFailed')
         const phase = res.data.state === 'verified' ? 'unlocked' : res.data.state === 'needs_sms' ? 'verify' : 'idle'
-        if (phase !== this.phase) this.code = ''
-        if (phase !== this.phase) this.message = ''
+        if (phase !== this.phase) {
+          this.code = ''
+          this.message = ''
+          this.password = ''
+        }
         this.phase = phase
-        if (phase === 'unlocked') this.password = ''
         this.blocked = phase === 'verify' || (phase === 'idle' && Boolean(res.data.checked_at))
       } catch (error) {
         if (this.credentialId === selectedId && requestId === this.requestId) this.message = this.$t('brokerAccounts.accountLoadFailed')
@@ -92,7 +95,10 @@ export default {
       this.message = ''
       try {
         const input = { credential_id: selectedId, smsCode: smsCode.trim() }
-        if (!input.smsCode && this.password) input.tradePassword = this.password
+        if (!input.smsCode && this.password) {
+          input.tradePassword = this.password
+          input.saveTradePassword = true
+        }
         this.password = ''
         this.code = ''
         const res = await broker.forthright.unlock(input)
@@ -120,6 +126,7 @@ export default {
 }
 </script>
 <style scoped>
+.unlock-save { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--unlock-muted); overflow-wrap: anywhere; }
 .unlock-password { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--unlock-border); color: inherit; background: transparent; margin: 10px 0 0; font-size: 13px; }
 .forthright-unlock { --unlock-border: #e8e8e8; --unlock-muted: #707070; --unlock-text: #262626; color: var(--unlock-text); margin: 20px 0; padding: 18px 20px; border: 1px solid var(--unlock-border); border-radius: 10px; background: transparent; }
 .forthright-unlock.is-dark { --unlock-border: #303030; --unlock-muted: #999; --unlock-text: rgba(255, 255, 255, .9); }

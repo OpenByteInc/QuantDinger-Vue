@@ -7,6 +7,39 @@ import { stockQuantityPrecision, forthrightErrorMessage } from '../../src/utils/
 import { quantityFromAmount } from '../../src/utils/orderQuantity.mjs'
 import { stockSymbolsMatch } from '../../src/utils/stockSymbol.mjs'
 import { normalizeCredentialEnvironment } from '../../src/utils/exchangeCredentialPresentation.js'
+import records from '../../src/locales/quick-trade-records.js'
+
+test('a stopped lookup has a localized label distinct from a cancellation', () => {
+  const { methods } = options('components/QuickTradePanel/QuickTradePanel.vue')
+  for (const dict of Object.values(records)) {
+    const label = methods.tradeStatusLabel.call({ $t: key => dict[key] }, 'expired')
+    assert.ok(label && label !== 'expired' && label !== dict['quickTrade.status.cancelled'])
+  }
+})
+
+test('entry restrictions follow the current snapshot and leave spot exits enabled', () => {
+  const { computed } = options('components/QuickTradePanel/QuickTradePanel.vue')
+  const key = 'quickTrade.errorHints.demoSymbolUnavailable'
+  const state = { $t: k => k, balance: { entry_error_hint: key }, balanceReady: true,
+    isCryptoMarket: true, buyDraftValid: true, sellDraftValid: true, isSwapMode: true }
+  state.entryHint = computed.entryHint.call(state)
+  assert.equal(state.entryHint, key)
+  assert.equal(computed.canSubmitBuy.call(state), false)
+  assert.equal(computed.canSubmitSell.call(state), false)
+  state.isSwapMode = false
+  assert.equal(computed.canSubmitSell.call(state), true)
+  state.balanceReady = false
+  assert.equal(computed.entryHint.call(state), '')
+})
+
+test('legacy exchange errors display one actionable hint and never expose websocket payloads', () => {
+  const { methods } = options('components/QuickTradePanel/QuickTradePanel.vue')
+  const message = msg => methods.legacyEntryError.call({ $t: key => key }, { msg })
+  assert.equal(message("WebSocket order rejected: {'code': -4411, 'rateLimits': []}"), 'quickTrade.errorHints.binanceTradFiAgreement')
+  assert.equal(message('Binance HTTP 400: {"code":-1121}'), 'quickTrade.errorHints.symbolUnavailable')
+  assert.equal(message('WebSocket order rejected | debug: du'), 'quickTrade.errorHints.checkOrderStatus')
+  assert.equal(message('Invalid input'), '')
+})
 
 test('compact order tickets show account environment and retain submitted price precision', () => {
   const { methods } = options('components/QuickTradePanel/QuickTradePanel.vue', {

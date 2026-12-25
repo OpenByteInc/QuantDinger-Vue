@@ -157,6 +157,16 @@ test('coverage status and field tags define readable dark-theme colors', () => {
   assert.match(source, /\.fundamental-dark[\s\S]*\.fundamental-state-tag, \.fundamental-field-tag \{ background: #25292d; border-color: #46505b; color: #d2d9e2; \}/)
 })
 
+test('help and missing-field popovers keep themed text outside the scoped panel', () => {
+  const source = fs.readFileSync(new URL('../../src/views/settings/FundamentalSyncPanel.vue', import.meta.url), 'utf8')
+  const popovers = source.match(/<a-popover\b[^>]*>/g)
+  for (const tag of popovers) assert.match(tag, /overlay-class-name="fundamental-popover"/)
+  const overlay = source.match(/<style lang="less">([\s\S]*?)<\/style>/)[1]
+  assert.match(overlay, /body:is\(\.dark, \.realdark\) \.fundamental-popover/)
+  assert.match(overlay, /\.ant-popover-title\s*\{[^}]*color: var\(--qd-heading\)/)
+  assert.match(overlay, /\.ant-popover-inner-content\s*\{[^}]*color: var\(--qd-text\)/)
+})
+
 test('new schedules include new members while legacy schedules preserve their scope', () => {
   const state = harness(async () => ({ code: 1, data: {} }))
   assert.equal(state.includeNew, true)

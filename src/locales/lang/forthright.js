@@ -3,7 +3,8 @@ const unlockRejectedLabel = 'brokerAccounts.forthright.passwordRejected'
 
 export default {
   "en-US": {
-    [unlockOverrideLabel]: "Trading password for this unlock only (optional)",
+    [unlockOverrideLabel]: "Trading password (leave blank to use the saved one)",
+    "brokerAccounts.forthright.saveTradePassword": "After verification, the new password replaces the saved password for this connection.",
     [unlockRejectedLabel]: "Password check failed. Check the trading password before trying again.",
     "brokerAccounts.forthright.smsRejected": "The SMS code was not accepted. Request a new unlock if it expired.",
     "brokerAccounts.forthright.unlockLimited": "Too many attempts. Wait for the broker to lift the restriction.",
@@ -195,7 +196,8 @@ export default {
     "instrumentCatalog.active": "Active"
   },
   "zh-CN": {
-    [unlockOverrideLabel]: "本次解锁的交易密码（可选，不保存）",
+    [unlockOverrideLabel]: "交易密码（留空使用已保存的密码）",
+    "brokerAccounts.forthright.saveTradePassword": "新密码验证通过后，将自动覆盖此连接已保存的交易密码。",
     [unlockRejectedLabel]: "交易密码验证未通过，请核对密码后再解锁。",
     "brokerAccounts.forthright.smsRejected": "短信验证未通过。若验证码已过期，请重新申请解锁。",
     "brokerAccounts.forthright.unlockLimited": "验证次数受限，请等待券商解除限制后再试。",
@@ -387,7 +389,8 @@ export default {
     "instrumentCatalog.active": "有效"
   },
   "zh-TW": {
-    [unlockOverrideLabel]: "本次解鎖的交易密碼（選填，不儲存）",
+    [unlockOverrideLabel]: "交易密碼（留空使用已儲存的密碼）",
+    "brokerAccounts.forthright.saveTradePassword": "新密碼驗證通過後，將自動取代此連線已儲存的交易密碼。",
     [unlockRejectedLabel]: "交易密碼驗證未通過，請核對密碼後再解鎖。",
     "brokerAccounts.forthright.smsRejected": "簡訊驗證未通過。若驗證碼已過期，請重新申請解鎖。",
     "brokerAccounts.forthright.unlockLimited": "驗證次數受限，請等待券商解除限制後再試。",
@@ -579,7 +582,8 @@ export default {
     "instrumentCatalog.active": "有效"
   },
   "ja-JP": {
-    [unlockOverrideLabel]: "今回限りの取引パスワード（任意・保存なし）",
+    [unlockOverrideLabel]: "取引パスワード（空欄の場合は保存済みのものを使用）",
+    "brokerAccounts.forthright.saveTradePassword": "確認に成功すると、この接続に保存されている取引パスワードが新しいものに置き換わります。",
     [unlockRejectedLabel]: "取引パスワードを確認してから再度解除してください。",
     "brokerAccounts.forthright.smsRejected": "SMS認証に失敗しました。期限切れの場合は解除を再申請してください。",
     "brokerAccounts.forthright.unlockLimited": "試行回数が上限に達しました。証券会社の制限解除をお待ちください。",
@@ -771,7 +775,8 @@ export default {
     "instrumentCatalog.active": "有効"
   },
   "ko-KR": {
-    [unlockOverrideLabel]: "이번에만 사용할 거래 비밀번호 (선택, 저장 안 함)",
+    [unlockOverrideLabel]: "거래 비밀번호 (비워 두면 저장된 비밀번호 사용)",
+    "brokerAccounts.forthright.saveTradePassword": "확인 후 이 연결에 저장된 거래 비밀번호가 새 비밀번호로 변경됩니다.",
     [unlockRejectedLabel]: "거래 비밀번호를 확인한 뒤 다시 잠금을 해제하세요.",
     "brokerAccounts.forthright.smsRejected": "SMS 인증에 실패했습니다. 코드가 만료되면 잠금 해제를 다시 요청하세요.",
     "brokerAccounts.forthright.unlockLimited": "시도 횟수가 초과되었습니다. 증권사에서 제한을 해제할 때까지 기다리세요.",
@@ -963,7 +968,8 @@ export default {
     "instrumentCatalog.active": "활성"
   },
   "ar-SA": {
-    [unlockOverrideLabel]: "كلمة مرور التداول لهذه المرة فقط (اختيارية)",
+    [unlockOverrideLabel]: "كلمة مرور التداول (اتركها فارغة لاستخدام الكلمة المحفوظة)",
+    "brokerAccounts.forthright.saveTradePassword": "بعد التحقق، تحل كلمة المرور الجديدة محل كلمة مرور التداول المحفوظة لهذا الاتصال.",
     [unlockRejectedLabel]: "تعذر التحقق من كلمة مرور التداول. تحقق منها قبل المحاولة مجددًا.",
     "brokerAccounts.forthright.smsRejected": "لم يُقبل رمز التحقق. اطلب إلغاء القفل مجددًا إذا انتهت صلاحيته.",
     "brokerAccounts.forthright.unlockLimited": "عدد المحاولات كبير. انتظر حتى يرفع الوسيط التقييد.",
@@ -1155,7 +1161,8 @@ export default {
     "instrumentCatalog.active": "نشط"
   },
   "de-DE": {
-    [unlockOverrideLabel]: "Handelspasswort nur für diese Freigabe (optional)",
+    [unlockOverrideLabel]: "Handelspasswort (leer lassen für gespeichertes Passwort)",
+    "brokerAccounts.forthright.saveTradePassword": "Nach erfolgreicher Prüfung ersetzt das neue Passwort das gespeicherte Handelspasswort dieser Verbindung.",
     [unlockRejectedLabel]: "Prüfen Sie das Handelspasswort vor der nächsten Freigabe.",
     "brokerAccounts.forthright.smsRejected": "SMS-Code nicht akzeptiert. Bei Ablauf Freigabe erneut anfordern.",
     "brokerAccounts.forthright.unlockLimited": "Zu viele Versuche. Warten Sie, bis der Broker die Sperre aufhebt.",
@@ -1347,7 +1354,8 @@ export default {
     "instrumentCatalog.active": "Aktiv"
   },
   "fr-FR": {
-    [unlockOverrideLabel]: "Mot de passe de trading temporaire (facultatif, non enregistré)",
+    [unlockOverrideLabel]: "Mot de passe de trading (laisser vide pour utiliser celui enregistré)",
+    "brokerAccounts.forthright.saveTradePassword": "Après vérification, le nouveau mot de passe remplace celui enregistré pour cette connexion.",
     [unlockRejectedLabel]: "Vérifiez votre mot de passe de trading avant de réessayer.",
     "brokerAccounts.forthright.smsRejected": "Code SMS refusé. S’il a expiré, redemandez le déverrouillage.",
     "brokerAccounts.forthright.unlockLimited": "Trop de tentatives. Attendez la levée du blocage par le courtier.",
@@ -1539,7 +1547,8 @@ export default {
     "instrumentCatalog.active": "Actif"
   },
   "ru-RU": {
-    [unlockOverrideLabel]: "Пароль для этой разблокировки (необязательно, без сохранения)",
+    [unlockOverrideLabel]: "Торговый пароль (оставьте пустым, чтобы использовать сохранённый)",
+    "brokerAccounts.forthright.saveTradePassword": "После проверки новый пароль заменит сохранённый торговый пароль этого подключения.",
     [unlockRejectedLabel]: "Проверьте торговый пароль перед повторной попыткой.",
     "brokerAccounts.forthright.smsRejected": "Код из СМС не принят. Если он истёк, запросите разблокировку заново.",
     "brokerAccounts.forthright.unlockLimited": "Слишком много попыток. Дождитесь снятия ограничения брокером.",
@@ -1731,7 +1740,8 @@ export default {
     "instrumentCatalog.active": "Активен"
   },
   "th-TH": {
-    [unlockOverrideLabel]: "รหัสผ่านซื้อขายครั้งนี้เท่านั้น (ไม่บังคับ ไม่บันทึก)",
+    [unlockOverrideLabel]: "รหัสผ่านซื้อขาย (เว้นว่างเพื่อใช้รหัสที่บันทึกไว้)",
+    "brokerAccounts.forthright.saveTradePassword": "เมื่อยืนยันสำเร็จ รหัสผ่านใหม่จะแทนที่รหัสผ่านซื้อขายที่บันทึกไว้สำหรับการเชื่อมต่อนี้",
     [unlockRejectedLabel]: "ตรวจสอบรหัสผ่านซื้อขายก่อนลองปลดล็อกอีกครั้ง",
     "brokerAccounts.forthright.smsRejected": "รหัส SMS ไม่ผ่าน หากหมดอายุ กรุณาขอปลดล็อกอีกครั้ง",
     "brokerAccounts.forthright.unlockLimited": "ลองหลายครั้งเกินไป โปรดรอให้โบรกเกอร์ยกเลิกข้อจำกัด",
@@ -1923,7 +1933,8 @@ export default {
     "instrumentCatalog.active": "ใช้งาน"
   },
   "vi-VN": {
-    [unlockOverrideLabel]: "Mật khẩu giao dịch lần này (tùy chọn, không lưu)",
+    [unlockOverrideLabel]: "Mật khẩu giao dịch (để trống để dùng mật khẩu đã lưu)",
+    "brokerAccounts.forthright.saveTradePassword": "Sau khi xác minh, mật khẩu mới sẽ thay thế mật khẩu giao dịch đã lưu cho kết nối này.",
     [unlockRejectedLabel]: "Xác minh thất bại. Kiểm tra mật khẩu giao dịch trước khi thử lại.",
     "brokerAccounts.forthright.smsRejected": "Mã SMS không được chấp nhận. Nếu mã hết hạn, hãy yêu cầu mở khóa lại.",
     "brokerAccounts.forthright.unlockLimited": "Quá nhiều lần thử. Vui lòng đợi nhà môi giới gỡ giới hạn.",

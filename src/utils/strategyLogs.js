@@ -37,7 +37,8 @@ const legacyExchangeError = text => {
   const lower = text.toLowerCase()
   const isWrapped = /^(?:exchange order failed|unexpected order error|auto-stopped|leverage or margin-mode setup failed|exchange client creation failed|(?:ibkr|alpaca|tiger|webull|forthright) order (?:failed|exception|rejected)\b)/i.test(text)
   if (!isWrapped) return null
-  const rule = EXCHANGE_ERROR_RULES.find(([, pattern]) => pattern.test(text))
+  const reason = text.split(' | debug:', 1)[0]
+  const rule = EXCHANGE_ERROR_RULES.find(([, pattern]) => pattern.test(reason))
   const exchange = ['binance', 'okx', 'gate', 'bybit', 'bitget', 'htx', 'alpaca', 'ibkr', 'tiger', 'webull', 'forthright'].find(value => lower.includes(value)) || 'exchange'
   const context = text.match(/^[^(]+\(([^)]+)\)/)?.[1] || text.match(/^Leverage or margin-mode setup failed for\s+([^:]+)/i)?.[1] || ''
   return {
@@ -62,14 +63,36 @@ export const translateStrategyRuntimeMessage = (message, translate, exchangeErro
     }) || text
   }
 
+  const skipped = text.match(/^Close skipped: invalid amount; actual order quantity is 0(?:\.0+)?; .*? for (\S+) (?:close|reduce)_(?:long|short)\b/i)
+  if (skipped) {
+    return localize('trading-assistant.logs.message.noCloseQuantity', { symbol: skipped[1] }) || text
+  }
+
+  const detail = String(exchangeError?.technical_detail || exchangeError?.raw || text).split(' | debug:', 1)[0]
+  const agreementRequired = /\bcode['" :=]+-4411\b|Please\s+sign\s+TradFi[- ]Perps?\s+agreement/i.test(detail)
+  if (agreementRequired && !exchangeError?.auto_stopped && !/^auto-stopped/i.test(text)) {
+    const agreement = localize('quickTrade.errorHints.binanceTradFiAgreement')
+    if (agreement) return agreement
+  }
   const exchangeFailure = exchangeError?.category ? exchangeError : legacyExchangeError(text)
   if (exchangeFailure) {
+    const context = String(exchangeFailure.context || exchangeFailure.exchange || 'exchange')
+    const symbol = context.match(/^(?:\S+\s+)?(\S+)\s+(?:open|add|reduce|close)_(?:long|short)$/i)?.[1]
+    // The worker appends estimated minimums even to unrelated size errors.
+    const minimum = detail.match(/\border size \d+(?:\.\d+)? ([A-Z0-9]+) is too small\. The minimum is (\d+(?:\.\d+)?) \1\b/i)
+    if (minimum && symbol && (!exchangeError?.category || exchangeError.category === 'order_size')) {
+      const summary = localize('trading-assistant.logs.exchangeError.belowMinimum', {
+        symbol,
+        minimum: `${minimum[2]} ${minimum[1]}`
+      })
+      if (summary) return summary
+    }
     const suffix = exchangeFailure.auto_stopped && exchangeFailure.category === 'credentials'
       ? 'credentialsStopped'
       : exchangeFailure.category
     const localized = localize(`trading-assistant.logs.exchangeError.${suffix}`, {
       exchange: exchangeFailure.exchange || 'exchange',
-      context: exchangeFailure.context || exchangeFailure.exchange || 'exchange'
+      context: suffix === 'order_size' && symbol ? symbol : context
     })
     if (localized) return localized
   }

@@ -31,10 +31,26 @@ test('password and SMS requests stay separate and verification only unblocks tra
   await state.unlock(state.code)
   assert.equal(calls.length, 2)
   assert.equal(calls[0].tradePassword, 'temporary')
+  assert.equal(calls[0].saveTradePassword, true)
+  assert.equal(calls[1].saveTradePassword, undefined)
   assert.equal(calls[1].tradePassword, undefined)
   assert.equal(calls[1].credential_id, 18)
   assert.equal(state.code, '')
   assert.equal(state.blocked, false)
+})
+
+test('a new password replaces the saved value and reverify uses the saved password', async () => {
+  const calls = []
+  const { state } = setup({ unlock: async body => {
+    calls.push(body)
+    return { success: true, data: { authorization: { state: 'verified' } } }
+  } })
+  state.password = 'new-test-value'
+  await state.unlock('')
+  assert.equal(calls[0].saveTradePassword, true)
+  await state.unlock('')
+  assert.equal(calls[1].saveTradePassword, undefined)
+  assert.equal(calls[1].tradePassword, undefined)
 })
 
 test('polling replaces historic verification with the worker SMS requirement without unlocking', async () => {

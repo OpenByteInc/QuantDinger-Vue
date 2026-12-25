@@ -218,6 +218,7 @@
               <a-icon :type="tradeFeedback.type === 'warning' ? 'warning' : 'close-circle'" />
               <span>{{ tradeFeedback.text }}</span>
             </div>
+            <div v-else-if="entryHint" class="qt-trade-feedback qt-trade-feedback--warning" role="status">{{ entryHint }}</div>
           </div>
         </template>
         <!-- Header (hidden in embedded mode since parent tab already shows title) -->
@@ -797,6 +798,7 @@
                 <a-icon :type="tradeFeedback.type === 'warning' ? 'warning' : 'close-circle'" />
                 <span>{{ tradeFeedback.text }}</span>
               </div>
+              <div v-else-if="entryHint" class="qt-trade-feedback qt-trade-feedback--embedded qt-trade-feedback--warning" role="status">{{ entryHint }}</div>
             </div>
 
           </div>
@@ -1617,8 +1619,13 @@ export default {
       if (this.balanceLoading || !this.accountConnected) return false
       return Boolean(this.tradableMarketSupported && this.selectedCredentialId && this.selectedCredential && this.currentSymbol && !this.submitting && !this.closingPositionSide)
     },
+    entryHint () {
+      return this.isCryptoMarket && this.balanceReady && this.balance.entry_error_hint
+        ? this.$t(this.balance.entry_error_hint)
+        : ''
+    },
     canSubmitBuy () {
-      return this.buyDraftValid && !this.forthrightBlocked
+      return this.buyDraftValid && !this.forthrightBlocked && !this.entryHint
     },
     buyDraftValid () {
       if (!this.submitContextReady || (this.orderType === 'limit' && !(Number(this.limitPrice) > 0))) return false
@@ -1629,7 +1636,7 @@ export default {
       return Number(this.amount) > 0
     },
     canSubmitSell () {
-      return this.sellDraftValid && !this.forthrightBlocked
+      return this.sellDraftValid && !this.forthrightBlocked && !(this.isSwapMode && this.entryHint)
     },
     sellDraftValid () {
       if (!this.submitContextReady || (this.orderType === 'limit' && !(Number(this.limitPrice) > 0))) return false
@@ -2543,6 +2550,7 @@ export default {
           const activeAvail = parseFloat(activeLeg.available ?? d.available) || 0
           this.balance = {
             available: activeAvail,
+            entry_error_hint: d.entry_error_hint || '',
             total: parseFloat(d.total) || 0,
             currency: d.currency || 'USDT',
             swap: {
@@ -2933,23 +2941,23 @@ export default {
         } else {
           const hint = translateApiMessage(this, res.error_hint)
           const responseMessage = translateApiMessage(this, res.msg)
-          const agreementError = typeof this.binanceTradFiAgreementError === 'function'
-            ? this.binanceTradFiAgreementError(res, responseMessage || '')
+          const legacyHint = typeof this.legacyEntryError === 'function'
+            ? this.legacyEntryError(res, responseMessage || '')
             : ''
-          this.tradeFeedback = { type: 'error', text: agreementError || hint || responseMessage || this.$t('quickTrade.orderFailed') }
+          this.tradeFeedback = { type: 'error', text: hint || legacyHint || responseMessage || this.$t('quickTrade.orderFailed') }
         }
       } catch (e) {
         if (!isCurrent()) return
         const rd = (e && e.response && e.response.data) || {}
         this.$refs?.forthrightTicket?.refreshAuthorization?.()
         const hint = translateApiMessage(this, rd.error_hint)
-        const agreementError = typeof this.binanceTradFiAgreementError === 'function'
-          ? this.binanceTradFiAgreementError(rd, e.message || '')
+        const legacyHint = typeof this.legacyEntryError === 'function'
+          ? this.legacyEntryError(rd, e.message || '')
           : ''
         const description = typeof this.friendlyOrderErrorMessage === 'function'
           ? this.friendlyOrderErrorMessage(rd, e.message || '')
           : (rd.msg || e.message || '')
-        this.tradeFeedback = { type: 'error', text: agreementError || hint || description || this.$t('quickTrade.orderFailed') }
+        this.tradeFeedback = { type: 'error', text: hint || legacyHint || description || this.$t('quickTrade.orderFailed') }
       } finally {
         this.submitting = false
         this.submittingSide = ''
@@ -3096,10 +3104,18 @@ export default {
       }
       return (payload && payload.error) || fallback || (payload && (payload.msg || payload.message || payload.detail)) || this.$t('quickTrade.orderFailed')
     },
-    binanceTradFiAgreementError (payload, fallback = '') {
-      const raw = [fallback, payload && payload.msg, payload && payload.message, payload && payload.detail, JSON.stringify(payload || {})].filter(Boolean).join(' ')
-      return /(?:^|\D)-4411(?:\D|$)|Please\s+sign\s+TradFi[- ]Perps?\s+agreement/i.test(raw)
-        ? this.$t('quickTrade.errorHints.binanceTradFiAgreement')
+    legacyEntryError (payload, fallback = '') {
+      if (payload?.error_hint) return ''
+      const raw = [fallback, payload?.msg, payload?.message, payload?.detail, payload?.error].filter(Boolean).join(' ')
+      const reason = raw.split(' | debug:', 1)[0]
+      if (/(?:^|\D)-1121(?:\D|$)|\binvalid symbol\b/i.test(reason)) {
+        return this.$t('quickTrade.errorHints.symbolUnavailable')
+      }
+      if (/(?:^|\D)-4411(?:\D|$)|Please\s+sign\s+TradFi[- ]Perps?\s+agreement/i.test(reason)) {
+        return this.$t('quickTrade.errorHints.binanceTradFiAgreement')
+      }
+      return /\| debug:|WebSocket order rejected|HTTP \d{3}|rateLimits|[{}]/i.test(raw)
+        ? this.$t('quickTrade.errorHints.checkOrderStatus')
         : ''
     },
     openPositionEditor (pos, mode) {
@@ -3395,7 +3411,7 @@ export default {
     },
     tradeStatusLabel (status) {
       const normalized = String(status || 'submitted').toLowerCase().replace(/-/g, '_')
-      const supported = ['filled', 'submitted', 'new', 'open', 'pending', 'accepted', 'partially_filled', 'cancel_pending', 'cancelled', 'failed', 'ai_rejected']
+      const supported = ['filled', 'submitted', 'new', 'open', 'pending', 'accepted', 'partially_filled', 'cancel_pending', 'cancelled', 'expired', 'failed', 'ai_rejected']
       if (!supported.includes(normalized)) return status || this.$t('quickTrade.status.submitted')
       return this.$t(`quickTrade.status.${normalized}`)
     },
@@ -3403,7 +3419,7 @@ export default {
       const normalized = String(status || '').toLowerCase().replace(/-/g, '_')
       if (normalized === 'filled') return '#52c41a'
       if (['failed', 'ai_rejected'].includes(normalized)) return '#f5222d'
-      if (normalized === 'cancelled') return '#8c8c8c'
+      if (['cancelled', 'expired'].includes(normalized)) return '#8c8c8c'
       return '#faad14'
     },
     formatQuantity (val) {

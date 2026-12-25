@@ -36,6 +36,7 @@ const enUS = {
   'quickTrade.status.partially_filled': 'Partially filled',
   'quickTrade.status.cancel_pending': 'Cancelling',
   'quickTrade.status.cancelled': 'Cancelled',
+  'quickTrade.status.expired': 'Lookup ended',
   'quickTrade.status.failed': 'Failed',
   'quickTrade.status.ai_rejected': 'AI rejected'
 }
@@ -81,6 +82,7 @@ export default {
     'quickTrade.status.partially_filled': '部分成交',
     'quickTrade.status.cancel_pending': '撤单中',
     'quickTrade.status.cancelled': '已撤销',
+    'quickTrade.status.expired': '已停止查单',
     'quickTrade.status.failed': '失败',
     'quickTrade.status.ai_rejected': 'AI 已拒绝'
   },
@@ -123,6 +125,7 @@ export default {
     'quickTrade.status.partially_filled': '部分成交',
     'quickTrade.status.cancel_pending': '撤單中',
     'quickTrade.status.cancelled': '已撤銷',
+    'quickTrade.status.expired': '已停止查單',
     'quickTrade.status.failed': '失敗',
     'quickTrade.status.ai_rejected': 'AI 已拒絕'
   },
@@ -164,6 +167,7 @@ export default {
     'quickTrade.status.partially_filled': 'Teilweise ausgeführt',
     'quickTrade.status.cancel_pending': 'Stornierung läuft',
     'quickTrade.status.cancelled': 'Storniert',
+    'quickTrade.status.expired': 'Abfrage beendet',
     'quickTrade.status.failed': 'Fehlgeschlagen',
     'quickTrade.status.ai_rejected': 'Von KI abgelehnt'
   },
@@ -205,6 +209,7 @@ export default {
     'quickTrade.status.partially_filled': 'Partiellement exécuté',
     'quickTrade.status.cancel_pending': 'Annulation en cours',
     'quickTrade.status.cancelled': 'Annulé',
+    'quickTrade.status.expired': 'Suivi terminé',
     'quickTrade.status.failed': 'Échec',
     'quickTrade.status.ai_rejected': 'Rejeté par l’IA'
   },
@@ -246,6 +251,7 @@ export default {
     'quickTrade.status.partially_filled': '一部約定',
     'quickTrade.status.cancel_pending': '取消処理中',
     'quickTrade.status.cancelled': '取消済み',
+    'quickTrade.status.expired': '照会終了',
     'quickTrade.status.failed': '失敗',
     'quickTrade.status.ai_rejected': 'AIにより拒否'
   },
@@ -287,6 +293,7 @@ export default {
     'quickTrade.status.partially_filled': '부분 체결',
     'quickTrade.status.cancel_pending': '취소 중',
     'quickTrade.status.cancelled': '취소됨',
+    'quickTrade.status.expired': '조회 종료',
     'quickTrade.status.failed': '실패',
     'quickTrade.status.ai_rejected': 'AI 거부'
   },
@@ -328,6 +335,7 @@ export default {
     'quickTrade.status.partially_filled': 'Частично исполнен',
     'quickTrade.status.cancel_pending': 'Отмена',
     'quickTrade.status.cancelled': 'Отменён',
+    'quickTrade.status.expired': 'Проверка завершена',
     'quickTrade.status.failed': 'Ошибка',
     'quickTrade.status.ai_rejected': 'Отклонён ИИ'
   },
@@ -369,6 +377,7 @@ export default {
     'quickTrade.status.partially_filled': 'منفذ جزئياً',
     'quickTrade.status.cancel_pending': 'جارٍ الإلغاء',
     'quickTrade.status.cancelled': 'ملغى',
+    'quickTrade.status.expired': 'انتهى التحقق',
     'quickTrade.status.failed': 'فشل',
     'quickTrade.status.ai_rejected': 'رفضه الذكاء الاصطناعي'
   },
@@ -410,6 +419,7 @@ export default {
     'quickTrade.status.partially_filled': 'จับคู่บางส่วน',
     'quickTrade.status.cancel_pending': 'กำลังยกเลิก',
     'quickTrade.status.cancelled': 'ยกเลิกแล้ว',
+    'quickTrade.status.expired': 'สิ้นสุดการตรวจสอบ',
     'quickTrade.status.failed': 'ล้มเหลว',
     'quickTrade.status.ai_rejected': 'AI ปฏิเสธ'
   },
@@ -451,6 +461,7 @@ export default {
     'quickTrade.status.partially_filled': 'Khớp một phần',
     'quickTrade.status.cancel_pending': 'Đang hủy',
     'quickTrade.status.cancelled': 'Đã hủy',
+    'quickTrade.status.expired': 'Đã dừng kiểm tra',
     'quickTrade.status.failed': 'Thất bại',
     'quickTrade.status.ai_rejected': 'AI từ chối'
   }
