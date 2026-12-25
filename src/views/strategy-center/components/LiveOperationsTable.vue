@@ -322,8 +322,9 @@
                 <span>{{ $t('strategyCenter.console.realtimeData') }}</span>
               </div>
               <div v-show="hasEquitySeries" ref="equityChart" class="equity-chart"></div>
-              <div v-if="!detailLoading && !hasEquitySeries" class="section-empty">
-                <template v-if="singleEquityPoint">
+              <div v-if="!hasEquitySeries" class="section-empty">
+                <a-spin v-if="!curveReady" size="small" />
+                <template v-else-if="singleEquityPoint">
                   <span>{{ $t('strategyCenter.console.currentEquity') }}</span>
                   <strong>{{ formatLiveMoney(singleEquityPoint.value) }} {{ financialMetricSuffix }}</strong>
                   <time v-if="singleEquityPoint.at">{{ formatTime(singleEquityPoint.at) }}</time>
@@ -471,6 +472,7 @@ export default {
       currentPage: 1,
       pageSize: 10,
       curve: [],
+      curveReady: false,
       tradeStats: null,
       detailLoading: false,
       chart: null,
@@ -685,6 +687,7 @@ export default {
       this.selectedId = null
       this.detailRequestId++
       this.detailLoading = false
+      this.curveReady = false
       this.curve = []
       this.tradeStats = null
       if (this.chart) this.chart.dispose()
@@ -706,16 +709,18 @@ export default {
       const index = this.filteredStrategies.findIndex(item => Number(item.id) === Number(strategy.id))
       if (index < 0) return
       this.currentPage = Math.floor(index / this.pageSize) + 1
+      const background = this.selectedId === strategy.id
       this.selectedId = strategy.id
       this.detailTab = 'overview'
-      this.positionSummary = { count: 0, cost: 0, marketValue: 0, unrealizedPnl: 0 }
-      this.loadDetails(strategy.id)
+      if (!background) this.positionSummary = { count: 0, cost: 0, marketValue: 0, unrealizedPnl: 0 }
+      this.loadDetails(strategy.id, { background })
     },
     async loadDetails (id, { background = false } = {}) {
       if (background && this.detailLoading) return
       const requestId = ++this.detailRequestId
       this.detailLoading = true
       if (!background) {
+        this.curveReady = false
         this.curve = []
         this.tradeStats = null
       }
@@ -723,8 +728,18 @@ export default {
         const isCurrent = () => requestId === this.detailRequestId && id === this.selectedId
         await Promise.all([
           getStrategyEquityCurve(id).then(res => {
-            if (isCurrent() && res && res.code === 1 && Array.isArray(res.data)) this.curve = res.data
-          }).catch(() => null),
+            if (!isCurrent() || res?.code !== 1 || !Array.isArray(res.data)) return
+            const unchanged = this.curve.length === res.data.length && this.curve.every((point, i) => {
+              const next = res.data[i]
+              return (point?.equity ?? point?.value) === (next?.equity ?? next?.value) &&
+                (point?.timestamp ?? point?.time ?? point?.created_at) === (next?.timestamp ?? next?.time ?? next?.created_at)
+            })
+            if (unchanged) return
+            this.curve = res.data
+            if (this.isOverviewActive && this.hasEquitySeries) this.$nextTick(this.renderChart)
+          }).catch(() => null).finally(() => {
+            if (isCurrent()) this.curveReady = true
+          }),
           getStrategyTrades(id, this.$i18n && this.$i18n.locale, { page: 1, page_size: 1 }).then(res => {
             if (!isCurrent()) return
             const stats = res && res.code === 1 && res.data && res.data.trade_stats
@@ -738,10 +753,7 @@ export default {
           })
         ])
       } finally {
-        if (requestId === this.detailRequestId) {
-          this.detailLoading = false
-          this.$nextTick(this.renderChart)
-        }
+        if (requestId === this.detailRequestId) this.detailLoading = false
       }
     },
     renderChart () {
@@ -766,8 +778,8 @@ export default {
         xAxis: { type: 'category', boundaryGap: false, data: this.curve.map(item => this.shortTime(item.timestamp || item.time || item.created_at)), axisLine: { lineStyle: { color: divider } }, axisLabel: { color: textColor, hideOverlap: true }, axisTick: { show: false } },
         yAxis: { type: 'value', scale: true, splitNumber: 4, axisLabel: { color: textColor }, splitLine: { lineStyle: { color: divider, type: 'dashed' } } },
         series: [{ type: 'line', data: this.curve.map(item => Number(item.equity || item.value || 0)), symbol: 'none', smooth: 0.22, lineStyle: { width: 2, color: lineColor }, itemStyle: { color: lineColor }, areaStyle: { color: lineColor, opacity: 0.06 } }]
-      }, true)
-      this.chart.resize()
+      })
+      if (this.chart.getWidth() !== el.clientWidth || this.chart.getHeight() !== el.clientHeight) this.chart.resize()
     },
     resizeChart () { if (this.chart) this.chart.resize() },
     isRunning (strategy) { return String(strategy && strategy.status || '').toLowerCase() === 'running' },

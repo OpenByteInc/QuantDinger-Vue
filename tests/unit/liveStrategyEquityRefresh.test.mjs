@@ -30,6 +30,47 @@ function setup () {
   return { vm, requests }
 }
 
+test('a new strategy keeps the single point or empty panel mounted throughout polling', async () => {
+  const panel = source.slice(source.indexOf('ref="equityChart"'), source.indexOf('overview-positions-panel'))
+  assert.doesNotMatch(panel, /detailLoading/)
+  assert.match(panel, /v-if="!curveReady"/)
+  for (const curve of [[], [{ time: 123, equity: 0 }]]) {
+    const { vm, requests } = setup()
+    const initial = vm.loadDetails(111)
+    assert.equal(vm.curveReady, false)
+    requests[0].resolve({ code: 1, data: curve })
+    await initial
+    assert.equal(vm.curveReady, true)
+    const shown = vm.curve
+    assert.deepEqual(shown, curve)
+    const poll = vm.loadDetails(111, { background: true })
+    assert.equal(vm.detailLoading, true)
+    assert.equal(vm.curveReady, true)
+    assert.equal(vm.curve, shown)
+    requests[1].reject(new Error('offline'))
+    await poll
+    assert.equal(vm.curveReady, true)
+    assert.equal(vm.curve, shown)
+  }
+})
+
+test('unchanged series skip redraw while an updated valuation renders immediately', async () => {
+  const { vm, requests } = setup()
+  const curve = [{ time: 100, equity: 100 }, { time: 200, equity: 110 }]
+  let renders = 0
+  Object.assign(vm, { curve, isOverviewActive: true, hasEquitySeries: true, renderChart: () => { renders++ } })
+  const poll = vm.loadDetails(111, { background: true })
+  requests[0].resolve({ code: 1, data: curve.map(p => ({ ...p })) })
+  await poll
+  assert.equal(vm.curve, curve)
+  assert.equal(renders, 0)
+  const update = vm.loadDetails(111, { background: true })
+  requests[1].resolve({ code: 1, data: [curve[0], { time: 200, equity: 0 }] })
+  await update
+  assert.equal(vm.curve[1].equity, 0)
+  assert.equal(renders, 1)
+})
+
 test('unavailable net fill stats never fall back to gross wins from the strategy list', async () => {
   const { vm } = setup()
   vm.health = () => ({})
