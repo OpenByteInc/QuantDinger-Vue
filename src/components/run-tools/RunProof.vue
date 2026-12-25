@@ -2,11 +2,12 @@
   <details class="run-proof">
     <summary>
       <strong>{{ $t('runTools.integrity') }}</strong>
-      <span role="status" :class="{ ok: status === 'verified', bad: status === 'mismatch' }">{{ t(status) }}</span>
+      <span role="status" :class="{ ok: verified, bad: ['mismatch', 'changedHistory'].includes(status) }">{{ t(status) }}</span>
       <code dir="ltr">SHA-256 · {{ frame.proof.digest.slice(0, 12) }}…</code>
     </summary>
     <div class="proof-body">
       <p>{{ $t('runTools.proofNote') }}</p>
+      <p v-if="frame.trades">{{ $t('runTools.tradeProofNote') }}</p>
       <dl>
         <dt>{{ $t('runTools.asOf') }} · UTC</dt><dd><bdi>{{ frame.asOf }}</bdi></dd>
         <dt>{{ $t('runTools.frameDigest') }}</dt><dd><code dir="ltr">{{ frame.proof.digest }}</code></dd>
@@ -16,8 +17,8 @@
       </dl>
       <div class="proof-buttons">
         <button type="button" @click="download">{{ $t('runTools.saveProof') }}</button>
-        <template v-if="frame.trades && frame.trades.length">
-          <button type="button" :disabled="status !== 'verified' || checking" @click="$refs.upload.click()">{{ $t('runTools.compareProof') }}</button>
+        <template v-if="frame.trades">
+          <button type="button" :disabled="['loading', 'verifyUnavailable', 'mismatch'].includes(status) || checking" @click="$refs.upload.click()">{{ $t('runTools.compareProof') }}</button>
           <label hidden for="run-proof-upload">
             {{ $t('runTools.compareProof') }}
             <input id="run-proof-upload" ref="upload" type="file" accept=".json,application/json" @change="compare">
@@ -30,12 +31,15 @@
 </template>
 
 <script>
-import { verifyFrame, compareFrame } from './verifyFrame'
+import { verifyVisit, compareFrame } from './verifyFrame'
 
 export default {
   name: 'RunProof',
   props: { frame: { type: Object, required: true } },
   data () { return { status: 'loading', comparison: '', checking: false } },
+  computed: {
+    verified () { return ['verified', 'recorded', 'sameHistory'].includes(this.status) }
+  },
   watch: {
     frame: {
       immediate: true,
@@ -48,8 +52,8 @@ export default {
           return
         }
         try {
-          await verifyFrame(frame)
-          if (frame === this.frame) this.status = 'verified'
+          const result = await verifyVisit(frame, this.$route.params.token, () => frame === this.frame)
+          if (frame === this.frame) this.status = result
         } catch {
           if (frame === this.frame) this.status = 'mismatch'
         }
@@ -59,7 +63,7 @@ export default {
   methods: {
     t (key) { return this.$t('runTools.' + key) },
     download () {
-      const url = URL.createObjectURL(new Blob([JSON.stringify(this.frame, null, 2)], { type: 'application/json' }))
+      const url = URL.createObjectURL(new Blob([JSON.stringify(this.frame)], { type: 'application/json' }))
       const link = document.createElement('a')
       link.href = url
       link.download = 'QuantDinger-' + this.frame.proof.digest.slice(0, 16) + '.json'
@@ -74,7 +78,6 @@ export default {
       this.checking = true
       this.comparison = 'loading'
       try {
-        if (file.size > 4194304) throw new Error('size')
         const result = await compareFrame(JSON.parse(await file.text()), frame)
         if (frame === this.frame) this.comparison = result
       } catch {

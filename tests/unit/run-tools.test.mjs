@@ -49,6 +49,65 @@ test('checks the server snapshot, trade chain and previous files without the sha
   await assert.rejects(verifyFrame({ ...frame, trades: [{ ...frame.trades[0], fee: 0 }, frame.trades[1]] }))
 })
 
+test('verified local history survives a rewritten, re-hashed server snapshot and deletion', async () => {
+  const code = readFileSync(new URL('../../src/components/run-tools/verifyFrame.js', import.meta.url), 'utf8')
+  const cache = new Map()
+  const localStorage = { getItem: k => cache.get(k) ?? null, setItem: (k, value) => cache.set(k, value) }
+  const api = vm.runInNewContext(
+    code.replaceAll('export async function ', 'async function ') + '\n;({ hash, version, verifyVisit, compareFrame })',
+    { crypto: webcrypto, TextEncoder, localStorage }
+  )
+  async function issue (trades, day, legacy = false) {
+    const anchor = await api.hash([api.version, 'rs_test'])
+    const proof = { anchor, version: api.version, offset: 0, head: anchor }
+    const frame = { trades, referralCode: 'rs_test', asOf: '2026-12-0' + day, proof }
+    if (legacy) frame.earlierTrades = true
+    for (const [index, row] of [...trades].reverse().entries()) {
+      proof.head = await api.hash([api.version, index + 1, proof.head, row])
+    }
+    proof.digest = await api.hash(frame)
+    return frame
+  }
+  const visit = frame => api.verifyVisit(frame, 'private-token', () => true)
+  const rows = Array.from({ length: 121 }, (_, i) => ({ price: 121 - i }))
+  const first = await issue(rows, 1)
+  assert.equal(await visit(first), 'recorded')
+  assert.doesNotMatch(JSON.stringify([...cache]), /private-token|price|rs_test/)
+  const later = await issue([{ price: 122 }, ...rows], 2)
+  assert.equal(await visit(later), 'sameHistory')
+  const checkpoint = [...cache.values()][0]
+  const changed = await issue([...later.trades.slice(0, -1), { price: 99 }], 3)
+  assert.equal(await visit(changed), 'changedHistory')
+  assert.equal(await visit(await issue([], 3)), 'changedHistory')
+  assert.equal(await visit(first), 'noOverlap')
+  assert.equal([...cache.values()][0], checkpoint)
+  assert.equal(await api.compareFrame(first, changed), 'changedHistory')
+  assert.equal(await api.compareFrame(await issue(rows.slice(0, 50), 1, true), later), 'sameHistory')
+  await assert.rejects(visit({ ...later, trades: [] }))
+  localStorage.getItem = () => { throw new Error('storage disabled') }
+  assert.equal(await visit(later), 'verified')
+})
+
+test('all fills, including the first, survive a refresh reusing the same public history', async () => {
+  const historyId = 'f'.repeat(64)
+  const original = { historyId, referralCode: 'r', curve: [[1, 0], [2, 1]],
+    trades: Array.from({ length: 1237 }, (_, i) => ({ price: 1237 - i })) }
+  const { state } = component('PublicRun', url => {
+    if (!url.includes('?')) return original
+    assert.ok(url.endsWith('?history=' + historyId))
+    return { historyId, reuseHistory: true, referralCode: 'r', curve: [[3, 2]], trades: [] }
+  })
+  state.$route = { params: { token: 't'.repeat(43) } }
+  await state.load()
+  assert.equal(state.tradePages, 124)
+  state.tradePage = 124
+  await state.load()
+  assert.equal(state.tradeRows.length, 7)
+  assert.equal(state.tradeRows[6].price, 1)
+  assert.equal(state.item.reuseHistory, undefined)
+  assert.deepEqual(state.item.curve, [[1, 0], [3, 2]])
+})
+
 test('public decision search includes only opted-in analysis, positions require capital', () => {
   const { state } = component('HistoryList')
   const row = { action: 'hold', trigger: 'initial', changes: [],

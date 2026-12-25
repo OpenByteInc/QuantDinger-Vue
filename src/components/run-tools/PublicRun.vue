@@ -193,9 +193,8 @@
                 <rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18m-9-1v3"/>
               </svg>
               <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg>
-              <h2>{{ t(k) }}</h2><span class="rp-badge">{{ item[k].length }}</span>
+              <h2>{{ k === 'trades' && item.earlierTrades ? $t('runTools.latestWindow') : t(k) }}</h2><span class="rp-badge">{{ item[k].length }}</span>
               <small v-if="k === 'trades' ? detailed : positionDetails" class="rp-currency">{{ item.currency }}</small>
-              <small v-if="k === 'trades' && item.earlierTrades">{{ $t('runTools.latestWindow') }}</small>
             </div>
             <div v-if="item[k].length && (k === 'trades' ? detailed : positionDetails)" class="rp-columns" :class="{ 'rp-trade': k === 'trades' }" aria-hidden="true">
               <span v-for="field in columns[k]" :key="field">{{ t(field) }}</span>
@@ -275,6 +274,8 @@
         </section>
         <footer class="rp-legal">
           <h2>{{ $t('runTools.disclaimer') }}</h2>
+          <p>{{ $t('runTools.noticeScope') }}</p>
+          <p>{{ $t('runTools.noticeData') }}</p>
           <p>{{ $t('runTools.noticeRisk') }}</p>
         </footer>
       </template>
@@ -349,9 +350,12 @@ export default {
       const start = Date.parse(curve[0][0])
       const end = Date.parse(curve[curve.length - 1][0])
       if (!(end > start)) return null
-      const values = curve.map(p => p[1])
-      const lo = Math.min(...values)
-      const hi = Math.max(...values)
+      let lo = Infinity
+      let hi = -Infinity
+      for (const [, value] of curve) {
+        lo = Math.min(lo, value)
+        hi = Math.max(hi, value)
+      }
       const span = hi - lo
       const unit = Math.pow(10, Math.floor(Math.log10(Math.max(span / 4, 0.0001))))
       const step = ([1, 2, 2.5, 5].find(n => n * unit >= span / 4) || 10) * unit
@@ -369,9 +373,10 @@ export default {
         const format = end - start < 86400000
           ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }
           : { month: 'short', day: 'numeric', ...(end - start < 345600000 ? { hour: '2-digit', hourCycle: 'h23' } : {}) }
+        if (end - start >= 31536000000) format.year = 'numeric'
         return time.toLocaleString(this.locale, format)
       })
-      return { points, grid, ticks, line: points.map(p => p.x.toFixed(4) + ',' + p.y.toFixed(4)).join(' ') }
+      return { points, grid, ticks, line: this.plotLine(points) }
     },
     cursorIndex () {
       const n = this.item.curve.length - 1
@@ -390,6 +395,25 @@ export default {
     t (k) { return this.$t('runTools.' + k) },
     security (symbol) { return this.names[symbol] ? symbol + ' · ' + this.names[symbol] : symbol },
     pageRows (rows, page) { return (rows || []).slice((page - 1) * this.pageSize, page * this.pageSize) },
+    plotLine (points) {
+      // Limit SVG vertices only. Pointer and keyboard navigation retain every sample.
+      const line = []
+      const step = Math.ceil(points.length / 1000)
+      for (let i = 0; i < points.length; i += step) {
+        const end = Math.min(i + step, points.length) - 1
+        let high = i
+        let low = i
+        for (let j = i + 1; j <= end; j++) {
+          if (points[j].y < points[high].y) high = j
+          if (points[j].y > points[low].y) low = j
+        }
+        for (const index of new Set([i, Math.min(low, high), Math.max(low, high), end])) {
+          const { x, y } = points[index]
+          line.push(x.toFixed(4) + ',' + y.toFixed(4))
+        }
+      }
+      return line.join(' ')
+    },
     turnPage (key, page) {
       if (key === 'positions') this.positionPage = page
       else this.tradePage = page
@@ -447,8 +471,20 @@ export default {
       try {
         const token = this.$route.params.token || ''
         if (!/^[a-zA-Z0-9_-]{32,128}$/.test(token)) throw new Error('invalid')
-        const data = await callRun('public/runs/' + token)
-        if (seq === this.requestNo) this.item = data
+        const previous = this.item
+        const known = previous?.historyId
+        const suffix = /^[a-f0-9]{64}$/.test(known) ? '?history=' + known : ''
+        const data = await callRun('public/runs/' + token + suffix)
+        if (seq !== this.requestNo) return
+        if (data.reuseHistory) {
+          if (!suffix || data.historyId !== known || data.referralCode !== previous.referralCode) throw new Error('history')
+          if (data.trades) data.trades = previous.trades
+          if (data.curve) data.curve = previous.curve.slice(0, -1).concat(data.curve)
+          delete data.reuseHistory
+        }
+        if (data.trades) Object.freeze(data.trades)
+        if (data.curve) Object.freeze(data.curve)
+        this.item = data
       } catch {
         if (seq === this.requestNo) { this.item = null; this.error = true }
       } finally {
