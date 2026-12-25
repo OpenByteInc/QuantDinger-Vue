@@ -30,6 +30,25 @@ function setup () {
   return { vm, requests }
 }
 
+test('selection and refresh return the detail request to the caller', async () => {
+  const { vm, requests } = setup()
+  const strategy = { id: 222 }
+  Object.assign(vm, {
+    strategies: [strategy], filteredStrategies: [strategy], pageSize: 10,
+    selectStrategy: method('selectStrategy'), selectById: method('selectById')
+  })
+  const selection = vm.selectById(strategy.id)
+  assert.ok(selection instanceof Promise)
+  requests[0].resolve({ code: 1, data: [{ equity: 99 }] })
+  await selection
+  assert.equal(vm.curve[0].equity, 99)
+  const refresh = vm.refreshedAt()
+  assert.ok(refresh instanceof Promise)
+  requests[1].resolve({ code: 1, data: [{ equity: 101 }] })
+  await refresh
+  assert.equal(vm.curve[0].equity, 101)
+})
+
 test('a new strategy keeps the single point or empty panel mounted throughout polling', async () => {
   const panel = source.slice(source.indexOf('ref="equityChart"'), source.indexOf('overview-positions-panel'))
   assert.doesNotMatch(panel, /detailLoading/)

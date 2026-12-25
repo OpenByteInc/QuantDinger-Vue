@@ -627,18 +627,18 @@ export default {
         this.clampCurrentPage()
         if (!previous?.length && !this.keyword && this.statusTab === 'all') {
           const preferred = this.initialStrategyId && list.find(item => Number(item.id) === Number(this.initialStrategyId))
-          this.selectStrategy(preferred || list.find(item => this.isRunning(item)) || list[0])
+          return this.selectStrategy(preferred || list.find(item => this.isRunning(item)) || list[0])
         }
       }
     },
     initialStrategyId (id) {
-      if (id) this.selectById(id)
+      if (id) return this.selectById(id)
     },
     selectedStrategy (strategy) {
       if (!strategy && this.selectedId != null) this.clearSelection()
     },
     refreshedAt () {
-      if (this.selectedId) this.loadDetails(this.selectedId, { background: true })
+      if (this.selectedId) return this.loadDetails(this.selectedId, { background: true })
     },
     statusTab () {
       this.handlePageChange(1)
@@ -702,7 +702,7 @@ export default {
         this.$nextTick(() => this.selectById(id))
         return
       }
-      this.selectStrategy(strategy)
+      return this.selectStrategy(strategy)
     },
     selectStrategy (strategy) {
       if (!strategy || !strategy.id) return
@@ -713,7 +713,7 @@ export default {
       this.selectedId = strategy.id
       this.detailTab = 'overview'
       if (!background) this.positionSummary = { count: 0, cost: 0, marketValue: 0, unrealizedPnl: 0 }
-      this.loadDetails(strategy.id, { background })
+      return this.loadDetails(strategy.id, { background })
     },
     async loadDetails (id, { background = false } = {}) {
       if (background && this.detailLoading) return
