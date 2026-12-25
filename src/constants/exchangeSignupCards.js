@@ -5,7 +5,7 @@ export const CRYPTO_SIGNUP_CARDS = [
     short: 'BN',
     brandBg: 'rgba(243, 186, 47, 0.16)',
     brandColor: '#f0b90b',
-    signupUrl: 'https://www.bsmkweb.cc/register?ref=QUANTDINGER'
+    signupUrl: 'https://www.bsmkweb.net/register?ref=DINGER001'
   },
   {
     id: 'bitget',
@@ -13,7 +13,7 @@ export const CRYPTO_SIGNUP_CARDS = [
     short: 'BG',
     brandBg: 'rgba(0, 193, 255, 0.14)',
     brandColor: '#00c1ff',
-    signupUrl: 'https://partner.hdmune.cn/bg/7r4xz8kd'
+    signupUrl: 'https://partner.bitget.expert/bg/M3MWW6'
   },
   {
     id: 'bybit',
@@ -29,7 +29,7 @@ export const CRYPTO_SIGNUP_CARDS = [
     short: 'OK',
     brandBg: 'rgba(17, 24, 39, 0.08)',
     brandColor: '#111827',
-    signupUrl: 'https://www.xqmnobxky.com/join/QUANTDINGER'
+    signupUrl: 'https://www.mitxcqvwnhj.com/join/QUANTDINGER'
   },
   {
     id: 'gate',
@@ -37,7 +37,7 @@ export const CRYPTO_SIGNUP_CARDS = [
     short: 'GT',
     brandBg: 'rgba(42, 93, 255, 0.12)',
     brandColor: '#2a5dff',
-    signupUrl: 'https://www.gateport.business/share/DINGER'
+    signupUrl: 'https://www.gatesites.cc/share/VFFMBGONAA'
   },
   {
     id: 'htx',
