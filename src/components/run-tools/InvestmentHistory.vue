@@ -152,8 +152,8 @@ export default {
     },
     schedule () {
       this.timer = setTimeout(() => {
-        if (document.hidden) this.schedule()
-        else this.load(1, true)
+        if (document.hidden) return this.schedule()
+        return this.load(1, true)
       }, 60000)
     },
     requestHistory ({ page, query, action, typing }) {

@@ -6,10 +6,11 @@ import { webcrypto } from 'node:crypto'
 
 test('checks the server snapshot, trade chain and previous files without the share token', async () => {
   const code = readFileSync(new URL('../../src/components/run-tools/verifyFrame.js', import.meta.url), 'utf8')
-  const { verifyFrame, compareFrame } = vm.runInNewContext(
-    code.replaceAll('export async function ', 'async function ') + '\n;({ verifyFrame, compareFrame })',
+  const { canonical, verifyFrame, compareFrame } = vm.runInNewContext(
+    code.replaceAll('export async function ', 'async function ') + '\n;({ canonical, verifyFrame, compareFrame })',
     { crypto: webcrypto, TextEncoder }
   )
+  assert.equal(canonical({ a: 1, Z: 2, A: 3, ä: 4 }), '{"A":3,"Z":2,"a":1,"ä":4}')
   const frame = {
     name: 'Test ✓', asOf: '2026-12-24T10:00:00Z', referralCode: 'rs_test',
     trades: [{ fee: 38.42, quantity: 500, price: 22.40, grossPnl: null }, { price: 1.2e-7, quantity: 0.000004, fee: 0 }],
@@ -266,6 +267,28 @@ test('usage errors never look like zero consumption', async () => {
   assert.equal(state.error, true)
   assert.equal(state.result, null)
   assert.equal(state.busy, false)
+})
+
+test('share actions return their requests and cancellation keeps the link active', async () => {
+  const methods = []
+  let confirmed = false
+  const { state } = component('RunShare', async (_, method) => {
+    methods.push(method)
+    return { active: method === 'get' }
+  }, { window: { confirm: () => confirmed } })
+  state.strategyId = 7
+  const fetch = state.open()
+  assert.equal(typeof fetch.then, 'function')
+  await fetch
+  assert.equal(state.active, true)
+  state.confirmAction('delete')
+  assert.deepEqual(methods, ['get'])
+  confirmed = true
+  const revoke = state.confirmAction('delete')
+  assert.equal(typeof revoke.then, 'function')
+  await revoke
+  assert.deepEqual(methods, ['get', 'delete'])
+  assert.equal(state.active, false)
 })
 
 test('new links start with attribution and relative performance and discards late link responses', async () => {

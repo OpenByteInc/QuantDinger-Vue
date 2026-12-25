@@ -1,9 +1,15 @@
 const version = 'qd-run-sha256-v1'
 
+// Snapshot keys must keep their UTF-16 order across all user locales.
+function compareKeys (left, right) {
+  if (left === right) return 0
+  return left < right ? -1 : 1
+}
+
 function canonical (value) {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
   if (value && typeof value === 'object') {
-    return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}'
+    return '{' + Object.keys(value).sort(compareKeys).map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}'
   }
   if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('number')
   return JSON.stringify(value)

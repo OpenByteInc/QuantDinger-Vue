@@ -16,8 +16,13 @@
       </dl>
       <div class="proof-buttons">
         <button type="button" @click="download">{{ $t('runTools.saveProof') }}</button>
-        <button v-if="frame.trades && frame.trades.length" type="button" :disabled="status !== 'verified' || checking" @click="$refs.upload.click()">{{ $t('runTools.compareProof') }}</button>
-        <input ref="upload" hidden type="file" accept=".json,application/json" @change="compare">
+        <template v-if="frame.trades && frame.trades.length">
+          <button type="button" :disabled="status !== 'verified' || checking" @click="$refs.upload.click()">{{ $t('runTools.compareProof') }}</button>
+          <label hidden for="run-proof-upload">
+            {{ $t('runTools.compareProof') }}
+            <input id="run-proof-upload" ref="upload" type="file" accept=".json,application/json" @change="compare">
+          </label>
+        </template>
       </div>
       <p v-if="comparison" role="status" :class="{ ok: comparison === 'sameHistory', bad: ['changedHistory', 'invalidProof'].includes(comparison) }">{{ t(comparison) }}</p>
     </div>

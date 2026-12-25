@@ -116,7 +116,7 @@ export default {
     open () {
       this.clear()
       this.visible = true
-      this.save('get')
+      return this.save('get')
     },
     async copy () {
       try {
@@ -128,7 +128,8 @@ export default {
       }
     },
     confirmAction (method) {
-      if (window.confirm(this.$t('runTools.invalidate'))) this.save(method)
+      if (!window.confirm(this.$t('runTools.invalidate'))) return
+      return this.save(method)
     },
     async save (method) {
       if (this.busy) return
