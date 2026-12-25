@@ -22,7 +22,7 @@ NProgress.configure({
   showSpinner: false
 }) // NProgress Configuration
 
-const allowList = ['login', 'PublicProfessionalReport'] // no redirect allowList
+const allowList = ['login', 'PublicProfessionalReport', 'PublicRun'] // no redirect allowList
 const loginRoutePath = '/user/login'
 
 router.beforeEach((to, from, next) => {

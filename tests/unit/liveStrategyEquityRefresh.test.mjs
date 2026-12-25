@@ -8,6 +8,14 @@ function method (name, dependencies = {}) {
   const code = source.match(new RegExp(`    (?:async )?${name} \\([^\\n]*\\) \\{[\\s\\S]*?\\n    \\},`))[0]
   return new Function(...Object.keys(dependencies), `return ({${code}}).${name}`)(...Object.values(dependencies))
 }
+test('a lone observation shows the actual equity and time without inventing a second point', () => {
+  const single = method('singleEquityPoint')
+  for (const curve of [[], [null], [{ equity: null }], [{ equity: '' }], [{ equity: 'NaN' }], [{ equity: 1 }, { equity: 2 }]]) {
+    assert.equal(single.call({ curve }), null)
+  }
+  assert.deepEqual(single.call({ curve: [{ equity: 0, time: 123 }] }), { value: 0, at: 123 })
+  assert.deepEqual(single.call({ curve: [{ value: '5000', timestamp: 456 }] }), { value: 5000, at: 456 })
+})
 function setup () {
   const requests = []
   const vm = {

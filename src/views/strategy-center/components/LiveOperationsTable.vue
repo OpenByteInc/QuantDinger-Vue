@@ -131,6 +131,7 @@
           <div>
             <div class="detail-title-line">
               <h2>{{ selectedStrategy.strategy_name || '-' }}</h2>
+              <span v-if="(selectedStrategy.trading_config || {}).ai_investment" class="detail-symbol">{{ $t('runTools.ai') }} · {{ selectedStrategy.trading_config.ai_investment.model }} · {{ $t('runTools.' + selectedStrategy.trading_config.ai_investment.frequency) }}</span>
               <span class="detail-symbol">{{ strategyTargetLabel(selectedStrategy) }}</span>
               <span v-if="isPortfolioStrategy" class="portfolio-pill">
                 <a-icon type="pie-chart" />{{ $t('strategyV2.portfolio') }}
@@ -147,6 +148,7 @@
             </p>
           </div>
           <div :key="selectedStrategy.id" class="detail-actions">
+            <run-share :key="selectedStrategy.id" :strategy-id="selectedStrategy.id" :dark="dark" :ai="!!(selectedStrategy.trading_config || {}).ai_investment" />
             <a-button
               v-if="!isRunning(selectedStrategy) && !isStopping(selectedStrategy)"
               type="primary"
@@ -193,7 +195,7 @@
                 </a-button>
               </a-popconfirm>
             </div>
-            <a-button icon="edit" :disabled="isRunning(selectedStrategy) || isStopping(selectedStrategy)" @click="$emit('edit', selectedStrategy)">{{ $t('trading-assistant.editStrategy') }}</a-button>
+            <a-button v-if="!(selectedStrategy.trading_config || {}).ai_investment" icon="edit" :disabled="isRunning(selectedStrategy) || isStopping(selectedStrategy)" @click="$emit('edit', selectedStrategy)">{{ $t('trading-assistant.editStrategy') }}</a-button>
             <a-button
               class="delete-strategy-button"
               icon="delete"
@@ -227,6 +229,10 @@
           </div>
         </header>
 
+        <investment-settings
+          v-if="(selectedStrategy.trading_config || {}).ai_investment"
+          :key="selectedStrategy.id"
+          :config="selectedStrategy.trading_config.ai_investment" />
         <section class="metric-section financial-metrics">
           <div class="metric-section-head">
             <h3>
@@ -317,8 +323,15 @@
               </div>
               <div v-show="hasEquitySeries" ref="equityChart" class="equity-chart"></div>
               <div v-if="!detailLoading && !hasEquitySeries" class="section-empty">
-                <a-icon type="line-chart" />
-                <span>{{ $t('strategyCenter.console.noEquityData') }}</span>
+                <template v-if="singleEquityPoint">
+                  <span>{{ $t('strategyCenter.console.currentEquity') }}</span>
+                  <strong>{{ formatLiveMoney(singleEquityPoint.value) }} {{ financialMetricSuffix }}</strong>
+                  <time v-if="singleEquityPoint.at">{{ formatTime(singleEquityPoint.at) }}</time>
+                </template>
+                <template v-else>
+                  <a-icon type="line-chart" />
+                  <span>{{ $t('strategyCenter.console.noEquityData') }}</span>
+                </template>
               </div>
             </section>
             <section class="positions-panel panel-section overview-positions-panel">
@@ -358,6 +371,12 @@
           </a-tab-pane>
           <a-tab-pane key="logs" :tab="$t('trading-assistant.tabs.logs')">
             <strategy-logs v-if="detailTab === 'logs'" :strategy-id="Number(selectedStrategy.id)" :is-dark="dark" />
+          </a-tab-pane>
+          <a-tab-pane v-if="isAiInvestment" key="investment-decisions" :tab="$t('runTools.planHistory')">
+            <investment-history v-if="detailTab === 'investment-decisions'" :key="selectedStrategy.id" :strategy-id="selectedStrategy.id" view="decisions" />
+          </a-tab-pane>
+          <a-tab-pane v-if="isAiInvestment" key="investment-credits" :tab="$t('runTools.creditHistory')">
+            <investment-history v-if="detailTab === 'investment-credits'" :key="selectedStrategy.id" :strategy-id="selectedStrategy.id" view="credits" />
           </a-tab-pane>
         </a-tabs>
       </main>
@@ -407,6 +426,10 @@ import PositionRecords from './PositionRecords.vue'
 import TradingRecords from './TradingRecords.vue'
 import StrategyReviewAssistant from './StrategyReviewAssistant.vue'
 import StrategyLogs from './StrategyLogs.vue'
+import RunShare from '@/components/run-tools/RunShare.vue'
+import { isPaperRun, paperAccounts } from '@/components/run-tools/client'
+import InvestmentSettings from '@/components/run-tools/InvestmentSettings.vue'
+import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
 import GridRestingOrders from './GridRestingOrders.vue'
 import AiDecisionRecords from './AiDecisionRecords.vue'
 import { getExchangeDisplayName } from '@/utils/exchangeCredential'
@@ -426,7 +449,7 @@ import {
 
 export default {
   name: 'LiveOperationsTable',
-  components: { PositionRecords, TradingRecords, StrategyReviewAssistant, StrategyLogs, GridRestingOrders, AiDecisionRecords },
+  components: { RunShare, InvestmentSettings, InvestmentHistory, PositionRecords, TradingRecords, StrategyReviewAssistant, StrategyLogs, GridRestingOrders, AiDecisionRecords },
   props: {
     strategies: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
@@ -440,6 +463,7 @@ export default {
   data () {
     return {
       selectedId: null,
+      paperAccountIds: [],
       deleteTargetId: null,
       detailTab: 'overview',
       statusTab: 'all',
@@ -497,8 +521,12 @@ export default {
         ? 'strategyCenter.gridOrders.tabVirtual'
         : 'strategyCenter.gridOrders.tab')
     },
+    isAiInvestment () {
+      return Boolean(strategyTradingConfig(this.selectedStrategy || {}).ai_investment)
+    },
     aiDecisionFilterEnabled () {
-      return Boolean(strategyTradingConfig(this.selectedStrategy || {}).ai_decision_filter)
+      const enabled = strategyTradingConfig(this.selectedStrategy || {}).ai_decision_filter
+      return !this.isAiInvestment && /^(true|1|yes|on)$/i.test(String(enabled).trim())
     },
     runningStrategies () {
       return this.strategies.filter(this.isRunning)
@@ -526,6 +554,13 @@ export default {
     },
     hasEquitySeries () {
       return this.curve.filter(item => Number.isFinite(Number(item && (item.equity != null ? item.equity : item.value)))).length >= 2
+    },
+    singleEquityPoint () {
+      if (this.curve.length !== 1 || !this.curve[0]) return null
+      const point = this.curve[0]
+      const value = point.equity ?? point.value
+      if (value == null || String(value).trim() === '' || !Number.isFinite(Number(value))) return null
+      return { value: Number(value), at: point.timestamp || point.time || point.created_at }
     },
     performanceSummary () {
       return {
@@ -620,6 +655,7 @@ export default {
     }
   },
   mounted () {
+    paperAccounts().then(ids => { this.paperAccountIds = ids })
     window.addEventListener('resize', this.resizeChart)
   },
   deactivated () {
@@ -784,7 +820,10 @@ export default {
       const rawSymbol = String(this.symbol(strategy) || '')
       return this.isPortfolio(strategy) ? rawSymbol.replace(/^(basket|universe):/i, '') : rawSymbol
     },
-    executionLabel (strategy) { return this.executionMode(strategy) === 'live' ? this.$t('systemOverview.live') : this.$t('systemOverview.signal') },
+    executionLabel (strategy) {
+      if (isPaperRun(strategy, this.paperAccountIds)) return this.$t('runTools.paper')
+      return this.executionMode(strategy) === 'live' ? this.$t('systemOverview.live') : this.$t('systemOverview.signal')
+    },
     symbol (strategy) { return strategySymbol(strategy) },
     timeframe (strategy) {
       return String(strategyTradingConfig(strategy).timeframe || strategy.timeframe || '')
@@ -810,6 +849,8 @@ export default {
     },
     attentionReasonLabel (strategy) {
       const health = this.health(strategy)
+      if (health.trade_block) return this.$t(health.trade_block)
+      if (health.delayed_orders) return this.$t('runTools.delayedNotice')
       const reasons = Array.isArray(health.attention_reasons) ? health.attention_reasons : []
       const reason = String(reasons[0] || health.last_error || '').trim().toLowerCase()
       const reasonKeys = {

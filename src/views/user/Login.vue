@@ -997,7 +997,6 @@ export default {
       this.referralCode = routerRef || urlParams.get('ref') || urlParams.get('referral_code') || hashParams.get('ref') || hashParams.get('referral_code') || ''
 
       if (this.referralCode) {
-        console.log('Referral code detected:', this.referralCode)
         // Auto switch to register tab if referral code is present
         if (this.securityConfig.registration_enabled) {
           this.activeTab = 'register'

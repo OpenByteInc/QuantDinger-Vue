@@ -1,0 +1,46 @@
+const version = 'qd-run-sha256-v1'
+
+function canonical (value) {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}'
+  }
+  if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('number')
+  return JSON.stringify(value)
+}
+
+async function hash (value) {
+  const input = new TextEncoder().encode(canonical(value))
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', input)
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export async function verifyFrame (frame) {
+  const { proof, ...data } = frame
+  const { digest, ...meta } = proof
+  if (meta.version !== version || !Number.isFinite(Date.parse(data.asOf)) ||
+    digest !== await hash({ ...data, proof: meta })) throw new Error('snapshot')
+  if (!data.trades) {
+    if ('head' in meta) throw new Error('scope')
+    return []
+  }
+  const { offset, anchor } = meta
+  if (!Number.isSafeInteger(offset) || offset < 0 || !/^[0-9a-f]{64}$/.test(anchor) ||
+    (!offset && anchor !== await hash([version, data.referralCode])) ||
+    (offset && !data.earlierTrades)) throw new Error('anchor')
+  const chain = [anchor]
+  for (const trade of [...data.trades].reverse()) {
+    chain.push(await hash([version, offset + chain.length, chain[chain.length - 1], trade]))
+  }
+  if (chain[chain.length - 1] !== meta.head) throw new Error('trades')
+  return chain
+}
+
+export async function compareFrame (saved, current) {
+  const [oldChain, chain] = await Promise.all([verifyFrame(saved), verifyFrame(current)])
+  if (saved.referralCode !== current.referralCode || !oldChain.length || !chain.length ||
+    Date.parse(saved.asOf) > Date.parse(current.asOf)) return 'noOverlap'
+  const index = saved.proof.offset + saved.trades.length - current.proof.offset
+  if (index < 0) return 'noOverlap'
+  return saved.proof.head === chain[index] ? 'sameHistory' : 'changedHistory'
+}

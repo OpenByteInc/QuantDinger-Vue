@@ -157,6 +157,13 @@ export const asyncRouterMap = [
  */
 export const constantRouterMap = [
   {
+    path: '/run/share/:token',
+    name: 'PublicRun',
+    hidden: true,
+    meta: { title: 'runTools.public', public: true },
+    component: () => import('@/components/run-tools/PublicRun.vue')
+  },
+  {
     path: '/report/share/:token',
     name: 'PublicProfessionalReport',
     hidden: true,

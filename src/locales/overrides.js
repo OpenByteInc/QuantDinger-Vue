@@ -30,6 +30,7 @@ import uxOverrides from './ux-overrides'
 import copilotCallsiteOverrides from './copilot-callsite-overrides'
 import reviewedUiOverrides from './reviewed-ui-overrides'
 import equityResearch from './lang/equity-research'
+import runToolMessages from './run-tools'
 import professionalReportOverrides from './professional-report-overrides'
 import backtestRangeOverrides from './backtest-range-overrides'
 import settingsResearchOverrides from './settings-research-overrides'
@@ -139,6 +140,7 @@ function composeOverrides (lang) {
     ...(generatedLocaleOverrides[lang] || {}),
     ...(professionalReportOverrides[lang] || {}),
     ...(equityResearch[lang] || {}),
+    ...(runToolMessages[lang] || {}),
     ...(factorResearchUniverseMessages[lang] || {}),
     ...(aiAnalysisWorkbenchMessages[lang] || {}),
     ...(settingsUniverseManagementMessages[lang] || {}),

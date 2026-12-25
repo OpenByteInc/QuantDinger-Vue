@@ -9,7 +9,12 @@
     :wrap-class-name="isDarkTheme ? 'live-strategy-editor-wrap theme-dark' : 'live-strategy-editor-wrap'"
     @cancel="close">
     <div class="editor-content-scroll">
-      <a-spin :spinning="loading">
+      <a-radio-group v-if="!isEdit" v-model="investment" :disabled="saving" button-style="solid" class="manager-tabs">
+        <a-radio-button :value="false">{{ $t('runTools.classic') }}</a-radio-button>
+        <a-radio-button :value="true">{{ $t('runTools.ai') }}</a-radio-button>
+      </a-radio-group>
+      <investment-form v-if="visible && investment && !isEdit" ref="manager" @busy="saving = $event" @saved="$emit('saved', $event)" />
+      <a-spin v-else :spinning="loading">
         <section class="editor-section editor-section--source">
           <a-form layout="vertical" class="editor-form editor-form--source">
             <div class="deploy-primary-grid">
@@ -406,7 +411,14 @@
     />
 
     <template #footer>
-      <div class="deployment-modal-footer">
+      <div v-if="investment && !isEdit" class="deployment-modal-footer">
+        <small class="deployment-consent-row">{{ $t('runTools.cost') }}</small>
+        <div class="deployment-modal-footer__actions">
+          <a-button :disabled="saving" @click="close">{{ $t('trading-assistant.form.cancel') }}</a-button>
+          <a-button type="primary" :loading="saving" @click="$refs.manager.save()">{{ $t('runTools.create') }}</a-button>
+        </div>
+      </div>
+      <div v-else class="deployment-modal-footer">
         <div v-if="model.scriptSourceId && hasCurrentContract && model.executionMode === 'live'" class="deployment-consent-row">
           <a-checkbox v-model="model.disclaimer">
             {{ $t('trading-assistant.liveDisclaimer.agree') }}
@@ -436,6 +448,7 @@
 </template>
 
 <script>
+import InvestmentForm from '@/components/run-tools/InvestmentForm.vue'
 import { compileScriptSource, createStrategy, getScriptSourceDetail, getScriptSourceList, getStrategyDetail, startStrategy, updateScriptSource, updateStrategy } from '@/api/strategy'
 import { mapState } from 'vuex'
 import { listExchangeCredentials } from '@/api/credentials'
@@ -565,7 +578,7 @@ const notificationTargets = settings => ({
 
 export default {
   name: 'LiveStrategyEditor',
-  components: { AddWatchlistModal },
+  components: { AddWatchlistModal, InvestmentForm },
   props: {
     visible: { type: Boolean, default: false },
     mode: { type: String, default: 'create' },
@@ -575,6 +588,7 @@ export default {
   data () {
     return {
       expandedSections: [],
+      investment: false,
       loading: false,
       saving: false,
       loadingSources: false,
@@ -612,6 +626,7 @@ export default {
       return this.$store.state.features.config.live_trading_enabled !== false
     },
     modalTitle () {
+      if (this.investment && !this.isEdit) return this.$t('runTools.ai')
       return this.$t(this.isEdit ? 'trading-assistant.editStrategy' : 'trading-assistant.createStrategy')
     },
     marketCategory () {
@@ -881,7 +896,10 @@ export default {
     visible: {
       immediate: true,
       handler (value) {
-        if (value) this.initialize()
+        if (value) {
+          this.investment = false
+          this.initialize()
+        }
       }
     }
   },
@@ -1059,7 +1077,7 @@ export default {
         directionMode: normalizeDirectionMode(config.direction_mode || config.position_side),
         disclaimer: strategy.execution_mode === 'live',
         notifyChannels: (strategy.notification_config && strategy.notification_config.channels) || [...DEFAULT_CHANNELS],
-        aiDecisionFilter: Boolean(config.ai_decision_filter),
+        aiDecisionFilter: /^(true|1|yes|on)$/i.test(String(config.ai_decision_filter).trim()),
         templateParams: { ...this.parseObject(config.params) }
       }
       await this.loadSourceDetail(this.model.scriptSourceId, false)
@@ -1620,6 +1638,7 @@ export default {
   .editor-content-scroll { flex: 1 1 auto; min-height: 0; max-height: calc(88vh - 108px); overflow-x: hidden; overflow-y: auto; padding: 16px 20px 20px; overscroll-behavior: contain; }
   .ant-alert-info .ant-alert-icon { color: var(--primary-color, #1890ff); }
   .editor-section { width: 100%; max-width: 860px; margin: 0 auto; }
+  .manager-tabs { display: flex; width: 100%; max-width: 860px; margin: 0 auto 14px; }
   .editor-section + .editor-section { margin-top: 10px; }
   .editor-form { max-width: 100%; margin: 0 auto; }
   .editor-form--source { max-width: 100%; }
