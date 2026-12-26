@@ -228,7 +228,7 @@
                 <div v-if="reportHasRrWarning(msg)" class="report-artifact-summary__warning">
                   <a-icon type="warning" /> {{ reportRiskRewardWarning(msg) }}
                 </div>
-                <button type="button" class="report-expand-button" @click="toggleReportExpanded(msg)">
+                <button type="button" class="report-expand-button" @click="toggleReportExpanded(msg, $event)">
                   <a-icon type="down" /> {{ text.viewFullReport }}
                 </button>
               </div>
@@ -241,7 +241,7 @@
                 :error-tone="msg.reportErrorTone || 'error'"
                 @retry="retryProfessionalAnalysis(msg)"
               />
-              <button v-if="msg.report && isReportExpanded(msg)" type="button" class="report-collapse-button" @click="toggleReportExpanded(msg)">
+              <button v-if="msg.report && isReportExpanded(msg)" type="button" class="report-collapse-button" @click="toggleReportExpanded(msg, $event)">
                 <a-icon type="up" /> {{ text.collapseReport }}
               </button>
             </div>
@@ -325,18 +325,17 @@
             </div>
           </div>
         </article>
-      </div>
-
-      <div v-if="messages.length && contextualFollowups.length" class="followup-suggestions">
-        <button
-          v-for="item in contextualFollowups"
-          :key="item.key"
-          type="button"
-          @click="useFollowupPrompt(item)"
-        >
-          <a-icon :type="item.icon" />
-          <span>{{ item.label }}</span>
-        </button>
+        <div v-if="messages.length && contextualFollowups.length" class="followup-suggestions">
+          <button
+            v-for="item in contextualFollowups"
+            :key="item.key"
+            type="button"
+            @click="useFollowupPrompt(item)"
+          >
+            <a-icon :type="item.icon" />
+            <span>{{ item.label }}</span>
+          </button>
+        </div>
       </div>
 
       <div v-if="attachments.length" class="pending-attachments">
@@ -346,7 +345,7 @@
         </div>
       </div>
 
-      <footer class="composer">
+      <footer class="composer" :class="{ 'composer--reading': compactComposer }">
         <EquityEvidence
           v-if="context.symbol && ['USStock', 'HKStock'].includes(context.market)"
           :key="context.market + ':' + context.symbol"
@@ -359,7 +358,7 @@
         <div class="composer-box">
           <PastedTextCards v-if="pastedTexts.length" class="composer-pasted-text" :items="pastedTexts" removable @remove="pastedTexts.splice($event, 1)" />
           <DocumentAttachments ref="documents" :items="documentAttachments" :class="{ 'composer-pasted-text': documentAttachments.length }" @change="documentAttachments = $event" />
-          <div v-if="context.symbol || researchReferences.length" class="research-context-chips">
+          <div v-if="context.symbol || researchReferences.length || draftReferencedReportId" class="research-context-chips">
             <span v-if="context.symbol" class="research-context-chip">
               <a-icon type="stock" /><span :title="marketLabel(context.market)">{{ context.symbol }}<template v-if="context.name && context.name !== context.symbol"> · {{ context.name }}</template></span>
               <button type="button" :aria-label="$t('researchComposer.remove', { name: context.symbol })" @click="clearResearchSymbol"><a-icon type="close" /></button>
@@ -368,11 +367,11 @@
               <a-icon :type="item.kind === 'strategy' ? 'code' : 'experiment'" /><span :title="item.label">{{ item.label }}</span>
               <button type="button" :aria-label="$t('researchComposer.remove', { name: item.label })" @click="removeResearchReference(item)"><a-icon type="close" /></button>
             </span>
-          </div>
-          <div v-if="draftReferencedReportId" class="referenced-report-chip">
-            <a-icon type="link" />
-            <span>{{ text.followingReport }}</span>
-            <button type="button" @click="draftReferencedReportId = null"><a-icon type="close" /></button>
+            <span v-if="draftReferencedReportId" class="referenced-report-chip">
+              <a-icon type="link" />
+              <span>{{ text.followingReport }}</span>
+              <button type="button" :aria-label="$t('researchComposer.remove', { name: text.followingReport })" @click="clearReportReference"><a-icon type="close" /></button>
+            </span>
           </div>
           <div v-if="strategyComposerGuide" class="composer-coach">
             <span class="composer-coach-icon"><a-icon :type="strategyComposerGuide.icon" /></span>
@@ -917,6 +916,7 @@ export default {
       sessionMemory: { summary: {}, recent_requests: [], version: 0 },
       expandedReports: {},
       draftReferencedReportId: null,
+      draftReportPrompt: '',
       activeResearchMode: 'research',
       promptUsage: {},
       savedPrompts: [],
@@ -1294,11 +1294,16 @@ export default {
     lastAssistantMessage () {
       return [...(this.messages || [])].reverse().find(item => item && item.role === 'assistant') || null
     },
+    compactComposer () {
+      return this.messages.length > 0 && !this.draft && !this.composerFocused && !this.draftReferencedReportId &&
+        !this.attachments.length && !this.pastedTexts.length && !this.documentAttachments.length &&
+        !this.researchReferences.length && !this.strategyComposerGuide
+    },
     contextualFollowups () {
       const message = this.lastAssistantMessage
       if (this.sending || !message || message.isThinking || message.routingFailed) return []
       if (message.meta === 'platform_agent' || (message.actions || []).some(item => item.type === 'agent_task')) return []
-      const target = this.normalizeSymbolOption(this.context)
+      const target = message.report ? this.reportInstrument(message) : this.normalizeSymbolOption(this.context)
       const symbol = (target && target.symbol) || this.i18nText('aiAssetAnalysis.copilot.currentSymbol', 'the current symbol')
       return buildContextualFollowups({
         isZh: false,
@@ -1757,7 +1762,7 @@ export default {
       }))
       const values = this.markets.map(item => item.value)
       if (this.context.market && !values.includes(this.context.market)) {
-        this.context = { market: '', symbol: '' }
+        this.clearResearchSymbol()
       }
     },
     async loadAiSkills () {
@@ -1936,14 +1941,21 @@ export default {
       this.resetComposerDraft()
       this.clearResearchSymbol()
       this.sessionId = sessionId
+      this.messages = []
+      this.sessionMemory = { summary: {}, recent_requests: [], version: 0 }
+      this.loadingSessionMemory = false
       this.historyVisible = false
       try {
         const res = await getChatHistory({ session_id: sessionId })
-        const rawMessages = Array.isArray(res.data) ? res.data : ((res.data && res.data.messages) || [])
+        if (this.sessionId !== sessionId) return
+        const rawMessages = Array.isArray(res.data) ? res.data : res.data?.messages
+        if (!Array.isArray(rawMessages)) throw new Error('INVALID_HISTORY')
         this.messages = this.normalizeMessages(rawMessages)
+        this.scrollToBottom({ report: !!this.messages[this.messages.length - 1]?.report })
         await this.loadSessionMemory()
-        this.scrollToBottom()
-      } catch (_) {}
+      } catch (_) {
+        if (this.sessionId === sessionId) this.$message.error(this.$t('globalMarket.refreshError'))
+      }
     },
     messagePersistContent (message) {
       if (!message) return ''
@@ -1963,6 +1975,7 @@ export default {
     },
     async persistCopilotMessage (message, intent = '') {
       if (!message) return null
+      const sessionId = this.sessionId
       const content = this.messagePersistContent(message)
       if (!content && !message.report && !message.reportError) return null
       try {
@@ -1982,6 +1995,7 @@ export default {
           context
         })
         const data = res && res.data ? res.data : {}
+        if (this.sessionId !== sessionId) return null
         if (data.session_id) this.sessionId = data.session_id
         if (data.message_id) this.$set ? this.$set(message, 'id', data.message_id) : (message.id = data.message_id)
         await this.loadSessions()
@@ -1997,8 +2011,7 @@ export default {
         if (!res || res.code === 0) throw new Error((res && res.msg) || this.text.sessionDeleteFailed)
         this.$message.success(this.text.sessionDeleted)
         if (this.sessionId === session.id) {
-          this.sessionId = null
-          this.messages = []
+          this.newSession()
         }
         await this.loadSessions()
       } catch (e) {
@@ -2012,6 +2025,7 @@ export default {
       this.sessionId = null
       this.messages = []
       this.historyVisible = false
+      this.loadingSessionMemory = false
       this.sessionMemory = { summary: {}, recent_requests: [], version: 0 }
       this.draftReferencedReportId = null
     },
@@ -2028,6 +2042,7 @@ export default {
       this.monitorSetupDraft = null
       this.memoryManagerVisible = false
       this.draftReferencedReportId = null
+      this.draftReportPrompt = ''
       this.composerHeight = this.composerMinHeight
       this.$nextTick(this.resizeComposer)
     },
@@ -2049,18 +2064,9 @@ export default {
       this.symbolSearchKeyword = String(keyword || '').trim().toLowerCase()
     },
     handleSymbolChange (value) {
-      this.selectedHolding = ''
-      delete this.context.holdingScope
-      if (!value) {
-        this.context.market = ''
-        this.context.symbol = ''
-        return
-      }
+      if (!value) return this.clearResearchSymbol()
       const item = this.selectableSymbols.find(x => this.symbolOptionValue(x) === value) || this.parseSymbolValue(value)
-      this.context.market = item.market || this.context.market
-      this.context.symbol = item.symbol || ''
-      this.selectedSymbolValue = this.symbolOptionValue(item)
-      this.seedSymbolOptions()
+      this.selectWatch(item)
     },
     addWatchSymbol () {
       this.openAddWatchModal()
@@ -2090,8 +2096,10 @@ export default {
       }
     },
     selectWatch (item) {
-      this.selectedHolding = item.key || ''
       const normalized = this.normalizeSymbolOption(item)
+      if (!normalized) return
+      this.clearReportReference()
+      this.selectedHolding = item.key || ''
       this.context = { ...normalized }
       if (item.key && ['signal', 'live'].includes(item.scope)) this.context.holdingScope = item.scope === 'signal' ? 'paper' : 'live'
       this.selectedSymbolValue = this.symbolOptionValue(normalized)
@@ -2100,6 +2108,8 @@ export default {
       this.$nextTick(() => this.$refs.composerInput && this.$refs.composerInput.focus())
     },
     clearResearchSymbol () {
+      this.clearReportReference()
+      this.selectedHolding = ''
       this.context = { market: '', symbol: '' }
       this.selectedSymbolValue = ''
       this.draftContextLock = null
@@ -2156,6 +2166,7 @@ export default {
       return this.i18nText('aiAssetAnalysis.copilot.eventPreview.medium', 'This event may create moderate volatility. Compare actual, forecast, and prevailing trend before forming a directional view.', { symbol })
     },
     usePrompt (prompt, options = {}) {
+      if (this.draftReferencedReportId) this.clearReportReference()
       this.draft = prompt
       const lockTarget = options && options.contextLock ? this.normalizeSymbolOption(options.contextLock) : null
       this.draftContextLock = lockTarget ? { ...lockTarget, locked: true } : null
@@ -2200,6 +2211,7 @@ export default {
         mode: this.activeResearchMode,
         has_report: !!(this.lastAssistantMessage && this.lastAssistantMessage.report)
       })
+      if (this.lastAssistantMessage?.report) return this.askAboutReport(this.reportId(this.lastAssistantMessage), item.prompt)
       this.usePrompt(item.prompt, {
         ...(this.normalizeSymbolOption(this.context) ? { contextLock: this.context } : {})
       })
@@ -2355,13 +2367,15 @@ export default {
         return
       }
       this.loadingSessionMemory = true
+      const sessionId = this.sessionId
       try {
-        const res = await getChatSessionMemory(this.sessionId)
+        const res = await getChatSessionMemory(sessionId)
+        if (sessionId !== this.sessionId) return
         this.sessionMemory = (res && res.data) || { summary: {}, recent_requests: [], version: 0 }
       } catch (_) {
-        this.sessionMemory = { summary: {}, recent_requests: [], version: 0 }
+        if (sessionId === this.sessionId) this.sessionMemory = { summary: {}, recent_requests: [], version: 0 }
       } finally {
-        this.loadingSessionMemory = false
+        if (sessionId === this.sessionId) this.loadingSessionMemory = false
       }
     },
     async openMemoryManager () {
@@ -3383,14 +3397,18 @@ export default {
       this.sending = true
       try {
         const result = await this.fetchProfessionalAnalysis(target)
-        assistantMsg.report = result
+        if (!this.messages.includes(assistantMsg)) return
+        this.$set(assistantMsg, 'report', result)
         this.$set(assistantMsg, 'ai_usage', result.ai_usage)
         assistantMsg.reportLoading = false
         assistantMsg.reportError = ''
         assistantMsg.meta = this.text.analysisComplete
+        this.scrollToBottom({ followOnly: true, report: true })
         await this.persistCopilotMessage(userMsg, 'fast_analysis_user')
+        if (!this.messages.includes(assistantMsg)) return
         await this.persistCopilotMessage(assistantMsg, 'fast_analysis_report')
-        assistantMsg.actions = this.reportActions(assistantMsg)
+        if (!this.messages.includes(assistantMsg)) return
+        this.$set(assistantMsg, 'actions', this.reportActions(assistantMsg))
         await this.persistCopilotMessage(assistantMsg, 'fast_analysis_report')
         this.loadSessions()
         this.loadSessionMemory()
@@ -3407,7 +3425,6 @@ export default {
         }
         await this.loadBilling()
         this.sending = false
-        this.scrollToBottom()
       }
     },
     async fetchProfessionalAnalysis (target) {
@@ -3472,9 +3489,20 @@ export default {
     isReportExpanded (msg) {
       return !!this.expandedReports[this.reportId(msg)]
     },
-    toggleReportExpanded (msg) {
+    toggleReportExpanded (msg, event) {
       const id = this.reportId(msg)
+      const card = event.currentTarget.closest('.copilot-report-card')
       this.$set(this.expandedReports, id, !this.expandedReports[id])
+      this.$nextTick(() => this.alignReport(card))
+    },
+    reportInstrument (msg) {
+      const instrument = this.professionalArtifact(msg.report)?.instrument || {}
+      const saved = msg.reportTarget || {}
+      const market = instrument.market || saved.market
+      const symbol = instrument.canonical_symbol || instrument.symbol || saved.symbol
+      if (!market || !symbol) return null
+      const matchingTarget = (!saved.market || saved.market === market) && (!saved.symbol || [symbol, instrument.symbol].includes(saved.symbol))
+      return this.normalizeSymbolOption({ ...(matchingTarget ? saved : {}), ...instrument, market, symbol })
     },
     professionalArtifact (value) {
       if (!value || typeof value !== 'object') return null
@@ -3712,13 +3740,32 @@ export default {
       const date = new Date().toISOString().slice(0, 10)
       return `QuantDinger_${symbol}_${date}.pdf`
     },
-    async askAboutReport (reportId) {
-      const msg = (this.messages || []).find(item => this.reportId(item) === String(reportId))
-      if (msg && !msg.id) await this.persistCopilotMessage(msg, 'fast_analysis_report')
-      this.draftReferencedReportId = msg && msg.id ? Number(msg.id) : null
-      const target = (msg && msg.reportTarget) || this.context
-      const label = target && target.symbol ? `${target.market}:${target.symbol}` : this.i18nText('aiAssetAnalysis.copilot.thisReport', 'this report')
-      this.usePrompt(this.i18nText('aiAssetAnalysis.copilot.askReportFollowup', 'Based on the diagnosis report for {label}, explain further:', { label }))
+    clearReportReference () {
+      if (!this.draftReferencedReportId) return
+      if (this.draft === this.draftReportPrompt) this.draft = ''
+      this.draftReferencedReportId = null
+      this.draftReportPrompt = ''
+      this.draftContextLock = null
+      this.$nextTick(this.resizeComposer)
+    },
+    async askAboutReport (reportId, suggestion = '') {
+      const msg = this.reportMessageByReportId(reportId)
+      if (!msg?.report) return
+      if (!msg.id) await this.persistCopilotMessage(msg, 'fast_analysis_report')
+      if (!this.messages.includes(msg)) return
+      const id = Number(msg.id)
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        this.$message.warning(this.$t('globalMarket.refreshError'))
+        return
+      }
+      const target = this.reportInstrument(msg)
+      if (target) this.selectWatch(target)
+      else this.clearResearchSymbol()
+      const label = target ? this.reportTargetLabel(msg) : this.i18nText('aiAssetAnalysis.copilot.thisReport', 'this report')
+      const prompt = this.i18nText('aiAssetAnalysis.copilot.askReportFollowup', 'Based on the diagnosis report for {label}, explain further:', { label })
+      this.draftReportPrompt = this.draft.trim() ? '' : suggestion || prompt
+      this.usePrompt(this.draftReportPrompt || this.draft, { contextLock: target })
+      this.draftReferencedReportId = id
     },
     buildAnalysisPrompt (target) {
       const symbol = target && target.symbol
@@ -4406,6 +4453,7 @@ export default {
       this.attachments = []
       this.draftContextLock = null
       this.draftReferencedReportId = null
+      this.draftReportPrompt = ''
       this.$nextTick(this.resizeComposer)
       this.scrollToBottom()
       if (this.pendingAgentTask && this.pendingAgentTask.type === 'monitor_setup' && await this.handleMonitorAgentMessage(content)) {
@@ -4505,7 +4553,7 @@ export default {
         try {
           await this.sendMessageStream(content, attachments, assistantMsg, chatContext, referencedReportId)
           this.sending = false
-          this.scrollToBottom()
+          this.scrollToBottom({ followOnly: true })
           return
         } catch (streamError) {
           if (streamError && (streamError.streamAccepted || streamError.streamHasContent || !streamError.allowFallback)) {
@@ -4586,7 +4634,7 @@ export default {
       } finally {
         this.sending = false
         this.loadBilling()
-        this.scrollToBottom()
+        this.scrollToBottom({ followOnly: true })
       }
     },
     normalizeSymbolOption (item) {
@@ -4796,7 +4844,7 @@ export default {
               break
             }
           }
-          this.scrollToBottom()
+          this.scrollToBottom({ followOnly: true })
           if (streamComplete) {
             try {
               await reader.cancel()
@@ -5313,10 +5361,20 @@ export default {
         ['ai', 'data', 'broker']
       )
     },
-    scrollToBottom () {
+    alignReport (card) {
+      const el = this.$refs.messages
+      if (!el || !card || !el.contains(card)) return
+      el.scrollTop += card.getBoundingClientRect().top - el.getBoundingClientRect().top - 12
+    },
+    scrollToBottom ({ followOnly = false, report = false } = {}) {
+      const panel = this.$refs.messages
+      if (followOnly && panel && panel.scrollHeight - panel.scrollTop - panel.clientHeight >= 80) return
       this.$nextTick(() => {
         const el = this.$refs.messages
-        if (el) el.scrollTop = el.scrollHeight
+        if (!el) return
+        const card = report && el.querySelector('.message:last-of-type .copilot-report-card')
+        if (card) this.alignReport(card)
+        else el.scrollTop = el.scrollHeight
       })
     },
     watchKey (item) {
@@ -5848,7 +5906,6 @@ export default {
   align-items: center;
   gap: 7px;
   width: fit-content;
-  margin: -2px 0 8px;
   padding: 5px 8px;
   border: 1px solid rgba(245, 158, 11, 0.34);
   border-radius: 6px;

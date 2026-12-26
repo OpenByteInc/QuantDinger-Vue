@@ -91,9 +91,9 @@ export default {
     summary () { return this.summaries.find(item => item.paper === this.paper) },
     mixed () { return this.summaries.length > 1 },
     analysisAccounts () { return this.accounts.filter(a => !!a.paper === this.paper) },
-    analysisHistory () { return this.paper ? paperSeries(this.state.paperHistory || [], this.snap.paperDays || []) : this.state.history },
+    analysisHistory () { return this.paper ? paperSeries(this.state.paperHistory || [], this.snap.paperDays || []) : this.state.history || [] },
     journal () {
-      return this.state.events.filter(event => {
+      return (this.state.events || []).filter(event => {
         if (!event.action && !['save', 'delete', 'import'].includes(event.op)) return false
         if (typeof event.paper === 'boolean') return event.paper === this.paper
         if (event.action) return !this.paper
@@ -147,7 +147,7 @@ export default {
     stats () { return performance(this.history) },
     liveMonth () {
       const stale = !this.snap.at || this.now - this.snap.at > 900 || !!this.snap.missing?.length || this.state.pending
-      return monthlyReturns(this.state.history, this.now, 0, stale, this.snap.changes?.live?.since_first_sample)
+      return monthlyReturns(this.state.history || [], this.now, 0, stale, this.snap.changes?.live?.since_first_sample)
     },
     reportTime () {
       if (this.book?.reportTime) return this.book.reportTime + ' · ' + this.book.reportTimeZone
@@ -510,7 +510,23 @@ export default {
     async request (body) {
       const response = await query(body)
       if (!response || response.code !== 1) throw new Error(response && response.msg)
-      return response.data
+      const data = response.data
+      if (body?.op === 'extract') return data
+      const records = value => Array.isArray(value) && value.every(row => row && typeof row === 'object' && !Array.isArray(row))
+      const marks = body?.op === 'marks'
+      const accounts = marks ? data?.accounts : data?.snapshot?.accounts
+      if ((marks || accounts != null) && (!records(accounts) || accounts.some(account => !records(account.rows)))) {
+        throw new Error('unavailable')
+      }
+      if (marks) {
+        if (!data.totals || typeof data.totals !== 'object' || Array.isArray(data.totals)) throw new Error('unavailable')
+        return data
+      }
+      if (!records(data?.config?.accounts) || !records(data.config.positions) || !records(data.credentials) ||
+          [data.events, data.history, data.paperHistory, data.strategies].some(rows => rows != null && !records(rows))) {
+        throw new Error('unavailable')
+      }
+      return data
     },
     quoteInfo (row) {
       if (row.mark == null) return this.tr('unpriced')

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 import { webcrypto } from 'node:crypto'
+import * as strategyRuntime from '../../src/utils/strategyRuntime.js'
 
 test('checks the server snapshot, trade chain and previous files without the share token', async () => {
   const code = readFileSync(new URL('../../src/components/run-tools/verifyFrame.js', import.meta.url), 'utf8')
@@ -558,7 +559,7 @@ test('paper labels require an exact broker, account and demo environment', async
   ]
   const http = async () => ({ code: 1, data: { items } })
   const { isPaperRun, paperAccounts, isForthrightPaper } = vm.runInNewContext(
-    client.replace(/^import .*$/gm, '').replaceAll('export ', '') + '\n({ isPaperRun, paperAccounts, isForthrightPaper })', { http })
+    client.replace(/^import .*$/gm, '').replaceAll('export ', '') + '\n({ isPaperRun, paperAccounts, isForthrightPaper })', { http, ...strategyRuntime })
   const { state } = component('InvestmentForm', http, { isForthrightPaper })
   state.accounts = [...items.map(a => ({ ...a, account_type: 'securities' })), { ...sandbox, id: 18, account_type: 'futures' }]
   state.form.mode = 'live'
@@ -567,14 +568,19 @@ test('paper labels require an exact broker, account and demo environment', async
     assert.equal(state.isForthrightSandbox, id === 14)
   }
   assert.equal(state.eligibleAccounts.some(a => a.id === 18), false)
-  const ids = await paperAccounts()
-  const isPaper = run => isPaperRun(run, ids)
+  const modes = await paperAccounts()
+  const isPaper = run => isPaperRun(run, modes)
   const row = { execution_mode: 'live', exchange_config: { exchange_id: 'alpaca', credential_id: '13' } }
   assert.equal(isPaper(row), true)
+  assert.equal(isPaper({ ...row, exchange_config: JSON.stringify(row.exchange_config) }), true)
+  assert.equal(isPaperRun(row, null), null)
+  assert.equal(isPaperRun({ ...row, execution_mode: 'signal' }, null), false)
+  assert.equal(isPaperRun({ ...row, exchange_config: { exchange_id: 'okx' } }, null), false)
   assert.equal(isPaper({ ...row, execution_mode: 'signal' }), false)
   assert.equal(isPaper({ ...row, exchange_config: { exchange_id: 'ibkr', credential_id: 13 } }), false)
   assert.equal(isPaper({ execution_mode: 'live', trading_config: row.exchange_config }), true)
-  for (const id of [13, 14, 15, 16, 17]) {
+  assert.equal(isPaper({ ...row, exchange_config: { exchange_id: 'forthright', credential_id: 13 } }), null)
+  for (const id of [14, 15, 16, 17]) {
     assert.equal(isPaper({ ...row, exchange_config: { exchange_id: 'forthright', credential_id: id } }), id === 14)
   }
 })

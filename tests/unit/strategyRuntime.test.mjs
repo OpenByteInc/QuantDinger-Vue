@@ -101,6 +101,28 @@ test('resolves capital, leverage and quote currency from supported strategy shap
   assert.equal(strategyQuoteCurrency({ trading_config: { symbol: 'USStock:AAPL' } }), 'USD')
 })
 
+test('portfolio currency handles market metadata, quote overrides and perpetual suffixes', () => {
+  assert.equal(strategyQuoteCurrency({ symbol: 'BTC/USDC:USDC@okx:swap' }), 'USDC')
+  assert.equal(strategyQuoteCurrency({ symbol: 'universe:POOL', market_category: 'USStock' }), 'USD')
+  assert.equal(strategyQuoteCurrency({ symbol: '00700.HK' }), 'HKD')
+  assert.equal(strategyQuoteCurrency({ quote_currency: 'cny', trading_config: { quote_currency: 'usdt' } }), 'CNY')
+  assert.equal(strategyQuoteCurrency({}), '—')
+})
+
+test('missing equity observations never create a loss or an invented starting balance', () => {
+  const summary = summarizeStrategyPerformance({ strategy: { initial_capital: 100 }, curve: [null, { equity: ' ' }] })
+  for (const key of ['latestEquity', 'netPnl', 'totalReturn', 'maxDrawdown']) assert.equal(summary[key], null)
+  const unknown = summarizeStrategyPerformance({ strategy: { total_pnl: 12 } })
+  assert.equal(unknown.capital, null)
+  assert.equal(unknown.netPnl, 12)
+  assert.equal(unknown.latestEquity, null)
+  assert.equal(unknown.totalReturn, null)
+  const zero = summarizeStrategyPerformance({ strategy: { initial_capital: 100 }, curve: [{ equity: 0, value: 99 }] })
+  assert.equal(zero.totalReturn, -1)
+  assert.equal(zero.maxDrawdown, -1)
+  assert.equal(strategyCapital({ initial_capital: 0, trading_config: { initial_capital: 1000 } }), 0)
+})
+
 test('calculates live performance from configured capital and completed trades', () => {
   const summary = summarizeStrategyPerformance({
     strategy: { initial_capital: 1000, total_pnl: 999 },

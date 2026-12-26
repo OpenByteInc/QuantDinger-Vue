@@ -43,6 +43,13 @@ export const strategyExchangeId = strategy => {
   ).trim().toLowerCase()
 }
 
+export const strategyCredentialId = strategy => {
+  const exchange = asObject(strategy?.exchange_config)
+  const trading = strategyTradingConfig(strategy)
+  return Number(exchange.credential_id || exchange.credentialId || trading.credential_id || trading.credentialId ||
+    strategy?.credential_id || strategy?.credentialId)
+}
+
 export const strategyExecutionMode = strategy => {
   const config = strategyTradingConfig(strategy)
   const mode = String((strategy && strategy.execution_mode) || config.execution_mode || '').trim().toLowerCase()
@@ -59,6 +66,14 @@ export const strategySymbol = strategy => {
   return ''
 }
 
+export const runtimeNumber = value => {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+export const equityValue = point => runtimeNumber(point?.equity ?? point?.value)
+
 export const strategyCapital = strategy => {
   const config = strategyTradingConfig(strategy)
   const candidates = [
@@ -67,10 +82,10 @@ export const strategyCapital = strategy => {
     config.initialCapital
   ]
   for (const value of candidates) {
-    const number = Number(value)
-    if (Number.isFinite(number) && number > 0) return number
+    const number = runtimeNumber(value)
+    if (number != null && number >= 0) return number
   }
-  return 0
+  return null
 }
 
 export const strategyLeverage = strategy => {
@@ -88,42 +103,41 @@ export const strategyLeverage = strategy => {
 export const strategyQuoteCurrency = strategy => {
   const config = strategyTradingConfig(strategy)
   const explicit = String(
+    strategy?.quote_currency || strategy?.quoteCurrency || strategy?.currency ||
     config.quote_currency ||
     config.quoteCurrency ||
-    (strategy && (strategy.quote_currency || strategy.quoteCurrency)) ||
+    config.currency ||
     ''
   ).trim().toUpperCase()
   if (explicit) return explicit
 
   const rawSymbol = strategySymbol(strategy)
-  const instrument = rawSymbol.replace(/^[^:]+:/, '').replace(/@(spot|swap|future|futures)$/i, '')
-  if (instrument.includes('/')) {
-    const quote = instrument.split('/')[1]
-    if (quote) return quote.trim().toUpperCase()
+  const pair = rawSymbol.match(/\/([a-z0-9]+)(?=[:@]|$)/i)
+  if (pair) return pair[1].toUpperCase()
+  const market = [rawSymbol.split(':')[0], strategy?.market_category, strategy?.market, config.market_category, config.market]
+  for (const value of market) {
+    if (/^USStock$/i.test(value)) return 'USD'
+    if (/^(CNStock|AStock|ChinaStock)$/i.test(value)) return 'CNY'
+    if (/^(HKStock|HStock)$/i.test(value)) return 'HKD'
   }
-  if (/^USStock:/i.test(rawSymbol)) return 'USD'
-  if (/^CNStock:/i.test(rawSymbol)) return 'CNY'
-  if (/^HKStock:/i.test(rawSymbol)) return 'HKD'
-  return 'USDT'
+  if (/\.HK(?:@|$)/i.test(rawSymbol)) return 'HKD'
+  if (strategyExchangeId(strategy) === 'alpaca') return 'USD'
+  return '—'
 }
 
 export const summarizeStrategyPerformance = ({ strategy, curve = [], trades = [] } = {}) => {
   const capital = strategyCapital(strategy)
-  const values = (Array.isArray(curve) ? curve : [])
-    .map(item => Number(item && (item.equity != null ? item.equity : item.value)))
-    .filter(Number.isFinite)
-  const fallbackPnl = Number(strategy && strategy.total_pnl)
-  const latestEquity = values.length
-    ? values[values.length - 1]
-    : capital + (Number.isFinite(fallbackPnl) ? fallbackPnl : 0)
-  const netPnl = capital > 0 ? latestEquity - capital : 0
-  const totalReturn = capital > 0 ? netPnl / capital : 0
+  const values = (Array.isArray(curve) ? curve : []).map(equityValue).filter(Number.isFinite)
+  const lastPoint = values[values.length - 1] ?? null
+  const netPnl = lastPoint != null && capital > 0 ? lastPoint - capital : runtimeNumber(strategy?.total_pnl)
+  const latestEquity = lastPoint ?? (capital > 0 && netPnl != null ? capital + netPnl : null)
+  const totalReturn = capital > 0 && netPnl != null ? netPnl / capital : null
 
-  let peak = capital > 0 ? capital : (values.length ? values[0] : 0)
-  let maxDrawdown = 0
+  let peak = capital ?? 0
+  let maxDrawdown = null
   values.forEach(value => {
     if (value > peak) peak = value
-    if (peak > 0) maxDrawdown = Math.min(maxDrawdown, (value - peak) / peak)
+    if (peak > 0 && (capital > 0 || values.length > 1)) maxDrawdown = Math.min(maxDrawdown ?? 0, (value - peak) / peak)
   })
 
   const settledTrades = (Array.isArray(trades) ? trades : []).filter(trade => {

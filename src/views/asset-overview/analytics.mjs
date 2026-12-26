@@ -76,8 +76,11 @@ export function xirr (flows) {
 }
 
 // Use the prior observation as the start, with cash flows at interval end.
-export function performance (history) {
-  if (history.length < 2 || !(history[0].total > 0)) return { series: history }
+export function performance (points) {
+  const valid = points.filter(point => Number.isFinite(point?.at) && Number.isFinite(point.total) && Number.isFinite(point.flows ?? 0))
+  const first = valid.findIndex(point => point.total > 0)
+  if (first < 0 || first === valid.length - 1) return { series: [] }
+  const history = valid.slice(first)
   const start = history[0]
   let factor = 1
   let peak = 1
@@ -85,12 +88,12 @@ export function performance (history) {
   const series = history.map((point, i) => {
     const prev = history[i - 1]
     if (prev) {
-      const flow = point.flows - prev.flows
+      const flow = (point.flows ?? 0) - (prev.flows ?? 0)
       if (flow) cash.push({ at: point.at, value: -flow })
       factor = prev.total > 0 && factor != null ? factor * ((point.total - flow) / prev.total) : null
     }
     peak = Math.max(peak, factor)
-    return { ...point, invested: start.total + point.flows - start.flows, twr: factor == null ? null : factor - 1, drawdown: factor == null ? null : factor / peak - 1 }
+    return { ...point, invested: start.total + (point.flows ?? 0) - (start.flows ?? 0), twr: factor == null ? null : factor - 1, drawdown: factor == null ? null : factor / peak - 1 }
   })
   const end = series[series.length - 1]
   cash.push({ at: end.at, value: end.total })
@@ -279,11 +282,11 @@ export function accountSummaries (snapshot) {
     const accounts = (snapshot.accounts || []).filter(a => !!a.paper === paper)
     if (!accounts.length) return []
     const rows = accounts.flatMap(a => a.rows)
-    const totals = paper ? snapshot.paper : snapshot
+    const totals = paper ? snapshot.paper || {} : snapshot
     return [{
       paper, count: rows.filter(r => r.market !== 'Cash').length,
-      pnl: totals.unknown && !rows.some(r => r.pnl != null) ? null : totals.pnl,
-      exposure: totals.exposure, cash: totals.cash, unknown: totals.unknown,
+      pnl: totals.unknown && !rows.some(r => r.pnl != null) ? null : totals.pnl ?? null,
+      exposure: totals.exposure ?? null, cash: totals.cash ?? null, unknown: totals.unknown,
       contracts: rows.some(r => r.contract), marginMissing: accounts.some(a => a.marginMissing)
     }]
   })

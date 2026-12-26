@@ -53,8 +53,8 @@
     p { margin: 8px 0 0; color: var(--qd-text-muted); font-size: 14px; line-height: 1.6; }
   }
   .followup-suggestions {
-    width: calc(100% - 2 * var(--research-composer-gutter)); max-width: var(--research-composer-width);
-    margin: 0 auto; padding: 8px 0 0;
+    width: 100%; max-width: var(--research-composer-width);
+    margin: 0 auto; padding: 0; background: transparent;
   }
   .composer { flex: none; width: 100%; padding: 12px var(--research-composer-gutter); border: 0; background: transparent !important; }
   .composer > .equity-evidence {
@@ -67,6 +67,13 @@
   }
   .composer .composer-box:focus-within { border-color: var(--qd-accent); }
   .composer .composer-box textarea { padding: 16px 16px 8px; min-height: 80px; font-size: 16px; line-height: 1.6; background: transparent !important; }
+  .composer--reading {
+    padding-block: 6px 8px;
+    .composer-box { flex-flow: row wrap; align-items: center; }
+    .composer-box .research-context-chips { max-width: 40%; padding: 6px 0 0 12px; }
+    .composer-box textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 44px; padding-block: 12px 6px; }
+    .composer-box .composer-foot { flex-basis: 100%; padding-block: 2px 8px; }
+  }
   .composer .composer-foot { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: nowrap; padding: 8px 12px 12px; gap: 8px; }
   .research-input-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
   .research-input-tools input[type=file] { display: none; }
@@ -101,7 +108,6 @@ body.realdark,
 .theme-dark {
   .copilot-workbench.research-layout .chat-panel {
     > .messages,
-    > .followup-suggestions,
     > .pending-attachments,
     > .composer {
       background: transparent !important;

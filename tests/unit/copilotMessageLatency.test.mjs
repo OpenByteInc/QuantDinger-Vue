@@ -25,6 +25,100 @@ function deferred () {
   return { promise, resolve }
 }
 
+function reportView (message) {
+  return {
+    ...loadMethods(['askAboutReport', 'reportMessageByReportId', 'reportId', 'reportTargetLabel', 'professionalArtifact', 'reportInstrument',
+      'selectWatch', 'clearReportReference', 'clearResearchSymbol', 'normalizeSymbolOption', 'usePrompt', 'buildChatContext'],
+    { splitPastedText, researchResponseContract: () => '' }),
+    messages: [message], context: { market: 'USStock', symbol: 'GILD', holdingScope: 'live' },
+    selectedHolding: 'live-1', draft: '', attachments: [{ name: 'note.png' }], $refs: {},
+    $nextTick: fn => fn(), resizeComposer () {}, seedSymbolOptions () {}, symbolOptionValue: item => item.symbol,
+    i18nText: (key, fallback, values) => values?.label || fallback,
+    inferSymbolFromText: () => ({ symbol: 'GILD', market: 'USStock' }), priceFor: () => null,
+    macroContextForMessage: () => ({}), symbolContextMode: () => 'locked', pendingAgentTaskContext: () => null
+  }
+}
+
+test('historical report follow-ups lock the report instrument and preserve a user draft', async () => {
+  const msg = { id: 87, actions: [{ payload: { reportId: 'local-4' } }],
+    reportTarget: { market: 'USStock', symbol: 'GILD', instrument_id: 'USStock:GILD' },
+    report: { report: { schema_version: 'professional_report_v1', instrument: { market: 'HKStock', canonical_symbol: '09636.HK' } } } }
+  const vm = reportView(msg)
+  vm.draft = 'Compare with GILD'
+  await vm.askAboutReport('local-4')
+  assert.equal(vm.draftReferencedReportId, 87)
+  assert.equal(vm.draft, 'Compare with GILD')
+  assert.equal(vm.attachments[0].name, 'note.png')
+  assert.equal(vm.selectedHolding, '')
+  const payload = vm.buildChatContext(vm.draft, vm.draftContextLock)
+  assert.equal(payload.selected_symbol, '09636.HK')
+  assert.equal(payload.locked_symbol, '09636.HK')
+  assert.equal(payload.market, 'HKStock')
+  assert.equal(payload.instrument_id, '')
+  assert.equal(payload.holding_scope, undefined)
+  vm.selectWatch({ market: 'USStock', symbol: 'GILD' })
+  assert.equal(vm.draftReferencedReportId, null)
+  assert.equal(vm.draftContextLock, null)
+  assert.equal(vm.draft, 'Compare with GILD')
+  vm.draft = ''
+  await vm.askAboutReport(87)
+  assert.equal(vm.draft, 'HKStock:09636.HK')
+  vm.clearReportReference()
+  assert.equal(vm.draft, '')
+  await vm.askAboutReport(87, 'Review the evidence')
+  assert.equal(vm.draft, 'Review the evidence')
+  assert.equal(vm.draftContextLock.symbol, '09636.HK')
+  vm.usePrompt('Another task')
+  assert.equal(vm.draftReferencedReportId, null)
+  assert.equal(vm.draftContextLock, null)
+})
+
+test('a late report save cannot take over another conversation', async () => {
+  const msg = { localId: 'local-1', report: {}, reportTarget: { market: 'USStock', symbol: 'ABC' } }
+  const vm = reportView(msg)
+  const save = deferred()
+  vm.persistCopilotMessage = () => save.promise
+  const pending = vm.askAboutReport(msg.localId)
+  vm.messages = []
+  vm.draft = 'new conversation'
+  msg.id = 23
+  save.resolve()
+  await pending
+  assert.equal(vm.draft, 'new conversation')
+  assert.equal(vm.context.symbol, 'GILD')
+  assert.equal(vm.draftReferencedReportId, undefined)
+})
+
+test('slow history responses cannot overwrite the selected report', async () => {
+  const first = deferred()
+  const latest = [{ id: 2, report: {} }]
+  const vm = {
+    ...loadMethods(['loadHistory'], { getChatHistory: ({ session_id: id }) => id === 1 ? first.promise : { data: latest } }),
+    resetComposerDraft () {}, clearResearchSymbol () {}, normalizeMessages: rows => rows, loadSessionMemory () {},
+    scrollToBottom (options) { this.report = options.report }
+  }
+  const pending = vm.loadHistory(1)
+  await vm.loadHistory(2)
+  first.resolve({ data: [{ id: 1 }] })
+  await pending
+  assert.equal(vm.messages, latest)
+  assert.equal(vm.report, true)
+})
+
+test('long reports open at the heading and streaming leaves readers in place', () => {
+  const panel = { scrollTop: 100, scrollHeight: 1400, clientHeight: 400, getBoundingClientRect: () => ({ top: 100 }),
+    querySelector: () => ({ offsetHeight: 900, getBoundingClientRect: () => ({ top: 350 }) }) }
+  panel.contains = () => true
+  const vm = { ...loadMethods(['scrollToBottom', 'alignReport']), $nextTick: fn => fn(), $refs: { messages: panel } }
+  vm.scrollToBottom({ followOnly: true })
+  assert.equal(panel.scrollTop, 100)
+  vm.scrollToBottom({ report: true })
+  assert.equal(panel.scrollTop, 338)
+  panel.scrollTop = 990
+  vm.scrollToBottom({ followOnly: true })
+  assert.equal(panel.scrollTop, 1400)
+})
+
 test('document evidence cannot select symbols or trigger keyword searches', async () => {
   const unexpected = () => { throw new Error('Attachment content must be classified semantically') }
   const vm = {

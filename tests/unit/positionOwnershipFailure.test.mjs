@@ -148,10 +148,46 @@ test('position list ignores confirmed live spot residuals without hiding small s
   const loadPositions = new Function('getStrategyPositions', `return ({${fragment}}).loadPositions`)(
     async () => ({ code: 1, data: { positions } })
   )
-  const state = { strategyId: 7, executionMode: 'live', loadPositions, safeNumber: Number, emitSummary () {} }
+  const state = { strategyId: 7, positionRequestId: 0, executionMode: 'live', loadPositions, safeNumber: Number, emitSummary () {} }
   await state.loadPositions()
   assert.deepEqual(state.positions.map(row => row.symbol), ['BTC/USDT', 'MSFT'])
   state.executionMode = 'signal'
   await state.loadPositions()
   assert.equal(state.positions.length, 3)
+})
+
+test('late positions and account reconciliation cannot cross strategies or replace a newer refresh', async () => {
+  const requests = []
+  const summaries = []
+  const fragment = source.slice(source.indexOf('    async loadPositions ()'), source.indexOf('    hasValidPrice ('))
+  const state = {
+    ...new Function('getStrategyPositions', 'return ({' + fragment + '})')(
+      () => new Promise((resolve, reject) => requests.push({ resolve, reject }))
+    ),
+    strategyId: 1, positionRequestId: 0, executionMode: 'live', safeNumber: Number,
+    get positionSummary () { return { count: this.positions.length } },
+    $emit (event, value) { summaries.push(value.count) }
+  }
+  const earlier = state.loadPositions()
+  state.strategyId = 2
+  const next = state.loadPositions()
+  requests[1].resolve({ code: 1, data: { positions: [{ symbol: 'AAPL' }], account_reconciliation: { status: 'ok' } } })
+  await next
+  requests[0].resolve({ code: 1, data: { positions: [{ symbol: 'MSFT' }], account_reconciliation: { status: 'mismatch' } } })
+  await earlier
+  assert.equal(state.positions[0].symbol, 'AAPL')
+  assert.equal(state.reconciliation.status, 'ok')
+  const delayed = state.loadPositions()
+  const missing = state.loadPositions()
+  requests[3].resolve({ code: 1, data: {} })
+  await missing
+  assert.equal(state.positionState, 'failed')
+  assert.equal(state.positions[0].symbol, 'AAPL')
+  const recovered = state.loadPositions()
+  requests[4].resolve({ code: 1, data: { positions: [] } })
+  await recovered
+  requests[2].reject(new Error('timeout'))
+  await delayed
+  assert.equal(state.positionState, 'ready')
+  assert.deepEqual(summaries, [1, null, 0])
 })

@@ -1,4 +1,5 @@
 import http from '@/utils/request'
+import { strategyCredentialId, strategyExchangeId, strategyExecutionMode } from '@/utils/strategyRuntime'
 
 export function shareLink (token) {
   return window.location.origin + window.location.pathname + '#' + '/run/share/' + encodeURIComponent(token)
@@ -17,20 +18,27 @@ export function isForthrightPaper (a) {
 
 export async function paperAccounts () {
   try {
-    const { items } = await callRun('credentials/list')
-    return items.filter(a => {
-      if (!Number.isSafeInteger(Number(a.id)) || Number(a.id) <= 0) return false
-      if (a.exchange_id === 'alpaca') return a.environment === 'demo'
-      return isForthrightPaper(a)
-    }).map(a => a.exchange_id + ':' + Number(a.id))
+    const data = await callRun('credentials/list')
+    const items = Array.isArray(data) ? data : data?.items
+    if (!Array.isArray(items)) return null
+    const modes = new Map()
+    for (const account of items) {
+      const id = Number(account?.id)
+      if (!Number.isSafeInteger(id) || id <= 0 || !account.environment) continue
+      const paper = account.exchange_id === 'alpaca' ? account.environment === 'demo' : isForthrightPaper(account)
+      modes.set(account.exchange_id + ':' + id, paper)
+    }
+    return modes
   } catch {
-    return []
+    return null
   }
 }
 
-export function isPaperRun (strategy, accountIds) {
-  const exchange = strategy?.exchange_config || {}
-  const config = strategy?.trading_config || {}
-  return (strategy?.execution_mode || config.execution_mode) === 'live' &&
-    accountIds.includes((exchange.exchange_id || config.exchange_id) + ':' + Number(exchange.credential_id || config.credential_id))
+export function isPaperRun (strategy, modes) {
+  if (strategyExecutionMode(strategy) !== 'live') return false
+  const exchange = strategyExchangeId(strategy)
+  if (!['alpaca', 'forthright'].includes(exchange)) return false
+  const id = strategyCredentialId(strategy)
+  if (!modes || !Number.isSafeInteger(id) || id <= 0) return null
+  return modes.get(exchange + ':' + id) ?? null
 }

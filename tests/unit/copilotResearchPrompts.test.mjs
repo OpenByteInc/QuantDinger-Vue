@@ -84,7 +84,7 @@ test('copilot context is backend-owned and report follow-ups use a stable messag
   assert.doesNotMatch(report, /copilot_recent_messages:/)
   assert.doesNotMatch(report, /user_memories:\s*\(this\.userMemories/)
   assert.match(report, /referenced_report_id: referencedReportId/)
-  assert.match(report, /draftReferencedReportId = msg && msg\.id/)
+  assert.match(report, /draftReferencedReportId = id/)
   assert.match(report, /getChatSessionMemory/)
 })
 

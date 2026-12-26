@@ -95,23 +95,24 @@ export default {
   },
   methods: {
     parseList (res) {
-      if (!res || res.code !== 1 || !res.data) return []
-      if (Array.isArray(res.data)) return res.data
-      return []
+      if (res?.code !== 1 || !Array.isArray(res.data) || res.data.some(item => !item?.id)) {
+        throw new Error('STRATEGY_LIST_LOAD_FAILED')
+      }
+      return res.data
     },
     async loadStrategies ({ force = false } = {}) {
       if (this.loading && this.strategyLoadPromise) {
         if (!force) return this.strategyLoadPromise
         await this.strategyLoadPromise
+        if (this.strategyLoadPromise) return this.strategyLoadPromise
       }
       this.loading = true
-      this.loadError = false
       const request = getStrategyList()
       const loadPromise = (async () => {
         try {
           const res = await request
-          if (!res || res.code !== 1) throw new Error('STRATEGY_LIST_LOAD_FAILED')
           this.strategies = this.parseList(res)
+          this.loadError = false
           this.refreshedAt = new Date()
         } catch (error) {
           this.loadError = true

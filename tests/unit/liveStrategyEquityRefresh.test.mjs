@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { summarizeStrategyPerformance } from '../../src/utils/strategyRuntime.js'
+import { equityValue, runtimeNumber, summarizeStrategyPerformance } from '../../src/utils/strategyRuntime.js'
 
 const source = readFileSync(new URL('../../src/views/strategy-center/components/LiveOperationsTable.vue', import.meta.url), 'utf8')
 function method (name, dependencies = {}) {
+  dependencies = { equityValue, runtimeNumber, ...dependencies }
   const code = source.match(new RegExp(`    (?:async )?${name} \\([^\\n]*\\) \\{[\\s\\S]*?\\n    \\},`))[0]
   return new Function(...Object.keys(dependencies), `return ({${code}}).${name}`)(...Object.values(dependencies))
 }
@@ -29,6 +30,60 @@ function setup () {
   }
   return { vm, requests }
 }
+
+test('chart and summary share finite observations, including genuine zero equity', async () => {
+  const { vm, requests } = setup()
+  const refresh = vm.loadDetails(111)
+  const zero = { equity: 0, value: 95, time: 20 }
+  requests[0].resolve({ code: 1, data: [null, {}, { equity: ' ' }, zero, { equity: false }] })
+  await refresh
+  assert.equal(method('hasEquitySeries').call(vm), false)
+  assert.deepEqual(method('singleEquityPoint').call(vm), { value: 0, at: 20 })
+  assert.equal(vm.curveFailed, false)
+  const invalid = vm.loadDetails(111, { background: true })
+  requests[1].resolve({ code: 1, data: [{ equity: null }] })
+  await invalid
+  assert.equal(vm.curveFailed, true)
+  assert.deepEqual(vm.curve, [zero])
+  const retry = vm.loadDetails(111, { background: true })
+  requests[2].resolve({ code: 1, data: [zero, null, { value: '10', time: 30 }] })
+  await retry
+  assert.equal(vm.curveFailed, false)
+  assert.equal(method('hasEquitySeries').call(vm), true)
+  assert.deepEqual(vm.curve.map(equityValue), [0, 10])
+  const format = method('formatLiveMoney').bind({ hasFinancialLedger: true })
+  assert.equal(format(0), '0.00')
+  for (const value of [null, undefined, '', ' ', false, Infinity]) {
+    assert.equal(format(value), '—')
+    assert.equal(method('formatPercent')(value), '—')
+  }
+})
+
+test('a bad list refresh keeps the last successful order and concurrent reloads share one follow-up', async () => {
+  const center = readFileSync(new URL('../../src/views/strategy-center/index.vue', import.meta.url), 'utf8')
+  const requests = []
+  const model = new Function('getStrategyList', 'return ({' + center.slice(center.indexOf('    parseList ('), center.indexOf('    controlBlocked (')) + '})')(
+    () => new Promise(resolve => requests.push(resolve))
+  )
+  const rows = [{ id: 9 }, { id: 3 }, { id: 5 }]
+  const initial = model.loadStrategies()
+  requests[0]({ code: 1, data: rows })
+  await initial
+  assert.deepEqual(model.strategies.map(row => row.id), [9, 3, 5])
+  const last = model.refreshedAt
+  const bad = model.loadStrategies()
+  const retries = [1, 2].map(() => model.loadStrategies({ force: true }))
+  requests[1]({ code: 1, data: [null] })
+  await bad
+  assert.equal(model.strategies, rows)
+  assert.equal(model.refreshedAt, last)
+  assert.equal(model.loadError, true)
+  assert.equal(requests.length, 3)
+  requests[2]({ code: 1, data: [] })
+  await Promise.all(retries)
+  assert.equal(model.loadError, false)
+  assert.deepEqual(model.strategies, [])
+})
 
 test('selection and refresh return the detail request to the caller', async () => {
   const { vm, requests } = setup()

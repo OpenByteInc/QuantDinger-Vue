@@ -87,7 +87,10 @@
       <MarketOverview :locale="locale" :tr="tr" />
       <p v-if="missingMarks && !modal" class="warn" role="status">{{ tr('unpriced') }} · {{ missingMarks }} · {{ tr('priceTip') }}</p>
       <p v-else-if="marksFailed && !modal" class="warn" role="status">{{ tr('mark') }} · {{ tr('syncFailed') }}</p>
-      <p v-if="issueKey && !modal" class="warn" role="alert">{{ tr(issueKey) }}</p>
+      <p v-if="issueKey && !modal" class="warn" role="alert">
+        {{ tr(issueKey) }}
+        <button v-if="issueKey === 'unavailable'" class="link" type="button" :disabled="loading" @click="run()">{{ tr('refresh') }}</button>
+      </p>
       <div v-if="!state && loading" class="empty">{{ tr('loading') }}</div>
       <template v-if="state">
         <p v-if="ccy !== 'USD' && snap.at && (!snap.rates || !snap.rates[ccy] || snap.fxTime !== snap.at)" class="warn">{{ tr('missingFx') }}</p>
@@ -269,7 +272,7 @@
                 <section class="analysis-card">
                   <h2>{{ tr('calendar') }}<metric-hint :label="tr('calendar')" :text="tr(paper?'paperCalendar':'liveCalendar')" /></h2>
                   <ReturnCalendar
-                    :history="paper ? (snap.paperDays || []) : state.history"
+                    :history="paper ? (snap.paperDays || []) : (state.history || [])"
                     :paper-history="paper ? state.paperHistory : undefined"
                     :paper="paper"
                     :live-month="paper ? null : liveMonth"

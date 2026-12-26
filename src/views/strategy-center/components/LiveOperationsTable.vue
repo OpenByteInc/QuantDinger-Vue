@@ -260,7 +260,7 @@
             </div>
             <div v-if="isPortfolioStrategy">
               <span>{{ $t('strategyCenter.console.currentPositions') }}</span>
-              <strong>{{ positionSummary.count }}</strong>
+              <strong>{{ positionSummary.count ?? '—' }}</strong>
               <small>{{ $t('strategyV2.portfolio') }}</small>
             </div>
             <div v-else>
@@ -291,7 +291,7 @@
             </div>
             <div>
               <span>{{ $t('trading-assistant.performance.maxDrawdown') }}</span>
-              <strong class="drawdown-value">{{ formatLivePercent(Math.abs(performanceSummary.maxDrawdown), false) }}</strong>
+              <strong class="drawdown-value">{{ performanceSummary.maxDrawdown == null ? '—' : formatLivePercent(Math.abs(performanceSummary.maxDrawdown), false) }}</strong>
             </div>
             <div>
               <span>{{ $t('trading-assistant.performance.winRate') }}</span>
@@ -319,7 +319,8 @@
             <section class="equity-panel panel-section overview-equity-panel">
               <div class="section-head">
                 <h3><a-icon type="area-chart" aria-hidden="true" />{{ $t('strategyCenter.console.equityCurve') }}</h3>
-                <span>{{ $t('strategyCenter.console.realtimeData') }}</span>
+                <span v-if="curveFailed" role="alert">{{ $t('globalMarket.refreshError') }}</span>
+                <span v-else-if="curveReady && curve.length">{{ $t('strategyCenter.console.realtimeData') }}</span>
               </div>
               <div v-show="hasEquitySeries" ref="equityChart" class="equity-chart"></div>
               <div v-if="!hasEquitySeries" class="section-empty">
@@ -338,7 +339,7 @@
             <section class="positions-panel panel-section overview-positions-panel">
               <div class="section-head">
                 <h3><a-icon type="container" aria-hidden="true" />{{ $t('strategyCenter.console.currentPositions') }}</h3>
-                <span>{{ $t('strategyCenter.console.realtimeData') }}</span>
+                <span v-if="positionSummary.count != null">{{ $t('strategyCenter.console.realtimeData') }}</span>
               </div>
               <position-records
                 v-if="isOverviewActive"
@@ -436,7 +437,9 @@ import GridRestingOrders from './GridRestingOrders.vue'
 import AiDecisionRecords from './AiDecisionRecords.vue'
 import { getExchangeDisplayName } from '@/utils/exchangeCredential'
 import {
+  equityValue,
   normalizeTimestampMilliseconds,
+  runtimeNumber,
   strategyCapital,
   strategyExchangeId,
   strategyExecutionMode,
@@ -465,7 +468,9 @@ export default {
   data () {
     return {
       selectedId: null,
-      paperAccountIds: [],
+      brokerAccountModes: null,
+      paperAccountsLoading: false,
+      nextAccountCheck: 0,
       deleteTargetId: null,
       detailTab: 'overview',
       statusTab: 'all',
@@ -474,11 +479,12 @@ export default {
       pageSize: 10,
       curve: [],
       curveReady: false,
+      curveFailed: false,
       tradeStats: null,
       detailLoading: false,
       chart: null,
       detailRequestId: 0,
-      positionSummary: { count: 0, cost: 0, marketValue: 0, unrealizedPnl: 0 }
+      positionSummary: { count: null, cost: 0, marketValue: 0, unrealizedPnl: 0 }
     }
   },
   computed: {
@@ -556,14 +562,13 @@ export default {
       return this.filteredStrategies.slice(start, start + this.pageSize)
     },
     hasEquitySeries () {
-      return this.curve.filter(item => Number.isFinite(Number(item && (item.equity != null ? item.equity : item.value)))).length >= 2
+      return this.curve.length >= 2
     },
     singleEquityPoint () {
       if (this.curve.length !== 1 || !this.curve[0]) return null
       const point = this.curve[0]
-      const value = point.equity ?? point.value
-      if (value == null || String(value).trim() === '' || !Number.isFinite(Number(value))) return null
-      return { value: Number(value), at: point.timestamp || point.time || point.created_at }
+      const value = equityValue(point)
+      return value == null ? null : { value, at: point.timestamp || point.time || point.created_at }
     },
     performanceSummary () {
       return {
@@ -572,7 +577,7 @@ export default {
           curve: this.curve
         }),
         ...(this.tradeStats || { completedTrades: null, wins: null, winRate: null }),
-        grossExposure: Number(this.health(this.selectedStrategy).gross_exposure || 0)
+        grossExposure: runtimeNumber(this.health(this.selectedStrategy).gross_exposure)
       }
     },
     isLiveFinancial () {
@@ -625,6 +630,7 @@ export default {
           this.clearSelection()
           return
         }
+        this.refreshPaperAccounts(list)
         this.clampCurrentPage()
         if (!previous?.length && !this.keyword && this.statusTab === 'all') {
           const preferred = this.initialStrategyId && list.find(item => Number(item.id) === Number(this.initialStrategyId))
@@ -658,7 +664,6 @@ export default {
     }
   },
   mounted () {
-    paperAccounts().then(ids => { this.paperAccountIds = ids })
     window.addEventListener('resize', this.resizeChart)
   },
   deactivated () {
@@ -713,7 +718,7 @@ export default {
       const background = this.selectedId === strategy.id
       this.selectedId = strategy.id
       this.detailTab = 'overview'
-      if (!background) this.positionSummary = { count: 0, cost: 0, marketValue: 0, unrealizedPnl: 0 }
+      if (!background) this.positionSummary = { count: null, cost: 0, marketValue: 0, unrealizedPnl: 0 }
       return this.loadDetails(strategy.id, { background })
     },
     async loadDetails (id, { background = false } = {}) {
@@ -722,6 +727,7 @@ export default {
       this.detailLoading = true
       if (!background) {
         this.curveReady = false
+        this.curveFailed = false
         this.curve = []
         this.tradeStats = null
       }
@@ -729,16 +735,22 @@ export default {
         const isCurrent = () => requestId === this.detailRequestId && id === this.selectedId
         await Promise.all([
           getStrategyEquityCurve(id).then(res => {
-            if (!isCurrent() || res?.code !== 1 || !Array.isArray(res.data)) return
-            const unchanged = this.curve.length === res.data.length && this.curve.every((point, i) => {
-              const next = res.data[i]
-              return (point?.equity ?? point?.value) === (next?.equity ?? next?.value) &&
+            if (!isCurrent()) return
+            if (res?.code !== 1 || !Array.isArray(res.data)) throw new Error('EQUITY_LOAD_FAILED')
+            const curve = res.data.filter(point => equityValue(point) != null)
+            if (res.data.length && !curve.length) throw new Error('INVALID_EQUITY_SERIES')
+            this.curveFailed = false
+            const unchanged = this.curve.length === curve.length && this.curve.every((point, i) => {
+              const next = curve[i]
+              return equityValue(point) === equityValue(next) &&
                 (point?.timestamp ?? point?.time ?? point?.created_at) === (next?.timestamp ?? next?.time ?? next?.created_at)
             })
             if (unchanged) return
-            this.curve = res.data
+            this.curve = curve
             if (this.isOverviewActive && this.hasEquitySeries) this.$nextTick(this.renderChart)
-          }).catch(() => null).finally(() => {
+          }).catch(() => {
+            if (isCurrent()) this.curveFailed = true
+          }).finally(() => {
             if (isCurrent()) this.curveReady = true
           }),
           getStrategyTrades(id, this.$i18n && this.$i18n.locale, { page: 1, page_size: 1 }).then(res => {
@@ -778,7 +790,7 @@ export default {
         tooltip: { trigger: 'axis', confine: true, backgroundColor: styles.getPropertyValue('--sc-surface').trim(), borderColor: divider, textStyle: { color: styles.getPropertyValue('--sc-text').trim() } },
         xAxis: { type: 'category', boundaryGap: false, data: this.curve.map(item => this.shortTime(item.timestamp || item.time || item.created_at)), axisLine: { lineStyle: { color: divider } }, axisLabel: { color: textColor, hideOverlap: true }, axisTick: { show: false } },
         yAxis: { type: 'value', scale: true, splitNumber: 4, axisLabel: { color: textColor }, splitLine: { lineStyle: { color: divider, type: 'dashed' } } },
-        series: [{ type: 'line', data: this.curve.map(item => Number(item.equity || item.value || 0)), symbol: 'none', smooth: 0.22, lineStyle: { width: 2, color: lineColor }, itemStyle: { color: lineColor }, areaStyle: { color: lineColor, opacity: 0.06 } }]
+        series: [{ type: 'line', data: this.curve.map(equityValue), symbol: 'none', smooth: 0.22, lineStyle: { width: 2, color: lineColor }, itemStyle: { color: lineColor }, areaStyle: { color: lineColor, opacity: 0.06 } }]
       })
       if (this.chart.getWidth() !== el.clientWidth || this.chart.getHeight() !== el.clientHeight) this.chart.resize()
     },
@@ -833,8 +845,21 @@ export default {
       const rawSymbol = String(this.symbol(strategy) || '')
       return this.isPortfolio(strategy) ? rawSymbol.replace(/^(basket|universe):/i, '') : rawSymbol
     },
+    async refreshPaperAccounts (list) {
+      if (this.paperAccountsLoading || Date.now() < this.nextAccountCheck) return
+      if (!list.some(strategy => isPaperRun(strategy, null) == null)) return
+      this.paperAccountsLoading = true
+      try {
+        this.brokerAccountModes = await paperAccounts()
+        this.nextAccountCheck = Date.now() + (this.brokerAccountModes ? 60000 : 15000)
+      } finally {
+        this.paperAccountsLoading = false
+      }
+    },
     executionLabel (strategy) {
-      if (isPaperRun(strategy, this.paperAccountIds)) return this.$t('runTools.paper')
+      const paper = isPaperRun(strategy, this.brokerAccountModes)
+      if (paper == null) return '—'
+      if (paper) return this.$t('runTools.paper')
       return this.executionMode(strategy) === 'live' ? this.$t('systemOverview.live') : this.$t('systemOverview.signal')
     },
     symbol (strategy) { return strategySymbol(strategy) },
@@ -907,14 +932,10 @@ export default {
       return this.isRunning(strategy) ? this.$t('systemOverview.running') : this.$t('systemOverview.stopped')
     },
     strategyPnl (strategy) {
-      if (!strategy || strategy.today_pnl == null || strategy.today_pnl === '') return null
-      const value = Number(strategy.today_pnl)
-      return Number.isFinite(value) ? value : null
+      return strategy ? runtimeNumber(strategy.today_pnl) : null
     },
     strategyTotalPnl (strategy) {
-      if (!strategy || strategy.total_pnl == null || strategy.total_pnl === '') return null
-      const value = Number(strategy.total_pnl)
-      return Number.isFinite(value) ? value : null
+      return strategy ? runtimeNumber(strategy.total_pnl) : null
     },
     strategyTotalReturn (strategy) {
       const pnl = this.strategyTotalPnl(strategy)
@@ -935,10 +956,14 @@ export default {
       const number = Number(value) * 100
       return `${number > 0 ? '+' : ''}${number.toFixed(2)}%`
     },
-    formatPercent (value, signed = true) { const number = Number(value || 0) * 100; return `${signed && number > 0 ? '+' : ''}${number.toFixed(2)}%` },
+    formatPercent (value, signed = true) {
+      if (runtimeNumber(value) == null) return '—'
+      const number = Number(value) * 100
+      return `${signed && number > 0 ? '+' : ''}${number.toFixed(2)}%`
+    },
     formatLiveMoney (value, signed = false) {
-      if (!this.hasFinancialLedger) return '—'
-      const number = Number(value || 0)
+      const number = runtimeNumber(value)
+      if (!this.hasFinancialLedger || number == null) return '—'
       return `${signed && number > 0 ? '+' : ''}${number.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     },
     formatLivePnl (value) { return this.hasFinancialLedger ? this.formatPnl(value) : '—' },
@@ -1348,14 +1373,17 @@ export default {
 .section-head h3 { font-size: 15px; }
 .equity-chart { height: 300px; }
 .section-empty {
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 10px;
-  min-height: 300px;
+  min-height: 72px;
+  padding: 14px 16px;
   background: #fbfcfd;
 }
+.section-empty strong { color: var(--sc-text); font-size: 16px; font-variant-numeric: tabular-nums; }
+.section-empty time { font-size: 12px; }
 .section-empty > .anticon {
   color: color-mix(in srgb, var(--primary-color, #1890ff) 68%, #8d96a3);
-  font-size: 30px;
+  font-size: 18px;
   opacity: .8;
 }
 .theme-dark.operations-workspace {

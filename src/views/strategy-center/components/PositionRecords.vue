@@ -1,6 +1,7 @@
 <template>
   <div class="position-records strategy-tab-pane-inner" :class="{ 'theme-dark': isDark }">
     <div class="positions-section">
+      <a-alert v-if="positionState === 'failed'" type="warning" show-icon :message="$t('globalMarket.refreshError')" />
       <a-alert
         v-if="showReconciliationAlert"
         class="ownership-warning-alert position-reconciliation-alert"
@@ -53,7 +54,8 @@
           <strong :class="pnlClass(positionSummary.unrealizedPnl)">{{ formatSignedMoney(positionSummary.unrealizedPnl) }}</strong>
         </div>
       </div>
-      <div v-if="positions.length === 0 && !loading" class="empty-state strategy-tab-empty" :class="{ 'is-compact': compact }">
+      <div v-if="positionState === 'loading'" class="empty-state strategy-tab-empty is-compact"><a-spin size="small" /></div>
+      <div v-else-if="positionState === 'ready' && positions.length === 0 && !loading" class="empty-state strategy-tab-empty" :class="{ 'is-compact': compact }">
         <template v-if="compact">
           <a-icon type="inbox" />
           <span>{{ $t('trading-assistant.table.noPositions') }}</span>
@@ -61,7 +63,7 @@
         <a-empty v-else :image="false" :description="$t('trading-assistant.table.noPositions')" />
       </div>
       <a-table
-        v-else
+        v-else-if="positions.length || loading"
         :columns="columns"
         :data-source="positions"
         :loading="loading"
@@ -312,6 +314,8 @@ export default {
   data () {
     return {
       positions: [],
+      positionRequestId: 0,
+      positionState: 'loading',
       reconciliation: {
         status: 'not_checked',
         notes: [],
@@ -527,6 +531,10 @@ export default {
     strategyId: {
       handler (val) {
         this.resetOwnership()
+        this.positionRequestId++
+        this.positions = []
+        this.positionState = 'loading'
+        this.reconciliation = { status: 'not_checked', notes: [], account_positions: [] }
         if (val) {
           this.loadPositions()
           this.startPolling()
@@ -538,6 +546,7 @@ export default {
     }
   },
   beforeDestroy () {
+    this.positionRequestId++
     this.resetOwnership()
     this.stopPolling()
   },
@@ -641,11 +650,16 @@ export default {
     },
     async loadPositions () {
       if (!this.strategyId) return
+      const strategyId = this.strategyId
+      const requestId = ++this.positionRequestId
+      const current = () => requestId === this.positionRequestId && strategyId === this.strategyId
 
       try {
-        const res = await getStrategyPositions(this.strategyId)
-        if (res.code === 1) {
-          const rawPositions = (res.data.positions || res.data.items || []).filter(row =>
+        const res = await getStrategyPositions(strategyId)
+        if (!current()) return
+        const rows = res?.data?.positions ?? res?.data?.items ?? res?.data
+        if (res?.code === 1 && Array.isArray(rows) && rows.every(row => row && typeof row === 'object' && !Array.isArray(row))) {
+          const rawPositions = rows.filter(row =>
             !(this.executionMode === 'live' && row.market_type === 'spot' && row.position_state === 'exit_residual')
           )
           this.reconciliation = res.data.account_reconciliation || {
@@ -696,20 +710,19 @@ export default {
               updated_at: position.updated_at || position.updatedAt || ''
             }
           })
-          this.emitSummary()
+          this.positionState = 'ready'
         } else {
-          this.positions = []
-          this.reconciliation = { status: 'not_checked', notes: [], account_positions: [] }
-          this.emitSummary()
+          throw new Error('INVALID_POSITIONS')
         }
       } catch (error) {
-        this.positions = []
+        if (!current()) return
+        this.positionState = 'failed'
         this.reconciliation = { status: 'not_checked', notes: [], account_positions: [] }
-        this.emitSummary()
       }
+      this.emitSummary()
     },
     emitSummary () {
-      this.$emit('summary-change', { ...this.positionSummary })
+      this.$emit('summary-change', this.positionState === 'ready' ? { ...this.positionSummary } : { count: null })
     },
     hasValidPrice (price) {
       const value = parseFloat(price)

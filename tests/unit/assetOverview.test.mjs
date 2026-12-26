@@ -5,6 +5,18 @@ import test from 'node:test'
 import { monthlyReturns } from '../../src/views/asset-overview/calendar.mjs'
 import { shockSummary, correlationPairs, scenarioImpact, accountSummaries, paperSeries, strategyPositions, strategyDisplay, holdingSections, performance, groups, keyOf, correlation, projected, validateBatch } from '../../src/views/asset-overview/analytics.mjs'
 
+test('portfolio history skips absent totals, preserves zero and supports snapshots without cash flows', () => {
+  const start = { at: 1, total: 100 }
+  const result = performance([start, { at: 2, total: null }, { at: 3, total: 110 }])
+  assert.equal(result.series.length, 2)
+  assert.equal(result.drawdown, 0)
+  assert.equal(result.gain, 10)
+  assert.ok(Math.abs(result.twr - 0.1) < 1e-8)
+  assert.equal(performance([start, { at: 4, total: 0 }]).drawdown, -1)
+  assert.deepEqual(performance([{ at: 0, total: 0 }, start]).series, [])
+  assert.equal(performance([{ at: 0, total: 0 }, start, { at: 2, total: 105 }]).gain, 5)
+})
+
 test('deposits are excluded from gains and linked time-weighted returns', () => {
   const rows = [
     { at: 0, total: 100, flows: 0 },

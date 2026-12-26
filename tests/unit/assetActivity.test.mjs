@@ -4,8 +4,43 @@ import { readFileSync } from 'node:fs'
 import { accountSummaries, strategyPositions } from '../../src/views/asset-overview/analytics.mjs'
 
 const source = file => readFileSync(new URL('../../src/views/asset-overview/' + file, import.meta.url), 'utf8')
-const options = new Function('clock', 'accountSummaries', 'strategyPositions', 'return {' + source('dashboard.js').split('  computed: {')[1]
-  .replace(/^/, 'computed: {'))(() => 200, accountSummaries, strategyPositions)
+const dashboard = new Function('clock', 'accountSummaries', 'strategyPositions', 'query', 'return {' + source('dashboard.js').split('  computed: {')[1]
+  .replace(/^/, 'computed: {'))
+const options = dashboard(() => 200, accountSummaries, strategyPositions)
+
+test('an invalid account or mark refresh cannot replace the last usable portfolio', async () => {
+  let data
+  const previous = { version: 1, snapshot: { accounts: [{ id: 'a', rows: [] }], at: 10 } }
+  const model = dashboard(() => 200, accountSummaries, strategyPositions, async () => ({ code: 1, data }))
+  const view = { ...model.methods, state: previous, snap: previous.snapshot, loading: false }
+  const valid = { config: { accounts: [], positions: [] }, credentials: [], version: 2, snapshot: { accounts: [] } }
+  for (data of [null, {}, { ...valid, credentials: {} }, { ...valid, snapshot: { accounts: [{ rows: [null] }] } }]) {
+    await view.run()
+    assert.equal(view.issueKey, 'unavailable')
+    assert.equal(view.state, previous)
+    assert.equal(view.loading, false)
+  }
+  data = { accounts: [{ id: 'a' }], totals: {} }
+  await assert.rejects(view.request({ op: 'marks' }), /unavailable/)
+  data = { accounts: [{ id: 'a', rows: [] }], totals: { cash: 0 } }
+  assert.equal(await view.request({ op: 'marks' }), data)
+  data = { rows: [{ symbol: 'AAPL' }] }
+  assert.equal(await view.request({ op: 'extract' }), data)
+  data = valid
+  view.selectScope = () => {}
+  await view.run()
+  assert.equal(view.state, valid)
+  assert.equal(view.issueKey, '')
+})
+
+test('missing paper totals stay unknown without borrowing live account balances', () => {
+  const [live, paper] = accountSummaries({ accounts: [{ rows: [] }, { paper: true, rows: [] }], pnl: 0, cash: 900 })
+  assert.equal(live.pnl, 0)
+  assert.equal(live.cash, 900)
+  assert.equal(paper.pnl, null)
+  assert.equal(paper.cash, null)
+  assert.equal(paper.exposure, null)
+})
 
 test('transfer history retains the recorded destination name after renames', () => {
   const vm = { ...options.methods, analysisAccounts: [{ id: 'a', name: 'Source' }, { id: 'b', name: 'New' }], providers: new Map() }
