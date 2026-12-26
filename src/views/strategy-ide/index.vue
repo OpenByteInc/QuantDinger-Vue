@@ -226,7 +226,7 @@
                 v-if="currentAssetType === 'script'"
                 class="indicator-convert-button"
                 :loading="indicatorConvertIndicatorLoading"
-                @click="openIndicatorConvertPicker"
+                @click="openIndicatorConvertPicker()"
               >
                 <a-icon v-if="!indicatorConvertIndicatorLoading" type="branches" />
                 {{ text.indicatorConvertEntry }}
@@ -541,6 +541,7 @@
             option-filter-prop="children"
             style="width: 100%"
             :loading="indicatorConvertIndicatorLoading"
+            :disabled="indicatorConvertLoading || indicatorConvertIndicatorLoading"
             :placeholder="text.indicatorConvertSelectPlaceholder"
             @change="handleIndicatorConvertSelect"
           >
@@ -574,6 +575,7 @@
         <AiUsageReceipt compact :usage="indicatorConvertUsage" />
         <a-textarea
           v-model="indicatorConvertInstruction"
+          :disabled="indicatorConvertLoading"
           :auto-size="{ minRows: 3, maxRows: 5 }"
           :placeholder="text.indicatorConvertPlaceholder"
         />
@@ -1186,7 +1188,7 @@ export default {
     '$route.query.sourceId' () {
       this.applyStrategyRouteSource()
     },
-    '$route.query.convert_key' () {
+    $route () {
       this.applyIndicatorConvertRouteOnActivate()
     }
   },
@@ -1207,11 +1209,13 @@ export default {
     this.initializeStrategyBuilderOptions()
   },
   deactivated () {
+    this.resetIndicatorConversion()
     if (this._saveShortcut) {
       window.removeEventListener('keydown', this._saveShortcut, true)
     }
   },
   beforeDestroy () {
+    this._indicatorConvertRequest = null
     if (this._saveShortcut) {
       window.removeEventListener('keydown', this._saveShortcut, true)
       this._saveShortcut = null
@@ -1930,6 +1934,7 @@ export default {
       return String(query.aiDraft || '') === '1'
     },
     isIndicatorConvertRoute () {
+      if (this.$route.path !== '/strategy-ide') return false
       const query = this.$route.query || {}
       return String(query.convert || '').toLowerCase() === 'indicator' ||
         !!query.convert_key ||
@@ -2004,6 +2009,7 @@ export default {
       if (!sourceId) return
       try {
         const res = await getScriptSourceDetail(sourceId)
+        if (options.isCurrent && !options.isCurrent()) return false
         const source = (res && res.data) || res
         if (!source || !this.getScriptSourceId(source)) {
           throw new Error(this.text.loadScriptFailed)
@@ -2845,28 +2851,36 @@ export default {
         this.restoringScriptVersionId = null
       }
     },
-    async openIndicatorConvertPicker () {
+    resetIndicatorConversion () {
+      this._indicatorConvertRequest = null
+      this.showIndicatorConvertModal = false
+      this.indicatorConvertLoading = false
+      this.indicatorConvertIndicatorLoading = false
+      this.indicatorConvertIndicators = []
       this.indicatorConvertContext = null
       this.indicatorConvertUsage = null
       this.selectedIndicatorConvertId = undefined
       this.indicatorConvertInstruction = ''
       this.indicatorConvertError = ''
-      this.showIndicatorConvertModal = true
-      await this.loadIndicatorOptions()
     },
-    async loadIndicatorOptions () {
+    async openIndicatorConvertPicker (request = { signature: '' }) {
+      this.resetIndicatorConversion()
+      this._indicatorConvertRequest = request
+      this.showIndicatorConvertModal = true
       this.indicatorConvertIndicatorLoading = true
       try {
         const res = await getIndicatorListForStrategy()
+        if (request !== this._indicatorConvertRequest) return
         const list = this.extractIndicatorList(res)
           .map(item => this.normalizeIndicator(item))
           .filter(Boolean)
         this.indicatorConvertIndicators = list
       } catch (e) {
+        if (request !== this._indicatorConvertRequest) return
         this.indicatorConvertIndicators = []
         this.indicatorConvertError = e.backendMessage || e.message || this.text.indicatorConvertFailed
       } finally {
-        this.indicatorConvertIndicatorLoading = false
+        if (request === this._indicatorConvertRequest) this.indicatorConvertIndicatorLoading = false
       }
     },
     extractIndicatorList (res) {
@@ -2953,6 +2967,9 @@ export default {
       ].filter(Boolean).join('\n')
     },
     async confirmIndicatorToStrategy () {
+      if (this.indicatorConvertLoading) return
+      const request = this._indicatorConvertRequest
+      const isCurrent = () => request === this._indicatorConvertRequest
       const ctx = this.indicatorConvertContext || {}
       if (!ctx.indicatorId) {
         this.indicatorConvertError = this.text.indicatorConvertSelectFirst
@@ -2981,6 +2998,7 @@ export default {
             timeframe: source.timeframe
           }
         })
+        if (!isCurrent()) return
         this.indicatorConvertUsage = res && (res.ai_usage || (res.data && res.data.ai_usage))
         const code = this.extractAiGeneratedCode(res)
         if (!code) throw new Error((res && res.msg) || this.text.indicatorConvertFailed)
@@ -2990,10 +3008,13 @@ export default {
           code,
           metadata: this.buildGeneratedMetadata(ctx)
         })
+        if (!isCurrent()) return
         if (!(created && created.code === 1)) throw new Error((created && created.msg) || this.text.indicatorConvertFailed)
         await this.loadSources()
+        if (!isCurrent()) return
         const sourceId = this.getScriptSourceId(created.data)
-        await this.openSource(sourceId, { updateRoute: false })
+        await this.openSource(sourceId, { updateRoute: false, isCurrent })
+        if (!isCurrent()) return
         if (this.indicatorConvertUsage) {
           this.aiMessages.push({ role: 'assistant', content: this.text.indicatorConvertSuccess, ai_usage: this.indicatorConvertUsage, localId: `conversion-${Date.now()}` })
           this.aiPanelExpanded = true
@@ -3001,10 +3022,11 @@ export default {
         this.finishIndicatorConversion(sourceId)
         this.$message.success(this.text.indicatorConvertSuccess)
       } catch (e) {
+        if (!isCurrent()) return
         this.indicatorConvertUsage = (e.response && e.response.data && e.response.data.ai_usage) || this.indicatorConvertUsage
         this.indicatorConvertError = this.localizeStrategyAiError(e)
       } finally {
-        this.indicatorConvertLoading = false
+        if (isCurrent()) this.indicatorConvertLoading = false
       }
     },
     extractAiGeneratedCode (res) {
@@ -3040,19 +3062,21 @@ export default {
     },
     closeIndicatorConvertModal () {
       if (this.indicatorConvertLoading) return
-      this.showIndicatorConvertModal = false
-      this.indicatorConvertError = ''
+      this.resetIndicatorConversion()
       this.clearIndicatorConvertSession()
       this.clearIndicatorConvertRoute()
     },
     finishIndicatorConversion (sourceId) {
-      this.showIndicatorConvertModal = false
-      this.indicatorConvertError = ''
+      this.resetIndicatorConversion()
       this.clearIndicatorConvertSession()
       this.writeRouteSource(sourceId)
     },
-    clearIndicatorConvertSession () {
+    indicatorConvertSessionKey () {
       const key = String((this.$route.query || {}).convert_key || '').trim()
+      return key.startsWith('qd_indicator_to_strategy_') ? key : ''
+    },
+    clearIndicatorConvertSession () {
+      const key = this.indicatorConvertSessionKey()
       if (!key || typeof sessionStorage === 'undefined') return
       try {
         sessionStorage.removeItem(key)
@@ -3061,60 +3085,53 @@ export default {
     indicatorConvertRouteSignature () {
       if (!this.isIndicatorConvertRoute()) return ''
       const query = this.$route.query || {}
-      return String(query.convert_key || '').trim() ||
+      return this.indicatorConvertSessionKey() ||
         [query.source_indicator_id || '', query.indicator_id || ''].join(':')
     },
     async applyIndicatorConvertRouteOnActivate () {
-      if (this._initialPagePromise) await this._initialPagePromise
-      const signature = this.indicatorConvertRouteSignature()
-      // Nothing pending, or this exact request was already handled by initPage.
-      if (!signature || signature === this._appliedIndicatorConvertSignature) return
+      if (this.sourceState === 'loading' && this._initialPagePromise) await this._initialPagePromise
+      if (this.sourceState !== 'ready') return
       await this.applyIndicatorConvertRouteOnce()
     },
     async applyIndicatorConvertRouteOnce () {
       const signature = this.indicatorConvertRouteSignature()
-      if (!signature) return
-      // Remember the request so activation and the route watcher cannot open the
-      // same conversion twice.
-      this._appliedIndicatorConvertSignature = signature
+      if (!signature) {
+        if (this._indicatorConvertRequest?.signature) this.resetIndicatorConversion()
+        return
+      }
+      if (signature === this._indicatorConvertRequest?.signature) return
+      // Object identity distinguishes separate visits to the same indicator.
+      const request = { signature }
       const query = this.$route.query || {}
+      await this.openIndicatorConvertPicker(request)
+      if (request !== this._indicatorConvertRequest || signature !== this.indicatorConvertRouteSignature()) return
       let context = null
-      const key = String(query.convert_key || '').trim()
+      const key = this.indicatorConvertSessionKey()
       if (key && typeof sessionStorage !== 'undefined') {
         try {
-          context = JSON.parse(sessionStorage.getItem(key) || 'null')
+          context = this.normalizeIndicator(JSON.parse(sessionStorage.getItem(key) || 'null'))
         } catch (_) {
           context = null
         }
       }
-      if (!(this.indicatorConvertIndicators || []).length) {
-        await this.loadIndicatorOptions()
-      }
-      if (context) {
-        const storedContext = this.normalizeIndicator(context)
-        if (storedContext) {
-          const sourceIndex = (this.indicatorConvertIndicators || []).findIndex(item => String(item.indicatorId) === storedContext.indicatorId)
-          if (sourceIndex >= 0) {
-            const mergedContext = {
-              ...this.indicatorConvertIndicators[sourceIndex],
-              ...storedContext
-            }
-            this.indicatorConvertIndicators.splice(sourceIndex, 1, mergedContext)
-            context = mergedContext
-          } else {
-            this.indicatorConvertIndicators.unshift(storedContext)
-            context = storedContext
-          }
+      const options = this.indicatorConvertIndicators
+      if (context?.indicatorId) {
+        const index = options.findIndex(item => item.indicatorId === context.indicatorId)
+        if (index >= 0) {
+          context = { ...options[index], ...context }
+          options.splice(index, 1, context)
+        } else {
+          options.unshift(context)
         }
-      } else if (query.source_indicator_id || query.indicator_id) {
-        context = (this.indicatorConvertIndicators || []).find(item => String(item.indicatorId) === String(query.source_indicator_id || query.indicator_id))
+      } else {
+        const id = String(query.source_indicator_id || query.indicator_id || '').trim()
+        context = id && options.find(item => item.indicatorId === id)
       }
-      if (!context) return
-      this.indicatorConvertContext = context
-      this.selectedIndicatorConvertId = context.indicatorId ? String(context.indicatorId) : undefined
-      this.showIndicatorConvertModal = true
+      this.indicatorConvertContext = context || null
+      this.selectedIndicatorConvertId = context?.indicatorId ? String(context.indicatorId) : undefined
     },
     clearIndicatorConvertRoute () {
+      if (!this.isIndicatorConvertRoute()) return
       const query = { ...(this.$route.query || {}) }
       delete query.convert
       delete query.convert_key
@@ -3123,6 +3140,9 @@ export default {
       delete query.indicatorId
       delete query.market
       delete query.symbol
+      delete query.exchange_id
+      delete query.market_type
+      delete query.instrument_id
       delete query.timeframe
       this.replaceRouteQuery(query)
     },
