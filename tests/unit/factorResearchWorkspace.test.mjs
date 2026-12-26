@@ -69,6 +69,7 @@ test('portfolio history follows the saved name, run number and results even for 
     compileScriptSource: async () => ({ data: { manifest: { markets: ['Crypto'] } } })
   })
   vm.mode = 'portfolio'
+  vm.sources = [{ id: 7 }]
   for (const id of [5410, 5408, 5407]) {
     await vm.openRun({ id })
     assert.equal(vm.selectedRunLabel, '#' + id)
@@ -80,6 +81,23 @@ test('portfolio history follows the saved name, run number and results even for 
   assert.equal(vm.runDisabled, true)
 })
 
+test('history remains readable without reopening a managed source', async () => {
+  const vm = lab({
+    getStrategyBacktestRun: async () => ({ data: { id: 80, source_id: 3, result: { totalReturn: 0 } } })
+  })
+  vm.mode = 'portfolio'
+  vm.sources = [{ id: 7 }]
+  vm.form.sourceId = 7
+  vm.source = vm.sources[0]
+  vm.manifest = { codeHash: 'unrelated' }
+  await vm.openRun({ id: 80 })
+  assert.equal(vm.form.sourceId, null)
+  assert.equal(vm.source, null)
+  assert.equal(vm.manifest, null)
+  assert.equal(vm.result.totalReturn, 0)
+  assert.equal(vm.runDisabled, true)
+})
+
 test('failed history source preparation cannot relabel an unrelated result', async () => {
   const vm = lab({
     getStrategyBacktestRun: async () => ({ data: { source_id: 7, result: { runId: 100 } } }),
@@ -87,6 +105,7 @@ test('failed history source preparation cannot relabel an unrelated result', asy
     compileScriptSource: async () => { throw new Error('compile failed') }
   })
   vm.mode = 'portfolio'
+  vm.sources = [{ id: 7 }, { id: 9 }]
   vm.form.sourceId = 9
   vm.source = { id: 9, name: 'A' }
   vm.result = { runId: 99 }

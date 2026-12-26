@@ -958,7 +958,13 @@ export default {
           this.loadNotifications()
         ])
         if (this.isEdit && this.strategyId) await this.loadStrategy()
-        else if (this.model.scriptSourceId) await this.loadSourceDetail(this.model.scriptSourceId)
+        else if (this.model.scriptSourceId) {
+          if (this.sources.some(item => String(item.id) === this.model.scriptSourceId)) {
+            await this.loadSourceDetail(this.model.scriptSourceId)
+          } else {
+            this.model.scriptSourceId = ''
+          }
+        }
       } finally {
         this.loading = false
       }
@@ -1049,6 +1055,7 @@ export default {
       const strategy = (res && res.data) || res || {}
       this.originalStrategy = strategy
       const config = this.parseObject(strategy.trading_config)
+      if (config.ai_investment) return this.close()
       const deploymentRisk = this.parseObject(config.deployment_risk)
       const equityStopLossPct = Number(
         deploymentRisk.equity_stop_loss_pct !== undefined

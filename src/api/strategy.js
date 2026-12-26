@@ -1,4 +1,5 @@
 import request, { AI_GENERATE_TIMEOUT, BACKTEST_TIMEOUT } from '@/utils/request'
+import i18n from '@/locales'
 
 const api = {
   // Local Python backend
@@ -486,12 +487,24 @@ export function cancelStrategyEvolutionJob (jobId) {
   })
 }
 
+function isManagedSource (source) {
+  return (source?.template_key || source?.templateKey) === 'ai_investment'
+}
+
+function visibleScriptSources (response) {
+  const data = response?.data
+  const items = Array.isArray(data) ? data : data?.items
+  if (!Array.isArray(items)) return response
+  const visible = items.filter(item => !isManagedSource(item))
+  return { ...response, data: Array.isArray(data) ? visible : { ...data, items: visible } }
+}
+
 export function getScriptSourceList (params = {}) {
   return request({
     url: api.scriptSources,
     method: 'get',
     params
-  })
+  }).then(visibleScriptSources)
 }
 
 export function getScriptSourceDetail (id) {
@@ -499,6 +512,9 @@ export function getScriptSourceDetail (id) {
     url: api.scriptSourceDetail,
     method: 'get',
     params: { id }
+  }).then(response => {
+    if (isManagedSource(response?.data || response)) throw new Error(i18n.t('strategyEvolution.sourceNotFound'))
+    return response
   })
 }
 

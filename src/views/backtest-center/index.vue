@@ -1979,6 +1979,24 @@ export default {
     runActive () {
       return this.mode === 'portfolio' ? this.run() : this.runFactorResearch()
     },
+    async loadHistorySource (sourceId) {
+      if (!this.sources.some(item => Number(item.id) === Number(sourceId))) {
+        this.form.sourceId = null
+        this.source = null
+        this.manifest = null
+        this.backtestRangePolicy = null
+        return
+      }
+      if (Number(this.form.sourceId) === Number(sourceId)) return
+      const [detail, compiled] = await Promise.all([
+        getScriptSourceDetail(sourceId),
+        compileScriptSource({ sourceId })
+      ])
+      this.form.sourceId = Number(sourceId)
+      this.source = detail.data
+      this.manifest = compiled.data && compiled.data.manifest
+      this.backtestRangePolicy = compiled.data && compiled.data.backtestRangePolicy
+    },
     async openRun (item) {
       if (this.workspaceBusy || this.sourceContractLoading) return
       if (this.mode === 'factor') {
@@ -1991,21 +2009,7 @@ export default {
       try {
         const response = await getStrategyBacktestRun(item.id)
         const run = response.data || {}
-        if (!Number(run.source_id)) {
-          this.form.sourceId = null
-          this.source = null
-          this.manifest = null
-          this.backtestRangePolicy = null
-        } else if (Number(this.form.sourceId) !== Number(run.source_id)) {
-          const [detail, compiled] = await Promise.all([
-            getScriptSourceDetail(run.source_id),
-            compileScriptSource({ sourceId: run.source_id })
-          ])
-          this.form.sourceId = Number(run.source_id)
-          this.source = detail.data
-          this.manifest = compiled.data && compiled.data.manifest
-          this.backtestRangePolicy = compiled.data && compiled.data.backtestRangePolicy
-        }
+        await this.loadHistorySource(run.source_id)
         this.appliedParamDefinitions = []
         this.sourceCategory = this.source && this.source.asset_type === 'portfolio_strategy'
           ? 'portfolio_strategy'
@@ -2064,14 +2068,7 @@ export default {
         this.form.slippage = Number(run.slippage || 0)
         if (run.start_date) this.form.startDate = moment(run.start_date)
         if (run.end_date) this.form.endDate = moment(run.end_date)
-        if (!run.universe_id && run.source_id && Number(this.form.sourceId) !== Number(run.source_id)) {
-          this.form.sourceId = Number(run.source_id)
-          const detail = await getScriptSourceDetail(run.source_id)
-          this.source = detail.data
-          const compiled = await compileScriptSource({ sourceId: run.source_id })
-          this.manifest = compiled.data && compiled.data.manifest
-          this.backtestRangePolicy = compiled.data && compiled.data.backtestRangePolicy
-        }
+        if (!this.factorForm.universeId) await this.loadHistorySource(run.source_id)
         this.factorResultContext = JSON.parse(JSON.stringify(this.currentFactorContext))
         this.historyVisible = false
       } catch (error) {

@@ -947,10 +947,10 @@ tone: this.valueTone(this.worstCostStress ? this.worstCostStress.return : null),
     result () { this.candidatePage = 1 },
     '$i18n.locale' () { this.refreshChartsForTheme() },
     initialSourceId (value) {
-      if (value && !this.running && Number(value) !== Number(this.form.sourceId)) {
-        this.form.sourceId = Number(value)
-        this.selectSource(this.form.sourceId)
-      }
+      if (!value || this.running || Number(value) === Number(this.form.sourceId)) return
+      if (!this.sources.some(item => Number(item.id) === Number(value))) return
+      this.form.sourceId = Number(value)
+      this.selectSource(this.form.sourceId)
     },
     form: { handler: 'scheduleEstimate', deep: true },
     parameterSpace: { handler: 'scheduleEstimate', deep: true },
