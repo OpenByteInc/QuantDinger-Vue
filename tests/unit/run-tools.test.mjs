@@ -186,6 +186,7 @@ function component (name, callRun, dependencies = {}) {
     HistoryList: {},
     RecordPager: {},
     RunProof: {},
+    PositionMix: {},
     ...dependencies,
     callRun, shareLink: token => 'link/' + token, clearTimeout, setTimeout: () => 1
   })
@@ -659,4 +660,78 @@ test('registration uses the public referral and never the read token or broker b
   const source = readFileSync(new URL('../../src/components/run-tools/PublicRun.vue', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /item\.mode\b/)
   assert.equal(source.match(/:href="visitUrl"/g).length, 3)
+})
+
+test('public run tabs respect grants, preserve independent pages and reset for a different link', () => {
+  const { state, watch } = component('PublicRun')
+  state.item = { capital: 1000, pnl: -5.77, positions: [], trades: Array(111).fill({}), decisions: [{}] }
+  assert.equal(state.headline, 'currentEquity')
+  assert.deepEqual([...state.tabs], ['positions', 'trades', 'decisions'])
+  assert.equal(state.activeTab, 'trades')
+  state.tradePage = 11
+  state.selectedTab = 'positions'
+  assert.equal(state.activeTab, 'positions')
+  state.selectedTab = 'trades'
+  assert.equal(state.tradeRows.length, 10)
+  state.item = { returnPct: 0, decisions: [] }
+  assert.equal(state.activeTab, 'decisions')
+  assert.equal(state.headline, 'returnPct')
+  assert.equal(state.hasSidebar, false)
+  state.item = { curve: [], model: 'demo', decisions: [] }
+  assert.equal(state.hasSidebar, true)
+  assert.equal(state.splitOverview, false)
+  state.item = { returnPct: 1, positions: [{ symbol: 'BTC', side: 'long' }] }
+  assert.equal(state.splitOverview, false)
+  state.item.positions[0].marketValue = 1
+  assert.equal(state.splitOverview, true)
+  state.item = { name: 'Anonymous' }
+  assert.equal(state.tabs.length, 0)
+  assert.equal(state.headline, undefined)
+  state.hours = 24
+  state.sideOpen = true
+  state.load = () => {}
+  watch['$route.params.token'].call(state)
+  assert.equal(state.sideOpen, false)
+  assert.equal(state.selectedTab, null)
+  assert.equal(state.hours, 0)
+  assert.equal(state.tradePage, 1)
+})
+
+test('public run ranges use the snapshot clock and keep the full curve for verification', () => {
+  const { state } = component('PublicRun')
+  const curve = Object.freeze(Array.from({ length: 80 }, (_, i) => [new Date(3600000 * i).toISOString(), i - 90]))
+  state.item = { curve }
+  assert.deepEqual([...state.periods], [6, 24])
+  state.setPeriod(24)
+  assert.equal(state.chart.points.length, 25)
+  assert.equal(state.visibleCurve[0][1], -35)
+  assert.equal(state.cursor[1], -11)
+  state.seek({ clientX: 0, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 100 }) } })
+  assert.equal(state.cursor[1], -35)
+  state.setPeriod(0)
+  assert.equal(state.cursorIndex, 79)
+  assert.equal(state.visibleCurve, curve)
+  state.item = { curve: [curve[0], curve[79]] }
+  assert.equal(state.periods.length, 0)
+})
+
+test('position mix groups symbols, retains the tail and never fills in missing prices', () => {
+  const { state } = component('PositionMix')
+  const rows = Array.from({ length: 8 }, (_, i) => ({ symbol: 'A' + i, marketValue: i + 1, side: 'long' }))
+  state.rows = [...rows, { symbol: 'A0', marketValue: 11, side: 'short' }]
+  assert.equal(state.symbolCount, 8)
+  assert.equal(state.sides.short, 1)
+  assert.equal(state.sides.long, 8)
+  assert.equal(state.breakdown[0].name, 'A0')
+  assert.equal(state.breakdown[0].value, 12)
+  assert.equal(state.breakdown.length, 6)
+  assert.equal(state.breakdown[5].value, 9)
+  assert.equal(state.total, 47)
+  state.rows = [...rows, { symbol: 'B', marketValue: null, side: 'long' }]
+  assert.equal(state.breakdown.length, 0)
+  state.rows = [{ symbol: 'B', weight: 2.5, side: 'short' }]
+  assert.equal(state.total, 2.5)
+  assert.equal(state.share(2.5), '100%')
+  state.rows = [{ symbol: 'B', side: 'short' }]
+  assert.equal(state.breakdown.length, 0)
 })
