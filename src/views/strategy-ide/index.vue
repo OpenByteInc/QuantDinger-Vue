@@ -1185,6 +1185,9 @@ export default {
     },
     '$route.query.sourceId' () {
       this.applyStrategyRouteSource()
+    },
+    '$route.query.convert_key' () {
+      this.applyIndicatorConvertRouteOnActivate()
     }
   },
   mounted () {
@@ -1198,6 +1201,9 @@ export default {
       window.addEventListener('keydown', this._saveShortcut, true)
     }
     this.applyStrategyRouteSource()
+    // The tab is cached by keep-alive, so a new indicator conversion request only
+    // changes the URL. Run it here as well, otherwise the modal never opens again.
+    this.applyIndicatorConvertRouteOnActivate()
     this.initializeStrategyBuilderOptions()
   },
   deactivated () {
@@ -3052,9 +3058,26 @@ export default {
         sessionStorage.removeItem(key)
       } catch (_) {}
     },
-    async applyIndicatorConvertRouteOnce () {
+    indicatorConvertRouteSignature () {
+      if (!this.isIndicatorConvertRoute()) return ''
       const query = this.$route.query || {}
-      if (!this.isIndicatorConvertRoute()) return
+      return String(query.convert_key || '').trim() ||
+        [query.source_indicator_id || '', query.indicator_id || ''].join(':')
+    },
+    async applyIndicatorConvertRouteOnActivate () {
+      if (this._initialPagePromise) await this._initialPagePromise
+      const signature = this.indicatorConvertRouteSignature()
+      // Nothing pending, or this exact request was already handled by initPage.
+      if (!signature || signature === this._appliedIndicatorConvertSignature) return
+      await this.applyIndicatorConvertRouteOnce()
+    },
+    async applyIndicatorConvertRouteOnce () {
+      const signature = this.indicatorConvertRouteSignature()
+      if (!signature) return
+      // Remember the request so activation and the route watcher cannot open the
+      // same conversion twice.
+      this._appliedIndicatorConvertSignature = signature
+      const query = this.$route.query || {}
       let context = null
       const key = String(query.convert_key || '').trim()
       if (key && typeof sessionStorage !== 'undefined') {
