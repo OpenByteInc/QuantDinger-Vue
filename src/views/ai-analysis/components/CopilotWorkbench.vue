@@ -3083,7 +3083,7 @@ export default {
       const usdAsset = value.match(/\b([A-Z]{2,10})-USD\b/)
       if (usdAsset) {
         const base = usdAsset[1]
-        if (['BTC', 'ETH', 'SOL', 'TON', 'HYPE', 'DOGE', 'XRP', 'BNB', 'ADA', 'AVAX'].includes(base)) {
+        if (['BTC', 'ETH', 'SOL', 'TON', 'HYPE', 'DOGE', 'XRP', 'BNB', 'ADA', 'AVAX', 'XNO'].includes(base)) {
           return { market: 'Crypto', symbol: `${base}/USDT` }
         }
         return { market: 'USStock', symbol: base }
@@ -3095,7 +3095,7 @@ export default {
       const plainTicker = value.trim().match(/^[A-Z][A-Z0-9.-]{0,9}$/)
       if (plainTicker) {
         const symbol = plainTicker[0]
-        const cryptoBases = ['BTC', 'ETH', 'SOL', 'TON', 'HYPE', 'DOGE', 'XRP', 'BNB', 'ADA', 'AVAX']
+        const cryptoBases = ['BTC', 'ETH', 'SOL', 'TON', 'HYPE', 'DOGE', 'XRP', 'BNB', 'ADA', 'AVAX', 'XNO']
         return cryptoBases.includes(symbol)
           ? { market: 'Crypto', symbol: `${symbol}/USDT` }
           : { market: 'USStock', symbol }
