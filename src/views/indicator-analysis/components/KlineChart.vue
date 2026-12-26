@@ -1281,6 +1281,19 @@ export default {
       return props.activeIndicators.some(ind => ind.id === indicatorId)
     }
 
+    // Drop the armed drawing tool once a shape is finished. klinecharts 9 emits
+    // completion per overlay (`onDrawEnd`); it has no chart-level overlay events,
+    // so without this the toolbar stays selected and the next drag keeps drawing.
+    const releaseDrawingTool = () => {
+      activeDrawingTool.value = null
+      try {
+        if (chartRef.value && typeof chartRef.value.overrideOverlay === 'function') {
+          chartRef.value.overrideOverlay(null)
+        }
+      } catch (e) {
+      }
+    }
+
     const selectDrawingTool = (toolName) => {
       if (!chartRef.value) {
         return
@@ -1306,13 +1319,7 @@ export default {
       const overlayName = toolMap[toolName] || toolName
 
       if (activeDrawingTool.value === toolName) {
-        activeDrawingTool.value = null
-        try {
-          if (typeof chartRef.value.overrideOverlay === 'function') {
-            chartRef.value.overrideOverlay(null)
-          }
-        } catch (e) {
-        }
+        releaseDrawingTool()
         return
       }
 
@@ -1324,7 +1331,8 @@ export default {
           lock: false,
           extendData: {
             isDrawing: true
-          }
+          },
+          onDrawEnd: releaseDrawingTool
         }
         if (overlayName === 'priceRangeMeasure') {
           overlayConfig.styles = getMeasureOverlayTheme()
@@ -3824,7 +3832,8 @@ registerOverlay({
               const overlayId = chartRef.value.createOverlay({
                 name: 'priceRangeMeasure',
                 lock: false,
-                styles: getMeasureOverlayTheme()
+                styles: getMeasureOverlayTheme(),
+                onDrawEnd: releaseDrawingTool
               })
               if (overlayId) {
                 addedDrawingOverlayIds.value.push(overlayId)
@@ -3846,68 +3855,10 @@ registerOverlay({
           })
         }
 
-        if (chartRef.value && typeof chartRef.value.subscribeAction === 'function') {
-          chartRef.value.subscribeAction('onOverlayCreated', (overlay) => {
-            if (activeDrawingTool.value && overlay && overlay.id) {
-              const toolMap = {
-                line: 'segment',
-                horizontalLine: 'horizontalStraightLine',
-                horizontalRay: 'horizontalRayLine',
-                horizontalSegment: 'horizontalSegment',
-                verticalLine: 'verticalStraightLine',
-                ray: 'rayLine',
-                arrow: 'qdArrow',
-                straightLine: 'straightLine',
-                parallelStraightLine: 'parallelStraightLine',
-                rectangle: 'qdRectangle',
-                priceLine: 'priceLine',
-                priceChannelLine: 'priceChannelLine',
-                fibonacciLine: 'fibonacciLine',
-                measure: 'priceRangeMeasure'
-              }
-              const expectedOverlayName = toolMap[activeDrawingTool.value]
-
-              if (expectedOverlayName === 'priceRangeMeasure') {
-                return
-              }
-              if (!overlay.name || overlay.name === expectedOverlayName) {
-                addedDrawingOverlayIds.value.push(overlay.id)
-                activeDrawingTool.value = null
-                try {
-                  if (typeof chartRef.value.overrideOverlay === 'function') {
-                    chartRef.value.overrideOverlay(null)
-                  }
-                } catch (e) {
-                }
-              }
-            }
-          })
-
-          if (typeof chartRef.value.subscribeAction === 'function') {
-            try {
-              chartRef.value.subscribeAction('onOverlayComplete', (overlay) => {
-                if (activeDrawingTool.value && overlay && overlay.id) {
-                  if (activeDrawingTool.value === 'measure') {
-                    const points = overlay.points || []
-                    if (points.length < 2 || !points[0] || !points[1]) {
-                      return
-                    }
-                  }
-                  addedDrawingOverlayIds.value.push(overlay.id)
-                  activeDrawingTool.value = null
-                }
-              })
-            } catch (e) {
-            }
-          }
-
-          chartRef.value.subscribeAction('onOverlayRemoved', (overlayId) => {
-            const index = addedDrawingOverlayIds.value.indexOf(overlayId)
-            if (index > -1) {
-              addedDrawingOverlayIds.value.splice(index, 1)
-            }
-          })
-        }
+        // klinecharts 9 only exposes the eight `ActionType` events; overlay
+        // lifecycle is reported through the per-overlay callbacks above, so the
+        // previous `onOverlayCreated` / `onOverlayComplete` / `onOverlayRemoved`
+        // subscriptions never fired and left the drawing tool armed.
 
         if (chartRef.value && typeof chartRef.value.subscribeAction === 'function') {
           chartRef.value.subscribeAction('onScroll', async (event) => {
