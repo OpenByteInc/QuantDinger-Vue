@@ -61,3 +61,11 @@ export function syncMarketCatalog () {
 export function getInstrumentCatalog (params) {
   return request({ url: '/api/settings/instrument-catalog', method: 'get', params })
 }
+
+export function getStorageOverview () {
+  return request({ url: '/api/settings/storage', method: 'get' })
+}
+
+export function saveStoragePolicy (data) {
+  return request({ url: '/api/settings/storage', method: 'put', data })
+}

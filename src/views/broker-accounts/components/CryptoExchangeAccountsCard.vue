@@ -571,7 +571,8 @@ export default {
           this.$message.error((res && res.msg) || this.$t('brokerAccounts.cryptoSection.deleteFailed'))
         }
       } catch (e) {
-        this.$message.error((e && e.message) || this.$t('brokerAccounts.cryptoSection.deleteFailed'))
+        const key = e && e.response && e.response.data && e.response.data.msg
+        this.$message.error(this.$t(key === 'runTools.accountInUse' ? key : 'brokerAccounts.cryptoSection.deleteFailed'))
       }
     }
   }

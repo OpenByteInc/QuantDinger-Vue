@@ -591,6 +591,9 @@
                 <a-tab-pane key="fundamentals" :tab="$t('settings.marketCatalog.tabs.fundamentals')">
                   <FundamentalSyncPanel :universes="systemUniverseRows" :dark="isDarkTheme" />
                 </a-tab-pane>
+                <a-tab-pane key="storage" :tab="$t('runTools.storageTitle')">
+                  <StoragePanel />
+                </a-tab-pane>
               </a-tabs>
             </div>
 
@@ -1193,7 +1196,7 @@ import moment from 'moment'
 
 export default {
   name: 'Settings',
-  components: { FundamentalSyncPanel, AiTokenBillingPanel, ProviderLogo, InstrumentCatalog, BillingPlanSheet, AdvertisementSettings, AiSkills: () => import('@/views/ai-skills') },
+  components: { StoragePanel: () => import('./StoragePanel.vue'), FundamentalSyncPanel, AiTokenBillingPanel, ProviderLogo, InstrumentCatalog, BillingPlanSheet, AdvertisementSettings, AiSkills: () => import('@/views/ai-skills') },
   mixins: [baseMixin],
   data () {
     return {

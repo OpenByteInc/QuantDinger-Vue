@@ -431,6 +431,7 @@ import RunShare from '@/components/run-tools/RunShare.vue'
 import { isPaperRun, paperAccounts } from '@/components/run-tools/client'
 import InvestmentSettings from '@/components/run-tools/InvestmentSettings.vue'
 import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
+import { runtimeNotice } from '@/utils/runtimeNotice'
 import GridRestingOrders from './GridRestingOrders.vue'
 import AiDecisionRecords from './AiDecisionRecords.vue'
 import { getExchangeDisplayName } from '@/utils/exchangeCredential'
@@ -861,6 +862,8 @@ export default {
     },
     attentionReasonLabel (strategy) {
       const health = this.health(strategy)
+      const notice = runtimeNotice(strategy)
+      if (notice.message) return this.$t(notice.message)
       if (health.trade_block) return this.$t(health.trade_block)
       if (health.delayed_orders) return this.$t('runTools.delayedNotice')
       const reasons = Array.isArray(health.attention_reasons) ? health.attention_reasons : []
@@ -898,6 +901,8 @@ export default {
     },
     statusLabel (strategy) {
       if (this.isStopping(strategy)) return this.$t('liveMonitor.stopping')
+      const notice = runtimeNotice(strategy)
+      if (notice.label) return this.$t(notice.label)
       if (this.needsAttention(strategy) || this.healthState(strategy) === 'starting') return this.healthLabel(strategy)
       return this.isRunning(strategy) ? this.$t('systemOverview.running') : this.$t('systemOverview.stopped')
     },

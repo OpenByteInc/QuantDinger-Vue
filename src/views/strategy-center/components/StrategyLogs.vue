@@ -45,7 +45,7 @@
         class="log-entry"
         :class="'level-' + normalizeLogLevel(log.level)"
       >
-        <span class="log-time">{{ formatTime(log.timestamp) }}</span>
+        <span class="log-time">{{ formatTime(log.last_seen_at || log.timestamp) }}<small v-if="log.repeat_count > 1"> ×{{ log.repeat_count }}</small></span>
         <span
           class="log-level"
           :class="'log-level-' + normalizeLogLevel(log.level)"
@@ -175,10 +175,12 @@ export default {
       this.logsController = new AbortController()
       this.loading = true
       try {
+        const latest = this.logs[0]
+        const refreshCount = latest && Number(latest.id) === this.lastLogId && ['info', 'warning'].includes(latest.level)
         const res = await request({
           url: '/api/strategies/logs',
           method: 'get',
-          params: { id: this.strategyId, limit: 200, after_id: this.lastLogId },
+          params: { id: this.strategyId, limit: 200, after_id: refreshCount ? this.lastLogId - 1 : this.lastLogId },
           signal: this.logsController.signal
         })
         if (requestId !== this.logsRequestId) return

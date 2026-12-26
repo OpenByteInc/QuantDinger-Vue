@@ -158,3 +158,19 @@ test('trade API forwards pagination and cancellation to axios', () => {
   assert.equal(result.params.page, 2)
   assert.equal(result.params.page_size, 10)
 })
+
+test('refreshes the count on the visible latest warning without adding a row', async () => {
+  const cursors = []
+  const { page } = component('StrategyLogs', {
+    mergeStrategyLogs,
+    request: async options => {
+      cursors.push(options.params.after_id)
+      return { code: 1, data: [{ id: 12, level: 'warning', repeat_count: cursors.length }], last_id: 12 }
+    }
+  })
+  await page.loadLogs()
+  await page.loadLogs()
+  assert.deepEqual(cursors, [0, 11])
+  assert.equal(page.logs.length, 1)
+  assert.equal(page.logs[0].repeat_count, 2)
+})
