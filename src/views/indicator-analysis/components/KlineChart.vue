@@ -767,12 +767,10 @@ export default {
     const addedIndicatorIds = ref([])
     const addedSignalOverlayIds = ref([])
     const addedBacktestOverlayIds = ref([])
-    const addedDrawingOverlayIds = ref([])
     const addedQuickTradeOverlayIds = ref([])
     let activeIndicatorOverlayGroupId = ''
     let renderingIndicatorOverlayGroupId = ''
     const activeDrawingTool = ref(null)
-    let shiftMeasurePointerDownHandler = null
 
     const removeSignalOverlayBatch = (ids) => {
       const inst = chartRef.value
@@ -1281,23 +1279,28 @@ export default {
       return props.activeIndicators.some(ind => ind.id === indicatorId)
     }
 
-    // Drop the armed drawing tool once a shape is finished. klinecharts 9 emits
-    // completion per overlay (`onDrawEnd`); it has no chart-level overlay events,
-    // so without this the toolbar stays selected and the next drag keeps drawing.
-    const releaseDrawingTool = () => {
+    const drawingGroupId = 'qd-user-drawings'
+    let pendingDrawingId = null
+
+    const releaseDrawingTool = ({ overlay }) => {
+      if (overlay.id !== pendingDrawingId) return
+      pendingDrawingId = null
       activeDrawingTool.value = null
-      try {
-        if (chartRef.value && typeof chartRef.value.overrideOverlay === 'function') {
-          chartRef.value.overrideOverlay(null)
-        }
-      } catch (e) {
-      }
+    }
+
+    const cancelDrawingTool = () => {
+      const id = pendingDrawingId
+      pendingDrawingId = null
+      activeDrawingTool.value = null
+      // Calling removeOverlay without an ID would also remove trading overlays.
+      if (id && chartRef.value) chartRef.value.removeOverlay(id)
     }
 
     const selectDrawingTool = (toolName) => {
-      if (!chartRef.value) {
-        return
-      }
+      if (!chartRef.value) return
+      const reselected = activeDrawingTool.value === toolName
+      cancelDrawingTool()
+      if (reselected) return
 
       const toolMap = {
         line: 'segment',
@@ -1318,60 +1321,36 @@ export default {
 
       const overlayName = toolMap[toolName] || toolName
 
-      if (activeDrawingTool.value === toolName) {
-        releaseDrawingTool()
-        return
-      }
-
-      activeDrawingTool.value = toolName
-
       try {
         const overlayConfig = {
           name: overlayName,
+          groupId: drawingGroupId,
           lock: false,
-          extendData: {
-            isDrawing: true
-          },
-          onDrawEnd: releaseDrawingTool
+          onDrawEnd: releaseDrawingTool,
+          onRemoved: releaseDrawingTool
         }
         if (overlayName === 'priceRangeMeasure') {
           overlayConfig.styles = getMeasureOverlayTheme()
         }
         const overlayId = chartRef.value.createOverlay(overlayConfig)
         if (overlayId) {
-          addedDrawingOverlayIds.value.push(overlayId)
+          pendingDrawingId = overlayId
+          activeDrawingTool.value = toolName
         } else {
           console.warn(`Failed to create overlay: ${overlayName}. Make sure the overlay is registered.`)
-          activeDrawingTool.value = null
         }
       } catch (err) {
         console.error(`Error selecting drawing tool ${toolName} (${overlayName}):`, err)
-        activeDrawingTool.value = null
       }
     }
 
+    const shiftMeasurePointerDownHandler = (event) => {
+      if (event.button !== 0 || !event.shiftKey || activeDrawingTool.value) return
+      selectDrawingTool('measure')
+    }
+
     const clearAllDrawings = () => {
-      if (!chartRef.value) return
-
-      try {
-        addedDrawingOverlayIds.value.forEach(overlayId => {
-          try {
-            if (typeof chartRef.value.removeOverlay === 'function') {
-              chartRef.value.removeOverlay(overlayId)
-            } else if (typeof chartRef.value.removeOverlayById === 'function') {
-              chartRef.value.removeOverlayById(overlayId)
-            }
-          } catch (err) {
-          }
-        })
-        addedDrawingOverlayIds.value = []
-        activeDrawingTool.value = null
-
-        if (typeof chartRef.value.overrideOverlay === 'function') {
-          chartRef.value.overrideOverlay(null)
-        }
-      } catch (err) {
-      }
+      if (chartRef.value) chartRef.value.removeOverlay({ groupId: drawingGroupId })
     }
 
     const toggleIndicator = (indicator) => {
@@ -3766,6 +3745,7 @@ registerOverlay({
 
       if (chartRef.value) {
         try {
+          cancelDrawingTool()
           clearBacktestOverlays()
           chartRef.value.destroy()
         } catch (e) {}
@@ -3821,27 +3801,7 @@ registerOverlay({
         }
         nextTick(() => _ensureWmLayer())
 
-        if (container && !shiftMeasurePointerDownHandler) {
-          shiftMeasurePointerDownHandler = (e) => {
-            if (e.button !== 0 || !e.shiftKey || !chartRef.value) return
-            if (activeDrawingTool.value && activeDrawingTool.value !== 'measure') return
-            if (activeDrawingTool.value === 'measure') return
-
-            activeDrawingTool.value = 'measure'
-            try {
-              const overlayId = chartRef.value.createOverlay({
-                name: 'priceRangeMeasure',
-                lock: false,
-                styles: getMeasureOverlayTheme(),
-                onDrawEnd: releaseDrawingTool
-              })
-              if (overlayId) {
-                addedDrawingOverlayIds.value.push(overlayId)
-              }
-            } catch (err) {}
-          }
-          container.addEventListener('pointerdown', shiftMeasurePointerDownHandler, true)
-        }
+        container.addEventListener('pointerdown', shiftMeasurePointerDownHandler, true)
 
         if (chartRef.value && typeof chartRef.value.subscribeAction === 'function') {
           chartRef.value.subscribeAction('onCrosshairChange', (event) => {
@@ -3854,11 +3814,6 @@ registerOverlay({
             emit('load', { barCount: Array.isArray(rows) ? rows.length : 0 })
           })
         }
-
-        // klinecharts 9 only exposes the eight `ActionType` events; overlay
-        // lifecycle is reported through the per-overlay callbacks above, so the
-        // previous `onOverlayCreated` / `onOverlayComplete` / `onOverlayRemoved`
-        // subscriptions never fired and left the drawing tool armed.
 
         if (chartRef.value && typeof chartRef.value.subscribeAction === 'function') {
           chartRef.value.subscribeAction('onScroll', async (event) => {
@@ -6588,6 +6543,7 @@ registerOverlay({
     })
 
     onDeactivated(() => {
+      cancelDrawingTool()
       if (chartResizeRafId != null) {
         cancelAnimationFrame(chartResizeRafId)
         chartResizeRafId = null
@@ -6816,9 +6772,8 @@ registerOverlay({
       if (_wmTimer) { clearInterval(_wmTimer); _wmTimer = null }
       if (_wmObserver) { _wmObserver.disconnect(); _wmObserver = null }
       const chartContainer = chartContainerRef.value
-      if (chartContainer && shiftMeasurePointerDownHandler) {
+      if (chartContainer) {
         chartContainer.removeEventListener('pointerdown', shiftMeasurePointerDownHandler, true)
-        shiftMeasurePointerDownHandler = null
       }
       if (chartRef.value) {
         chartRef.value.destroy()
