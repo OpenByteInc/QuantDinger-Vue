@@ -174,6 +174,38 @@ function snapshotCard (getAccountSnapshot) {
   return state
 }
 
+test('broker order failures are distinct from a confirmed empty list and recover on refresh', async () => {
+  const replies = [
+    new Error('timeout'),
+    { success: true, data: [] },
+    { success: false, data: [] },
+    { success: true, data: { orders: [{ id: 'recent' }] } },
+    { success: true, data: null }
+  ]
+  const broker = { forthright: { orders: async params => {
+    assert.equal(params.credential_id, 18)
+    const reply = replies.shift()
+    if (reply instanceof Error) throw reply
+    return reply
+  } } }
+  const component = options('views/broker-accounts/components/BrokerOrdersTable.vue', { broker })
+  const table = { ...component.data(), brokerId: 'forthright', credentialId: 18 }
+  const load = component.methods.load.bind(table)
+  await load()
+  assert.equal(table.loadFailed, true)
+  assert.equal(table.loading, false)
+  await load()
+  assert.equal(table.loadFailed, false)
+  assert.equal(table.rows.length, 0)
+  await load()
+  assert.equal(table.loadFailed, true)
+  await load()
+  assert.equal(table.loadFailed, false)
+  assert.equal(table.rows[0].id, 'recent')
+  await load(true)
+  assert.equal(table.loadFailed, true)
+})
+
 const snapshotWith = symbol => ({ code: 1, data: { swap_positions: [{ symbol }], spot_positions: [], open_orders: [] } })
 
 test('a delayed account response cannot replace the newer snapshot or finish its spinner', async () => {

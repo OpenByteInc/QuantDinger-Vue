@@ -4,11 +4,13 @@
       <a-button v-if="!hideRefresh" size="small" :loading="loading" @click="load">
         <a-icon type="reload" /> {{ $t('brokerAccounts.refresh') }}
       </a-button>
-      <span class="bp-table-count">
+      <span v-if="!loading && !loadFailed" class="bp-table-count">
         {{ $t('brokerAccounts.orderHistoryCount', { count: rows.length }) }}
       </span>
     </div>
+    <a-alert v-if="loadFailed" type="error" show-icon :message="$t('brokerAccounts.ordersLoadFailed')" />
     <a-table
+      v-else
       :columns="columns"
       :data-source="rows"
       :pagination="pagination"
@@ -76,6 +78,7 @@ export default {
       currentPage: 1,
       pageSize: 10,
       loading: false,
+      loadFailed: false,
       cancellingId: null
     }
   },
@@ -131,21 +134,23 @@ export default {
     rowKey (row) {
       return row.id || row.ticket || row.symbol || JSON.stringify(row).slice(0, 32)
     },
-    async load (background = false) {
+    async load () {
       if (this.loading) return
       const credentialId = this.credentialId
       this.loading = true
       try {
         const res = await broker[this.brokerId].orders(this.credentialId ? { credential_id: this.credentialId } : {})
-        if (res && res.success === false) throw new Error('brokerAccounts.ordersLoadFailed')
-        const payload = (res && (res.data || res)) || {}
-        const list = Array.isArray(payload) ? payload : (Array.isArray(payload.data) ? payload.data : (payload.orders || []))
-        if (credentialId === this.credentialId) {
-          this.rows = list || []
-          this.currentPage = Math.min(this.currentPage, Math.max(1, Math.ceil(this.rows.length / this.pageSize)))
+        if (credentialId !== this.credentialId) return
+        const payload = res?.data ?? res
+        const list = Array.isArray(payload) ? payload : (payload?.data ?? payload?.orders)
+        if (res?.success === false || payload?.success === false || !Array.isArray(list)) {
+          throw new Error('brokerAccounts.ordersLoadFailed')
         }
-      } catch (_) {
-        if (background !== true) this.$message.error(this.$t('brokerAccounts.ordersLoadFailed'))
+        this.rows = list
+        this.loadFailed = false
+        this.currentPage = Math.min(this.currentPage, Math.max(1, Math.ceil(list.length / this.pageSize)))
+      } catch {
+        if (credentialId === this.credentialId) this.loadFailed = true
       } finally {
         this.loading = false
       }
