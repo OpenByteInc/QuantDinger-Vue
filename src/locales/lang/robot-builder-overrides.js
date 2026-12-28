@@ -1,4 +1,7 @@
 const locale = {
+  'executorStrategies.firstOrderAmount': 'First order amount',
+  'executorStrategies.firstOrderAmountHint': 'Each group starts with this amount before leverage. The final order uses the remaining planned budget after fees.',
+  'executorStrategies.orderAmount': 'Amount',
   'executorStrategies.section.capitalRisk': 'Strategy risk',
   'executorStrategies.initialCapitalHint': 'The robot total budget; signal, backtest, and live modes use the same amount.',
   'executorStrategies.trigger.grid.title': 'Exchange resting-order execution',
@@ -121,6 +124,11 @@ const enUSFallback = locale
 
 const zhCN = {
   ...enUSFallback,
+  'executorStrategies.intraSpacing1': '仓内间距 一 (%) - 1单和2单的间距',
+  'executorStrategies.intraSpacing2': '仓内间距 二 (%) - 2单和3单的间距',
+  'executorStrategies.firstOrderAmount': '首单金额（仅保证金不含杠杆）',
+  'executorStrategies.firstOrderAmountHint': '每组从相同金额开始。合约按保证金扣减预算，手续费另计，最后一单使用扣费后的剩余预算。',
+  'executorStrategies.orderAmount': '金额',
   'executorStrategies.section.capitalRisk': '策略风控',
   'executorStrategies.initialCapitalHint': '机器人总预算；信号、回测和实盘使用同一个金额口径。',
   'executorStrategies.trigger.grid.title': '交易所挂单实时成交',
@@ -241,6 +249,11 @@ const zhCN = {
 
 const zhTW = {
   ...enUSFallback,
+  'executorStrategies.intraSpacing1': '倉內間距 一 (%) - 1單和2單的間距',
+  'executorStrategies.intraSpacing2': '倉內間距 二 (%) - 2單和3單的間距',
+  'executorStrategies.firstOrderAmount': '首單金額（僅保證金不含槓桿）',
+  'executorStrategies.firstOrderAmountHint': '每組首單都用這個金額，按槓桿前計算。總預算自動計算，最後一單扣除手續費後使用剩餘預算。',
+  'executorStrategies.orderAmount': '金額',
   'executorStrategies.section.capitalRisk': '策略風控',
   'executorStrategies.initialCapitalHint': '機器人總預算；訊號、回測和實盤使用同一個金額口徑。',
   'executorStrategies.trigger.grid.title': '交易所掛單即時成交',
@@ -361,6 +374,9 @@ const zhTW = {
 
 const arSA = {
   ...enUSFallback,
+  'executorStrategies.firstOrderAmount': 'مبلغ الطلب الأول',
+  'executorStrategies.firstOrderAmountHint': 'تبدأ كل مجموعة بهذا المبلغ قبل الرافعة المالية. يستخدم الطلب الأخير ما تبقى من الميزانية بعد الرسوم.',
+  'executorStrategies.orderAmount': 'المبلغ',
   'executorStrategies.warning.max_open_orders_adjusted_to_grid_count': 'لا يمكن أن يتجاوز الحد الأقصى لأوامر الدخول عدد الشبكات، وقد تم تعديله تلقائيًا.',
   'executorStrategies.warning.high_frequency_grid_backtest_workload': 'قد يستغرق اختبار هذه الشبكة الكثيفة وقتًا أطول، خاصة مع الأطر الزمنية القصيرة.',
   'executorStrategies.initialCapitalHint': 'الميزانية الإجمالية للروبوت؛ تستخدم أوضاع الإشارة والاختبار والتداول الفعلي المبلغ نفسه.',
@@ -393,6 +409,9 @@ const arSA = {
 
 const deDE = {
   ...enUSFallback,
+  'executorStrategies.firstOrderAmount': 'Erster Orderbetrag',
+  'executorStrategies.firstOrderAmountHint': 'Jede Gruppe beginnt vor Hebelwirkung mit diesem Betrag. Die letzte Order nutzt das Restbudget nach Gebühren.',
+  'executorStrategies.orderAmount': 'Betrag',
   'executorStrategies.warning.max_open_orders_adjusted_to_grid_count': 'Die maximale Zahl der Einstiegsorders darf die Gitteranzahl nicht überschreiten und wurde automatisch angepasst.',
   'executorStrategies.warning.high_frequency_grid_backtest_workload': 'Dieses dichte Gitter kann besonders bei kurzen Zeitrahmen längere Backtests verursachen.',
   'executorStrategies.initialCapitalHint': 'Gesamtbudget des Roboters; Signal-, Backtest- und Live-Modus verwenden denselben Betrag.',
@@ -425,6 +444,9 @@ const deDE = {
 
 const frFR = {
   ...enUSFallback,
+  'executorStrategies.firstOrderAmount': 'Montant du premier ordre',
+  'executorStrategies.firstOrderAmountHint': 'Chaque groupe commence avec ce montant avant levier. Le dernier ordre utilise le budget restant après frais.',
+  'executorStrategies.orderAmount': 'Montant',
   'executorStrategies.warning.max_open_orders_adjusted_to_grid_count': "Le nombre maximal d’ordres d’entrée ne peut pas dépasser le nombre de grilles et a été ajusté automatiquement.",
   'executorStrategies.warning.high_frequency_grid_backtest_workload': 'Cette grille dense peut allonger le backtest, surtout sur les unités de temps courtes.',
   'executorStrategies.initialCapitalHint': 'Budget total du robot ; les modes signal, backtest et réel utilisent le même montant.',
@@ -457,6 +479,9 @@ const frFR = {
 
 const jaJP = {
   ...enUSFallback,
+  'executorStrategies.firstOrderAmount': '初回注文額',
+  'executorStrategies.firstOrderAmountHint': '各グループのレバレッジ適用前の初回注文額です。最終注文は手数料を引いた残りの予算を使います。',
+  'executorStrategies.orderAmount': '金額',
   'executorStrategies.warning.max_open_orders_adjusted_to_grid_count': '最大エントリー注文数はグリッド数を超えられないため、自動調整されました。',
   'executorStrategies.warning.high_frequency_grid_backtest_workload': '高密度グリッドのため、特に短い時間足ではバックテストに時間がかかる場合があります。',
   'executorStrategies.initialCapitalHint': 'ロボットの総予算です。シグナル、バックテスト、実運用で同じ金額を使用します。',
@@ -495,6 +520,9 @@ const jaJP = {
 
 const koKR = {
   ...enUSFallback,
+  'executorStrategies.firstOrderAmount': '첫 주문 금액',
+  'executorStrategies.firstOrderAmountHint': '각 그룹의 레버리지 적용 전 첫 주문 금액입니다. 마지막 주문은 수수료를 제외한 나머지 예산을 사용합니다.',
+  'executorStrategies.orderAmount': '금액',
   'executorStrategies.warning.max_open_orders_adjusted_to_grid_count': '최대 진입 주문 수는 그리드 수를 초과할 수 없어 자동 조정되었습니다.',
   'executorStrategies.warning.high_frequency_grid_backtest_workload': '촘촘한 그리드는 특히 짧은 시간 주기에서 백테스트 시간이 길어질 수 있습니다.',
   'executorStrategies.initialCapitalHint': '로봇의 총예산이며 신호, 백테스트, 실거래 모드에 동일한 금액을 사용합니다.',
@@ -533,6 +561,9 @@ const koKR = {
 
 const ruRU = {
   ...enUSFallback,
+  'executorStrategies.firstOrderAmount': 'Сумма первого ордера',
+  'executorStrategies.firstOrderAmountHint': 'Каждая группа начинается с этой суммы до применения плеча. Последний ордер использует остаток бюджета за вычетом комиссий.',
+  'executorStrategies.orderAmount': 'Сумма',
   'executorStrategies.warning.max_open_orders_adjusted_to_grid_count': 'Максимальное число заявок на вход не может превышать число ячеек сетки и было скорректировано автоматически.',
   'executorStrategies.warning.high_frequency_grid_backtest_workload': 'Плотная сетка может увеличить время бэктеста, особенно на коротких таймфреймах.',
   'executorStrategies.initialCapitalHint': 'Общий бюджет робота; режимы сигналов, бэктеста и реальной торговли используют одну сумму.',
@@ -565,6 +596,9 @@ const ruRU = {
 
 const thTH = {
   ...enUSFallback,
+  'executorStrategies.firstOrderAmount': 'ยอดคำสั่งแรก',
+  'executorStrategies.firstOrderAmountHint': 'แต่ละกลุ่มเริ่มด้วยจำนวนนี้ก่อนใช้เลเวอเรจ คำสั่งสุดท้ายใช้งบที่เหลือหลังหักค่าธรรมเนียม',
+  'executorStrategies.orderAmount': 'จำนวนเงิน',
   'executorStrategies.warning.max_open_orders_adjusted_to_grid_count': 'จำนวนคำสั่งเข้าสูงสุดต้องไม่เกินจำนวนกริดและได้รับการปรับโดยอัตโนมัติแล้ว',
   'executorStrategies.warning.high_frequency_grid_backtest_workload': 'กริดที่มีความหนาแน่นสูงอาจใช้เวลาแบ็กเทสต์นานขึ้น โดยเฉพาะในกรอบเวลาสั้น',
   'executorStrategies.initialCapitalHint': 'งบประมาณรวมของโรบอต โดยโหมดสัญญาณ แบ็กเทสต์ และซื้อขายจริงใช้ยอดเดียวกัน',
@@ -597,6 +631,9 @@ const thTH = {
 
 const viVN = {
   ...enUSFallback,
+  'executorStrategies.firstOrderAmount': 'Số tiền lệnh đầu',
+  'executorStrategies.firstOrderAmountHint': 'Mỗi nhóm bắt đầu với số tiền này trước đòn bẩy. Lệnh cuối dùng phần ngân sách còn lại sau phí.',
+  'executorStrategies.orderAmount': 'Số tiền',
   'executorStrategies.warning.max_open_orders_adjusted_to_grid_count': 'Số lệnh vào tối đa không thể vượt quá số lượng lưới và đã được tự động điều chỉnh.',
   'executorStrategies.warning.high_frequency_grid_backtest_workload': 'Lưới dày có thể làm kiểm thử lâu hơn, đặc biệt ở khung thời gian ngắn.',
   'executorStrategies.initialCapitalHint': 'Tổng ngân sách của robot; chế độ tín hiệu, kiểm thử và giao dịch thật dùng cùng một số tiền.',

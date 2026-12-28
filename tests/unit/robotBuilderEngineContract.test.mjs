@@ -1,3 +1,4 @@
+import robotLabels from '../../src/locales/lang/robot-builder-overrides.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
@@ -118,4 +119,30 @@ test('standalone robot creation defaults to live execution and shows it first', 
   assert.match(builderSource, /execution_mode: 'live'/)
   assert.match(builderSource, /value="live"[\s\S]*value="signal"/)
   assert.match(builderSource, /if \(this\.embedded\)[\s\S]*execution_mode: 'signal'/)
+})
+
+test('layered orders use quote amounts without leaking into regular martingale', () => {
+  assert.equal(robotLabels['zh-CN']['executorStrategies.firstOrderAmount'], '首单金额（仅保证金不含杠杆）')
+  assert.equal(robotLabels['zh-CN']['executorStrategies.orderAmount'], '金额')
+  const options = builderSource.split('export default ')[1].split('</script>')[0]
+  const { methods, computed } = Function('mapState', 'return ' + options)(() => ({}))
+  const form = { ...methods.defaultForm(), executor_type: 'layered_martingale', first_order_amount: 10 }
+  const view = {
+    form,
+    summary: { total_amount_quote: 302, level_count: 15 },
+    $t: key => key,
+    ...methods
+  }
+  view.isLayered = computed.isLayered.call(view)
+  view.quoteUnit = computed.quoteUnit.call(view)
+  const layered = view.payload()
+  assert.equal(layered.first_order_amount, 10)
+  assert.equal('base_order_size' in layered, false)
+  assert.match(computed.summaryCards.call(view).find(item => item.key === 'amount').value, /^302[,.]00 USDT$/)
+  assert.match(builderSource, /v-model="form\.first_order_amount"/)
+  assert.match(strategyIdeSource, /generatedTradingConfig\.initial_capital = planned/)
+  form.executor_type = 'martingale'
+  view.isLayered = computed.isLayered.call(view)
+  assert.equal('first_order_amount' in view.payload(), false)
+  assert.equal(view.payload().base_order_size, form.base_order_size)
 })

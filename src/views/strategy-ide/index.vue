@@ -2203,6 +2203,11 @@ export default {
       const generatedTradingConfig = { ...(generated.trading_config || {}) }
       delete generatedTradingConfig.initial_capital
       delete generatedTradingConfig.leverage
+      const planned = Number(generatedTradingConfig.executor_config?.planned_capital)
+      if (generatedTradingConfig.executor_type === 'layered_martingale' && planned > 0) {
+        generatedTradingConfig.initial_capital = planned
+        generatedTradingConfig.investment_amount = planned
+      }
       this.currentSource = null
       this.currentSourceId = null
       this.selectedScriptId = undefined
@@ -2212,6 +2217,7 @@ export default {
       this.scriptTemplateParams = {
         ...((generated.trading_config && generated.trading_config.executor_config) || {})
       }
+      delete this.scriptTemplateParams.planned_capital
       this.scriptParamSchema = {}
       this.editorInitialTemplateKey = ''
       this.scriptVerified = false
@@ -2219,9 +2225,7 @@ export default {
         ...this.runConfig,
         ...generatedTradingConfig,
         script_template_key: generated.template_key || '',
-        script_template_params: {
-          ...((generated.trading_config && generated.trading_config.executor_config) || {})
-        },
+        script_template_params: { ...this.scriptTemplateParams },
         robot_compatibility: generated.compatibility || {},
         universe_id: undefined,
         universe_code: '',

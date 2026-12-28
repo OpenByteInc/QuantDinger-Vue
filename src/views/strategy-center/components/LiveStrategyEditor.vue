@@ -217,7 +217,13 @@
 
             <div class="deployment-finance-grid">
               <a-form-item :label="$t(capitalFieldLabelKey)" required>
-                <a-input-number v-model="model.initialCapital" :min="1" :max="1000000000" :precision="2" :step="1000" />
+                <a-input-number
+                  v-model="model.initialCapital"
+                  :min="layeredBudget || 1"
+                  :max="1000000000"
+                  :precision="layeredBudget ? 8 : 2"
+                  :disabled="Boolean(layeredBudget)"
+                  :step="1000" />
                 <div v-if="capitalCurrency" class="field-hint">
                   {{ $t(model.executionMode === 'signal' ? 'strategyCenter.editor.paperCapitalCurrencyHint' : 'strategyV2.capitalCurrencyHint', { currency: capitalCurrency }) }}
                 </div>
@@ -862,6 +868,11 @@ export default {
       if (this.sourceRuntimeContract.hasExchange) fields.push('exchange_id')
       return fields.some(field => String(this.runtimeDraft[field] || '') !== String(this.runtimeOriginal[field] || ''))
     },
+    layeredBudget () {
+      const config = this.parseObject(this.sourceMetadata.last_run_config)
+      if (config.executor_type !== 'layered_martingale') return 0
+      return Number(config.executor_config?.planned_capital) || 0
+    },
     sourceParameterValues () {
       const metadata = this.sourceMetadata
       const lastRunConfig = this.parseObject(metadata.last_run_config)
@@ -1025,6 +1036,7 @@ export default {
         }
         if (applyDefaults && !this.isEdit) {
           const sourceRuntime = this.sourceRuntimeContract.config || {}
+          if (this.layeredBudget) this.model.initialCapital = this.layeredBudget
           const sourceStopLoss = Number(sourceRuntime.equity_stop_loss_pct)
           const sourceTakeProfit = Number(sourceRuntime.equity_take_profit_pct)
           this.model.timeframe = this.manifestFrequency
