@@ -4,14 +4,16 @@
       <a-button v-if="!hideRefresh" size="small" :loading="loading" @click="load">
         <a-icon type="reload" /> {{ $t('brokerAccounts.refresh') }}
       </a-button>
-      <span class="bp-table-count">
+      <span v-if="!loading && !loadFailed" class="bp-table-count">
         {{ $t('brokerAccounts.positionsCount', { count: rows.length }) }}
       </span>
     </div>
+    <a-alert v-if="loadFailed" type="error" show-icon :message="$t('brokerAccounts.snapshotPositionsFailed')" />
     <a-table
+      v-else
       :columns="columns"
       :data-source="rows"
-      :pagination="false"
+      :pagination="pagination"
       :loading="loading"
       :row-key="rowKey"
       size="small"
@@ -44,7 +46,7 @@
 <script>
 import { forthrightErrorMessage } from '@/utils/forthright'
 import { broker } from '@/api/broker'
-import { firstValue, brokerMoney, brokerPrice, brokerQuantity, brokerRowCurrency } from '@/utils/brokerAccountDisplay'
+import { firstValue, brokerMoney, brokerPrice, brokerQuantity, brokerRowCurrency, positionPagination } from '@/utils/brokerAccountDisplay'
 
 export default {
   name: 'BrokerPositionsTable',
@@ -59,10 +61,14 @@ export default {
     return {
       rows: [],
       closing: false,
+      loadFailed: false,
       loading: false
     }
   },
   computed: {
+    pagination () {
+      return positionPagination(this.rows.length, this.compact)
+    },
     columns () {
       return [
         { title: this.$t('brokerAccounts.col.symbol'), dataIndex: 'symbol', key: 'symbol', width: 160, scopedSlots: { customRender: 'symbol' } },
@@ -107,18 +113,22 @@ export default {
     rowKey (row) {
       return row.id || row.symbol || row.ticket || JSON.stringify(row).slice(0, 32)
     },
-    async load (background = false) {
+    async load () {
       if (this.loading) return
       const credentialId = this.credentialId
       this.loading = true
       try {
         const res = await broker[this.brokerId].positions(this.credentialId ? { credential_id: this.credentialId } : {})
-        if (res && res.success === false) throw new Error('brokerAccounts.snapshotPositionsFailed')
-        const payload = (res && (res.data || res)) || {}
-        const list = Array.isArray(payload) ? payload : (Array.isArray(payload.data) ? payload.data : (payload.positions || []))
-        if (credentialId === this.credentialId) this.rows = list || []
-      } catch (_) {
-        if (background !== true) this.$message.error(this.$t('brokerAccounts.snapshotPositionsFailed'))
+        if (credentialId !== this.credentialId) return
+        const payload = res?.data ?? res
+        const list = Array.isArray(payload) ? payload : (payload?.data ?? payload?.positions)
+        if (res?.success === false || payload?.success === false || !Array.isArray(list)) {
+          throw new Error('brokerAccounts.snapshotPositionsFailed')
+        }
+        this.rows = list
+        this.loadFailed = false
+      } catch {
+        if (credentialId === this.credentialId) this.loadFailed = true
       } finally {
         this.loading = false
       }
@@ -127,6 +137,7 @@ export default {
 }
 </script>
 
+<style lang="less" src="../broker-pagination.less"></style>
 <style lang="less" scoped>
 .bp-table-wrapper { display: flex; flex-direction: column; gap: 10px; }
 .position-symbol { display: flex; flex-direction: column; gap: 3px; }

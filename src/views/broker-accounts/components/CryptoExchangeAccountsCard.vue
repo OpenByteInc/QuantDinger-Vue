@@ -142,7 +142,7 @@
               v-if="swapRows.length"
               :columns="positionColumns"
               :data-source="swapRows"
-              :pagination="false"
+              :pagination="positionPagination(swapRows.length)"
               size="small"
               row-key="rowKey"
               :scroll="{ x: 560 }"
@@ -157,7 +157,7 @@
               v-if="spotRows.length"
               :columns="positionColumns"
               :data-source="spotRows"
-              :pagination="false"
+              :pagination="positionPagination(spotRows.length)"
               size="small"
               row-key="rowKey"
               :scroll="{ x: 560 }"
@@ -210,6 +210,7 @@
 <script>
 import { listExchangeCredentials, deleteExchangeCredential } from '@/api/credentials'
 import { getAccountSnapshot } from '@/api/strategy'
+import { positionPagination } from '@/utils/brokerAccountDisplay'
 import ExchangeAccountModal from '@/components/ExchangeAccountModal/ExchangeAccountModal.vue'
 import RenameCredentialModal from '@/components/RenameCredentialModal/RenameCredentialModal.vue'
 import { filterCryptoExchangeCredentials, getExchangeDisplayName } from '@/utils/exchangeCredential'
@@ -366,6 +367,7 @@ export default {
     this.closeSnapshotModal()
   },
   methods: {
+    positionPagination,
     snapshotScopeFailed (scope) {
       const spotCode = 'brokerAccounts.snapshotSpotOrdersFailed'
       const swapCode = 'brokerAccounts.snapshotSwapOrdersFailed'
@@ -857,6 +859,7 @@ export default {
 }
 </style>
 
+<style lang="less" src="../broker-pagination.less"></style>
 <style lang="less">
 .exchange-account-snapshot-modal {
   .ant-modal {
@@ -975,24 +978,5 @@ export default {
     color: rgba(255, 255, 255, 0.56);
   }
 
-  .ant-pagination,
-  .ant-pagination-item a,
-  .ant-pagination-jump-prev,
-  .ant-pagination-jump-next {
-    color: rgba(255, 255, 255, 0.68);
-  }
-
-  .ant-pagination-item,
-  .ant-pagination-prev .ant-pagination-item-link,
-  .ant-pagination-next .ant-pagination-item-link,
-  .ant-pagination-options .ant-select-selection {
-    border-color: #3a3a3a;
-    background: #1f1f1f;
-    color: rgba(255, 255, 255, 0.78);
-  }
-
-  .ant-pagination-item-active {
-    border-color: var(--primary-color, #1890ff);
-  }
 }
 </style>

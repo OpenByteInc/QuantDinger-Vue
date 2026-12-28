@@ -1,0 +1,97 @@
+.bp-table-wrapper,
+.exchange-account-snapshot-modal {
+  .ant-pagination.mini:not(.ant-pagination-simple) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-variant-numeric: tabular-nums;
+
+    .ant-pagination-item, .ant-pagination-prev, .ant-pagination-next {
+      min-width: 28px;
+      height: 28px;
+      line-height: 26px;
+      border-radius: 6px;
+    }
+
+    .ant-pagination-prev, .ant-pagination-next {
+      .ant-pagination-item-link {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: inherit;
+      }
+    }
+  }
+}
+
+.bp-table-wrapper.theme-dark,
+.exchange-account-snapshot-modal--dark {
+  .ant-pagination {
+    --page-text: var(--qd-text, #d0d0d0);
+    --page-surface: var(--qd-surface-subtle, #222);
+    --page-line: var(--qd-border-strong, #414141);
+    --page-highlight: var(--qd-heading, #f5f5f5);
+    color: var(--page-text);
+
+    .ant-pagination-item,
+    .ant-pagination-item a,
+    .ant-pagination-item-link,
+    .ant-pagination-item-ellipsis,
+    .ant-pagination-item-link-icon,
+    .ant-select-selection,
+    .ant-select-arrow,
+    .ant-pagination-simple-pager input {
+      color: var(--page-text) !important;
+    }
+
+    .ant-pagination-item,
+    .ant-pagination-prev .ant-pagination-item-link,
+    .ant-pagination-next .ant-pagination-item-link,
+    .ant-select-selection,
+    .ant-pagination-simple-pager input {
+      background: var(--page-surface) !important;
+      border-color: var(--page-line) !important;
+    }
+
+    .ant-pagination-disabled .ant-pagination-item-link {
+      color: var(--qd-text-muted, #a1a1a1) !important;
+      opacity: .65;
+    }
+
+    .ant-pagination-item:not(.ant-pagination-item-active):hover,
+    .ant-pagination-prev:not(.ant-pagination-disabled):hover .ant-pagination-item-link,
+    .ant-pagination-next:not(.ant-pagination-disabled):hover .ant-pagination-item-link,
+    .ant-select-selection:hover {
+      border-color: var(--qd-text-secondary, #b4b4b4) !important;
+    }
+
+    .ant-pagination-item-active {
+      --primary-fill: var(--page-line);
+      --primary-foreground: var(--page-highlight);
+      background: var(--primary-fill) !important;
+      border-color: var(--page-highlight) !important;
+      outline: 1px solid var(--qd-text-muted, #a1a1a1);
+      outline-offset: -1px;
+      font-weight: 600;
+      a { color: var(--primary-foreground) !important; }
+    }
+
+    .ant-select-dropdown {
+      background: var(--page-surface) !important;
+      .ant-select-dropdown-menu-item {
+        color: var(--page-text) !important;
+        &:hover, &-active, &-selected {
+          background: var(--page-line) !important;
+          color: var(--page-highlight) !important;
+        }
+      }
+    }
+
+    :focus-visible, .ant-select-focused .ant-select-selection {
+      outline: 2px solid var(--page-highlight);
+      outline-offset: 2px;
+    }
+  }
+}

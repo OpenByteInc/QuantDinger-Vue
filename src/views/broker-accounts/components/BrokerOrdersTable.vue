@@ -175,6 +175,7 @@ export default {
 }
 </script>
 
+<style lang="less" src="../broker-pagination.less"></style>
 <style lang="less" scoped>
 .bp-table-wrapper { display: flex; flex-direction: column; gap: 10px; }
 .bp-table-toolbar {

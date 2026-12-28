@@ -25,6 +25,21 @@ test('broker accounts use the compact workspace polish layer', () => {
   assert.match(polish, /\.ant-table-tbody > tr > td \{[\s\S]*?height: 44px;[\s\S]*?padding: 7px 9px;/)
 })
 
+test('dark broker pagers cover numbers, navigation, the page size dropdown and focus in all account tables', () => {
+  const styles = read('src/views/broker-accounts/broker-pagination.less')
+  for (const table of ['BrokerPositionsTable', 'BrokerOrdersTable', 'CryptoExchangeAccountsCard']) {
+    assert.ok(read(`src/views/broker-accounts/components/${table}.vue`).includes('src="../broker-pagination.less"'))
+  }
+  for (const selector of ['.bp-table-wrapper.theme-dark', '.exchange-account-snapshot-modal--dark',
+    '.ant-pagination-item a', '.ant-pagination-item-active', '.ant-pagination-item-link',
+    '.ant-pagination-disabled', '.ant-select-selection', '.ant-select-arrow',
+    '.ant-select-dropdown-menu-item', '.ant-pagination-simple-pager input', ':focus-visible']) {
+    assert.ok(styles.includes(selector), selector)
+  }
+  assert.match(styles, /color: var\(--page-text\)/)
+  assert.match(styles, /background: var\(--page-surface\)/)
+})
+
 test('dark account workspace uses neutral backgrounds for the page, rail, detail and selection', () => {
   const polish = read('src/views/broker-accounts/broker-accounts-polish.less')
   const tokens = read('src/styles/workspace-system.less').split('body.realdark {')[1].split('}')[0]

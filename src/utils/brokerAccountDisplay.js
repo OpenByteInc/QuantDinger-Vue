@@ -2,6 +2,17 @@ export function firstValue (...values) {
   return values.find(value => value !== null && value !== undefined && value !== '')
 }
 
+export function positionPagination (total, compact = false) {
+  if (total <= 10) return false
+  return {
+    defaultPageSize: 10,
+    size: 'small',
+    simple: compact,
+    showSizeChanger: !compact,
+    pageSizeOptions: ['10', '20', '50']
+  }
+}
+
 export function brokerMoney (value, currency = 'USD', maximumFractionDigits = 2) {
   if (value === null || value === undefined || value === '') return '--'
   const number = Number(value)

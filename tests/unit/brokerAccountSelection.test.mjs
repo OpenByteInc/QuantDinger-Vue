@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
+import { positionPagination } from '../../src/utils/brokerAccountDisplay.js'
 import workspaceMessages from '../../src/locales/lang/broker-account-workspace.js'
 import venueOverrides from '../../src/locales/venue-research-copy-overrides.js'
 
@@ -173,6 +174,36 @@ function snapshotCard (getAccountSnapshot) {
   Object.defineProperty(state, 'spotOrderRows', { get: component.computed.spotOrderRows.bind(state) })
   return state
 }
+
+test('broker positions keep the full count, paginate longer lists and distinguish failures from zero', async () => {
+  const positions = Array.from({ length: 31 }, (_, i) => ({ symbol: 'S' + i }))
+  const replies = [{ data: { positions } }, { data: null }, { success: false, data: [] }, { data: [] }]
+  const broker = { forthright: { positions: async params => {
+    assert.equal(params.credential_id, 18)
+    return replies.shift()
+  } } }
+  const component = options('views/broker-accounts/components/BrokerPositionsTable.vue', { broker, positionPagination })
+  const table = { ...component.data(), brokerId: 'forthright', credentialId: 18 }
+  const load = component.methods.load.bind(table)
+  const pagination = component.computed.pagination.bind(table)
+  await load()
+  assert.equal(table.rows.length, 31)
+  assert.equal(pagination().defaultPageSize, 10)
+  assert.deepEqual(pagination().pageSizeOptions, ['10', '20', '50'])
+  assert.equal(pagination().showSizeChanger, true)
+  table.compact = true
+  assert.equal(pagination().simple, true)
+  await load(true)
+  assert.equal(table.loadFailed, true)
+  await load()
+  assert.equal(table.loadFailed, true)
+  await load()
+  assert.equal(table.loadFailed, false)
+  assert.equal(table.rows.length, 0)
+  assert.equal(pagination(), false)
+  assert.equal(positionPagination(10), false)
+  assert.equal(positionPagination(11).defaultPageSize, 10)
+})
 
 test('broker order failures are distinct from a confirmed empty list and recover on refresh', async () => {
   const replies = [

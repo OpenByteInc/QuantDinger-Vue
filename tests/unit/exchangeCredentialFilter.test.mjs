@@ -61,6 +61,9 @@ test('account snapshot separates spot and futures orders with bounded paginated 
   assert.match(component, /swapOrderRows \(\)[\s\S]*row\.marketType !== 'spot'/)
   assert.match(component, /:pagination="spotOrderPagination"/)
   assert.match(component, /:pagination="swapOrderPagination"/)
+  for (const market of ['spot', 'swap']) {
+    assert.ok(component.includes(`:pagination="positionPagination(${market}Rows.length)"`))
+  }
   assert.match(component, /:scroll="\{ x: 720, y: 420 \}"/)
   assert.match(component, /max-height: calc\(100vh - 112px\)/)
 })
