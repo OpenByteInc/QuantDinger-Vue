@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
+import workspaceMessages from '../../src/locales/lang/broker-account-workspace.js'
+import venueOverrides from '../../src/locales/venue-research-copy-overrides.js'
 
 function options (file, mocks = {}) {
   let script = fs.readFileSync(new URL('../../src/' + file, import.meta.url), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1]
@@ -27,6 +29,29 @@ function page (broker) {
   state.isBrokerBlocked = () => false
   return state
 }
+
+test('Tiger accepts a PEM block or its Base64 body without changing the selected account mode', () => {
+  const component = options('views/broker-accounts/components/forms/TigerConnectForm.vue')
+  const state = component.data()
+  const sent = []
+  state.$emit = (event, payload) => { if (event === 'submit') sent.push(payload) }
+  Object.defineProperty(state, 'canSubmit', { get: component.computed.canSubmit })
+  Object.assign(state.form, { tigerId: 't', accountId: 'a', privateKey: '  ' })
+  component.methods.submit.call(state)
+  assert.equal(sent.length, 0)
+  for (const privateKey of ['YWJjZA==', ['-----BEGIN', 'PRIVATE KEY-----\nYWJjZA==\n-----END', 'PRIVATE KEY-----'].join(' ')]) {
+    state.form.privateKey = ' ' + privateKey + ' '
+    component.methods.submit.call(state)
+    assert.equal(sent.at(-1).privateKey, privateKey)
+    assert.equal(sent.at(-1).environment, 'paper')
+  }
+  for (const [locale, base] of Object.entries(workspaceMessages)) {
+    const messages = { ...base, ...venueOverrides[locale] }
+    assert.match(messages['brokerAccounts.tiger.privateKeyPh'], /PEM.*Base64/, locale)
+    assert.match(messages['brokerAccounts.tiger.privateKeyHint'], /PKCS#1.*PKCS#8/, locale)
+    assert.match(messages['brokerAccounts.tiger.invalidPrivateKey'], /Base64/, locale)
+  }
+})
 
 test('account status requests carry the selected credential and ignore late responses', async () => {
   const calls = []

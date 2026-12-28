@@ -560,8 +560,8 @@ const tigerOpenApiBase = {
   'brokerAccounts.tiger.accountId': 'Trading account ID',
   'brokerAccounts.tiger.accountIdPh': 'Authorized live or paper account',
   'brokerAccounts.tiger.privateKey': 'Signing private key',
-  'brokerAccounts.tiger.privateKeyPh': 'Paste the complete RSA private key, including BEGIN and END lines',
-  'brokerAccounts.tiger.privateKeyHint': 'Stored in the encrypted credential vault and never returned by the API.',
+  'brokerAccounts.tiger.privateKeyPh': 'Paste one RSA private key as a full PEM block or its Base64 body',
+  'brokerAccounts.tiger.privateKeyHint': 'Use PKCS#1 or PKCS#8 without a passphrase. The key is stored encrypted and never returned by the API.',
   'brokerAccounts.tiger.licenseOptional': 'Account license (optional)',
   'brokerAccounts.tiger.licensePh': 'For example: TBSG or TBNZ',
   'brokerAccounts.tiger.environment': 'Account environment',
@@ -570,7 +570,7 @@ const tigerOpenApiBase = {
   'brokerAccounts.tiger.helpText': 'Connects directly through the official Tiger OpenAPI SDK without a local gateway. {docs}',
   'brokerAccounts.tiger.docsLabel': 'Open Tiger OpenAPI documentation →',
   'brokerAccounts.tiger.invalidEnvironment': 'Choose a Tiger paper or live account.',
-  'brokerAccounts.tiger.invalidPrivateKey': 'Enter the complete RSA private key in PEM format.',
+  'brokerAccounts.tiger.invalidPrivateKey': 'Paste one RSA private key without a passphrase. Include only the PEM block or its Base64 body.',
   'brokerAccounts.tiger.sdkUnavailable': 'The official Tiger OpenAPI SDK is not installed on the server.'
 }
 
@@ -582,8 +582,8 @@ const tigerOpenApiChinese = {
   'brokerAccounts.tiger.accountId': '交易账户 ID',
   'brokerAccounts.tiger.accountIdPh': '已授权的实盘或模拟账户',
   'brokerAccounts.tiger.privateKey': '签名私钥',
-  'brokerAccounts.tiger.privateKeyPh': '粘贴完整 RSA 私钥，包含 BEGIN 和 END 行',
-  'brokerAccounts.tiger.privateKeyHint': '私钥仅加密保存在凭证库中，接口不会回传。',
+  'brokerAccounts.tiger.privateKeyPh': '粘贴一份 RSA 私钥，可用完整 PEM 或其中的 Base64 正文',
+  'brokerAccounts.tiger.privateKeyHint': '支持无密码的 PKCS#1 和 PKCS#8 私钥。私钥加密保存，接口不会回传。',
   'brokerAccounts.tiger.licenseOptional': '账户牌照标识（可选）',
   'brokerAccounts.tiger.licensePh': '例如 TBSG 或 TBNZ',
   'brokerAccounts.tiger.environment': '账户环境',
@@ -592,7 +592,7 @@ const tigerOpenApiChinese = {
   'brokerAccounts.tiger.helpText': '通过老虎官方 OpenAPI SDK 直接连接，无需本地网关。{docs}',
   'brokerAccounts.tiger.docsLabel': '打开老虎 OpenAPI 文档 →',
   'brokerAccounts.tiger.invalidEnvironment': '请选择老虎模拟盘或正式实盘账户。',
-  'brokerAccounts.tiger.invalidPrivateKey': '请输入完整的 PEM 格式 RSA 私钥。',
+  'brokerAccounts.tiger.invalidPrivateKey': '请只粘贴一份无密码的 RSA 私钥，使用完整 PEM 或 Base64 正文，不要附加其他文字。',
   'brokerAccounts.tiger.sdkUnavailable': '服务器尚未安装老虎官方 OpenAPI SDK。'
 }
 
@@ -602,5 +602,12 @@ export default locales.reduce((messages, localeName) => {
 }, {
   'en-US': { ...locale, ...tigerOpenApiBase },
   'zh-CN': { ...zhCN, ...tigerOpenApiChinese },
-  'zh-TW': { ...zhTW, ...tigerOpenApiChinese }
+  'zh-TW': {
+    ...zhTW,
+    ...tigerOpenApiChinese,
+    'brokerAccounts.tiger.privateKey': '簽章私鑰',
+    'brokerAccounts.tiger.privateKeyPh': '貼上一份 RSA 私鑰，可使用完整 PEM 或其中的 Base64 內文',
+    'brokerAccounts.tiger.privateKeyHint': '支援無密碼的 PKCS#1 和 PKCS#8 私鑰。私鑰會加密儲存，介面不會回傳。',
+    'brokerAccounts.tiger.invalidPrivateKey': '請只貼上一份無密碼的 RSA 私鑰，使用完整 PEM 或 Base64 內文，勿附加其他文字。'
+  }
 })

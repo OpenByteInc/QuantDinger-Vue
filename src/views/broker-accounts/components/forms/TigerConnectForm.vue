@@ -37,6 +37,10 @@
         :placeholder="$t('brokerAccounts.tiger.privateKeyPh')"
         :auto-size="{ minRows: 5, maxRows: 10 }"
         autocomplete="new-password"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        dir="ltr"
       />
       <div class="field-hint">{{ $t('brokerAccounts.tiger.privateKeyHint') }}</div>
     </a-form-item>
