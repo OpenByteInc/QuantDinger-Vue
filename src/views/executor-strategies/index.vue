@@ -298,7 +298,7 @@
           </div>
 
           <a-alert
-            v-if="isMartingale && !embedded"
+            v-if="isMartingale && !isLayered && !embedded"
             class="martingale-budget-notice"
             type="info"
             show-icon
@@ -514,9 +514,15 @@
                 <small class="field-hint">{{ t('executorStrategies.ordersPerLayerHint') }}</small>
               </div>
               <div class="field-block">
-                <label>{{ t('executorStrategies.baseOrder') }}</label>
-                <a-input-number v-model="form.base_order_size" :min="0.01" :step="0.1" :precision="2" style="width: 100%" />
-                <small class="field-hint">{{ t('executorStrategies.layeredBaseOrderHint') }}</small>
+                <label for="layered-first-amount">{{ t('executorStrategies.firstOrderAmount') }} ({{ quoteUnit }})</label>
+                <a-input-number
+                  id="layered-first-amount"
+                  v-model="form.first_order_amount"
+                  :min="0.01"
+                  :step="0.1"
+                  :precision="2"
+                  style="width: 100%" />
+                <small class="field-hint">{{ t('executorStrategies.firstOrderAmountHint') }}</small>
               </div>
             </div>
             <div class="field-grid">
@@ -532,8 +538,9 @@
                 <small class="field-hint">{{ t('executorStrategies.layeredVolumeMultiplierHint') }}</small>
               </div>
               <div class="field-block">
-                <label>{{ t('executorStrategies.intraSpacing1') }}</label>
+                <label for="intra-spacing-1">{{ t('executorStrategies.intraSpacing1') }}</label>
                 <a-input-number
+                  id="intra-spacing-1"
                   v-model="intraSpacing1PctDisplay"
                   :min="0"
                   :max="100"
@@ -546,8 +553,9 @@
             </div>
             <div class="field-grid">
               <div class="field-block">
-                <label>{{ t('executorStrategies.intraSpacing2') }}</label>
+                <label for="intra-spacing-2">{{ t('executorStrategies.intraSpacing2') }}</label>
                 <a-input-number
+                  id="intra-spacing-2"
                   v-model="intraSpacing2PctDisplay"
                   :min="0"
                   :max="100"
@@ -748,7 +756,7 @@
             <a-tag :color="text === 'short' ? 'red' : 'green'">{{ sideText(text) }}</a-tag>
           </template>
           <template slot="money" slot-scope="text">
-            <span class="mono">{{ fmtWeight(text) }}</span>
+            <span class="mono">{{ isLayered ? fmtAmount(text) : fmtWeight(text) }}</span>
           </template>
           <template slot="price" slot-scope="text">
             <span class="mono">{{ fmtPrice(text) }}</span>
@@ -840,6 +848,12 @@ export default {
         this.form.trailing_take_profit_enabled = value === 'trailing'
       }
     },
+    isLayered () {
+      return this.form.executor_type === 'layered_martingale'
+    },
+    quoteUnit () {
+      return (String(this.form.symbol || '').split('/')[1] || 'USDT').split(':')[0]
+    },
     isMartingale () {
       return ['martingale', 'layered_martingale'].includes(this.form.executor_type)
     },
@@ -913,7 +927,9 @@ export default {
       }
       return [
         { key: 'levels', label: this.t('executorStrategies.summary.levels'), value: Number(this.summary.level_count || 0) },
-        { key: 'amount', label: this.t('executorStrategies.summary.amount'), value: '100%' },
+        this.isLayered
+          ? { key: 'amount', label: this.t('executorStrategies.summary.budget'), value: this.fmtAmount(this.summary.total_amount_quote) + ' ' + this.quoteUnit }
+          : { key: 'amount', label: this.t('executorStrategies.summary.amount'), value: '100%' },
         { key: 'first', label: this.t('executorStrategies.summary.first'), value: this.fmtPrice(this.summary.first_price) },
         { key: 'last', label: this.t('executorStrategies.summary.last'), value: this.fmtPrice(this.summary.last_price) }
       ]
@@ -946,7 +962,11 @@ export default {
         }
       } else {
         if (Number(this.form.entry_price || 0) <= 0) issues.push('entryPrice')
-        if (Number(this.form.base_order_size || 0) <= 0) issues.push('baseOrder')
+        if (this.isLayered) {
+          if (!(Number(this.form.first_order_amount) >= 0.01)) issues.push('baseOrder')
+          const planned = Number(this.preview && this.preview.config && this.preview.config.planned_capital)
+          if (Number.isFinite(planned) && (planned < 10 || planned > 1000000)) issues.push('initialCapital')
+        } else if (Number(this.form.base_order_size || 0) <= 0) issues.push('baseOrder')
       }
       if (!this.embedded && this.form.execution_mode === 'live' && !this.selectedCredential) issues.push('credential')
       if (this.supportsTrailingTakeProfit && this.form.trailing_take_profit_enabled) {
@@ -1068,7 +1088,7 @@ export default {
         { title: this.t('executorStrategies.table.action'), dataIndex: 'action', scopedSlots: { customRender: 'action' }, width: width(68, 110) },
         { title: this.t('executorStrategies.table.side'), dataIndex: 'side', scopedSlots: { customRender: 'side' }, width: width(62, 100) },
         { title: this.t('executorStrategies.table.price'), dataIndex: 'price', scopedSlots: { customRender: 'price' }, width: width(90, 140) },
-        { title: this.t('executorStrategies.table.amount'), dataIndex: 'amount_quote', scopedSlots: { customRender: 'money' }, width: width(88, 140) },
+        { title: this.isLayered ? this.t('executorStrategies.orderAmount') + ' (' + this.quoteUnit + ')' : this.t('executorStrategies.table.amount'), dataIndex: 'amount_quote', scopedSlots: { customRender: 'money' }, width: width(88, 140) },
         { title: this.t(this.supportsTrailingTakeProfit && this.form.trailing_take_profit_enabled ? 'executorStrategies.table.trailingActivation' : 'executorStrategies.table.takeProfit'), dataIndex: 'take_profit_price', scopedSlots: { customRender: 'price' }, width: width(96, 150) },
         { title: this.t('executorStrategies.table.trigger'), dataIndex: 'trigger_pct', scopedSlots: { customRender: 'pct' }, width: width(84, 130) }
       ]
@@ -1128,6 +1148,7 @@ export default {
         dca_price_filter_enabled: false,
         dca_max_adverse_price_pct: 0.05,
         base_order_size: 1,
+        first_order_amount: 1,
         safety_order_size: 1.2,
         max_layers: 5,
         layer_count: 5,
@@ -1290,6 +1311,8 @@ export default {
         templateConfig.market_type = 'spot'
         templateConfig.timeframe = '1H'
       }
+      if (this.isLayered) delete templateConfig.base_order_size
+      else delete templateConfig.first_order_amount
       delete templateConfig.initial_capital
       delete templateConfig.leverage
       return {
@@ -1373,6 +1396,9 @@ export default {
     fmtMoney (value) {
       const number = Number(value || 0)
       return number.toLocaleString(undefined, { maximumFractionDigits: 2 })
+    },
+    fmtAmount (value) {
+      return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 })
     },
     fmtWeight (value) {
       const total = Number(this.summary.total_amount_quote || 0)
