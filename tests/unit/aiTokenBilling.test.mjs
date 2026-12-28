@@ -199,7 +199,7 @@ test('Ollama uses the backend preset and activation requires an explicit model s
   assert.equal(sent.channels[0].default_model, 'gpt')
 })
 
-test('Ollama distinguishes empty installations and Docker network errors', async () => {
+test('Ollama distinguishes empty installations and missing enabled models', async () => {
   const { page } = load(panelPath, {
     discoverTokenModels: async () => ({ code: 1, data: { draft: true, items: [] } })
   })
@@ -211,8 +211,25 @@ test('Ollama distinguishes empty installations and Docker network errors', async
   assert.equal(page.missingLocalModel(local), 'removed:4b')
   await page.publishChannel(local, true)
   assert.equal(page.error, 'aiToken.localMissing')
-  await page.run(async () => { throw new Error('model_discovery_docker_localhost') })
-  assert.equal(page.error, 'aiToken.errorDockerLocalhost')
+})
+
+test('Docker guidance uses the recommended Ollama address across locales and works without presets', async () => {
+  const { page, component } = load(panelPath)
+  const compose = await loadRuntimeOverrides()
+  const recommended = 'https://host.docker.internal:11434/v1'
+  page.providerPresets = [{ provider: 'ollama', base_url: recommended, base_urls: [recommended] }]
+  page.localPreset = component.computed.localPreset.call(page)
+  const fail = async () => { throw new Error('model_discovery_docker_localhost') }
+  for (const locale of ['en-US', ...Object.keys(localeTargets)]) {
+    const messages = compose(locale)
+    page.$t = (key, params) => messages[key].replace('{address}', params.address)
+    await page.run(fail)
+    assert.ok(page.error.includes(recommended), locale)
+    assert.doesNotMatch(page.error, /http:\/\//)
+  }
+  page.localPreset = undefined
+  await page.run(fail)
+  assert.match(page.error, /host\.docker\.internal/)
 })
 
 test('draft discovery does not publish credentials or replace current routing', async () => {

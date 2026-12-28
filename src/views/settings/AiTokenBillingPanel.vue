@@ -316,6 +316,11 @@ export default {
       this.error = ''
       try { return await fn() } catch (e) {
         const code = e.response?.data?.msg || e.message
+        if (code === 'model_discovery_docker_localhost') {
+          const address = this.localPreset?.base_url || 'host.docker.internal'
+          this.error = this.$t('localModels.dockerLocalhost', { address })
+          return
+        }
         const detail = e.response?.data?.data || e.details
         if (['missing_model_rate', 'invalid_model_rate', 'invalid_model_id', 'invalid_model_limit'].includes(code) && typeof detail?.model === 'string') {
           this.modelSearch = detail.model.trim()
@@ -354,7 +359,6 @@ export default {
           https_required: 'errorHttps',
           invalid_ollama_url: 'errorLocalUrl',
           local_api_key_not_allowed: 'errorLocalKey',
-          model_discovery_docker_localhost: 'errorDockerLocalhost',
           model_discovery_local_unreachable: 'errorLocalNetwork',
           duplicate_channel_endpoint: 'errorDuplicateEndpoint',
           invalid_model_id: 'errorModelId',
