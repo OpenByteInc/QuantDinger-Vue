@@ -169,6 +169,52 @@ function savedSetup (page) {
   page.rememberConnections()
 }
 
+test('Ollama uses the backend preset and activation requires an explicit model selection', async () => {
+  const url = 'http://host.docker.internal:11434/v1'
+  const id = 'team/qwen3.5:4b'
+  let sent
+  const { page } = load(panelPath, {
+    discoverTokenModels: async (channelId, prices, draft) => {
+      assert.equal(channelId, 'ollama')
+      assert.equal(draft.base_url, url)
+      assert.equal(draft.api_key, '')
+      return { code: 1, data: { draft: true, items: [{ id, rates: { input: '0', output: '0' }, max_input: 3072, max_output: 1024 }] } }
+    },
+    saveTokenBilling: async payload => { sent = payload; return { code: 1, data: payload } }
+  })
+  savedSetup(page)
+  page.providerPresets = [{ provider: 'ollama', base_url: url, key_env: '', base_urls: [url] }]
+  page.selectProvider('ollama')
+  const channel = page.config.channels.at(-1)
+  await page.discover(channel)
+  assert.equal(page.error, '')
+  assert.equal(page.config.selected_channel, 'one')
+  assert.equal(channel.models[0].enabled, false)
+  assert.equal(sent, undefined)
+  page.toggleModel(channel, 0, true)
+  await page.publishChannel(channel, true)
+  assert.equal(sent.selected_channel, 'ollama')
+  assert.equal(sent.channels[1].default_model, id)
+  assert.equal(sent.channels[1].key_env, '')
+  assert.equal(sent.channels[0].default_model, 'gpt')
+})
+
+test('Ollama distinguishes empty installations and Docker network errors', async () => {
+  const { page } = load(panelPath, {
+    discoverTokenModels: async () => ({ code: 1, data: { draft: true, items: [] } })
+  })
+  savedSetup(page)
+  const local = { id: 'ollama', provider: 'ollama', base_url: 'http://localhost:11434/v1', models: [] }
+  await page.discover(local)
+  assert.equal(page.discoveryNotice, 'aiToken.localEmpty')
+  local.models.push({ id: 'removed:4b', enabled: true })
+  assert.equal(page.missingLocalModel(local), 'removed:4b')
+  await page.publishChannel(local, true)
+  assert.equal(page.error, 'aiToken.localMissing')
+  await page.run(async () => { throw new Error('model_discovery_docker_localhost') })
+  assert.equal(page.error, 'aiToken.errorDockerLocalhost')
+})
+
 test('draft discovery does not publish credentials or replace current routing', async () => {
   const requests = []
   const { page } = load(panelPath, {

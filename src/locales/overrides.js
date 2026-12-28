@@ -14,6 +14,7 @@ import fundamentalExpansionMessages from './lang/fundamental-expansion'
 import dataGovernanceMessages from './lang/data-governance'
 import agentConnectMessages from './lang/agent-connect'
 import aiTokenMessages from './lang/ai-token-billing'
+import localModelMessages from './lang/local-models'
 import strategyLiveRiskMessages, { gridOrderAuditMessages } from './lang/strategy-live-risk'
 import robotBuilderMessages from './lang/robot-builder-overrides'
 import billingPaymentMessages from './billing-payment-overrides'
@@ -98,6 +99,7 @@ function composeOverrides (lang) {
     ...(fundamentalExpansionMessages[lang] || fundamentalExpansionMessages['en-US']),
     ...(agentConnectMessages[lang] || agentConnectMessages['en-US']),
     ...(aiTokenMessages[lang] || aiTokenMessages['en-US']),
+    ...(localModelMessages[lang] || localModelMessages['en-US']),
     ...(strategyLiveRiskMessages[lang] || {}),
     ...(robotBuilderMessages[lang] || {}),
     ...(billingPaymentMessages[lang] || {}),

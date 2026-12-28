@@ -19,18 +19,32 @@
                 <label>{{ $t('aiToken.provider') }}<a-select :value="editingProvider || undefined" :placeholder="$t('aiToken.chooseProvider')" :aria-label="$t('aiToken.provider')" :disabled="busy" @change="selectProvider"><a-select-option v-for="p in providers" :key="p" :value="p">{{ providerName(p) }}</a-select-option></a-select></label>
                 <label v-if="providerChannels.length > 1">{{ $t('aiToken.connectionName') }}<a-select v-model="editingId" :aria-label="$t('aiToken.connectionName')" :disabled="busy"><a-select-option v-for="c in providerChannels" :key="c.id" :value="c.id">{{ c.id }}</a-select-option></a-select></label>
                 <template v-for="channel in editingChannels">
-                  <label :key="channel.id + '-key'"><span class="meter-key-label">{{ $t('aiToken.key') }}<a
+                  <label v-if="channel.provider !== 'ollama'" :key="channel.id + '-key'"><span class="meter-key-label">{{ $t('aiToken.key') }}<a
                     v-if="providerKeyUrl(channel.provider)"
                     :href="providerKeyUrl(channel.provider)"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="meter-key-link"
                     @click.stop>{{ $t('settings.link.getApiKey') }}</a></span><a-input-password v-model="channel.api_key" :placeholder="$t(channel.has_key ? 'aiToken.keyRetained' : 'aiToken.keyPlaceholder')" :disabled="busy" autocomplete="new-password" /></label>
-                  <label :key="channel.id + '-url'">{{ $t('aiToken.url') }}<a-input v-model="channel.base_url" :disabled="busy" /></label>
+                  <label :key="channel.id + '-url'">{{ $t('aiToken.url') }}
+                    <a-select
+                      v-if="channel.provider === 'ollama' && localPreset"
+                      v-model="channel.base_url"
+                      :disabled="busy"
+                      :aria-label="$t('aiToken.url')"
+                      @change="clearDiscovery">
+                      <a-select-option v-for="url in localPreset.base_urls" :key="url" :value="url">{{ url }}</a-select-option>
+                    </a-select>
+                    <a-input v-else v-model="channel.base_url" :disabled="busy" @change="clearDiscovery" />
+                  </label>
                 </template>
               </div>
               <template v-for="channel in editingChannels">
                 <div :key="channel.id" class="meter-connection-footer">
+                  <div v-if="channel.provider === 'ollama'" class="meter-note meter-local">
+                    <span>{{ $t('aiToken.localHint') }}</span>
+                    <a-button v-if="localPreset && channel.base_url !== localPreset.base_url" size="small" :disabled="busy" @click="useLocalAddress(channel)">{{ $t('aiToken.localReset') }}</a-button>
+                  </div>
                   <div class="meter-actions">
                     <a-button :type="channel.models.length ? 'default' : 'primary'" icon="cloud-download" :loading="busy && channelOperation === 'discover'" @click="discover(channel)">{{ $t(connectionSaved(channel) && channel.models.length ? 'aiToken.refreshModels' : 'aiToken.connectAndFetch') }}</a-button>
                     <details class="meter-connection-advanced meter-note"><summary>{{ $t('aiToken.connectionAdvanced') }}</summary>
@@ -38,6 +52,7 @@
                     </details>
                   </div>
                   <a-alert v-if="error && channelOperation !== 'publish'" type="error" :message="error" show-icon />
+                  <a-alert v-else-if="missingLocalModel(channel)" type="warning" :message="$t('aiToken.localMissing', { model: missingLocalModel(channel) })" show-icon />
                   <p v-else-if="discoveryNotice" class="meter-note" role="status">{{ discoveryNotice }}</p>
                 </div>
               </template>
@@ -228,6 +243,7 @@ export default {
     busy: false,
     error: '',
     discoveryNotice: '',
+    installedModels: {},
     channelOperation: '',
     focusedModel: null,
     renamedDefaultModel: null,
@@ -247,10 +263,11 @@ export default {
     modelStatuses: ['all', 'enabled', 'disabled', 'incomplete'],
     editingRate: null,
     rateKeys: ['input', 'output', 'cache_read', 'cache_write'],
-    providers: ['openrouter', 'openai', 'google', 'deepseek', 'grok', 'atlascloud', 'custom', 'minimax', 'litellm']
+    providers: ['openrouter', 'openai', 'google', 'deepseek', 'grok', 'atlascloud', 'ollama', 'custom', 'minimax', 'litellm']
   }),
   computed: {
     activeChannel () { return this.savedCatalog?.channels.find(c => c.id === this.savedCatalog.selected_channel) },
+    localPreset () { return this.providerPresets.find(c => c.provider === 'ollama' && c.base_urls?.length) },
     providerChannels () { return this.config.channels.filter(c => c.provider === this.editingProvider) },
     editingChannels () { return this.config.channels.filter(c => c.id === this.editingId) },
     filteredModels () {
@@ -334,7 +351,11 @@ export default {
           invalid_model_catalog: 'errorDiscoveryFormat',
           model_catalog_too_large: 'errorDiscoveryLarge',
           invalid_channel_url: 'errorDiscoveryUrl',
-          https_required: 'errorDiscoveryUrl',
+          https_required: 'errorHttps',
+          invalid_ollama_url: 'errorLocalUrl',
+          local_api_key_not_allowed: 'errorLocalKey',
+          model_discovery_docker_localhost: 'errorDockerLocalhost',
+          model_discovery_local_unreachable: 'errorLocalNetwork',
           duplicate_channel_endpoint: 'errorDuplicateEndpoint',
           invalid_model_id: 'errorModelId',
           invalid_model_limit: 'errorModelLimits',
@@ -399,6 +420,11 @@ export default {
       this.channelOperation = 'publish'
       return this.run(async () => {
         const connection = this.connectionDraft(channel)
+        const missing = this.missingLocalModel(channel)
+        if (missing) {
+          this.error = this.$t('aiToken.localMissing', { model: missing })
+          return
+        }
         for (const model of channel.models) this.renameModel(channel, model, model.id.trim())
         this.validateModels(channel)
         this.validateModelRates(channel)
@@ -529,7 +555,19 @@ export default {
       if (this.editingRate?.model === model && this.editingRate.key === key) this.editingRate.value = event.target.value
       this.$set(model.rates, key, event.target.value)
     },
+    missingLocalModel (channel) {
+      const installed = channel.provider === 'ollama' && this.installedModels[channel.base_url]
+      return installed && channel.models.find(m => m.enabled && !installed.has(m.id.trim()))?.id
+    },
+    clearDiscovery () {
+      this.discoveryNotice = this.error = ''
+    },
+    useLocalAddress (channel) {
+      channel.base_url = this.localPreset.base_url
+      this.clearDiscovery()
+    },
     providerName (provider) {
+      if (provider === 'ollama') return this.$t('aiToken.localProvider')
       return { openrouter: 'OpenRouter', openai: 'OpenAI', google: 'Google', deepseek: 'DeepSeek', grok: 'xAI / Grok', atlascloud: 'AtlasCloud', minimax: 'MiniMax', litellm: 'LiteLLM', custom: this.$t('aiToken.customProvider') }[provider] || provider
     },
     restoreEditor () {
@@ -550,7 +588,7 @@ export default {
       if (this.busy) return
       const provider = this.editingProvider
       if (!provider) return
-      const preset = usePreset === true && this.providerPresets.find(c => c.provider === provider)
+      const preset = (usePreset === true || provider === 'ollama') && this.providerPresets.find(c => c.provider === provider)
       let id = provider
       let suffix = 2
       while (this.config.channels.some(c => c.id === id)) id = provider + '-' + suffix++
@@ -587,6 +625,13 @@ export default {
         const draft = this.connectionSaved(channel) ? undefined : this.connectionDraft(channel)
         const data = this.unwrap(await discoverTokenModels(channel.id, this.pricingAssumptions(), draft))
         if (draft && data.draft !== true) throw new Error('draft_discovery_unavailable')
+        if (channel.provider === 'ollama') {
+          this.$set(this.installedModels, channel.base_url, data.truncated ? null : new Set(data.items.map(m => m.id)))
+          if (!data.items.length) {
+            this.discoveryNotice = this.$t('aiToken.localEmpty')
+            return
+          }
+        }
         const modelsById = new Map(channel.models.map(model => [model.id, model]))
         let loaded = 0
         data.items.forEach(metadata => {
@@ -694,6 +739,7 @@ export default {
 .meter-connection-advanced summary { cursor: pointer; }
 .meter-connection-footer > .meter-actions { margin-bottom: 8px; }
 .meter-connection-footer > p { margin: 8px 0 0; }
+.meter-local { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
 .meter-section-heading p { margin: 0; }
 .meter-empty { padding: 24px 12px; text-align: center; background: var(--qd-surface-subtle, #f7f9fc); color: var(--qd-text-secondary, #5f6b7a); border-radius: 6px; }
 .meter-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
@@ -722,7 +768,7 @@ export default {
 .meter-model-table td, .meter-model-table td:first-child { min-width: 0; }
 .meter-model-table th, .meter-model-table td { border-bottom: 1px solid var(--qd-border, #e2e8f0); overflow-wrap: anywhere; }
 .meter-model-table td { height: 48px; vertical-align: top; }
-.meter-model-table .meter-enabled { width: 52px; text-align: center; }
+.meter-model-table .meter-enabled { width: 72px; text-align: center; }
 .meter-model-table td.meter-enabled { padding-top: 14px; }
 .meter-model-table .meter-model-number { width: 12.5%; }
 .meter-model-table .meter-model-limit { width: 8.5%; }

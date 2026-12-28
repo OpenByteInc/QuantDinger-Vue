@@ -392,7 +392,7 @@ Object.assign(en, {
   "editModel": "Edit",
   "modelListEmpty": "Fetch the provider’s models or add one manually.",
   "modelListCapacity": "This connection has reached its {count}-model limit.",
-  "selectedModelsCount": "{count} models selected",
+  "selectedModelsCount": "Selected models: {count}",
   "saveWithoutSwitching": "Save without switching",
   "saveChannelChanges": "Save changes",
   "saveAndUseChannel": "Save and use provider",
