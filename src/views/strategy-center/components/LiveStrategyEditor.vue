@@ -454,6 +454,7 @@
 </template>
 
 <script>
+import { parseFlag, savedLeverage } from '@/utils/flags'
 import InvestmentForm from '@/components/run-tools/InvestmentForm.vue'
 import { compileScriptSource, createStrategy, getScriptSourceDetail, getScriptSourceList, getStrategyDetail, startStrategy, updateScriptSource, updateStrategy } from '@/api/strategy'
 import { mapState } from 'vuex'
@@ -698,7 +699,7 @@ export default {
       return Array.from(exchanges).join(' · ')
     },
     supportsStrategyV2Leverage () {
-      if (!this.strategyManifest.leverageAllowed) return false
+      if (!parseFlag(this.strategyManifest.leverageAllowed)) return false
       if (
         this.canEditSourceRuntime &&
         this.sourceRuntimeContract.hasProduct &&
@@ -922,8 +923,8 @@ export default {
         name: '',
         timeframe: '1d',
         initialCapital: Number(config.initial_capital) > 0 ? Number(config.initial_capital) : 1000,
-        leverageEnabled: Boolean(config.leverage_enabled),
-        leverage: Number(config.leverage) > 0 ? Number(config.leverage) : 1,
+        leverageEnabled: parseFlag(config.leverage_enabled),
+        leverage: savedLeverage(config.leverage_enabled, config.leverage),
         equityStopLossEnabled: this.mode !== 'edit',
         equityStopLossPct: 0.3,
         equityTakeProfitEnabled: false,
@@ -1085,8 +1086,8 @@ export default {
         name: strategy.strategy_name || '',
         timeframe: strategy.timeframe || '1d',
         initialCapital: Number(config.initial_capital || strategy.initial_capital || 10000),
-        leverageEnabled: Boolean(config.leverage_enabled),
-        leverage: Number(config.leverage || 1),
+        leverageEnabled: parseFlag(config.leverage_enabled),
+        leverage: savedLeverage(config.leverage_enabled, config.leverage),
         equityStopLossEnabled: equityStopLossPct > 0,
         equityStopLossPct: equityStopLossPct > 0 ? equityStopLossPct : 0.3,
         equityTakeProfitEnabled: equityTakeProfitPct > 0,
@@ -1096,7 +1097,7 @@ export default {
         directionMode: normalizeDirectionMode(config.direction_mode || config.position_side),
         disclaimer: strategy.execution_mode === 'live',
         notifyChannels: (strategy.notification_config && strategy.notification_config.channels) || [...DEFAULT_CHANNELS],
-        aiDecisionFilter: /^(true|1|yes|on)$/i.test(String(config.ai_decision_filter).trim()),
+        aiDecisionFilter: parseFlag(config.ai_decision_filter),
         templateParams: { ...this.parseObject(config.params) }
       }
       await this.loadSourceDetail(this.model.scriptSourceId, false)
@@ -1569,7 +1570,7 @@ export default {
           sourceId: Number(this.model.scriptSourceId),
           name: this.model.name,
           initialCapital: Number(this.model.initialCapital),
-          leverageEnabled: Boolean(this.model.leverageEnabled && this.supportsStrategyV2Leverage),
+          leverageEnabled: Boolean(this.model.leverageEnabled && this.supportsStrategyV2Leverage && Number(this.model.leverage) > 1),
           leverage: this.model.leverageEnabled ? Number(this.model.leverage || 1) : 1,
           equityStopLossPct: this.model.equityStopLossEnabled ? Number(this.model.equityStopLossPct) : 0,
           equityTakeProfitPct: this.model.equityTakeProfitEnabled ? Number(this.model.equityTakeProfitPct) : 0,

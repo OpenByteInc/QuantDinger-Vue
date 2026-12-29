@@ -1172,6 +1172,7 @@
 </template>
 
 <script>
+import { parseFlag } from '@/utils/flags'
 import { getSettingsSchema, getSettingsValues, saveSettings, getOpenRouterBalance, getMarketCatalogOverview, syncMarketCatalog } from '@/api/settings'
 import { getMarketModules } from '@/api/marketModules'
 import { getProfessionalReportDataSources } from '@/api/fast-analysis'
@@ -1671,10 +1672,10 @@ export default {
         credits_once: Number(plan.credits_once || 0),
         credits_monthly: Number(plan.credits_monthly || 0),
         strategy_limit: plan.product_type === 'credits' ? 0 : Math.max(1, Number(plan.strategy_limit || 10)),
-        referral_eligible: !!plan.referral_eligible,
-        is_lifetime: !!plan.is_lifetime,
-        is_active: plan.is_active !== false,
-        is_popular: !!plan.is_popular,
+        referral_eligible: parseFlag(plan.referral_eligible),
+        is_lifetime: parseFlag(plan.is_lifetime),
+        is_active: parseFlag(plan.is_active, true),
+        is_popular: parseFlag(plan.is_popular),
         sort_order: Number(plan.sort_order || 0),
         stripe_price_id: plan.stripe_price_id || ''
       }

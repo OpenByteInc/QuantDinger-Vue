@@ -27,7 +27,7 @@ const backtestRangeLocaleSource = fs.readFileSync(backtestRangeLocalePath, 'utf8
 test('backtest center compiles a source manifest before accepting runtime controls', () => {
   assert.match(source, /compileScriptSource\(\{ sourceId \}\)/)
   assert.match(source, /this\.manifest = compiled\.data && compiled\.data\.manifest/)
-  assert.match(source, /return Boolean\(this\.manifest && this\.manifest\.leverageAllowed\)/)
+  assert.match(source, /return parseFlag\(this\.manifest && this\.manifest\.leverageAllowed\)/)
 })
 
 test('backtest leverage is clamped and checked against the source manifest', () => {

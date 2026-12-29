@@ -597,6 +597,7 @@
 </template>
 
 <script>
+import { parseFlag, savedLeverage } from '@/utils/flags'
 import * as echarts from 'echarts'
 import moment from 'moment'
 import sha256 from 'crypto-js/sha256'
@@ -931,7 +932,7 @@ export default {
       return this.manifest ? this.$t('strategyV2.backtest.readyDesc') : this.$t('backtest-center.emptyResult')
     },
     leverageAllowed () {
-      return Boolean(this.manifest && this.manifest.leverageAllowed)
+      return parseFlag(this.manifest && this.manifest.leverageAllowed)
     },
     maxLeverage () {
       return Number((this.manifest && this.manifest.maxLeverage) || 1)
@@ -1536,7 +1537,7 @@ export default {
         context: { startDate: context.start_date, endDate: context.end_date, initialCapital: context.initial_capital, commission: context.commission, slippage: context.slippage }
       })
       if (Number(this.form.sourceId) === Number(study.sourceId)) {
-        this.form.leverage = Number(context.leverage) || 1
+        this.form.leverage = savedLeverage(context.leverage_enabled, context.leverage)
         this.form.leverageEnabled = this.form.leverage > 1
       }
     },
@@ -2028,9 +2029,9 @@ export default {
         else if (assumptions.commission !== undefined) this.form.commission = Number(assumptions.commission)
         if (run.slippage !== undefined && run.slippage !== null) this.form.slippage = Number(run.slippage)
         else if (assumptions.slippage !== undefined) this.form.slippage = Number(assumptions.slippage)
-        this.form.leverage = Math.max(1, Number(leverage || 1))
+        this.form.leverage = savedLeverage(assumptions.leverageEnabled, leverage)
         this.form.leverageEnabled = assumptions.leverageEnabled !== undefined
-          ? Boolean(assumptions.leverageEnabled)
+          ? parseFlag(assumptions.leverageEnabled)
           : this.form.leverage > 1
         if (run.start_date || assumptions.startDate) this.form.startDate = moment(run.start_date || assumptions.startDate)
         if (run.end_date || assumptions.endDate) this.form.endDate = moment(run.end_date || assumptions.endDate)

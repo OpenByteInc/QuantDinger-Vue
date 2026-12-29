@@ -1304,6 +1304,7 @@
 </template>
 
 <script>
+import { parseFlag } from '@/utils/flags'
 import CodeMirror from 'codemirror'
 import 'codemirror/lib/codemirror.css'
 import 'codemirror/mode/python/python'
@@ -3443,11 +3444,11 @@ export default {
             description: nextDescription,
             allowEmptyDraft: true,
             userid: this.userId,
-            publishToCommunity: !!indicator.publish_to_community,
+            publishToCommunity: parseFlag(indicator.publish_to_community),
             pricingType: indicator.pricing_type || 'free',
             price: Number(indicator.price || 0),
-            vipFree: !!indicator.vip_free,
-            codeHidden: !!indicator.is_encrypted
+            vipFree: parseFlag(indicator.vip_free),
+            codeHidden: parseFlag(indicator.is_encrypted, indicator.is_encrypted != null)
           }
         })
         if (res && res.code === 1) {
@@ -4491,7 +4492,8 @@ export default {
       }
       const indicator = this.selectedIndicatorObj || {}
       const code = this.cmInstance ? this.cmInstance.getValue() : (this.currentCode || indicator.code || '')
-      if (!indicator.publish_to_community) {
+      const published = parseFlag(indicator.publish_to_community)
+      if (!published) {
         const qualityOk = await this.ensureCodeQualityBeforePublish(code, { runtimeCheck: false })
         if (!qualityOk) return
       }
@@ -4501,12 +4503,12 @@ export default {
       }
       const name = this.resolveIndicatorNameForSave(indicator, code)
       const description = this.resolveIndicatorDescriptionForSave(indicator, code)
-      this.publishIndicator = { ...indicator, name, code }
+      this.publishIndicator = { ...indicator, publish_to_community: published, name, code }
       this.publishPricingType = indicator.pricing_type || 'free'
       this.publishPrice = indicator.price || 10
       this.publishDescription = description
-      this.publishVipFree = !!indicator.vip_free
-      this.publishCodeHidden = !!indicator.is_encrypted
+      this.publishVipFree = parseFlag(indicator.vip_free)
+      this.publishCodeHidden = parseFlag(indicator.is_encrypted, indicator.is_encrypted != null)
       this.showPublishModal = true
     },
     buildIndicatorToStrategyContext () {

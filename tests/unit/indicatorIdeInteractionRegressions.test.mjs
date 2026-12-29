@@ -375,7 +375,9 @@ test('indicator creation never falls back to an existing maximum id', () => {
 })
 
 test('saving an indicator preserves its marketplace publication settings', () => {
-  assert.match(indicatorIdeSource, /async saveIndicator \(\)[\s\S]*?publishToCommunity: !!indicator\.publish_to_community/)
+  assert.match(indicatorIdeSource, /async saveIndicator \(\)[\s\S]*?publishToCommunity: parseFlag\(indicator\.publish_to_community\)/)
+  assert.match(indicatorIdeSource, /vipFree: parseFlag\(indicator\.vip_free\)/)
+  assert.match(indicatorIdeSource, /codeHidden: parseFlag\(indicator\.is_encrypted,/)
   assert.match(indicatorIdeSource, /pricingType: indicator\.pricing_type \|\| 'free'/)
   assert.match(indicatorIdeSource, /const saved = await this\.saveIndicator\(\)[\s\S]*?if \(!saved\) return/)
 })
