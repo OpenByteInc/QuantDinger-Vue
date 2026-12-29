@@ -300,7 +300,7 @@ Object.assign(en, {
   errorDiscoveryNetwork: 'Cannot connect to the provider. Check the API address, server network, proxy and TLS configuration.',
   errorDiscoveryRedirect: 'The API address redirected. To protect the key, redirects are blocked. Save the direct API base URL and retry.',
   errorDiscoveryNative: 'Native LiteLLM SDK routing has no model-list endpoint. Add model IDs manually, or configure a LiteLLM Proxy API URL.',
-  errorDiscoveryUrl: 'Enter and save the API base URL in step 1 first.',
+  errorDiscoveryUrl: 'Enter a valid API base URL.',
   errorDiscoveryFormat: 'The provider did not return a valid model list. Check the endpoint or add models manually.',
   errorDiscoveryLarge: 'The provider model list exceeds the response size limit. Use a filtered endpoint or add models manually.'
 })
@@ -318,7 +318,7 @@ Object.assign(zh, {
   errorDiscoveryNetwork: '无法连接渠道商，请检查 API 地址、服务器网络、代理及 TLS 配置。',
   errorDiscoveryRedirect: 'API 地址发生跳转。为保护密钥，系统未跟随跳转；请保存直达的 API 基础地址后重试。',
   errorDiscoveryNative: '原生 LiteLLM SDK 没有统一模型列表接口。请手动添加模型 ID，或配置 LiteLLM Proxy 的 API 地址。',
-  errorDiscoveryUrl: '请先在第 1 步填写并保存 API 基础地址。',
+  errorDiscoveryUrl: '请输入有效的 API 基础地址。',
   errorDiscoveryFormat: '渠道商未返回有效模型列表，请检查接口地址或手动添加模型。',
   errorDiscoveryLarge: '渠道商返回的模型列表过大，请使用支持筛选的接口或手动添加模型。'
 })
@@ -336,7 +336,7 @@ Object.assign(tw, {
   errorDiscoveryNetwork: '無法連接渠道商，請檢查 API 位址、伺服器網路、代理及 TLS 設定。',
   errorDiscoveryRedirect: 'API 位址發生重新導向。為保護金鑰，系統未跟隨跳轉；請儲存直達的 API 基礎位址後重試。',
   errorDiscoveryNative: '原生 LiteLLM SDK 沒有統一模型列表介面。請手動新增模型 ID，或設定 LiteLLM Proxy 的 API 位址。',
-  errorDiscoveryUrl: '請先在第 1 步填寫並儲存 API 基礎位址。',
+  errorDiscoveryUrl: '請輸入有效的 API 基礎位址。',
   errorDiscoveryFormat: '渠道商未回傳有效模型列表，請檢查介面位址或手動新增模型。',
   errorDiscoveryLarge: '渠道商回傳的模型列表過大，請使用支援篩選的介面或手動新增模型。'
 })

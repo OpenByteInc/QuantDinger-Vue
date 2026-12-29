@@ -1,5 +1,7 @@
 export default {
   'en-US': {
+    'aiToken.errorLocalSetup': 'Ollama requires QuantDinger v7.2.6 or later on both the backend and desktop. Update both, reload this page and select Ollama (local).',
+    'aiToken.errorLocalDocker': 'This Docker address is unavailable to the backend. If Ollama runs on the same machine as the backend, try {address}.',
     'aiToken.localMissing': 'Ollama did not list {model}. Check the address, install the model and refresh, or disable it on desktop.',
     'aiToken.localProvider': 'Ollama (local)',
     'aiToken.localHint': 'The server connects directly without an API key. New models start at zero credits. Review the rates and token limits before enabling them.',
@@ -12,6 +14,8 @@ export default {
     'aiToken.errorLocalKey': 'This local connection requires a blank API key.'
   },
   'zh-CN': {
+    'aiToken.errorLocalSetup': '接入 Ollama 需要后端和 PC 端均为 v7.2.6 或以上版本。请升级后刷新页面，选择「Ollama（本地模型）」。',
+    'aiToken.errorLocalDocker': '当前后端不支持这个 Docker 地址。若 Ollama 与后端在同一台机器上，请尝试 {address}。',
     'aiToken.localMissing': 'Ollama 未列出已启用的 {model}。请核对地址，安装模型后刷新，或在 PC 端停用它。',
     'aiToken.localProvider': 'Ollama（本地模型）',
     'aiToken.localHint': '由服务器直连，无需 API Key。新模型默认不扣积分，启用前请核对费率和 Token 上限。',
@@ -24,6 +28,8 @@ export default {
     'aiToken.errorLocalKey': '本地直连请留空 API Key。'
   },
   'zh-TW': {
+    'aiToken.errorLocalSetup': '使用 Ollama 需要後端和電腦版皆為 v7.2.6 或更新版本。請升級後重新整理頁面，選擇「Ollama（本機模型）」。',
+    'aiToken.errorLocalDocker': '目前後端不支援這個 Docker 位址。若 Ollama 與後端在同一台機器上，請試用 {address}。',
     'aiToken.localMissing': 'Ollama 未列出已啟用的 {model}。請確認位址、安裝模型後重新整理，或在電腦版停用它。',
     'aiToken.localProvider': 'Ollama（本機模型）',
     'aiToken.localHint': '由伺服器直接連線，不需 API Key。新模型預設不扣點，啟用前請確認費率和 Token 上限。',
@@ -36,6 +42,8 @@ export default {
     'aiToken.errorLocalKey': '本機直連請留空 API Key。'
   },
   'ja-JP': {
+    'aiToken.errorLocalSetup': 'Ollama にはバックエンドとデスクトップ版の両方で v7.2.6 以降が必要です。更新後にページを再読み込みし、Ollama（ローカル）を選択してください。',
+    'aiToken.errorLocalDocker': 'この Docker アドレスはバックエンドでは使用できません。Ollama がバックエンドと同じマシンで動作している場合は {address} をお試しください。',
     'aiToken.localMissing': '有効な {model} が見つかりません。URL を確認してモデルを取得し再読み込みするか、PC 版で無効にしてください。',
     'aiToken.localProvider': 'Ollama（ローカル）',
     'aiToken.localHint': 'サーバーから API キーなしで直接接続します。新規モデルは初期設定で無料です。有効化前に料金とトークン上限を確認してください。',
@@ -48,6 +56,8 @@ export default {
     'aiToken.errorLocalKey': 'ローカル接続では API キーを空欄にしてください。'
   },
   'ko-KR': {
+    'aiToken.errorLocalSetup': 'Ollama를 사용하려면 백엔드와 데스크톱 모두 v7.2.6 이상이어야 합니다. 업데이트 후 페이지를 새로 고치고 Ollama(로컬)를 선택하세요.',
+    'aiToken.errorLocalDocker': '백엔드에서 이 Docker 주소를 사용할 수 없습니다. Ollama가 백엔드와 같은 컴퓨터에서 실행 중이면 {address} 주소를 사용해 보세요.',
     'aiToken.localMissing': 'Ollama에 활성 모델 {model}이 없습니다. 주소를 확인하고 설치 후 새로고침하거나 PC에서 비활성화하세요.',
     'aiToken.localProvider': 'Ollama(로컬)',
     'aiToken.localHint': '서버에서 API 키 없이 직접 연결합니다. 신규 모델의 기본 요금은 0입니다. 활성화 전 요금과 토큰 한도를 확인하세요.',
@@ -60,6 +70,8 @@ export default {
     'aiToken.errorLocalKey': '로컬 연결에서는 API 키를 비워 두세요.'
   },
   'de-DE': {
+    'aiToken.errorLocalSetup': 'Ollama erfordert für Backend und Desktop mindestens v7.2.6. Aktualisieren Sie beide, laden Sie die Seite neu und wählen Sie Ollama (lokal).',
+    'aiToken.errorLocalDocker': 'Diese Docker-Adresse ist für das Backend nicht verfügbar. Wenn Ollama auf demselben Rechner wie das Backend läuft, versuchen Sie {address}.',
     'aiToken.localMissing': 'Ollama meldet {model} nicht. Adresse prüfen, Modell installieren und aktualisieren oder am PC deaktivieren.',
     'aiToken.localProvider': 'Ollama (lokal)',
     'aiToken.localHint': 'Der Server verbindet sich direkt ohne API-Schlüssel. Neue Modelle kosten anfangs keine Credits. Vor der Aktivierung Tarife und Token-Limits prüfen.',
@@ -72,6 +84,8 @@ export default {
     'aiToken.errorLocalKey': 'API-Schlüssel bei lokaler Verbindung leer lassen.'
   },
   'fr-FR': {
+    'aiToken.errorLocalSetup': 'Ollama nécessite la version v7.2.6 ou ultérieure du serveur et du client de bureau. Mettez les deux à jour, rechargez la page et sélectionnez Ollama (modèles locaux).',
+    'aiToken.errorLocalDocker': 'Cette adresse Docker est indisponible pour le serveur. Si Ollama tourne sur la même machine que le serveur, essayez {address}.',
     'aiToken.localMissing': 'Ollama ne liste pas {model}. Vérifiez l’adresse, installez le modèle puis actualisez, ou désactivez-le sur ordinateur.',
     'aiToken.localProvider': 'Ollama (modèles locaux)',
     'aiToken.localHint': 'Connexion directe du serveur sans clé API. Les nouveaux modèles sont gratuits par défaut. Vérifiez les tarifs et limites de jetons avant activation.',
@@ -84,6 +98,8 @@ export default {
     'aiToken.errorLocalKey': 'Laissez la clé API vide pour une connexion locale.'
   },
   'ru-RU': {
+    'aiToken.errorLocalSetup': 'Для Ollama нужна версия v7.2.6 или новее на сервере и в настольном клиенте. Обновите оба компонента, перезагрузите страницу и выберите Ollama.',
+    'aiToken.errorLocalDocker': 'Сервер не поддерживает этот адрес Docker. Если Ollama работает на той же машине, что и сервер, попробуйте {address}.',
     'aiToken.localMissing': 'Модель {model} не найдена. Проверьте адрес, установите модель и обновите список или отключите её на ПК.',
     'aiToken.localProvider': 'Ollama (локально)',
     'aiToken.localHint': 'Прямое подключение с сервера без ключа API. По умолчанию новые модели бесплатны. Перед включением проверьте тарифы и лимиты токенов.',
@@ -96,6 +112,8 @@ export default {
     'aiToken.errorLocalKey': 'Для локального подключения оставьте ключ API пустым.'
   },
   'vi-VN': {
+    'aiToken.errorLocalSetup': 'Ollama yêu cầu cả máy chủ và ứng dụng máy tính chạy phiên bản v7.2.6 trở lên. Hãy cập nhật cả hai, tải lại trang rồi chọn Ollama.',
+    'aiToken.errorLocalDocker': 'Máy chủ không hỗ trợ địa chỉ Docker này. Nếu Ollama chạy trên cùng máy với máy chủ, hãy thử {address}.',
     'aiToken.localMissing': 'Ollama không liệt kê {model}. Kiểm tra địa chỉ, cài mô hình rồi làm mới hoặc tắt mô hình trên máy tính.',
     'aiToken.localProvider': 'Ollama (cục bộ)',
     'aiToken.localHint': 'Máy chủ kết nối trực tiếp không cần khóa API. Mô hình mới mặc định miễn phí. Kiểm tra phí và giới hạn token trước khi bật.',
@@ -108,6 +126,8 @@ export default {
     'aiToken.errorLocalKey': 'Để trống khóa API cho kết nối cục bộ.'
   },
   'th-TH': {
+    'aiToken.errorLocalSetup': 'Ollama ต้องใช้ทั้งเซิร์ฟเวอร์และแอปเดสก์ท็อปเวอร์ชัน v7.2.6 ขึ้นไป อัปเดตทั้งสองส่วน โหลดหน้านี้ใหม่ แล้วเลือก Ollama',
+    'aiToken.errorLocalDocker': 'เซิร์ฟเวอร์ไม่รองรับที่อยู่ Docker นี้ หาก Ollama ทำงานบนเครื่องเดียวกับเซิร์ฟเวอร์ ให้ลองใช้ {address}',
     'aiToken.localMissing': 'ไม่พบ {model} ใน Ollama ตรวจสอบที่อยู่ ติดตั้งโมเดลและรีเฟรช หรือปิดใช้งานบนพีซี',
     'aiToken.localProvider': 'Ollama (ในเครื่อง)',
     'aiToken.localHint': 'เซิร์ฟเวอร์เชื่อมต่อโดยตรงโดยไม่ใช้คีย์ API โมเดลใหม่ไม่คิดเครดิตตามค่าเริ่มต้น โปรดตรวจสอบอัตราและขีดจำกัดโทเคนก่อนเปิดใช้',
@@ -120,6 +140,8 @@ export default {
     'aiToken.errorLocalKey': 'เว้นคีย์ API ว่างสำหรับการเชื่อมต่อในเครื่อง'
   },
   'ar-SA': {
+    'aiToken.errorLocalSetup': 'يتطلب Ollama إصدار v7.2.6 أو أحدث للخادم وتطبيق سطح المكتب. حدّث كليهما ثم أعد تحميل الصفحة واختر Ollama.',
+    'aiToken.errorLocalDocker': 'عنوان Docker هذا غير متاح للخادم. إذا كان Ollama يعمل على جهاز الخادم نفسه، فجرّب {address}.',
     'aiToken.localMissing': 'لم يعرض Ollama النموذج {model}. تحقق من العنوان وثبّت النموذج ثم حدّث القائمة أو عطّله من الكمبيوتر.',
     'aiToken.localProvider': 'Ollama (محلي)',
     'aiToken.localHint': 'يتصل الخادم مباشرة دون مفتاح API. النماذج الجديدة مجانية افتراضيًا. راجع الأسعار وحدود الرموز قبل التفعيل.',

@@ -232,6 +232,58 @@ test('Docker guidance uses the recommended Ollama address across locales and wor
   assert.match(page.error, /host\.docker\.internal/)
 })
 
+test('a rejected Docker Ollama URL identifies legacy backends without saving or retrying', async () => {
+  const url = 'http://host.docker.internal:11434/v1'
+  const calls = []
+  const { page } = load(panelPath, {
+    discoverTokenModels: async (id, pricing, draft) => {
+      calls.push(draft)
+      throw { response: { data: { msg: 'model_discovery_url_required' } } }
+    }
+  })
+  savedSetup(page)
+  const draft = { id: 'other', provider: 'custom', base_url: ' ' + url + '/ ', models: [] }
+  await page.discover(draft)
+  assert.equal(page.error, 'aiToken.errorLocalSetup')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].base_url, url)
+  assert.equal(calls[0].api_key, '')
+  assert.equal(page.savedCatalog.selected_channel, 'one')
+  for (const base_url of ['', 'https://unlisted.example/v1', url + '/other', url.replace('internal', 'internal.example')]) {
+    await page.discover({ ...draft, base_url })
+    assert.equal(page.error, 'aiToken.errorDiscoveryUrl')
+  }
+  await page.discover({ ...draft, provider: 'ollama', base_url: '' })
+  assert.equal(page.error, 'aiToken.errorLocalSetup')
+})
+
+test('native backends recommend their own Ollama address and network failures stay distinct', async () => {
+  let msg = 'https_required'
+  const { page } = load(panelPath, { discoverTokenModels: async () => ({ code: 0, msg }) })
+  savedSetup(page)
+  const address = 'http://127.0.0.1:11434/v1'
+  page.localPreset = { base_url: address, base_urls: [address] }
+  page.$t = (key, params) => params ? key + ' ' + params.address : key
+  const draft = { id: 'other', provider: 'custom', base_url: 'http://host.docker.internal:11434/v1', models: [] }
+  await page.discover(draft)
+  assert.equal(page.error, 'aiToken.errorLocalDocker ' + address)
+  await page.discover({ ...draft, base_url: 'http://example.com/v1' })
+  assert.equal(page.error, 'aiToken.errorHttps')
+  msg = 'model_discovery_local_unreachable'
+  await page.discover(draft)
+  assert.equal(page.error, 'aiToken.errorLocalNetwork')
+})
+
+test('all locales distinguish local setup from URL validation without requiring a save', async () => {
+  const compose = await loadRuntimeOverrides()
+  for (const locale of ['en-US', ...Object.keys(localeTargets)]) {
+    const messages = compose(locale)
+    assert.match(messages['aiToken.errorLocalSetup'], /7\.2\.6/, locale)
+    assert.match(messages['aiToken.errorLocalDocker'], /\{address\}/, locale)
+    assert.doesNotMatch(messages['aiToken.errorDiscoveryUrl'], /save|保存|儲存|step 1/i, locale)
+  }
+})
+
 test('draft discovery does not publish credentials or replace current routing', async () => {
   const requests = []
   const { page } = load(panelPath, {

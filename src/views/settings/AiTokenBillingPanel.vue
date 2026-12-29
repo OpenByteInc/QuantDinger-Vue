@@ -310,12 +310,31 @@ export default {
       }
       return Object.prototype.hasOwnProperty.call(urls, provider) ? urls[provider] : ''
     },
-    async run (fn) {
+    baseUrl (channel) {
+      return (channel.base_url || '').trim().replace(/\/+$/, '')
+    },
+    localSetupError (code, channel) {
+      if (!channel || !['model_discovery_url_required', 'invalid_channel_url', 'invalid_ollama_url', 'https_required', 'invalid_provider'].includes(code)) return ''
+      const url = this.baseUrl(channel)
+      const dockerUrl = /^http:\/\/(?:host\.docker\.internal|ollama):11434\/v1$/.test(url)
+      if (channel.provider !== 'ollama' && !(channel.provider === 'custom' && dockerUrl)) return ''
+      if (!this.localPreset && !this.presetsFailed) return this.$t('aiToken.errorLocalSetup')
+      if (dockerUrl && this.localPreset && !this.localPreset.base_urls.includes(url)) {
+        return this.$t('aiToken.errorLocalDocker', { address: this.localPreset.base_url })
+      }
+      return ''
+    },
+    async run (fn, channel) {
       if (this.busy) return
       this.busy = true
       this.error = ''
       try { return await fn() } catch (e) {
         const code = e.response?.data?.msg || e.message
+        const setupError = this.localSetupError(code, channel)
+        if (setupError) {
+          this.error = setupError
+          return
+        }
         if (code === 'model_discovery_docker_localhost') {
           const address = this.localPreset?.base_url || 'host.docker.internal'
           this.error = this.$t('localModels.dockerLocalhost', { address })
@@ -408,7 +427,7 @@ export default {
     connectionDraft (channel) {
       const draft = {
         provider: channel.provider,
-        base_url: (channel.base_url || '').trim().replace(/\/+$/, ''),
+        base_url: this.baseUrl(channel),
         api_key: (channel.api_key || '').trim()
       }
       const saved = this.savedCatalog.channels.find(c => c.id === channel.id)
@@ -460,7 +479,7 @@ export default {
           if (JSON.parse(key)[0] === channel.id) delete this.pendingPrices[key]
         }
         this.$message.success(this.$t('aiToken.modelsSaved'))
-      })
+      }, channel)
     },
     resetModelFilters () { this.modelSearch = ''; this.modelFilter = 'all'; this.modelPage = 1 },
     enabledModels (channel) { return channel.models.filter(m => m.enabled && m.usage_verified && this.modelComplete(m)) },
@@ -658,7 +677,7 @@ export default {
           }
         })
         this.discoveryNotice = this.$t('aiToken.modelCatalogLoaded', { count: loaded }) + (data.truncated && channel.models.length < this.channelModelLimit ? ' ' + this.$t('aiToken.truncated') : '')
-      })
+      }, channel)
     },
     pricingSnapshot () {
       return JSON.stringify({ ...this.pricingAssumptions(), channels: this.config.channels.map(c => ({ id: c.id, enabled: c.enabled, models: c.models.map(m => ({ id: m.id, enabled: m.enabled, costs: m.costs, rates: m.rates })) })) })
