@@ -291,18 +291,20 @@ test('delete confirmation only submits once for the same stopped strategy after 
     canDeleteStrategy: { get: method('canDeleteStrategy') },
     deleteDialogOpen: { get: method('deleteDialogOpen') }
   })
+  const options = { keep_positions: false, delete_snapshot: 'current' }
   const confirm = method('confirmDelete').bind(state)
   for (const item of [null, { id: 8 }, { id: 7, status: 'running' }, { id: 7, status: 'stopping' }]) {
     state.selectedStrategy = item
-    confirm()
+    confirm(options)
   }
   state.selectedStrategy = { id: 7, status: 'stopped' }
   state.controlLoadingId = 7
-  confirm()
-  assert.deepEqual(events, [])
+  confirm(options)
   state.controlLoadingId = null
   confirm()
-  confirm()
-  assert.deepEqual(events, [['delete', state.selectedStrategy]])
+  assert.deepEqual(events, [])
+  confirm(options)
+  confirm(options)
+  assert.deepEqual(events, [['delete', state.selectedStrategy, options]])
   assert.equal(state.deleteDialogOpen, false)
 })

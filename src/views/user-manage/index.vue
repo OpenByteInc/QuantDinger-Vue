@@ -693,11 +693,12 @@
                     <a-icon type="user" />
                   </a-button>
                 </a-tooltip>
-                <a-tooltip :title="$t('common.delete') || 'Delete'">
+                <a-tooltip :title="record.status === 'stopped' ? $t('common.delete') : $t('strategyV2.stopBeforeDelete')">
                   <a-button
                     type="link"
                     size="small"
                     class="danger-link"
+                    :disabled="record.status !== 'stopped' || strategyTogglingId === record.id"
                     :loading="strategyDeletingId === record.id"
                     @click.stop="handleStrategyDelete(record)"
                   >
@@ -2510,12 +2511,17 @@ export default {
     },
 
     handleStrategyDelete (record) {
-      if (!record || !record.id) return
+      if (!record?.id || record.status !== 'stopped' || this.strategyTogglingId === record.id) return
+      const showError = error => {
+        const reason = error?.response?.data?.msg || error?.msg || error?.backendMessage
+        if (reason === 'strategyV2.deleteOpenPositions') return this.$message.error(this.$t('systemOverview.deleteWithPositions'))
+        this.$message.error(this.$t(reason?.startsWith?.('strategyV2.') && this.$te(reason) ? reason : 'common.deleteFailed'))
+      }
       this.$confirm({
-        title: this.$t('systemOverview.confirmDeleteTitle') || '删除该策略？',
-        content: this.$t('systemOverview.confirmDeleteDesc') || '删除后不可恢复；如果策略正在运行，系统会先停止再删除。',
-        okText: this.$t('common.delete') || '删除',
-        cancelText: this.$t('common.cancel') || '取消',
+        title: this.$t('systemOverview.confirmDeleteTitle'),
+        content: this.$t('systemOverview.confirmDeleteDesc'),
+        okText: this.$t('common.delete'),
+        cancelText: this.$t('common.cancel'),
         okType: 'danger',
         onOk: async () => {
           this.strategyDeletingId = record.id
@@ -2525,10 +2531,10 @@ export default {
               this.$message.success(res.msg || (this.$t('common.deleteSuccess') || 'Deleted'))
               await this.loadSystemStrategies()
             } else {
-              this.$message.error(res?.msg || this.$t('common.deleteFailed'))
+              showError(res)
             }
           } catch (e) {
-            this.$message.error(this.$t('common.deleteFailed'))
+            showError(e)
           } finally {
             this.strategyDeletingId = null
           }

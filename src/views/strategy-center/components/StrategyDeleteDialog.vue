@@ -6,7 +6,7 @@
     :mask-closable="false"
     :closable="!submitting"
     :keyboard="!submitting"
-    :wrap-class-name="'run-delete-dialog investment-delete-dialog' + (dark ? ' run-delete-dialog--dark' : '')"
+    :wrap-class-name="'run-delete-dialog' + (dark ? ' run-delete-dialog--dark' : '')"
     transition-name="fade"
     @cancel="cancel"
   >
@@ -52,7 +52,7 @@
 import { getStrategyCommandStatus, getStrategyDeletePreview, stopStrategy } from '@/api/strategy'
 
 export default {
-  name: 'InvestmentDeleteDialog',
+  name: 'StrategyDeleteDialog',
   props: {
     strategy: { type: Object, required: true },
     accountLabel: { type: String, default: '' },
@@ -69,7 +69,7 @@ export default {
         return [{ key: 'close', title: 'strategyCenter.console.settleVirtualPositions', hint: 'strategyCenter.console.settleVirtualPositionsConfirm' }]
       }
       const choices = [{ key: 'close', title: 'strategyV2.deleteCloseFirst', hint: 'strategyV2.deleteCloseHint' }]
-      if (this.preview?.can_keep) choices.push({ key: 'keep', title: 'strategyV2.deleteKeep', hint: 'strategyV2.deleteKeepHint' })
+      if (this.preview?.can_keep === true) choices.push({ key: 'keep', title: 'strategyV2.deleteKeep', hint: 'strategyV2.deleteKeepHint' })
       return choices
     },
     ready () {
@@ -108,6 +108,7 @@ export default {
       if (this.loading || this.disposed) return
       this.action = ''
       this.error = ''
+      this.preview = null
       this.loading = true
       try {
         const res = await getStrategyDeletePreview(this.strategy.id)
@@ -115,6 +116,9 @@ export default {
         const data = res?.data
         if (res?.code !== 1 || !data?.snapshot || !Array.isArray(data.positions) ||
           Number(data.id) !== Number(this.strategy.id)) throw res
+        if (data.execution_mode && data.execution_mode !== this.strategy.execution_mode) {
+          return this.fail({ msg: 'strategyV2.deleteStateChanged' })
+        }
         this.preview = data
       } catch (err) {
         if (!this.disposed) this.fail(err)

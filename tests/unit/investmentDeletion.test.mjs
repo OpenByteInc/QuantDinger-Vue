@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import riskLocales from '../../src/locales/lang/strategy-live-risk.js'
 
-const vue = readFileSync(new URL('../../src/views/strategy-center/components/InvestmentDeleteDialog.vue', import.meta.url), 'utf8')
+const vue = readFileSync(new URL('../../src/views/strategy-center/components/StrategyDeleteDialog.vue', import.meta.url), 'utf8')
 const script = vue.split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm, '').replace('export default', 'return')
 const snapshot = (positions = [{ symbol: '02313.HK', side: 'long', size: '100.00' }], version = 'a') => ({
   code: 1,
@@ -136,7 +136,17 @@ test('a flat preview waits for the parent stop state to clear before allowing co
   assert.equal(sent.length, 1)
 })
 
-test('changing strategy or starting again dismisses an outstanding investment confirmation', () => {
+test('ordinary strategies cannot submit a live close from a stale signal preview', async () => {
+  const data = snapshot()
+  data.data.execution_mode = 'live'
+  const { state, sent } = dialog({ read: async () => data, mode: 'signal' })
+  await state.refresh()
+  assert.equal(state.error, 'strategyV2.deleteStateChanged')
+  await state.confirm()
+  assert.deepEqual(sent, [])
+})
+
+test('changing strategy or starting again dismisses an outstanding deletion confirmation', () => {
   const source = readFileSync(new URL('../../src/views/strategy-center/components/LiveOperationsTable.vue', import.meta.url), 'utf8')
   const watcher = source.match(/    selectedStrategy \(strategy\) \{[\s\S]*?\n    \},/)[0]
   const onSelection = new Function(`return ({${watcher}}).selectedStrategy`)()

@@ -392,8 +392,8 @@
         <span v-else>{{ $t(filteredStrategies.length ? 'trading-assistant.selectStrategy' : 'strategyCenter.console.noMatches') }}</span>
       </main>
     </template>
-    <investment-delete-dialog
-      v-if="investmentDeleteOpen"
+    <strategy-delete-dialog
+      v-if="deleteDialogOpen"
       :key="deleteTargetId"
       :strategy="selectedStrategy"
       :disabled="!canDeleteStrategy"
@@ -403,29 +403,6 @@
       @refresh="$emit('refresh', { force: true })"
       @delete="confirmDelete"
     />
-    <a-modal
-      v-else-if="selectedStrategy"
-      centered
-      :width="424"
-      :visible="deleteDialogOpen"
-      :wrap-class-name="dark ? 'run-delete-dialog run-delete-dialog--dark' : 'run-delete-dialog'"
-      transition-name="fade"
-      ok-type="danger"
-      :ok-text="$t('trading-assistant.deleteStrategy')"
-      :cancel-text="$t('common.cancel')"
-      @cancel="deleteTargetId = null"
-      @ok="confirmDelete"
-    >
-      <span slot="title" class="run-delete-heading">
-        <span class="run-delete-icon" aria-hidden="true"><a-icon type="delete" /></span>
-        {{ $t('trading-assistant.deleteStrategy') }}
-      </span>
-      <p>{{ $t('trading-assistant.messages.deleteConfirm') }}</p>
-      <div class="run-delete-target">
-        <strong>{{ selectedStrategy.strategy_name || '-' }}</strong>
-        <span>{{ [strategyTargetLabel(selectedStrategy), timeframe(selectedStrategy), executionLabel(selectedStrategy), liveExchangeName(selectedStrategy)].filter(Boolean).join(' · ') }}</span>
-      </div>
-    </a-modal>
     <strategy-review-assistant
       v-if="selectedStrategy"
       :strategy-id="Number(selectedStrategy.id)"
@@ -451,7 +428,7 @@ import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
 import { runtimeNotice } from '@/utils/runtimeNotice'
 import GridRestingOrders from './GridRestingOrders.vue'
 import AiDecisionRecords from './AiDecisionRecords.vue'
-import InvestmentDeleteDialog from './InvestmentDeleteDialog.vue'
+import StrategyDeleteDialog from './StrategyDeleteDialog.vue'
 import { getExchangeDisplayName } from '@/utils/exchangeCredential'
 import {
   equityValue,
@@ -471,7 +448,7 @@ import {
 
 export default {
   name: 'LiveOperationsTable',
-  components: { RunShare, InvestmentSettings, InvestmentHealth, InvestmentHistory, PositionRecords, TradingRecords, StrategyReviewAssistant, StrategyLogs, GridRestingOrders, AiDecisionRecords, InvestmentDeleteDialog },
+  components: { RunShare, InvestmentSettings, InvestmentHealth, InvestmentHistory, PositionRecords, TradingRecords, StrategyReviewAssistant, StrategyLogs, GridRestingOrders, AiDecisionRecords, StrategyDeleteDialog },
   props: {
     strategies: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
@@ -514,11 +491,8 @@ export default {
       return Boolean(strategy && strategy.id && !this.controlLoadingId && !this.isRunning(strategy) && !this.isStopping(strategy))
     },
     deleteDialogOpen () {
-      return this.canDeleteStrategy && this.deleteTargetId === this.selectedStrategy.id
-    },
-    investmentDeleteOpen () {
       const item = this.selectedStrategy
-      return Boolean(item && this.deleteTargetId === item.id && this.tradingConfig(item).ai_investment)
+      return Boolean(item && this.deleteTargetId === item.id && !this.isRunning(item))
     },
     popconfirmClass () {
       return this.dark
@@ -641,9 +615,6 @@ export default {
     }
   },
   watch: {
-    deleteDialogOpen (open) {
-      if (!open && !this.investmentDeleteOpen) this.deleteTargetId = null
-    },
     strategies: {
       immediate: true,
       handler (list, previous) {
@@ -698,12 +669,9 @@ export default {
   },
   methods: {
     confirmDelete (options) {
-      if (!this.deleteDialogOpen) return
-      const investment = this.investmentDeleteOpen
-      if (investment && !options?.delete_snapshot) return
+      if (!this.deleteDialogOpen || !this.canDeleteStrategy || !options?.delete_snapshot) return
       this.deleteTargetId = null
-      if (investment) return this.$emit('delete', this.selectedStrategy, options)
-      this.$emit('delete', this.selectedStrategy)
+      this.$emit('delete', this.selectedStrategy, options)
     },
     clampCurrentPage () {
       const lastPage = Math.max(1, Math.ceil(this.filteredStrategies.length / this.pageSize))
@@ -1621,16 +1589,13 @@ export default {
 
   .ant-modal {
     top: 0 !important;
-    max-width: ~"min(424px, calc(100vw - 32px))" !important;
+    max-width: ~"min(520px, calc(100vw - 24px))" !important;
     padding-bottom: 0;
   }
-  &.investment-delete-dialog {
-    .ant-modal { max-width: ~"min(520px, calc(100vw - 24px))" !important; }
-    .ant-modal-body { max-height: calc(100dvh - 172px); overflow-y: auto; }
-    .ant-modal-close-x { display: grid; place-items: center; width: 48px; height: 56px; }
-    .ant-modal-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
-    .ant-modal-footer .ant-btn + .ant-btn { margin: 0; }
-  }
+  .ant-modal-body { max-height: calc(100dvh - 172px); overflow-y: auto; }
+  .ant-modal-close-x { display: grid; place-items: center; width: 48px; height: 56px; }
+  .ant-modal-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+  .ant-modal-footer .ant-btn + .ant-btn { margin: 0; }
   .ant-modal-content {
     overflow: hidden;
     border: 1px solid var(--sc-border);
