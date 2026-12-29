@@ -185,6 +185,8 @@ function component (name, callRun, dependencies = {}) {
   const options = vm.runInNewContext(script.replace(/^import .*$/gm, '').replace('export default', 'result ='), {
     SelectLang: {}, TOGGLE_NAV_THEME: 'theme',
     HistoryList: {},
+    InvestmentAudit: {},
+    InvestmentLearning: {},
     RecordPager: {},
     RunProof: {},
     PositionMix: {},

@@ -4,6 +4,7 @@
       <div v-if="receipts" class="history-totals">
         <div><small>{{ $t('runTools.spentCredits') }}</small><strong>{{ result ? number(result.credits) : '—' }}</strong></div>
         <div><small>{{ $t('runTools.modelCalls') }}</small><strong>{{ result ? number(result.calls) : '—' }}</strong></div>
+        <div v-if="result && Number(result.failedCredits) > 0"><small>{{ $t('runTools.failedCredits') }}</small><strong>{{ number(result.failedCredits) }}</strong></div>
         <div v-if="result && result.pending"><small>{{ $t('runTools.unsettled') }}</small><strong>{{ result.pending }}</strong></div>
       </div>
       <strong v-else>{{ $t('runTools.planHistory') }} <small v-if="result">· {{ result.count }}</small></strong>
@@ -42,9 +43,12 @@
           <p v-else-if="item.state === 'failed' && !item.outlook" class="history-reason">{{ $t('runTools.historyNoReason') }}</p>
           <p v-if="item.outlook">{{ item.outlook }}</p>
           <div v-if="item.assessment && item.assessment.lesson" class="history-reason">
-            <strong>{{ $t('runTools.review') }}</strong> · {{ item.assessment.test }} → {{ item.assessment.lesson }}
+            <strong>{{ $t('runTools.selfReview') }}</strong> · <bdi v-if="item.assessment.verdict">{{ t('assessment_' + item.assessment.verdict) }}</bdi> · {{ item.assessment.test }} → {{ item.assessment.lesson }}
           </div>
+          <InvestmentLearning :item="item" />
+          <InvestmentAudit :item="item" />
           <div v-if="item.targets.length" class="history-targets">
+            <small>{{ $t('runTools.proposalLabel') }}</small>
             <bdi v-for="target in item.targets" :key="target[0]">{{ target[0] }} → {{ number(target[1]) }}%</bdi>
           </div>
           <div v-for="(order, n) in item.execution" :key="'order-' + n" class="history-reason">
@@ -52,12 +56,15 @@
             <bdi v-if="order.filled > 0"> · {{ number(order.filled) }} × {{ number(order.price) }}</bdi>
             <span v-if="order.delay_seconds"> · {{ t('orderDelayed') }} {{ Math.floor(order.delay_seconds / 60) }} {{ t('min') }}</span>
           </div>
-          <div v-for="(row, i) in item.rationale" :key="i" class="history-reason"><bdi>{{ row[0] }}</bdi> · {{ row[1] }}</div>
+          <details v-if="item.rationale && item.rationale.length" class="history-reasons" :open="item.rationale.length <= 5">
+            <summary>{{ $t('runTools.assetReasons') }} · {{ item.rationale.length }}</summary>
+            <div v-for="(row, i) in item.rationale" :key="i" class="history-reason"><bdi>{{ row[0] }}</bdi> · {{ row[1] }}</div>
+          </details>
           <div v-if="item.lotSkipped && item.lotSkipped.length" class="history-reason">
             {{ t('review_lotDeferred') }} · <bdi>{{ item.lotSkipped.join(', ') }}</bdi>
           </div>
           <div v-if="priceAlerts(item).length" class="history-targets">
-            <small>{{ t('review_wakeLevels') }}</small>
+            <small>{{ t('review_wakeLevels') }} · {{ $t('runTools.reviewAlertsOnly') }}</small>
             <bdi v-for="alert in priceAlerts(item)" :key="alert" dir="ltr">{{ alert }}</bdi>
           </div>
           <small v-if="item.minutes">{{ t('manager_review') }} · {{ item.minutes }} {{ $t('runTools.min') }}</small>
@@ -68,12 +75,14 @@
 </template>
 
 <script>
+import InvestmentAudit from './InvestmentAudit.vue'
+import InvestmentLearning from './InvestmentLearning.vue'
 import HistoryList from './HistoryList.vue'
 import { callRun } from './client'
 
 export default {
   name: 'InvestmentHistory',
-  components: { HistoryList },
+  components: { HistoryList, InvestmentAudit, InvestmentLearning },
   props: {
     strategyId: { type: [Number, String], required: true },
     view: { type: String, required: true }
@@ -105,14 +114,14 @@ export default {
       return this.$t('runTools.allocationStage') + (/^allocate[23]$/.test(stage) ? ' · ' + stage.slice(-1) : '')
     },
     trigger (key) {
-      if (['market_event', 'order_update'].includes(key)) return this.t(key)
+      if (['market_event', 'order_update', 'research_ready'].includes(key)) return this.t(key)
       if (key === 'retry') return this.$t('runTools.retryReview')
       return this.t(['initial', 'positions_changed', 'price_move', 'equity_move', 'universe_changed', 'manager_review'].includes(key) ? key : 'review')
     },
     executionText (order) {
       if (order.status === 'deferred') {
         if (order.reason === 'below_board_lot') return this.t('review_lotDeferred')
-        const reasons = ['no_live_quote', 'removed_from_pool', 'direction_changed', 'review_price_changed', 'insufficient_cash', 'position_cap', 'lotUnavailable']
+        const reasons = ['no_live_quote', 'removed_from_pool', 'direction_changed', 'review_price_changed', 'insufficient_cash', 'position_cap', 'lotUnavailable', 'identityConflict', 'tradeFloor', 'feeReserve', 'insufficient_history']
         return this.t(reasons.includes(order.reason) ? 'deferred_' + order.reason : 'notSubmitted')
       }
       if (order.reason === 'authorization') return this.t('review_authorization')
@@ -133,12 +142,16 @@ export default {
     },
     issueText (item) {
       if (item.issue === 'authorization') return this.t('review_authorization')
-      const issues = ['outputLimit', 'lotSize', 'scope', 'budget', 'inputLimit', 'meter', 'provider', 'timeout', 'invalidPlan']
+      const issues = ['outputLimit', 'lotSize', 'scope', 'budget', 'inputLimit', 'meter', 'provider', 'modelRateLimit', 'timeout', 'invalidPlan']
       return item.state === 'failed' && issues.includes(item.issue) ? this.t('review_' + item.issue) : ''
     },
     priceAlerts (item) {
       if (item.state === 'discarded' || item.state === 'failed') return []
-      const alerts = Object.entries(item.watch || {}).map(([key, value]) => key + ' ±' + this.number(value) + '%')
+      const system = (item.audit && item.audit.systemWatch) || []
+      const alerts = Object.entries(item.watch || {}).map(([key, value]) => {
+        const source = system.includes(key) ? this.$t('runTools.systemAlert') + ' · ' : ''
+        return source + key + ' ±' + this.number(value) + '%'
+      })
       for (const [key, levels] of Object.entries(item.levels || {})) {
         if (levels.above) alerts.push(key + ' ≥ ' + this.number(levels.above))
         if (levels.below) alerts.push(key + ' ≤ ' + this.number(levels.below))
@@ -148,6 +161,8 @@ export default {
     action (item) {
       if (item.insufficient) return this.$t('runTools.noCredits')
       if (item.state === 'discarded') return this.$t('runTools.expiredPlan')
+      if (item.action === 'hold' && ((item.lotSkipped && item.lotSkipped.length) ||
+        (item.execution || []).some(order => order.status === 'deferred'))) return this.$t('runTools.notSubmitted')
       return this.t(['hold', 'rebalance', 'exit'].includes(item.action) ? item.action : 'planFailed')
     },
     schedule () {
@@ -228,6 +243,8 @@ export default {
 .history-charge small { display: block; }
 .charge-value { text-align: end; font-size: 16px; }
 .history-plan p, .history-reason, .history-plan > small { display: block; margin: 8px 0 0; }
+.history-reasons summary { cursor: pointer; padding: 10px 0; color: var(--heading); font-weight: 600; }
+.history-reasons .history-reason { white-space: pre-wrap; overflow-wrap: anywhere; }
 .history-targets { margin-top: 8px; gap: 6px; }
 .history-targets bdi { font-size: 13px; font-weight: 600; padding: 3px 8px; background: var(--chip); border-radius: 6px; }
 .investment-history button { font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; background: transparent; border: 1px solid var(--rule); color: var(--heading); border-radius: 8px; }

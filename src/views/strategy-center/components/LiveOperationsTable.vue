@@ -229,6 +229,7 @@
           </div>
         </header>
 
+        <investment-health v-if="isAiInvestment" :report="health(selectedStrategy).investment" />
         <investment-settings
           v-if="(selectedStrategy.trading_config || {}).ai_investment"
           :key="selectedStrategy.id"
@@ -349,6 +350,9 @@
                 :market-type="tradingConfig(selectedStrategy).market_type || 'swap'"
                 :leverage="tradingConfig(selectedStrategy).leverage || 1"
                 :portfolio="isPortfolioStrategy"
+                :ai-investment="isAiInvestment"
+                :strategy-equity="performanceSummary.latestEquity"
+                :currency="financialCurrency"
                 :is-dark="dark"
                 @summary-change="positionSummary = $event"
                 @ownership-reconciled="$emit('ownership-reconciled')"
@@ -430,6 +434,7 @@ import StrategyReviewAssistant from './StrategyReviewAssistant.vue'
 import StrategyLogs from './StrategyLogs.vue'
 import RunShare from '@/components/run-tools/RunShare.vue'
 import { isPaperRun, paperAccounts } from '@/components/run-tools/client'
+import InvestmentHealth from '@/components/run-tools/InvestmentHealth.vue'
 import InvestmentSettings from '@/components/run-tools/InvestmentSettings.vue'
 import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
 import { runtimeNotice } from '@/utils/runtimeNotice'
@@ -454,7 +459,7 @@ import {
 
 export default {
   name: 'LiveOperationsTable',
-  components: { RunShare, InvestmentSettings, InvestmentHistory, PositionRecords, TradingRecords, StrategyReviewAssistant, StrategyLogs, GridRestingOrders, AiDecisionRecords },
+  components: { RunShare, InvestmentSettings, InvestmentHealth, InvestmentHistory, PositionRecords, TradingRecords, StrategyReviewAssistant, StrategyLogs, GridRestingOrders, AiDecisionRecords },
   props: {
     strategies: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },

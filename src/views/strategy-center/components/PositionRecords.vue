@@ -36,7 +36,7 @@
         <span class="virtual-account-note__icon"><a-icon type="experiment" /></span>
         <span class="virtual-account-note__copy">{{ $t('strategyCenter.console.virtualPositionsHint') }}</span>
       </div>
-      <div v-if="portfolio && positions.length" class="portfolio-position-summary">
+      <div v-if="(portfolio && positions.length) || (aiInvestment && positionState === 'ready')" class="portfolio-position-summary" :class="{ 'ai-summary': aiInvestment }">
         <div>
           <span>{{ $t('strategyCenter.console.currentPositions') }}</span>
           <strong>{{ positionSummary.count }}</strong>
@@ -52,6 +52,11 @@
         <div>
           <span>{{ $t('trading-assistant.table.unrealizedPnl') }}</span>
           <strong :class="pnlClass(positionSummary.unrealizedPnl)">{{ formatSignedMoney(positionSummary.unrealizedPnl) }}</strong>
+        </div>
+        <div v-if="aiInvestment">
+          <span>{{ $t('runTools.strategyCash') }}</span>
+          <strong v-if="allocation"><bdi>{{ allocation.cash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }} {{ currency }}</bdi> · <bdi>{{ allocationPercent(allocation.cash, allocation.nav) }}</bdi></strong>
+          <strong v-else>—</strong>
         </div>
       </div>
       <div v-if="positionState === 'loading'" class="empty-state strategy-tab-empty is-compact"><a-spin size="small" /></div>
@@ -70,7 +75,7 @@
         :pagination="false"
         size="small"
         rowKey="id"
-        :scroll="{ x: compact ? (portfolio ? 1130 : 1060) : (portfolio ? 1380 : 1260) }"
+        :scroll="{ x: tableWidth }"
       >
         <template slot="symbol" slot-scope="text, record">
           <span class="position-symbol">
@@ -98,7 +103,10 @@
           {{ parseFloat(record.size || text || 0).toFixed(4) }}
         </template>
         <template slot="weight" slot-scope="text, record">
-          <strong class="position-weight">{{ formatPercent(getPositionWeight(record)) }}</strong>
+          <strong class="position-weight">{{ aiInvestment ? allocationPercent(getMarketValue(record), allocation && allocation.marketValue) : formatPercent(getPositionWeight(record)) }}</strong>
+        </template>
+        <template slot="navWeight" slot-scope="text, record">
+          <strong class="position-weight">{{ allocationPercent(getMarketValue(record), allocation && allocation.nav) }}</strong>
         </template>
         <template slot="positionCost" slot-scope="text, record">
           <span v-if="getPositionCost(record) > 0">{{ formatMoney(getPositionCost(record)) }}</span>
@@ -220,8 +228,8 @@
             :overlay-class-name="isDark ? 'position-ownership-popover position-ownership-popover--dark' : 'position-ownership-popover'"
           >
             <template slot="content">
-              <div v-for="allocation in record.allocations" :key="allocation.strategy_id" class="position-ownership-popover__row">
-                {{ allocation.strategy_name }} #{{ allocation.strategy_id }} · {{ formatOwnershipQty(allocation.quantity) }}
+              <div v-for="owner in record.allocations" :key="owner.strategy_id" class="position-ownership-popover__row">
+                {{ owner.strategy_name }} #{{ owner.strategy_id }} · {{ formatOwnershipQty(owner.quantity) }}
               </div>
             </template>
             <a>{{ formatOwnershipQty(text) }} <a-icon type="info-circle" /></a>
@@ -274,10 +282,14 @@ import {
   repairStrategyPositionOwnership
 } from '@/api/strategy'
 import { createVisibilityPolling } from '@/utils/visibilityPolling'
+import { portfolioAllocation, allocationPercent } from '@/components/run-tools/portfolioAllocation.mjs'
 
 export default {
   name: 'PositionRecords',
   props: {
+    aiInvestment: Boolean,
+    strategyEquity: { type: Number, default: null },
+    currency: { type: String, default: '' },
     strategyId: {
       type: Number,
       required: true
@@ -333,6 +345,22 @@ export default {
     }
   },
   computed: {
+    allocation () {
+      if (!this.aiInvestment || this.positionState !== 'ready') return null
+      return portfolioAllocation(this.strategyEquity, this.positions)
+    },
+    tableWidth () {
+      if (this.aiInvestment) return this.compact ? 1300 : 1550
+      if (this.portfolio) return this.compact ? 1130 : 1380
+      return this.compact ? 1060 : 1260
+    },
+    weightColumns () {
+      const column = (key, title, width) => ({ key, title: this.$t(title), width, scopedSlots: { customRender: key } })
+      if (this.aiInvestment) {
+        return [column('navWeight', 'runTools.navWeight', 130), column('weight', 'runTools.holdingsWeight', 130)]
+      }
+      return this.portfolio ? [column('weight', 'strategyV2.backtest.weight', this.compact ? 92 : 100)] : []
+    },
     externalCloseRow () {
       if (this.ownershipError) return null
       const rows = this.reconciliation?.ownership?.filter(this.canFixPosition) || []
@@ -377,14 +405,7 @@ export default {
             width: 118,
             scopedSlots: { customRender: 'size' }
           },
-          ...(this.portfolio
-            ? [{
-                title: this.$t('strategyV2.backtest.weight'),
-                key: 'weight',
-                width: 92,
-                scopedSlots: { customRender: 'weight' }
-              }]
-            : []),
+          ...this.weightColumns,
           {
             title: `${this.$t('trading-assistant.table.positionCost')} / ${this.$t('trading-assistant.table.marketValue')}`,
             key: 'value_summary',
@@ -436,14 +457,7 @@ export default {
           width: 120,
           scopedSlots: { customRender: 'size' }
         },
-        ...(this.portfolio
-          ? [{
-              title: this.$t('strategyV2.backtest.weight'),
-              key: 'weight',
-              width: 100,
-              scopedSlots: { customRender: 'weight' }
-            }]
-          : []),
+        ...this.weightColumns,
         {
           title: this.$t('trading-assistant.table.positionCost'),
           dataIndex: 'position_cost',
@@ -551,6 +565,7 @@ export default {
     this.stopPolling()
   },
   methods: {
+    allocationPercent,
     resetOwnership () {
       this.ownershipRequestId++
       this.ownershipVisible = false
@@ -892,6 +907,11 @@ export default {
   }
 
   .portfolio-position-summary {
+    &.ai-summary {
+      grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+      strong { overflow-wrap: anywhere; }
+      span { white-space: normal; }
+    }
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;

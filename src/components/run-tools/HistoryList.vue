@@ -82,7 +82,7 @@ export default {
     placeholder () { return this.published ? this.$t('runTools.publicSearch') : this.$t('runTools.historySearch') },
     options () {
       const actions = ['', 'rebalance', 'hold', 'exit']
-      return this.published ? [...actions, ...['failed', 'discarded'].filter(key => this.rows.some(row => row.action === key))] : [...actions, 'failed', 'discarded']
+      return this.published ? [...actions, ...['failed', 'discarded'].filter(key => this.rows.some(row => row.action === key))] : [...actions, 'learning', 'failed', 'discarded']
     },
     matches () {
       if (!this.published) return this.rows
@@ -118,6 +118,7 @@ export default {
       this.$nextTick(() => this.$el.scrollIntoView({ block: 'start' }))
     },
     label (key) {
+      if (key === 'learning') return this.$t('runTools.learning')
       if (key === 'failed') return this.$t('runTools.planFailed')
       if (key === 'discarded') return this.$t('runTools.expiredPlan')
       return key ? this.$t('runTools.' + key) : this.$t('runTools.historyAll')

@@ -12,6 +12,8 @@
         </dd>
         <dd v-else>{{ config[key] ? config[key] + '%' : '—' }}</dd>
       </div>
+      <div v-if="config.min_trade"><dt>{{ $t('runTools.minTrade') }}</dt><dd>{{ config.min_trade }}</dd></div>
+      <div v-if="config.fee_buffer"><dt>{{ $t('runTools.feeBuffer') }}</dt><dd>{{ config.fee_buffer }}</dd></div>
     </dl>
     <div v-if="showPriorities" class="investment-factors">
       <strong>{{ $t('runTools.advanced') }}</strong>
