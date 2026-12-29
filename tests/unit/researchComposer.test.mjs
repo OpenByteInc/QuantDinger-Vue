@@ -40,7 +40,8 @@ test('reference identity distinguishes resource types and prevents duplicates', 
 })
 test('symbol context does not silently prepend an asset to a question', () => {
   assert.equal(researchRequest('Analyze AAPL', [{ kind: 'symbol', symbol: 'BTC/USDT' }], t), 'Analyze AAPL')
-  assert.match(source, /const active = locked \|\| mentioned \|\| resolved \|\| selected/)
+  assert.match(source, /const resolved = locked \|\| this\.normalizeSymbolOption\(resolvedSymbol\)/)
+  assert.match(source, /const active = resolved \|\| selected/)
 })
 test('new chat clears references and asset context; chips are removable', () => {
   assert.match(source, /newSession \(\) \{[\s\S]*?this.clearResearchSymbol\(\)[\s\S]*?this.researchReferences = \[\]/)

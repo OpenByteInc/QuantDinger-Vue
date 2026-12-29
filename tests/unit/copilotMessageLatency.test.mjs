@@ -35,7 +35,7 @@ function reportView (message) {
     $nextTick: fn => fn(), resizeComposer () {}, seedSymbolOptions () {}, symbolOptionValue: item => item.symbol,
     i18nText: (key, fallback, values) => values?.label || fallback,
     inferSymbolFromText: () => ({ symbol: 'GILD', market: 'USStock' }), priceFor: () => null,
-    macroContextForMessage: () => ({}), symbolContextMode: () => 'locked', pendingAgentTaskContext: () => null
+    macroContextForPlan: () => ({}), symbolContextMode: () => 'locked', pendingAgentTaskContext: () => null
   }
 }
 
@@ -122,15 +122,14 @@ test('long reports open at the heading and streaming leaves readers in place', (
 test('document evidence cannot select symbols or trigger keyword searches', async () => {
   const unexpected = () => { throw new Error('Attachment content must be classified semantically') }
   const vm = {
-    ...loadMethods(['resolveMessageSymbol', 'buildChatContext'], { splitPastedText, researchResponseContract: () => '' }),
+    ...loadMethods(['macroContextForPlan', 'buildChatContext'], { splitPastedText, researchResponseContract: () => '' }),
     inferSymbolFromText: unexpected, findLocalSymbolMatch: unexpected, symbolSearchCandidates: unexpected,
     normalizeSymbolOption: value => value || null, context: null,
-    priceFor: unexpected, macroContextForMessage: text => { assert.equal(text, 'Summarize attached data'); return { events: [], enabled: false } },
+    priceFor: unexpected,
     symbolContextMode: () => 'auto_infer', pendingAgentTaskContext: () => null,
     i18nText: () => '', activeResearchMode: 'market'
   }
   const message = appendPastedText('Summarize attached data', [{ name: 'report.txt', text: 'page/paragraph BTC/USDT news macro' }])
-  assert.equal(await vm.resolveMessageSymbol(message), null)
   const context = vm.buildChatContext(message)
   assert.equal(context.symbol, '')
   assert.equal(context.mentioned_symbol, '')
@@ -140,7 +139,7 @@ test('a selected holding contributes its scope only for the matching instrument'
   const vm = {
     ...loadMethods(['buildChatContext', 'normalizeSymbolOption'], { splitPastedText, researchResponseContract: () => '' }),
     context: { market: 'USStock', symbol: 'XYZ', holdingScope: 'paper' },
-    inferSymbolFromText: () => null, priceFor: () => null, macroContextForMessage: () => ({ events: [], enabled: false }),
+    inferSymbolFromText: () => null, priceFor: () => null, macroContextForPlan: () => ({ events: [], enabled: false }),
     symbolContextMode: () => 'selected', pendingAgentTaskContext: () => null, i18nText: () => '', activeResearchMode: 'market'
   }
   assert.equal(vm.buildChatContext('Review this position').holding_scope, 'paper')
@@ -344,10 +343,11 @@ test('thinking is visible while routing is pending and routing runs once per mes
   assert.equal(vm.messages[1].isThinking, true)
   assert.equal(calls.preflight, 1)
   assert.equal(calls.classify, 1)
-  const plan = { intent: 'market_analysis', should_execute: false, routing_ticket: 'server-signed-route' }
+  const plan = { intent: 'market_analysis', should_execute: false, routing_ticket: 'server-signed-route',
+    entities: { market: 'USStock', symbol: 'SPCX', target_mentions: ['SPCX'] } }
   gate.resolve({ data: plan })
   await sending
-  assert.equal(calls.resolve, 1)
+  assert.equal(calls.resolve, 0)
   assert.equal(calls.stream[0].routing_ticket, plan.routing_ticket)
   assert.equal(calls.stream[0].agent_intent, undefined)
   assert.equal(calls.stream[0].symbol, 'SPCX')
@@ -366,7 +366,7 @@ test('a locked target is preserved without symbol search', async () => {
 test('router failure stops without a second model request or search', async () => {
   const { vm, calls } = workspace(async () => { throw new Error('routing unavailable') })
   await vm.sendMessage()
-  assert.equal(calls.resolve, 1)
+  assert.equal(calls.resolve, 0)
   assert.equal(calls.classify, 1)
   assert.equal(calls.stream.length, 0)
   assert.equal(vm.messages[1].content, 'researchTask.routingUnavailable')
@@ -458,7 +458,7 @@ test('missing or legacy failed routing plans cannot trigger a generic answer', a
 })
 
 test('strategy workflows remove the chat placeholder and do not also submit chat', async () => {
-  const { vm, calls } = workspace(async () => ({ data: { intent: 'strategy_build', should_execute: true } }))
+  const { vm, calls } = workspace(async () => ({ data: { intent: 'strategy_build', workflow: 'script_strategy', should_execute: true } }))
   Object.assign(vm, {
     agentTargetFromPlan: () => ({ market: 'USStock', symbol: 'SPCX' }),
     strategyTargetTypeFromPlan: () => 'script', buildExecutableStrategyPrompt: () => 'create strategy',
@@ -506,4 +506,58 @@ test('SSE completion does not wait for billing refresh', async () => {
   await finished
   assert.equal(completion, true)
   assert.equal(billingRefreshes, 1)
+})
+
+test('calendar data follows the router and cannot be triggered by words in a question', () => {
+  const vm = {
+    ...loadMethods(['macroContextForPlan']),
+    calendarEvents: [{ title: 'GDP' }], eventTitle: item => item.title
+  }
+  assert.deepEqual(vm.macroContextForPlan({ entities: { research_domains: ['ownership'] } }).events, [])
+  assert.equal(vm.macroContextForPlan({ entities: { research_domains: ['macro'] } }).events[0].title, 'GDP')
+})
+
+test('monitor follow-ups use structured channel revisions, including record-only', () => {
+  const vm = loadMethods(['mergeMonitorSetupDraft', 'normalizeMonitorChannels'])
+  const draft = vm.mergeMonitorSetupDraft({ notify_channels: ['email'] }, { interval_min: 60, notify_channels: ['telegram'] })
+  assert.deepEqual(draft.notify_channels, ['telegram'])
+  const quiet = vm.mergeMonitorSetupDraft(draft, { record_only: true, notify_channels: ['email'] })
+  assert.deepEqual(quiet.notify_channels, [])
+  assert.equal(quiet.interval_min, 60)
+  assert.equal(vm.mergeMonitorSetupDraft(quiet, { notify_channels: ['browser'] }).record_only, false)
+})
+
+test('an edited diagnosis prompt returns to the router even with an active quick task', async () => {
+  const { vm, calls } = workspace()
+  vm.pendingAgentTask = { type: 'market_diagnosis', target: { symbol: 'SPCX', market: 'USStock' } }
+  vm.draftContextLock = vm.pendingAgentTask.target
+  vm.localizedDraft = { type: 'analysis', lastValue: 'Diagnose SPCX' }
+  vm.clearPendingAgentTask = () => { vm.pendingAgentTask = null }
+  await vm.sendMessage()
+  assert.equal(calls.classify, 1)
+  assert.equal(calls.stream.length, 1)
+  assert.equal(calls.stream[0].locked, undefined)
+  assert.equal(calls.stream[0].symbol, undefined)
+})
+
+test('chat and incomplete plans cannot start a strategy draft', async () => {
+  for (const plan of [
+    { intent: 'strategy_build', workflow: 'chat', should_execute: true },
+    { intent: 'strategy_build', workflow: 'script_strategy', required_missing: ['symbol'], should_execute: true }
+  ]) {
+    const vm = { ...loadMethods(['handleBackendAgentIntent']), classifyAgentPlan: async () => ({ plan }) }
+    assert.equal((await vm.handleBackendAgentIntent('No crees una estrategia', [])).handled, false)
+  }
+})
+
+test('switching instruments never reuses the previous contract or exchange', () => {
+  const vm = { ...loadMethods(['agentTargetFromPlan']), normalizeSymbolOption: option => option }
+  const previous = { symbol: 'ETH/USDT', market: 'Crypto', exchange_id: 'okx', instrument_id: 'ETH-USDT-SWAP', market_type: 'swap', product_type: 'stock_perpetual' }
+  const next = vm.agentTargetFromPlan({ entities: { market: 'USStock', symbol: 'MSFT' } }, previous)
+  assert.equal(next.symbol, 'MSFT')
+  const retained = vm.agentTargetFromPlan({ entities: {} }, previous)
+  for (const field of ['exchange_id', 'instrument_id', 'market_type', 'product_type']) {
+    assert.equal(next[field], undefined)
+    assert.equal(retained[field], previous[field])
+  }
 })

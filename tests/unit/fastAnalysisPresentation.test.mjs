@@ -75,13 +75,8 @@ test('symbol picker is restricted to the mandatory logical watchlist', () => {
   assert.match(searchMethod, /this\.symbolSearchKeyword/)
   assert.doesNotMatch(searchMethod, /searchSymbols|searchAssets|inferSymbolFromText/)
   assert.match(workbench, /selectableSymbols \(\)[\s\S]*?\[\.\.\.this\.watchlist\]/)
-  assert.match(workbench, /const plainTicker = value\.trim\(\)\.match/)
-  assert.ok(
-    workbench.indexOf('const marketPair = value.match') < workbench.indexOf('const pair = value.match'),
-    'explicit market prefixes must be resolved before slash-pair inference'
-  )
-  assert.match(workbench, /FOREX: 'Forex'/)
-  assert.match(workbench, /FUTURES: 'Futures'/)
+  assert.doesNotMatch(workbench, /resolveMessageSymbol|inferSymbolFromText|commonSymbolAliases|symbolSearchCandidates/)
+  assert.match(workbench, /const single = fields\?\.target_mentions\?\.length === 1/)
 })
 
 test('professional report formats prices using the instrument quote currency', () => {

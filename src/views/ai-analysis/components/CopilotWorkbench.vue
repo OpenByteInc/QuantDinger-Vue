@@ -750,7 +750,6 @@ import {
   getWatchlist,
   getWatchlistPrices,
   removeWatchlist,
-  searchSymbols,
   getAgentPreflight,
   classifyAgentIntent,
   getAiSkills,
@@ -2654,8 +2653,7 @@ export default {
       return next
     },
     inferScriptDraftMetaFromMessage (msg = null) {
-      const content = String((msg && msg.content) || '')
-      const inferred = this.inferSymbolFromText(content) || this.normalizeSymbolOption(this.context) || {}
+      const inferred = this.normalizeSymbolOption(msg?.agent_intent?.entities) || this.normalizeSymbolOption(this.context) || {}
       return {
         symbol: inferred.symbol || this.context.symbol || '',
         market: inferred.market || this.context.market || '',
@@ -2802,11 +2800,6 @@ export default {
       this.pendingAgentTask = null
       this.monitorSetupDraft = null
     },
-    isMonitorIntent (text) {
-      const value = String(text || '').toLowerCase()
-      return /(\u5b9a\u65f6|\u5b9a\u671f|\u5468\u671f|\u63d0\u9192|\u901a\u77e5|\u76d1\u63a7|\u8ddf\u8e2a|\u8ffd\u8e2a|scheduled|schedule|monitor|alert)/i.test(value) &&
-        /(ai|\u5206\u6790|analysis|scan|\u4efb\u52a1|task)/i.test(value)
-    },
     normalizeMonitorChannels (channels) {
       const alias = {
         in_app: 'browser',
@@ -2841,57 +2834,15 @@ export default {
         notify_channels: []
       }
     },
-    mergeMonitorSetupDraft (current, next, rawText) {
-      const merged = {
-        ...(current || this.createMonitorSetupDraft()),
-        target: this.normalizeSymbolOption((current && current.target) || (next && next.target) || this.context)
+    mergeMonitorSetupDraft (current, fields) {
+      const draft = { ...current }
+      if (Number.isInteger(fields.interval_min) && fields.interval_min > 0) draft.interval_min = fields.interval_min
+      const channels = this.normalizeMonitorChannels(fields.notify_channels)
+      if (fields.record_only === true || channels.length) {
+        draft.record_only = fields.record_only === true
+        draft.notify_channels = draft.record_only ? [] : channels
       }
-      if (next && next.interval_min) merged.interval_min = next.interval_min
-      if (next && Array.isArray(next.notify_channels) && next.notify_channels.length) {
-        merged.notify_channels = this.normalizeMonitorChannels([...(merged.notify_channels || []), ...next.notify_channels])
-      } else if (/(\u53ea\u8bb0\u5f55|\u50c5\u8a18\u9304|\u4e0d\u901a\u77e5|record only|no notification)/i.test(rawText || '')) {
-        merged.notify_channels = []
-        merged.record_only = true
-      }
-      return merged
-    },
-    parseMonitorInterval (text) {
-      const value = String(text || '')
-      const compact = value.trim().toLowerCase()
-      const shortMatch = compact.match(/^(?:interval\s*[:\uFF1A]?\s*)?(\d+)\s*(m|min|minute|minutes|h|hour|hours|d|day|days)$/i)
-      if (shortMatch) {
-        const n = Number(shortMatch[1])
-        const unit = shortMatch[2]
-        if (/^h|hour/.test(unit)) return n * 60
-        if (/^d|day/.test(unit)) return n * 1440
-        return n
-      }
-      const intervalMatch = value.match(/(\d+)\s*(\u5206\u949f|\u5206|\u5c0f\u65f6|\u5c0f\u6642|\u6642|h|hour|hours|min|minute|minutes)/i)
-      if (intervalMatch) {
-        const n = Number(intervalMatch[1])
-        const unit = String(intervalMatch[2] || '').toLowerCase()
-        return /(\u5c0f\u65f6|\u5c0f\u6642|\u6642|h|hour)/i.test(unit) ? n * 60 : n
-      }
-      if (/(\u6bcf\u5929|\u6bcf\u65e5|\u6bcf\u65e5\u4e00\u6b21|daily|day)/i.test(value)) return 1440
-      return null
-    },
-    parseMonitorChannels (text) {
-      const value = String(text || '')
-      const channels = []
-      if (/(\u7ad9\u5185|\u7ad9\u5167|\u6d4f\u89c8\u5668|\u700f\u89bd\u5668|browser|site)/i.test(value)) channels.push('browser')
-      if (/(\u90ae\u4ef6|\u90f5\u4ef6|\u90ae\u7bb1|\u4fe1\u7bb1|email)/i.test(value)) channels.push('email')
-      if (/(telegram|tg)/i.test(value)) channels.push('telegram')
-      if (/(webhook|\u56de\u8c03|\u98de\u4e66|\u98db\u66f8|\u9489\u9489|\u91d8\u91d8|\u4f01\u5fae|wecom|lark|feishu|dingtalk)/i.test(value)) channels.push('webhook')
-      return this.normalizeMonitorChannels(channels)
-    },
-    parseMonitorSetup (text) {
-      const value = String(text || '')
-      const interval = this.parseMonitorInterval(value)
-      const channels = this.parseMonitorChannels(value)
-      return {
-        interval_min: interval,
-        notify_channels: this.normalizeMonitorChannels(channels)
-      }
+      return draft
     },
     buildMonitorQuestion (target) {
       const label = target && target.symbol ? (target.market + ':' + target.symbol) : this.i18nText('aiAssetAnalysis.copilot.eventPreview.symbolFallback', 'current symbol')
@@ -2938,10 +2889,8 @@ export default {
       }
       return parts.length ? parts.join(' / ') : this.i18nText('aiAssetAnalysis.copilot.monitorReceivedNone', 'nothing yet')
     },
-    async handleMonitorAgentMessage (content) {
-      const isExistingTask = this.pendingAgentTask && this.pendingAgentTask.type === 'monitor_setup'
-      if (!isExistingTask && !this.isMonitorIntent(content)) return false
-      const target = this.normalizeSymbolOption((this.pendingAgentTask && this.pendingAgentTask.target) || this.context)
+    handleMonitorAgentMessage (plan) {
+      const target = this.agentTargetFromPlan(plan, this.pendingAgentTask?.target || this.context)
       if (!target || !target.symbol) {
         this.messages.push({
           localId: 'local-' + localId++,
@@ -2955,24 +2904,9 @@ export default {
         })
         return true
       }
-      if (!isExistingTask) {
-        this.pendingAgentTask = {
-          type: 'monitor_setup',
-          target,
-          required: ['interval_min', 'notify_channels']
-        }
-        this.monitorSetupDraft = this.createMonitorSetupDraft(target)
-        this.messages.push({
-          localId: 'local-' + localId++,
-          role: 'assistant',
-          content: this.buildMonitorQuestion(target),
-          meta: this.i18nText('aiAssetAnalysis.copilot.monitorWaitingMeta', 'waiting for task parameters'),
-          created_at: new Date().toISOString()
-        })
-        return true
-      }
-      const parsed = this.parseMonitorSetup(content)
-      const draft = this.mergeMonitorSetupDraft(this.monitorSetupDraft, parsed, content)
+      const current = this.monitorSetupDraft || this.createMonitorSetupDraft(target)
+      const draft = this.mergeMonitorSetupDraft({ ...current, target }, plan.entities || {})
+      this.pendingAgentTask = { type: 'monitor_setup', target, required: ['interval_min', 'notify_channels'] }
       this.monitorSetupDraft = draft
       const missing = []
       if (!draft.interval_min) missing.push(this.i18nText('aiAssetAnalysis.copilot.monitorMissingInterval', 'interval'))
@@ -3078,119 +3012,8 @@ export default {
       if (c.endsWith('```')) c = c.slice(0, -3)
       return c.trim()
     },
-    inferSymbolFromText (text) {
-      const value = String(text || '').toUpperCase()
-      const marketPair = value.match(/\b(CRYPTO|USSTOCK|HKSTOCK|CNSTOCK|FOREX|FUTURES):([A-Z0-9./_-]{2,24})\b/)
-      if (marketPair) {
-        const canonicalMarkets = {
-          CRYPTO: 'Crypto',
-          USSTOCK: 'USStock',
-          HKSTOCK: 'HKStock',
-          CNSTOCK: 'CNStock',
-          FOREX: 'Forex',
-          FUTURES: 'Futures'
-        }
-        return { market: canonicalMarkets[marketPair[1]], symbol: marketPair[2] }
-      }
-      const pair = value.match(/\b[A-Z0-9]{2,12}\/[A-Z0-9]{2,12}\b/)
-      if (pair) return { market: 'Crypto', symbol: pair[0] }
-      const usdAsset = value.match(/\b([A-Z]{2,10})-USD\b/)
-      if (usdAsset) {
-        const base = usdAsset[1]
-        if (['BTC', 'ETH', 'SOL', 'TON', 'HYPE', 'DOGE', 'XRP', 'BNB', 'ADA', 'AVAX'].includes(base)) {
-          return { market: 'Crypto', symbol: `${base}/USDT` }
-        }
-        return { market: 'USStock', symbol: base }
-      }
-      const cnCode = value.match(/(?:^|[^\d])([036]\d{5})(?:[^\d]|$)/)
-      if (cnCode) return { market: 'CNStock', symbol: cnCode[1] }
-      const hkCode = value.match(/(?:^|[^\d])(\d{5})(?:[^\d]|$)/)
-      if (hkCode) return { market: 'HKStock', symbol: hkCode[1] }
-      const plainTicker = value.trim().match(/^[A-Z][A-Z0-9.-]{0,9}$/)
-      if (plainTicker) {
-        const symbol = plainTicker[0]
-        const cryptoBases = ['BTC', 'ETH', 'SOL', 'TON', 'HYPE', 'DOGE', 'XRP', 'BNB', 'ADA', 'AVAX']
-        return cryptoBases.includes(symbol)
-          ? { market: 'Crypto', symbol: `${symbol}/USDT` }
-          : { market: 'USStock', symbol }
-      }
-      return null
-    },
-    commonSymbolAliases () {
-      return [
-        { keys: ['英伟达', '輝達', 'nvidia', 'nvda'], market: 'USStock', symbol: 'NVDA', name: 'NVIDIA' },
-        { keys: ['特斯拉', 'tesla', 'tsla'], market: 'USStock', symbol: 'TSLA', name: 'Tesla' },
-        { keys: ['苹果', '蘋果', 'apple', 'aapl'], market: 'USStock', symbol: 'AAPL', name: 'Apple' },
-        { keys: ['微软', '微軟', 'microsoft', 'msft'], market: 'USStock', symbol: 'MSFT', name: 'Microsoft' },
-        { keys: ['谷歌', 'google', 'alphabet', 'googl'], market: 'USStock', symbol: 'GOOGL', name: 'Alphabet' },
-        { keys: ['亚马逊', '亞馬遜', 'amazon', 'amzn'], market: 'USStock', symbol: 'AMZN', name: 'Amazon' },
-        { keys: ['meta', 'facebook', '脸书', '臉書'], market: 'USStock', symbol: 'META', name: 'Meta' },
-        { keys: ['宁德时代', '寧德時代', 'catl'], market: 'CNStock', symbol: '300750', name: '宁德时代' },
-        { keys: ['茅台', '贵州茅台', '貴州茅台'], market: 'CNStock', symbol: '600519', name: '贵州茅台' },
-        { keys: ['比特币', '比特幣', 'bitcoin', 'btc'], market: 'Crypto', symbol: 'BTC/USDT', name: 'Bitcoin' },
-        { keys: ['以太坊', 'ethereum', 'eth'], market: 'Crypto', symbol: 'ETH/USDT', name: 'Ethereum' },
-        { keys: ['黄金', '黃金', 'gold', 'xau'], market: 'Forex', symbol: 'XAUUSD', name: 'Gold/USD' }
-      ]
-    },
-    normalizeSearchText (text) {
-      return String(text || '')
-        .replace(/[，。！？、；：,.!?;:"'`~()[\]{}<>]/g, ' ')
-        .replace(/\b(analyze|analysis|stock|price|trend|today|current|please|for|of|the)\b/gi, ' ')
-        .replace(/请|幫|帮|我|看|分析|一下|当前|今天|现在|目前|股票|股价|价格|多少钱|多少|走势|趋势|这个|那个|的|是|如何|怎么样|怎麼樣|能不能|可以|查|查询|行情/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-    },
-    symbolSearchCandidates (message) {
-      const raw = String(message || '').trim()
-      const cleaned = this.normalizeSearchText(raw)
-      const candidates = []
-      ;[cleaned, raw].forEach(value => {
-        if (value && value.length >= 2 && value.length <= 32) candidates.push(value)
-      })
-      const codeTokens = raw.match(/[A-Za-z][A-Za-z0-9._-]{1,12}/g) || []
-      codeTokens.forEach(x => candidates.push(x))
-      const zhTokens = raw.match(/[\u4e00-\u9fa5]{2,12}/g) || []
-      zhTokens.forEach(x => {
-        const y = this.normalizeSearchText(x)
-        if (y) candidates.push(y)
-      })
-      return Array.from(new Set(candidates.map(x => String(x).trim()).filter(x => x.length >= 2))).slice(0, 5)
-    },
-    findLocalSymbolMatch (message) {
-      const raw = String(message || '')
-      const lower = raw.toLowerCase()
-      const alias = this.commonSymbolAliases().find(item => item.keys.some(key => lower.includes(String(key).toLowerCase())))
-      if (alias) return this.normalizeSymbolOption(alias)
-      const watch = (this.watchlist || []).find(item => {
-        const normalized = this.normalizeSymbolOption(item)
-        if (!normalized) return false
-        const symbol = String(normalized.symbol || '').toLowerCase()
-        const name = String(normalized.name || '').toLowerCase()
-        return (symbol && lower.includes(symbol)) || (name && lower.includes(name))
-      })
-      return watch ? this.normalizeSymbolOption(watch) : null
-    },
-    async resolveMessageSymbol (message = '') {
-      if (splitPastedText(message).items.length) return null
-      const explicit = this.inferSymbolFromText(message)
-      if (explicit) return explicit
-      const local = this.findLocalSymbolMatch(message)
-      if (local) return local
-      const candidates = this.symbolSearchCandidates(message)
-      for (const keyword of candidates) {
-        try {
-          const res = await searchSymbols({ keyword, limit: 6 })
-          const data = res.data || {}
-          const list = Array.isArray(data) ? data : (data.results || data.symbols || data.items || [])
-          const normalized = list.map(x => this.normalizeSymbolOption(x)).filter(Boolean)
-          if (normalized.length) return normalized[0]
-        } catch (_) {}
-      }
-      return null
-    },
-    symbolContextMode (locked, mentioned, resolved, selected) {
+    symbolContextMode (locked, resolved, selected) {
       if (locked) return 'locked_selected_context'
-      if (mentioned) return 'mentioned_in_message'
       if (resolved) return 'resolved_from_message'
       if (selected) return 'optional_selected_context'
       return 'auto_infer'
@@ -3201,7 +3024,14 @@ export default {
         type: this.pendingAgentTask.type,
         targetType: this.pendingAgentTask.targetType,
         target: this.pendingAgentTask.target,
-        workflow: this.pendingAgentTask.workflow
+        workflow: this.pendingAgentTask.workflow,
+        ...(this.pendingAgentTask.type === 'monitor_setup'
+          ? {
+              interval_min: this.monitorSetupDraft?.interval_min,
+              notify_channels: this.monitorSetupDraft?.notify_channels,
+              record_only: this.monitorSetupDraft?.record_only
+            }
+          : {})
       }
     },
     snapshotFor (target, professional = false) {
@@ -3214,19 +3044,17 @@ export default {
         ...(version?.id && (version.expiresAt == null || version.expiresAt > Date.now()) ? { equity_snapshot_id: version.id } : {})
       }
     },
-    buildChatContext (message = '', resolvedSymbol = null) {
+    buildChatContext (message = '', resolvedSymbol = null, plan = null) {
       const review = this.context?.portfolioReview
       if (review && !resolvedSymbol && message.trim() === review.prompt) {
         return { portfolio_review_scope: review.scope }
       }
-      const request = splitPastedText(message)
       const locked = resolvedSymbol && resolvedSymbol.locked ? this.normalizeSymbolOption(resolvedSymbol) : null
       const selected = this.normalizeSymbolOption(this.context)
-      const mentioned = request.items.length ? null : this.inferSymbolFromText(request.content)
       const resolved = locked || this.normalizeSymbolOption(resolvedSymbol)
-      const active = locked || mentioned || resolved || selected
+      const active = resolved || selected
       const activePrice = active ? this.priceFor(active) : null
-      const macroContext = this.macroContextForMessage(request.content)
+      const macroContext = this.macroContextForPlan(plan)
       return {
         client_time: new Date().toISOString(),
         market: active ? active.market : '',
@@ -3240,15 +3068,13 @@ export default {
         ...(this.context?.holdingScope && selected && active && active.symbol === selected.symbol && active.market === selected.market
           ? { holding_scope: this.context.holdingScope }
           : {}),
-        mentioned_market: !locked && (mentioned || resolved) ? (mentioned || resolved).market : '',
-        mentioned_symbol: !locked && (mentioned || resolved) ? (mentioned || resolved).symbol : '',
-        ignored_mentioned_market: locked && mentioned ? mentioned.market : '',
-        ignored_mentioned_symbol: locked && mentioned ? mentioned.symbol : '',
+        mentioned_market: !locked && resolved ? resolved.market : '',
+        mentioned_symbol: !locked && resolved ? resolved.symbol : '',
         resolved_market: resolved ? resolved.market : '',
         resolved_symbol: resolved ? resolved.symbol : '',
         locked_market: locked ? locked.market : '',
         locked_symbol: locked ? locked.symbol : '',
-        symbol_context_mode: this.symbolContextMode(locked, mentioned, resolved, selected),
+        symbol_context_mode: this.symbolContextMode(locked, resolved, selected),
         allow_symbol_switch: !locked,
         locked_symbol_policy: locked
           ? this.i18nText(
@@ -3809,16 +3635,18 @@ export default {
     },
     agentTargetFromPlan (plan, fallbackTarget) {
       const entities = plan && plan.entities ? plan.entities : {}
-      const target = this.normalizeSymbolOption({
-        market: entities.market || (fallbackTarget && fallbackTarget.market),
-        symbol: entities.symbol || (fallbackTarget && fallbackTarget.symbol),
-        name: entities.name || (fallbackTarget && fallbackTarget.name),
-        exchange_id: entities.exchange_id || (fallbackTarget && fallbackTarget.exchange_id),
-        market_type: entities.market_type || (fallbackTarget && fallbackTarget.market_type),
-        instrument_id: entities.instrument_id || (fallbackTarget && fallbackTarget.instrument_id),
-        product_type: entities.product_type || (fallbackTarget && fallbackTarget.product_type)
+      const sameTarget = (!entities.symbol || entities.symbol === fallbackTarget?.symbol) &&
+        (!entities.market || entities.market === fallbackTarget?.market)
+      const selected = sameTarget && fallbackTarget ? fallbackTarget : {}
+      return this.normalizeSymbolOption({
+        market: entities.market || selected.market,
+        symbol: entities.symbol || selected.symbol,
+        name: entities.name || selected.name,
+        exchange_id: entities.exchange_id || selected.exchange_id,
+        market_type: entities.market_type || selected.market_type,
+        instrument_id: entities.instrument_id || selected.instrument_id,
+        product_type: entities.product_type || selected.product_type
       })
-      return target || this.normalizeSymbolOption(fallbackTarget)
     },
     strategyTargetTypeFromPlan (plan) {
       const targetType = String(plan && plan.target_type ? plan.target_type : '').toLowerCase()
@@ -3855,7 +3683,7 @@ export default {
           .map(item => String(item || '').trim().toLowerCase())
           .filter(Boolean)
       )]
-      const timeframe = timeframes[0] || String(entities.timeframe || '').trim()
+      const timeframe = String(entities.timeframe || timeframes[0] || '').trim()
       const template = entities.strategy_template || ''
       const workflow = plan && plan.workflow ? plan.workflow : 'script_strategy'
       const isIndicatorWorkflow = String(workflow || '').toLowerCase() === 'indicator_ide'
@@ -3913,10 +3741,7 @@ export default {
       ].filter(Boolean).join('\n')
     },
     async classifyAgentPlan (content, attachments, contextLock = null) {
-      const review = this.context?.portfolioReview
-      const isReview = review && !attachments.length && content.trim() === review.prompt
-      const resolvedSymbol = contextLock || (isReview ? null : await this.resolveMessageSymbol(content))
-      const context = this.buildChatContext(content, resolvedSymbol)
+      const context = this.buildChatContext(content, contextLock)
       const res = await classifyAgentIntent({
         session_id: this.sessionId,
         model: this.aiSelectedModel,
@@ -3931,6 +3756,9 @@ export default {
         error.response = { data: res }
         throw error
       }
+      const fields = plan.entities
+      const single = fields?.target_mentions?.length === 1 && fields.symbol && fields.market
+      const resolvedSymbol = contextLock || (single ? this.normalizeSymbolOption(fields) : null)
       return { plan, resolvedSymbol }
     },
     replyIssue (msg) {
@@ -4001,9 +3829,12 @@ export default {
           return this.$t('researchTask.routingUnavailable')
       }
     },
-    async handleBackendAgentIntent (content, attachments, contextLock = null) {
+    async handleBackendAgentIntent (content, attachments, contextLock = null, userMsg = null) {
       const { plan, resolvedSymbol } = await this.classifyAgentPlan(content, attachments, contextLock)
-      if (!plan || plan.workflow === 'platform_agent' || !plan.should_execute || plan.intent !== 'strategy_build') return { handled: false, plan, resolvedSymbol }
+      if (plan?.intent !== 'strategy_build' || plan.should_execute !== true || plan.required_missing?.length ||
+        !['script_strategy', 'indicator_ide'].includes(plan.workflow)) {
+        return { handled: false, plan, resolvedSymbol }
+      }
       const target = this.agentTargetFromPlan(plan, contextLock || resolvedSymbol || this.context)
       if (!target || !target.symbol) {
         this.messages.push({
@@ -4023,6 +3854,9 @@ export default {
       this.symbolOptions = [target].concat(this.symbolOptions || [])
       const targetType = this.strategyTargetTypeFromPlan(plan)
       const prompt = this.buildExecutableStrategyPrompt(plan, content, target)
+      if (userMsg && this.pendingAgentTask?.type === 'strategy_design') {
+        await this.persistCopilotMessage(userMsg, targetType === 'indicator' ? 'indicator_research_user' : 'strategy_research_user')
+      }
       this.pendingAgentTask = {
         type: 'strategy_design',
         targetType,
@@ -4032,50 +3866,12 @@ export default {
         agentIntent: plan
       }
       if (targetType === 'script') {
-        await this.generateStrategyV2Draft(prompt, target)
+        await this.generateStrategyV2Draft(prompt, target, plan.strategy_spec)
       } else {
         await this.generateChartIndicatorDraft(prompt, target)
       }
       this.clearPendingAgentTask()
       return { handled: true, plan, resolvedSymbol }
-    },
-    async handlePendingStrategyAgentMessage (content, userMsg, contextLock = null) {
-      const task = this.pendingAgentTask
-      if (!task || task.type !== 'strategy_design') return false
-      const target = this.normalizeSymbolOption(contextLock || task.target || this.context)
-      if (!target || !target.symbol) {
-        this.messages.push({
-          localId: `local-${localId++}`,
-          role: 'assistant',
-          content: this.i18nText(
-            'aiAssetAnalysis.copilot.strategyMissingSymbol',
-            'I need a symbol before generating. Please select one or mention it in the message.'
-          ),
-          meta: 'agent:missing_symbol',
-          created_at: new Date().toISOString()
-        })
-        return true
-      }
-      const targetType = task.targetType === 'indicator' ? 'indicator' : 'script'
-      const workflow = targetType === 'indicator' ? 'indicator_ide' : 'script_strategy'
-      const plan = {
-        workflow,
-        entities: {
-          market: target.market,
-          symbol: target.symbol,
-          timeframe: '',
-          timeframes: []
-        }
-      }
-      const prompt = this.buildExecutableStrategyPrompt(plan, content, target)
-      await this.persistCopilotMessage(userMsg, targetType === 'indicator' ? 'indicator_research_user' : 'strategy_research_user')
-      if (targetType === 'indicator') {
-        await this.generateChartIndicatorDraft(prompt, target)
-      } else {
-        await this.generateStrategyV2Draft(prompt, target)
-      }
-      this.clearPendingAgentTask()
-      return true
     },
     async startStrategyFlow (targetKey, seedPrompt = '') {
       const target = this.normalizeSymbolOption(this.context)
@@ -4252,7 +4048,7 @@ export default {
         this.scrollToBottom()
       }
     },
-    async generateStrategyV2Draft (prompt, target) {
+    async generateStrategyV2Draft (prompt, target, strategySpec = null) {
       this.generatingStrategy = true
       const assistantMsg = {
         localId: 'local-' + (localId++),
@@ -4265,6 +4061,7 @@ export default {
       try {
         const agentPrompt = this.buildNativeStrategyGenerationPrompt('script', prompt, target)
         const res = await aiGenerateStrategy({
+          ...(strategySpec ? { context: { strategy_spec: strategySpec } } : {}),
           model: this.aiSelectedModel,
           prompt: agentPrompt,
           intent: 'generate_code',
@@ -4429,7 +4226,12 @@ export default {
       })
       const attachments = this.attachments.slice()
       const referencedReportId = this.draftReferencedReportId
-      const contextLock = this.draftContextLock ? { ...this.draftContextLock, locked: true } : null
+      const diagnosis = this.pendingAgentTask?.type === 'market_diagnosis'
+      const uneditedDiagnosis = diagnosis && !attachments.length && this.localizedDraft?.type === 'analysis' &&
+        this.localizedDraft.lastValue?.trim() === content.trim()
+      const contextLock = this.draftContextLock && (!diagnosis || uneditedDiagnosis)
+        ? { ...this.draftContextLock, locked: true }
+        : null
       const signature = `${content}|${attachments.map(item => item.name || item.data_url || '').join(',')}`
       const now = Date.now()
       if (this.lastSendSignature === signature && now - this.lastSendAt < 1500) return
@@ -4456,29 +4258,13 @@ export default {
       this.draftReportPrompt = ''
       this.$nextTick(this.resizeComposer)
       this.scrollToBottom()
-      if (this.pendingAgentTask && this.pendingAgentTask.type === 'monitor_setup' && await this.handleMonitorAgentMessage(content)) {
-        const newMessages = this.messages.slice(beforeSendCount)
-        for (const message of newMessages) {
-          if (!message.id) await this.persistCopilotMessage(message, message.role === 'user' ? 'monitor_user' : 'monitor_agent')
-        }
-        this.sending = false
-        this.scrollToBottom()
-        return
-      }
-      if (this.pendingAgentTask) {
-        this.pendingAgentTask.originalPrompt = content
-      }
-      if (this.pendingAgentTask && this.pendingAgentTask.type === 'market_diagnosis') {
+      if (diagnosis) {
         const target = this.normalizeSymbolOption(contextLock || this.pendingAgentTask.target || this.context)
-        if (target && target.symbol) {
+        if (target?.symbol && uneditedDiagnosis) {
           await this.executeProfessionalAnalysis(userMsg, target)
           return
         }
-      }
-      if (await this.handlePendingStrategyAgentMessage(content, userMsg, contextLock)) {
-        this.sending = false
-        this.scrollToBottom()
-        return
+        this.clearPendingAgentTask()
       }
       const assistantMsg = {
         localId: `local-${localId++}`,
@@ -4493,7 +4279,7 @@ export default {
       const preflight = this.loadAgentPreflight()
       let routing
       try {
-        routing = await this.handleBackendAgentIntent(content, attachments, contextLock)
+        routing = await this.handleBackendAgentIntent(content, attachments, contextLock, userMsg)
       } catch (error) {
         const receipt = error.response && error.response.data && error.response.data.ai_usage
         this.replacePendingAssistant(assistantMsg, {
@@ -4508,6 +4294,21 @@ export default {
         this.sending = false
         this.loadBilling()
         this.scrollToBottom()
+        return
+      }
+      const monitor = routing.plan?.workflow === 'scheduled_analysis' && routing.plan.intent === 'monitor_setup'
+      if (monitor && !attachments.length && this.pendingAgentTask?.type === 'monitor_setup') {
+        this.messages = this.messages.filter(item => item.localId !== assistantMsg.localId)
+        try {
+          this.handleMonitorAgentMessage(routing.plan)
+          for (const message of this.messages.slice(beforeSendCount)) {
+            if (!message.id) await this.persistCopilotMessage(message, message.role === 'user' ? 'monitor_user' : 'monitor_agent')
+          }
+        } finally {
+          this.sending = false
+          this.loadBilling()
+          this.scrollToBottom()
+        }
         return
       }
       if (routing.handled) {
@@ -4537,17 +4338,17 @@ export default {
       if (resolvedSymbol) {
         const normalized = this.normalizeSymbolOption(resolvedSymbol)
         if (normalized) {
-          if (normalized.market !== this.context.market || normalized.symbol !== this.context.symbol) delete this.context.holdingScope
-          this.context.market = normalized.market
-          this.context.symbol = normalized.symbol
+          if (normalized.market !== this.context.market || normalized.symbol !== this.context.symbol) {
+            this.context = { ...normalized }
+          }
           this.selectedSymbolValue = this.symbolOptionValue(normalized)
           this.symbolOptions = [normalized].concat(this.symbolOptions || [])
         }
       }
-      const chatContext = this.buildChatContext(content, resolvedSymbol)
+      const chatContext = this.buildChatContext(content, resolvedSymbol, routing.plan)
       delete this.context.portfolioReview
       if (routing.plan) chatContext.routing_ticket = routing.plan.routing_ticket
-      const preferJsonResponse = this.isMonitorIntent(content)
+      const preferJsonResponse = monitor
       assistantMsg.billingRequestId = assistantMsg.billingRequestId || Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('')
       if (!preferJsonResponse) {
         try {
@@ -4761,10 +4562,8 @@ export default {
       })
       return out
     },
-    macroContextForMessage (message = '') {
-      const lower = String(message || '').toLowerCase()
-      const keywords = ['非农', 'nfp', 'cpi', 'fomc', 'fed', '利率', '就业', '失业', 'pce', 'gdp', '通胀', 'inflation', 'payroll']
-      const enabled = keywords.some(key => lower.includes(String(key).toLowerCase()))
+    macroContextForPlan (plan) {
+      const enabled = plan?.entities?.research_domains?.includes('macro') === true
       if (!enabled) return { enabled: false, events: [] }
       const events = (this.calendarEvents || []).slice(0, 30).map(event => ({
         title: this.eventTitle(event),
