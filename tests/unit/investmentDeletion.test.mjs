@@ -91,6 +91,39 @@ test('dismissal while waiting does not submit deletion or continue polling', asy
   assert.ok(!sent.some(([event]) => event === 'delete'))
 })
 
+test('a rejected close status stops polling and requires another preview', async () => {
+  const { state, sent } = dialog({
+    stop: async () => ({ code: 1, data: { command_id: 8 } }),
+    status: async () => { throw new Error('status unavailable') }
+  })
+  await state.refresh()
+  state.action = 'close'
+  await state.confirm()
+  await tick()
+  assert.equal(state.error, 'strategyV2.deleteCheckFailed')
+  assert.equal(state.waiting, false)
+  assert.equal(state.ready, false)
+  assert.ok(!state.timer)
+  assert.deepEqual(sent, [['refresh'], ['refresh']])
+})
+
+test('a late status failure after dismissal cannot update the dialog or refresh the next strategy', async () => {
+  let rejectStatus
+  const { state, sent } = dialog({
+    stop: async () => ({ code: 1, data: { command_id: 8 } }),
+    status: () => new Promise((resolve, reject) => { rejectStatus = reject })
+  })
+  await state.refresh()
+  state.action = 'close'
+  await state.confirm()
+  state.cancel()
+  rejectStatus(new Error('late status failure'))
+  await tick()
+  assert.equal(state.error, '')
+  assert.ok(!state.timer)
+  assert.deepEqual(sent, [['refresh'], ['cancel']])
+})
+
 test('a flat preview waits for the parent stop state to clear before allowing confirmation', async () => {
   const { state, sent } = dialog({ read: async () => snapshot([]) })
   state.disabled = true

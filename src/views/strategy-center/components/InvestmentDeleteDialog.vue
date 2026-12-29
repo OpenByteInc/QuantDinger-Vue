@@ -82,7 +82,7 @@ export default {
       return 'trading-assistant.deleteStrategy'
     }
   },
-  mounted () { this.refresh() },
+  mounted () { return this.refresh() },
   beforeDestroy () { this.dispose() },
   methods: {
     quantity (value) {
@@ -111,12 +111,13 @@ export default {
       this.loading = true
       try {
         const res = await getStrategyDeletePreview(this.strategy.id)
+        if (this.disposed) return
         const data = res?.data
         if (res?.code !== 1 || !data?.snapshot || !Array.isArray(data.positions) ||
           Number(data.id) !== Number(this.strategy.id)) throw res
         this.preview = data
       } catch (err) {
-        this.fail(err)
+        if (!this.disposed) this.fail(err)
       } finally {
         this.loading = false
       }
@@ -138,38 +139,40 @@ export default {
         this.$emit('refresh')
         this.poll(res.data.command_id, Date.now() + 60000)
       } catch (err) {
-        this.fail(err)
+        if (!this.disposed) this.fail(err)
       } finally {
         this.submitting = false
       }
     },
-    async poll (commandId, deadline) {
+    poll (commandId, deadline) {
       if (this.disposed) return
-      try {
-        if (commandId) {
-          const res = await getStrategyCommandStatus(this.strategy.id, commandId)
-          if (res?.code !== 1 || !res.data?.success) throw res
-          if (res.data.status === 'stopped') commandId = null
-          else if (res.data.status !== 'stopping') throw res
-        }
+      this.checkCloseStatus(commandId, deadline).catch(err => {
         if (this.disposed) return
-        if (!commandId) {
-          await this.refresh()
-          if (this.disposed) return
-          if (!this.error || !['strategyV2.deletePendingOrders', 'strategyV2.stopBeforeDelete'].includes(this.error)) {
-            this.waiting = false
-            this.$emit('refresh')
-            return
-          }
-          this.waiting = true
-          this.error = ''
-        }
-        if (Date.now() >= deadline) return this.fail({ msg: 'strategyV2.deletePendingOrders' })
-        this.timer = setTimeout(() => this.poll(commandId, deadline), 2000)
-      } catch (err) {
         this.fail(err)
         this.$emit('refresh')
+      })
+    },
+    async checkCloseStatus (commandId, deadline) {
+      if (commandId) {
+        const res = await getStrategyCommandStatus(this.strategy.id, commandId)
+        if (this.disposed) return
+        if (res?.code !== 1 || !res.data?.success) throw res
+        if (res.data.status === 'stopped') commandId = null
+        else if (res.data.status !== 'stopping') throw res
       }
+      if (!commandId) {
+        await this.refresh()
+        if (this.disposed) return
+        if (!['strategyV2.deletePendingOrders', 'strategyV2.stopBeforeDelete'].includes(this.error)) {
+          this.waiting = false
+          this.$emit('refresh')
+          return
+        }
+        this.waiting = true
+        this.error = ''
+      }
+      if (Date.now() >= deadline) return this.fail({ msg: 'strategyV2.deletePendingOrders' })
+      this.timer = setTimeout(() => this.poll(commandId, deadline), 2000)
     }
   }
 }
