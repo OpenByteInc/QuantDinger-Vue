@@ -87,11 +87,11 @@ export function updateStrategy (id, data) {
   })
 }
 
-export function stopStrategy (id, closePositions = false) {
+export function stopStrategy (id, closePositions = false, deleteSnapshot) {
   return request({
     url: `${api.strategies}/${id}/stop`,
     method: 'post',
-    data: { close_positions: Boolean(closePositions) }
+    data: { close_positions: Boolean(closePositions), ...(deleteSnapshot ? { delete_snapshot: deleteSnapshot } : {}) }
   })
 }
 
@@ -109,10 +109,15 @@ export function startStrategy (id) {
   })
 }
 
-export function deleteStrategy (id) {
+export function getStrategyDeletePreview (id) {
+  return request({ url: `${api.strategies}/${id}/delete-preview`, method: 'get' })
+}
+
+export function deleteStrategy (id, options) {
   return request({
     url: `${api.strategies}/${id}`,
-    method: 'delete'
+    method: 'delete',
+    ...(options ? { data: options } : {})
   })
 }
 

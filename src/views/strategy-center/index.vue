@@ -264,14 +264,14 @@ export default {
       delete query.leverage
       this.$router.replace({ path: '/strategy-center', query }).catch(() => {})
     },
-    async handleDelete (strategy) {
+    async handleDelete (strategy, options) {
       if (this.controlBlocked(strategy)) return
       this.controlLoadingId = strategy.id
       try {
-        const res = await deleteStrategy(strategy.id)
+        const res = await deleteStrategy(strategy.id, options)
         if (res && res.code === 1) {
           this.$message.success(this.$t('trading-assistant.messages.deleteSuccess'))
-          await this.loadStrategies()
+          await this.loadStrategies({ force: true })
         } else {
           this.$message.error(this.localizedBackendMessage(res && res.msg, 'trading-assistant.messages.deleteFailed'))
         }

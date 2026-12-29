@@ -392,8 +392,19 @@
         <span v-else>{{ $t(filteredStrategies.length ? 'trading-assistant.selectStrategy' : 'strategyCenter.console.noMatches') }}</span>
       </main>
     </template>
+    <investment-delete-dialog
+      v-if="investmentDeleteOpen"
+      :key="deleteTargetId"
+      :strategy="selectedStrategy"
+      :disabled="!canDeleteStrategy"
+      :dark="dark"
+      :account-label="[executionLabel(selectedStrategy), liveExchangeName(selectedStrategy)].filter(Boolean).join(' · ')"
+      @cancel="deleteTargetId = null"
+      @refresh="$emit('refresh', { force: true })"
+      @delete="confirmDelete"
+    />
     <a-modal
-      v-if="selectedStrategy"
+      v-else-if="selectedStrategy"
       centered
       :width="424"
       :visible="deleteDialogOpen"
@@ -440,6 +451,7 @@ import InvestmentHistory from '@/components/run-tools/InvestmentHistory.vue'
 import { runtimeNotice } from '@/utils/runtimeNotice'
 import GridRestingOrders from './GridRestingOrders.vue'
 import AiDecisionRecords from './AiDecisionRecords.vue'
+import InvestmentDeleteDialog from './InvestmentDeleteDialog.vue'
 import { getExchangeDisplayName } from '@/utils/exchangeCredential'
 import {
   equityValue,
@@ -459,7 +471,7 @@ import {
 
 export default {
   name: 'LiveOperationsTable',
-  components: { RunShare, InvestmentSettings, InvestmentHealth, InvestmentHistory, PositionRecords, TradingRecords, StrategyReviewAssistant, StrategyLogs, GridRestingOrders, AiDecisionRecords },
+  components: { RunShare, InvestmentSettings, InvestmentHealth, InvestmentHistory, PositionRecords, TradingRecords, StrategyReviewAssistant, StrategyLogs, GridRestingOrders, AiDecisionRecords, InvestmentDeleteDialog },
   props: {
     strategies: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
@@ -503,6 +515,10 @@ export default {
     },
     deleteDialogOpen () {
       return this.canDeleteStrategy && this.deleteTargetId === this.selectedStrategy.id
+    },
+    investmentDeleteOpen () {
+      const item = this.selectedStrategy
+      return Boolean(item && this.deleteTargetId === item.id && this.tradingConfig(item).ai_investment)
     },
     popconfirmClass () {
       return this.dark
@@ -626,7 +642,7 @@ export default {
   },
   watch: {
     deleteDialogOpen (open) {
-      if (!open) this.deleteTargetId = null
+      if (!open && !this.investmentDeleteOpen) this.deleteTargetId = null
     },
     strategies: {
       immediate: true,
@@ -647,6 +663,7 @@ export default {
       if (id) return this.selectById(id)
     },
     selectedStrategy (strategy) {
+      if (!strategy || this.deleteTargetId !== strategy.id || this.isRunning(strategy)) this.deleteTargetId = null
       if (!strategy && this.selectedId != null) this.clearSelection()
     },
     refreshedAt () {
@@ -680,9 +697,12 @@ export default {
     if (this.chart) this.chart.dispose()
   },
   methods: {
-    confirmDelete () {
+    confirmDelete (options) {
       if (!this.deleteDialogOpen) return
+      const investment = this.investmentDeleteOpen
+      if (investment && !options?.delete_snapshot) return
       this.deleteTargetId = null
+      if (investment) return this.$emit('delete', this.selectedStrategy, options)
       this.$emit('delete', this.selectedStrategy)
     },
     clampCurrentPage () {
@@ -1604,6 +1624,13 @@ export default {
     max-width: ~"min(424px, calc(100vw - 32px))" !important;
     padding-bottom: 0;
   }
+  &.investment-delete-dialog {
+    .ant-modal { max-width: ~"min(520px, calc(100vw - 24px))" !important; }
+    .ant-modal-body { max-height: calc(100dvh - 172px); overflow-y: auto; }
+    .ant-modal-close-x { display: grid; place-items: center; width: 48px; height: 56px; }
+    .ant-modal-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+    .ant-modal-footer .ant-btn + .ant-btn { margin: 0; }
+  }
   .ant-modal-content {
     overflow: hidden;
     border: 1px solid var(--sc-border);
@@ -1680,6 +1707,7 @@ export default {
         background: #ce3444;
         color: #fff;
         &:hover { background: #b82839; }
+        &[disabled] { opacity: .45; background: #ce3444; }
       }
     }
   }

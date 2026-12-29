@@ -1204,6 +1204,145 @@ Object.entries(stoppingLocales).forEach(([localeKey, message]) => {
   healthReasonTargets[localeKey]['liveMonitor.stopping'] = message
 })
 
+const deleteKeys = ['OpenPositions', 'PendingOrders', 'StateChanged', 'CloseFirst', 'CloseHint', 'Keep', 'KeepHint', 'ConfirmClose', 'Waiting', 'CheckFailed']
+const deleteLocales = {
+  'en-US': [
+    'This strategy is stopped and still holds the positions above. Choose how to handle them.',
+    'Orders or fills are still being processed. Refresh after they settle.',
+    'The strategy or its positions changed. Refresh and review the details.',
+    'Close positions first',
+    'Only the quantities above will be closed. Confirm deletion after the fills settle.',
+    'Keep positions and delete',
+    'No orders will be sent. You will manage these holdings in your brokerage account. Deletion is permanent.',
+    'Submit close orders',
+    'Waiting for fills. Closing this window will not cancel orders.',
+    'Could not verify positions. Refresh to try again.'
+  ],
+  'zh-CN': [
+    '策略已停止，仍有以上持仓。请选择处理方式。',
+    '有未完成的委托或成交待入账，请在处理完成后刷新。',
+    '策略或持仓已变化，请刷新后重新确认。',
+    '先平仓，再删除',
+    '只平掉上面列出的数量，全部成交后再确认删除。',
+    '保留持仓并删除',
+    '不下单，持仓留在券商账户，由你自行管理。策略删除后无法恢复。',
+    '确认提交平仓',
+    '正在等待成交，关闭窗口不会撤单。',
+    '暂时无法核对持仓，请刷新重试。'
+  ],
+  'zh-TW': [
+    '策略已停止，仍有以上持倉。請選擇處理方式。',
+    '仍有未完成的委託或成交待入帳，請在處理完成後重新整理。',
+    '策略或持倉已變更，請重新整理後再確認。',
+    '先平倉，再刪除',
+    '僅平倉上方列出的數量，全部成交後再確認刪除。',
+    '保留持倉並刪除',
+    '不會下單，持倉留在券商帳戶，由你自行管理。策略刪除後無法復原。',
+    '確認送出平倉單',
+    '正在等待成交，關閉視窗不會撤單。',
+    '暫時無法核對持倉，請重新整理後再試。'
+  ],
+  'ja-JP': [
+    '停止済みの戦略に上記の建玉が残っています。処理方法を選択してください。',
+    '処理中の注文または未反映の約定があります。処理後に更新してください。',
+    '戦略または建玉が変わりました。更新して再確認してください。',
+    '先に決済してから削除',
+    '上記の数量のみ決済します。すべて約定した後に削除を確定してください。',
+    '建玉を残して削除',
+    '発注しません。証券口座に残る建玉はご自身で管理してください。削除は取り消せません。',
+    '決済注文を送信',
+    '約定待ちです。画面を閉じても注文は取り消されません。',
+    '建玉を確認できません。更新して再試行してください。'
+  ],
+  'ko-KR': [
+    '전략은 중지되었지만 위 포지션이 남아 있습니다. 처리 방법을 선택하세요.',
+    '처리 중인 주문 또는 미반영 체결이 있습니다. 완료 후 새로고침하세요.',
+    '전략 또는 포지션이 변경되었습니다. 새로고침 후 확인하세요.',
+    '먼저 청산 후 삭제',
+    '위 수량만 청산합니다. 모두 체결되면 삭제를 확인하세요.',
+    '포지션 유지 후 삭제',
+    '주문은 전송되지 않습니다. 증권 계좌에 남은 포지션은 직접 관리해야 합니다. 삭제는 되돌릴 수 없습니다.',
+    '청산 주문 전송',
+    '체결 대기 중입니다. 창을 닫아도 주문은 취소되지 않습니다.',
+    '포지션을 확인할 수 없습니다. 새로고침 후 다시 시도하세요.'
+  ],
+  'de-DE': [
+    'Die Strategie ist gestoppt. Wie möchten Sie mit den offenen Positionen verfahren?',
+    'Aufträge oder Ausführungen werden noch verarbeitet. Danach aktualisieren.',
+    'Strategie oder Positionen geändert. Aktualisieren und erneut prüfen.',
+    'Zuerst schließen, dann löschen',
+    'Nur die angezeigten Mengen werden geschlossen. Löschung nach vollständiger Ausführung bestätigen.',
+    'Positionen behalten und löschen',
+    'Keine Aufträge. Sie verwalten die Positionen selbst im Depot. Das Löschen ist endgültig.',
+    'Schließaufträge senden',
+    'Ausführung ausstehend. Das Schließen des Fensters storniert keine Aufträge.',
+    'Positionen konnten nicht geprüft werden. Bitte aktualisieren.'
+  ],
+  'fr-FR': [
+    'La stratégie est arrêtée. Que faire des positions ci-dessus ?',
+    'Des ordres ou exécutions sont en cours de traitement. Actualisez ensuite.',
+    'La stratégie ou les positions ont changé. Actualisez et vérifiez.',
+    'Clôturer avant de supprimer',
+    'Seules les quantités indiquées seront clôturées. Confirmez la suppression après exécution complète.',
+    'Garder les positions et supprimer',
+    'Aucun ordre envoyé. Vous gérez ces positions chez le courtier. La suppression est définitive.',
+    'Envoyer les ordres de clôture',
+    'En attente d’exécution. Fermer cette fenêtre n’annule aucun ordre.',
+    'Vérification impossible. Actualisez pour réessayer.'
+  ],
+  'ru-RU': [
+    'Стратегия остановлена. Что сделать с оставшимися позициями?',
+    'Ордера или сделки ещё обрабатываются. Обновите после завершения.',
+    'Стратегия или позиции изменились. Обновите и проверьте данные.',
+    'Сначала закрыть позиции',
+    'Закрываются только указанные объёмы. После исполнения подтвердите удаление.',
+    'Сохранить позиции и удалить',
+    'Заявки не отправляются. Позициями у брокера управляете вы. Удаление необратимо.',
+    'Отправить заявки на закрытие',
+    'Ожидаем исполнения. Закрытие окна не отменяет заявки.',
+    'Не удалось проверить позиции. Обновите страницу.'
+  ],
+  'vi-VN': [
+    'Chiến lược đã dừng và còn các vị thế trên. Hãy chọn cách xử lý.',
+    'Lệnh hoặc giao dịch vẫn đang được xử lý. Hãy làm mới sau khi hoàn tất.',
+    'Chiến lược hoặc vị thế đã thay đổi. Làm mới và kiểm tra lại.',
+    'Đóng vị thế trước khi xóa',
+    'Chỉ đóng số lượng trên. Xác nhận xóa sau khi khớp hết lệnh.',
+    'Giữ vị thế và xóa',
+    'Không gửi lệnh. Bạn tự quản lý vị thế tại tài khoản môi giới. Không thể hoàn tác việc xóa.',
+    'Gửi lệnh đóng',
+    'Đang chờ khớp lệnh. Đóng cửa sổ không hủy lệnh.',
+    'Không thể kiểm tra vị thế. Hãy làm mới.'
+  ],
+  'th-TH': [
+    'กลยุทธ์หยุดแล้ว โปรดเลือกวิธีจัดการสถานะที่เหลือด้านบน',
+    'คำสั่งหรือรายการซื้อขายยังอยู่ระหว่างดำเนินการ โปรดรีเฟรชเมื่อเสร็จสิ้น',
+    'กลยุทธ์หรือสถานะมีการเปลี่ยนแปลง โปรดรีเฟรชและตรวจสอบอีกครั้ง',
+    'ปิดสถานะก่อนลบ',
+    'ปิดเฉพาะจำนวนที่แสดง ยืนยันการลบหลังจับคู่ครบแล้ว',
+    'เก็บสถานะไว้และลบ',
+    'ไม่มีการส่งคำสั่ง คุณต้องดูแลสถานะในบัญชีโบรกเกอร์เอง การลบไม่สามารถย้อนกลับได้',
+    'ส่งคำสั่งปิดสถานะ',
+    'กำลังรอจับคู่ การปิดหน้าต่างจะไม่ยกเลิกคำสั่ง',
+    'ตรวจสอบสถานะไม่ได้ โปรดรีเฟรชอีกครั้ง'
+  ],
+  'ar-SA': [
+    'توقفت الاستراتيجية وما زالت المراكز أعلاه مفتوحة. اختر طريقة التعامل معها.',
+    'لا تزال الأوامر أو الصفقات قيد المعالجة. حدّث بعد اكتمالها.',
+    'تغيّرت الاستراتيجية أو المراكز. حدّث وراجع التفاصيل.',
+    'إغلاق المراكز قبل الحذف',
+    'سيتم إغلاق الكميات المعروضة فقط. أكّد الحذف بعد التنفيذ الكامل.',
+    'الاحتفاظ بالمراكز والحذف',
+    'لن تُرسل أوامر. ستدير المراكز بنفسك في حساب الوسيط. الحذف نهائي.',
+    'إرسال أوامر الإغلاق',
+    'بانتظار التنفيذ. إغلاق النافذة لا يلغي الأوامر.',
+    'تعذّر التحقق من المراكز. حدّث للمحاولة مجدداً.'
+  ]
+}
+Object.entries(deleteLocales).forEach(([lang, messages]) => {
+  deleteKeys.forEach((key, index) => { healthReasonTargets[lang][`strategyV2.delete${key}`] = messages[index] })
+})
+
 export default {
   'en-US': locale,
   'zh-CN': zhCN,
