@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import messages from '../../src/locales/lang/strategy-launch.js'
+import assets from '../../src/locales/lang/watchlist-assets.js'
+import strategy from '../../src/locales/lang/strategy-v2.js'
 import { strategyStartError } from '../../src/utils/strategyCommandPolling.js'
+import { strategySaveError } from '../../src/utils/strategySaveError.js'
 
 const source = readFileSync(new URL('../../src/views/strategy-center/components/LiveStrategyEditor.vue', import.meta.url), 'utf8')
 const saveCode = source.slice(source.indexOf('    async save () {'), source.indexOf('    close () {'))
@@ -20,12 +23,12 @@ function editor (overrides = {}) {
     calls.push(['start', id])
     return { code: 1, data: { id, status: 'starting' } }
   })
-  const update = async (id, payload) => {
+  const update = overrides.update || (async (id, payload) => {
     calls.push(['update', id, payload])
     return { code: 1, data: { id } }
-  }
-  const methods = new Function('createStrategy', 'startStrategy', 'updateStrategy', 'notificationTargets', 'strategyStartError',
-    `return ({${validationCode}${saveCode}})`)(create, start, update, () => ({}), strategyStartError)
+  })
+  const methods = new Function('createStrategy', 'startStrategy', 'updateStrategy', 'notificationTargets', 'strategyStartError', 'strategySaveError',
+    `return ({${validationCode}${saveCode}})`)(create, start, update, () => ({}), strategyStartError, strategySaveError)
   const vm = {
     saving: false,
     isEdit: false,
@@ -128,6 +131,45 @@ test('failed create or validation never reaches Start', async () => {
     await vm.save()
     assert.deepEqual(calls, [])
     assert.deepEqual(events, [])
+  }
+})
+
+test('rejected saves show the failing member once and never start the strategy', async () => {
+  const body = {
+    code: 0,
+    msg: 'strategyV2.instrumentUnavailableForAccount',
+    data: { deployment: { exchange_id: 'binance', symbol: 'ETH/USDT', market_type: 'swap' } }
+  }
+  for (const isEdit of [false, true]) {
+    const { vm, calls, notices, events } = editor({
+      create: async () => { throw Object.assign(new Error('HTTP 400'), { response: { data: body } }) },
+      update: async () => body
+    })
+    vm.isEdit = isEdit
+    vm.model.executionMode = 'live'
+    vm.model.disclaimer = true
+    const locale = { ...messages['zh-CN'], ...assets['zh-CN'], ...strategy['zh-CN'] }
+    vm.$t = key => locale[key] || key
+    await vm.save()
+    assert.deepEqual(notices, [['error', `ETH/USDT · BINANCE · 永续合约 — ${locale[body.msg]}`]])
+    assert.deepEqual(calls, [])
+    assert.deepEqual(events, [])
+    assert.equal(vm.saving, false)
+  }
+})
+
+test('deployment errors use localized reasons and discard unrecognized context fields', () => {
+  for (const [language, translations] of Object.entries(messages)) {
+    const locale = { ...translations, ...assets[language] }
+    const t = key => locale[key] || key
+    const pool = { universe: 'POOL:hk_hsi', exchange_id: 'forthright', token: 'private' }
+    for (const code of ['universeNotFound', 'universeTooLarge', 'universeHistoryUnavailable']) {
+      const reason = strategySaveError('strategyV2.' + code, pool, t)
+      assert.match(reason, /^POOL:hk_hsi · FORTHRIGHT — /)
+      assert.doesNotMatch(reason, /private|strategyV2|undefined/)
+    }
+    assert.equal(strategySaveError('strategyV2.generationInvalid', null, t), locale['strategyV2.saveFailed'])
+    assert.equal(strategySaveError('market.assetNotFound', null, t), locale['market.assetNotFound'])
   }
 })
 

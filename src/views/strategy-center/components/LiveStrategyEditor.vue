@@ -486,6 +486,7 @@ import {
   strategyParameterOptions
 } from '@/utils/strategyParameterPresentation'
 import { strategyStartError } from '@/utils/strategyCommandPolling'
+import { strategySaveError } from '@/utils/strategySaveError'
 import { ratioPercentInputFormatter, ratioPercentInputParser } from '@/utils/numberFormat'
 
 const PLATFORM_MAX_LEVERAGE = 100
@@ -1586,7 +1587,11 @@ export default {
         const res = this.isEdit
           ? await updateStrategy(this.strategyId, payload)
           : await createStrategy(payload)
-        if (!res || res.code !== 1) throw new Error((res && res.msg) || '')
+        if (!res || res.code !== 1) {
+          const reason = strategySaveError(res?.msg, res?.data?.deployment, key => this.$t(key))
+          this.$message.error(reason || this.$t('strategyV2.saveFailed'), 6)
+          return
+        }
         const savedId = Number((res.data && res.data.id) || this.strategyId || 0)
         if (this.isEdit) {
           this.$message.success(this.$t('trading-assistant.messages.updateSuccess'))
@@ -1613,7 +1618,9 @@ export default {
           mode: this.isEdit ? 'edit' : 'create'
         })
       } catch (error) {
-        this.$message.error(error.backendMessage || error.message || this.$t(this.isEdit ? 'trading-assistant.messages.updateFailed' : 'trading-assistant.messages.createFailed'))
+        const body = error.response?.data
+        const reason = strategySaveError(body?.msg, body?.data?.deployment, key => this.$t(key))
+        this.$message.error(reason || error.backendMessage || error.message || this.$t('strategyV2.saveFailed'), 6)
       } finally {
         this.saving = false
       }
