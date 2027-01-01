@@ -311,8 +311,7 @@ export function getAdminOrders (params) {
 }
 
 /**
- * Admin-only: manually mark a USDT order as confirmed and grant the
- * membership when the on-chain reconciler missed the transaction.
+ * Admin-only: confirm a stablecoin payment and fulfill its purchased product.
  *
  * @param {Number} orderId
  * @param {Object} payload - { tx_hash: string, note?: string }

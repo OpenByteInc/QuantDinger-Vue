@@ -876,16 +876,12 @@
               <span v-else class="text-muted">-</span>
             </template>
 
-            <!-- Actions Column: admin "manual confirm" rescue button.
-                 Only surfaces for status in {pending, paid, expired} —
-                 cancelled is intentionally hidden (we don't want to
-                 silently revive a refund) and confirmed shows a passive
-                 "amend note" link that re-uses the same modal. -->
+            <!-- Only the server can identify a previously unfulfilled manual top-up. -->
             <template slot="orderActions" slot-scope="text, record">
               <template v-if="canManualConfirm(record)">
                 <a-button type="link" size="small" class="manual-confirm-btn" @click="openManualConfirm(record)">
                   <a-icon type="thunderbolt" />
-                  {{ $t('adminOrders.manualConfirm') || 'Manual confirm' }}
+                  {{ record.can_retry_fulfillment ? $t('adminOrders.retryCredits') : $t('adminOrders.manualConfirm') }}
                 </a-button>
               </template>
               <template v-else-if="record.status === 'confirmed' && record.matched_via === 'manual_admin'">
@@ -903,11 +899,11 @@
         <!-- Manual-confirm modal (admin "rescue" tool when the on-chain
              reconciler missed a real payment). Two-step UX: paste tx
              hash + optional note, then a confirmation gate before we
-             grant the membership. -->
+             fulfill the order. -->
         <a-modal
           v-model="manualConfirmModal.visible"
           :title="$t('adminOrders.manualConfirmTitle') || 'Manual confirm on-chain order'"
-          :ok-text="$t('adminOrders.manualConfirmOk') || 'Confirm & grant'"
+          :ok-text="isCreditOrder(manualConfirmModal.record) ? $t('adminOrders.confirmCreditsOk') : $t('adminOrders.manualConfirmOk')"
           :cancel-text="$t('common.cancel') || 'Cancel'"
           :ok-button-props="{ props: { type: 'primary', loading: manualConfirmModal.submitting, disabled: !manualConfirmModal.txHash.trim() } }"
           :mask-closable="!manualConfirmModal.submitting"
@@ -919,14 +915,18 @@
           <a-alert
             type="warning"
             show-icon
-            :message="$t('adminOrders.manualConfirmWarnTitle') || 'You are about to grant a membership.'"
+            :message="isCreditOrder(manualConfirmModal.record) ? $t('adminOrders.confirmCreditsTitle') : $t('adminOrders.manualConfirmWarnTitle')"
             :description="$t('adminOrders.manualConfirmWarnDesc') || 'The on-chain reconciler will be bypassed. Only use this when you have independently verified that the buyer paid the correct amount to the receiving address on the chain shown below.'"
             style="margin-bottom: 14px;"
           />
 
           <div v-if="manualConfirmModal.record" class="mc-summary">
             <div class="mc-row"><span class="mc-label">{{ $t('adminOrders.colUser') || 'User' }}:</span><span>{{ manualConfirmModal.record.username || '-' }} <span class="text-muted">({{ manualConfirmModal.record.user_email || '-' }})</span></span></div>
-            <div class="mc-row"><span class="mc-label">{{ $t('adminOrders.colPlan') || 'Plan' }}:</span><a-tag :color="manualConfirmModal.record.plan === 'lifetime' ? 'gold' : manualConfirmModal.record.plan === 'yearly' ? 'purple' : 'cyan'">{{ manualConfirmModal.record.plan }}</a-tag></div>
+            <div class="mc-row"><span class="mc-label">{{ $t('adminOrders.colPlan') }}:</span><a-tag :color="getOrderPlanColor(manualConfirmModal.record.plan)">{{ getOrderPlanLabel(manualConfirmModal.record.plan, manualConfirmModal.record.plan_name) }}</a-tag></div>
+            <div v-if="isCreditOrder(manualConfirmModal.record) && manualConfirmModal.record.credits_once > 0" class="mc-row">
+              <span class="mc-label">{{ $t('creditTopup.receive') }}:</span>
+              <span class="mc-amount">{{ formatCredits(manualConfirmModal.record.credits_once) }}</span>
+            </div>
             <div class="mc-row"><span class="mc-label">{{ $t('adminOrders.colAmount') || 'Amount' }}:</span><span class="mc-amount">{{ manualConfirmModal.record.amount }} {{ manualConfirmModal.record.currency }}</span></div>
             <div class="mc-row"><span class="mc-label">{{ $t('adminOrders.colChain') || 'Chain' }}:</span><a-tag color="green">{{ manualConfirmModal.record.chain }}</a-tag></div>
             <div class="mc-row mc-row-mono"><span class="mc-label">{{ $t('adminOrders.colAddress') || 'Address' }}:</span><span class="mc-mono">{{ manualConfirmModal.record.address }}</span></div>
@@ -939,7 +939,8 @@
                 v-model="manualConfirmModal.txHash"
                 :placeholder="$t('adminOrders.txHashPlaceholder') || 'Paste the on-chain transaction signature / hash'"
                 :max-length="120"
-                allow-clear
+                :read-only="manualReceiptLocked"
+                :allow-clear="!manualReceiptLocked"
               />
             </a-form-item>
             <a-form-item :label="$t('adminOrders.adminNoteLabel') || 'Note (optional, kept in audit log)'">
@@ -1626,6 +1627,10 @@ export default {
     }
   },
   computed: {
+    manualReceiptLocked () {
+      const record = this.manualConfirmModal.record
+      return !!(record && record.tx_hash)
+    },
     agentGatewayEnabled () {
       return this.$store.state.features.config.agent_gateway_enabled !== false
     },
@@ -3385,17 +3390,19 @@ export default {
       }
     },
 
-    // --- Manual confirm (admin rescue tool) --------------------------
-    //
-    // Only orders that the on-chain reconciler may have legitimately
-    // missed are eligible: pending (never matched), paid (matched but
-    // confirmation delay glitch), expired (TTL ran out before the
-    // watcher caught up). Cancelled is intentionally excluded so a
-    // refunded order doesn't get accidentally revived.
+    isCreditOrder (record) {
+      return !!record && (record.product_type === 'credits' || record.plan === 'credits_custom')
+    },
+
     canManualConfirm (record) {
       const method = String((record && (record.payment_method || record.order_type)) || '').toLowerCase()
       const status = String((record && record.status) || '').toLowerCase()
-      return ['usdt', 'usdc'].indexOf(method) >= 0 && ['pending', 'paid', 'expired'].indexOf(status) >= 0
+      if (['usdt', 'usdc'].indexOf(method) < 0) return false
+      if (status === 'confirmed') {
+        return record.can_retry_fulfillment === true && this.isCreditOrder(record) &&
+          record.matched_via === 'manual_admin' && !!record.tx_hash
+      }
+      return ['pending', 'paid', 'expired'].indexOf(status) >= 0
     },
 
     getPaymentMethodColor (method) {
@@ -3425,12 +3432,13 @@ export default {
     },
 
     openManualConfirm (record) {
+      if (!this.canManualConfirm(record)) return
       this.manualConfirmModal = {
         visible: true,
         submitting: false,
         record,
-        txHash: '',
-        note: ''
+        txHash: record.tx_hash || '',
+        note: record.admin_note || ''
       }
     },
 
@@ -3445,45 +3453,52 @@ export default {
     async submitManualConfirm () {
       const m = this.manualConfirmModal
       const order = m.record
-      if (!order) return
+      if (m.submitting || !this.canManualConfirm(order)) return
       const tx = (m.txHash || '').trim()
       if (!tx) {
         this.$message.warning(this.$t('adminOrders.txHashRequired') || 'Tx hash is required')
         return
       }
-      // Hard confirm gate — the modal already warns, but granting a
-      // membership without the on-chain reconciler is irreversible
-      // (the user's VIP dates / bonus credits get rolled), so one
-      // more explicit click prevents fat-finger mistakes.
+      const credits = this.isCreditOrder(order)
+      const description = credits ? this.$t('adminOrders.confirmCreditsDesc') : this.$t('adminOrders.manualConfirmFinalDesc')
       this.$confirm({
-        title: this.$t('adminOrders.manualConfirmFinalTitle') || 'Activate membership now?',
-        content: this.$t('adminOrders.manualConfirmFinalDesc') || 'The user will be granted the membership immediately. This cannot be undone via the UI.',
-        okText: this.$t('adminOrders.manualConfirmOk') || 'Confirm & grant',
-        cancelText: this.$t('common.cancel') || 'Cancel',
+        title: credits ? this.$t('adminOrders.confirmCreditsTitle') : this.$t('adminOrders.manualConfirmFinalTitle'),
+        content: order.can_retry_fulfillment ? this.$t('adminOrders.retryCreditsWarning') : description,
+        okText: credits ? this.$t('adminOrders.confirmCreditsOk') : this.$t('adminOrders.manualConfirmOk'),
+        cancelText: this.$t('common.cancel'),
         okType: 'danger',
         onOk: async () => {
+          if (m.submitting || m.record !== order || m !== this.manualConfirmModal) return
           m.submitting = true
           try {
             const res = await manualConfirmOrder(order.id, { tx_hash: tx, note: m.note || '' })
             if (res && res.code === 1) {
-              this.$message.success(this.$t('adminOrders.manualConfirmSuccess') || 'Order confirmed and membership granted')
-              this.manualConfirmModal.visible = false
-              this.manualConfirmModal.record = null
-              this.manualConfirmModal.txHash = ''
-              this.manualConfirmModal.note = ''
+              this.$message.success(credits ? this.$t('adminOrders.confirmCreditsSuccess') : this.$t('adminOrders.manualConfirmSuccess'))
+              m.visible = false
+              m.record = null
+              m.txHash = ''
+              m.note = ''
               this.loadOrders()
             } else {
-              const msg = (res && res.msg) || (this.$t('adminOrders.manualConfirmFailed') || 'Failed to confirm order')
-              this.$message.error(msg)
+              this.showConfirmError(res && res.msg)
             }
           } catch (e) {
-            const apiMsg = e && e.response && e.response.data && e.response.data.msg
-            this.$message.error(apiMsg || (this.$t('adminOrders.manualConfirmFailed') || 'Failed to confirm order'))
+            this.showConfirmError(e && e.response && e.response.data && e.response.data.msg)
           } finally {
             m.submitting = false
           }
         }
       })
+    },
+
+    showConfirmError (code) {
+      if (code === 'tx_hash_already_used' || code === 'tx_hash_mismatch') {
+        this.$message.error(this.$t('adminOrders.receiptConflict'))
+      } else if (code === 'invalid_purchase_snapshot' || code === 'invalid_plan') {
+        this.$message.error(this.$t('adminOrders.invalidPurchase'))
+      } else {
+        this.$message.error(this.$t('adminOrders.manualConfirmFailed'))
+      }
     },
 
     getOrderStatusColor (status) {
