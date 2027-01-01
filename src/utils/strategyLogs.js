@@ -56,6 +56,39 @@ export const translateStrategyRuntimeMessage = (message, translate, exchangeErro
     return value && value !== key ? value : ''
   }
 
+  const positions = text.match(/^Live price is stale; scope=positions, unavailable=(\d+\/\d+), max_age=(\d+)s; portfolio_risk=waiting_for_quotes; (?:daily_signals=per_symbol; )?(.+)$/)
+  if (positions) {
+    const [, count, limit, details] = positions
+    return localize('trading-assistant.logs.message.positionQuotesWaiting', { count, limit, details }) || text
+  }
+  const execution = text.match(/^Live price is stale; scope=execution, unavailable=(\d+\/\d+), max_age=(\d+)s; (.+)$/)
+  if (execution) {
+    const [, count, limit, details] = execution
+    return localize('trading-assistant.logs.message.executionQuotesWaiting', { count, limit, details }) || text
+  }
+  const skippedIntents = text.match(/^Daily signal skipped (\d+) order intent\(s\) without fresh quotes: (.+)$/)
+  if (skippedIntents) {
+    return localize('trading-assistant.logs.message.skippedQuoteIntents', { count: skippedIntents[1], details: skippedIntents[2] }) || text
+  }
+  const daily = text.match(/^Daily signal (waiting for fresh quotes|skipping unavailable quotes): (\d+\/\d+); (.+)$/)
+  if (daily) {
+    const [, action, count, details] = daily
+    const key = action === 'waiting for fresh quotes' ? 'dailyQuotesWaiting' : 'dailyQuotesSkipped'
+    return localize('trading-assistant.logs.message.' + key, { count, details }) || text
+  }
+  const evaluated = text.match(/^Daily signal evaluated: session=([\d-]+), instruments=\d+, intents=(\d+), broker=([\w-]+), priced=(\d+\/\d+), fallback=(\d+)$/)
+  if (evaluated) {
+    const [, session, intents, broker, priced, fallback] = evaluated
+    return localize('trading-assistant.logs.message.dailyQuoteSummary', { session, intents, broker, priced, fallback }) || text
+  }
+  const backup = text.match(/^Live quote fallback active: (\d+\/\d+); (.+)$/)
+  if (backup) {
+    return localize('trading-assistant.logs.message.quoteFallback', { count: backup[1], details: backup[2] }) || text
+  }
+  if (text === 'Primary live quote source restored') return localize('trading-assistant.logs.message.primaryRestored') || text
+  if (text === 'Live price feed recovered') return localize('trading-assistant.logs.message.liveQuotesRestored') || text
+  if (text === 'Daily signal quote requirements recovered') return localize('trading-assistant.logs.message.dailyQuotesRestored') || text
+
   const submitted = text.match(/^(?:alpaca|ibkr|tiger|webull|forthright) order submitted: (\w+) (\S+) status=([^,]+), awaiting fill$/i)
   if (submitted) {
     return localize('trading-assistant.logs.message.brokerOrderSubmitted', {

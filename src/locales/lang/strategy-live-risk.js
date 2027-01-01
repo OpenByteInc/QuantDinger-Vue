@@ -1170,6 +1170,147 @@ Object.entries(rebalanceReplayLocales).forEach(([localeKey, message]) => {
   healthReasonTargets[localeKey]['strategyV2.rebalanceReplaySkipped'] = message
 })
 
+const quoteLogKeys = ['positionQuotesWaiting', 'executionQuotesWaiting', 'skippedQuoteIntents', 'dailyQuotesWaiting', 'dailyQuotesSkipped', 'dailyQuoteSummary', 'quoteFallback', 'primaryRestored', 'liveQuotesRestored', 'dailyQuotesRestored']
+const quoteLogMessages = {
+  'en-US': [
+    'Quotes unavailable for {count} positions. Portfolio risk checks are waiting for prices no older than {limit} s. {details}',
+    'No valid quote for {count} instruments. Maximum quote age is {limit} s. {details}',
+    'Daily signals skipped {count} order intents due to missing or stale quotes. {details}',
+    'Daily signals are waiting for fresh quotes for {count} instruments. {details}',
+    'Daily signals skipped {count} instruments without valid quotes. {details}',
+    'Daily session {session} · Broker {broker} · Valid quotes {priced} · Fallback {fallback} · Order intents {intents}',
+    'Using backup quotes for {count} instruments. {details}',
+    'The primary quote feed is available again.',
+    'Live quotes have recovered.',
+    'Daily quote requirements are met again.'
+  ],
+  'zh-CN': [
+    '{count} 个持仓缺少有效报价，组合风控正在等待。报价有效期 {limit} 秒。{details}',
+    '{count} 个标的缺少有效报价。报价有效期 {limit} 秒。{details}',
+    '因报价缺失或过期，日线策略已跳过 {count} 条交易意图。{details}',
+    '日线信号正在等待 {count} 个标的的最新报价。{details}',
+    '本轮日线评估跳过了 {count} 个缺少有效报价的标的。{details}',
+    '日线评估 {session} · 下单券商 {broker} · 有效报价 {priced} · 其中备用源 {fallback} · 交易意图 {intents}',
+    '{count} 个标的已切换到备用行情。{details}',
+    '主行情源已恢复。',
+    '实时行情已恢复。',
+    '日线信号所需报价已恢复。'
+  ],
+  'zh-TW': [
+    '{count} 個持倉缺少有效報價，組合風控正在等候。報價有效期限為 {limit} 秒。{details}',
+    '{count} 個標的缺少有效報價。報價有效期限為 {limit} 秒。{details}',
+    '因報價缺失或過期，日線策略已略過 {count} 筆交易意圖。{details}',
+    '日線訊號正在等候 {count} 個標的的最新報價。{details}',
+    '本次日線評估已略過 {count} 個缺少有效報價的標的。{details}',
+    '日線評估 {session} · 下單券商 {broker} · 有效報價 {priced} · 其中備用來源 {fallback} · 交易意圖 {intents}',
+    '{count} 個標的已切換至備用行情。{details}',
+    '主要行情來源已恢復。',
+    '即時行情已恢復。',
+    '日線訊號所需報價已恢復。'
+  ],
+  'ja-JP': [
+    '{count} 件の保有銘柄で有効な価格がなく、ポートフォリオのリスク判定は待機中です。価格の有効期間は {limit} 秒です。{details}',
+    '{count} 件の銘柄で有効な価格がありません。価格の有効期間は {limit} 秒です。{details}',
+    '最新の価格がないため、日足戦略は発注候補を {count} 件スキップしました。{details}',
+    '日足シグナルは {count} 銘柄の最新価格を待っています。{details}',
+    '有効な価格がない {count} 銘柄を今回の日足判定から除外しました。{details}',
+    '日足判定 {session} · 発注先 {broker} · 有効な価格 {priced} · うち代替配信 {fallback} · 注文候補 {intents}',
+    '{count} 銘柄で代替の価格配信を使用しています。{details}',
+    '主な価格配信が復旧しました。',
+    'リアルタイム価格が復旧しました。',
+    '日足シグナルに必要な価格が揃いました。'
+  ],
+  'ko-KR': [
+    '보유 종목 {count}개의 유효한 시세가 없어 포트폴리오 위험 평가가 대기 중입니다. 시세 유효 기간은 {limit}초입니다. {details}',
+    '{count}개 종목의 유효한 시세가 없습니다. 시세 유효 기간은 {limit}초입니다. {details}',
+    '최신 시세가 없어 일봉 전략에서 주문 후보 {count}건을 건너뛰었습니다. {details}',
+    '일봉 신호가 {count}개 종목의 최신 시세를 기다리고 있습니다. {details}',
+    '유효한 시세가 없는 {count}개 종목을 이번 일봉 평가에서 제외했습니다. {details}',
+    '일봉 평가 {session} · 주문 증권사 {broker} · 유효 시세 {priced} · 대체 시세 {fallback} · 주문 의도 {intents}',
+    '{count}개 종목에 대체 시세를 사용합니다. {details}',
+    '기본 시세 공급이 복구되었습니다.',
+    '실시간 시세가 복구되었습니다.',
+    '일봉 신호에 필요한 시세가 복구되었습니다.'
+  ],
+  'de-DE': [
+    'Für {count} Positionen fehlen gültige Kurse. Die Risikoprüfung wartet auf Kurse, die höchstens {limit} s alt sind. {details}',
+    'Für {count} Instrumente fehlen gültige Kurse. Das Höchstalter beträgt {limit} s. {details}',
+    'Die Tagesstrategie hat wegen fehlender aktueller Kurse {count} geplante Aufträge übersprungen. {details}',
+    'Tagessignale warten auf aktuelle Kurse für {count} Werte. {details}',
+    'Die Tagesprüfung hat {count} Werte ohne gültige Kurse ausgelassen. {details}',
+    'Tagesprüfung {session} · Broker {broker} · Gültige Kurse {priced} · Davon Ersatzquelle {fallback} · Geplante Orders {intents}',
+    'Für {count} Werte wird eine Ersatzquelle verwendet. {details}',
+    'Die primäre Kursquelle ist wieder verfügbar.',
+    'Live-Kurse sind wieder verfügbar.',
+    'Die Kurse für die Tagessignale sind wieder verfügbar.'
+  ],
+  'fr-FR': [
+    'Cours manquants pour {count} positions. Le contrôle des risques attend des cours de moins de {limit} s. {details}',
+    'Cours indisponibles pour {count} instruments. Ancienneté maximale de {limit} s. {details}',
+    'La stratégie journalière a écarté {count} intentions d’ordre faute de cours récents. {details}',
+    'Les signaux journaliers attendent les cours de {count} instruments. {details}',
+    'Le calcul journalier a ignoré {count} instruments sans cours valide. {details}',
+    'Séance du {session} · Courtier {broker} · Cours valides {priced} · Dont flux de secours {fallback} · Ordres envisagés {intents}',
+    'Cours de secours utilisés pour {count} instruments. {details}',
+    'Le flux principal est rétabli.',
+    'Les cours en direct sont rétablis.',
+    'Les cours requis pour les signaux journaliers sont rétablis.'
+  ],
+  'ru-RU': [
+    'Нет актуальных цен для {count} позиций. Контроль риска портфеля ждёт котировок не старше {limit} с. {details}',
+    'Нет актуальных цен для {count} инструментов. Котировки действительны {limit} с. {details}',
+    'Из-за отсутствия свежих котировок дневная стратегия пропустила заявки на этапе планирования ({count}). {details}',
+    'Дневные сигналы ожидают свежих котировок для {count} инструментов. {details}',
+    'При дневной оценке пропущено инструментов без актуальных цен — {count}. {details}',
+    'Дневная оценка {session} · Брокер {broker} · Актуальные цены {priced} · Из них резервных {fallback} · Планируемые заявки {intents}',
+    'Для {count} инструментов используется резервный источник. {details}',
+    'Основной источник котировок восстановлен.',
+    'Текущие котировки восстановлены.',
+    'Котировки для дневных сигналов восстановлены.'
+  ],
+  'vi-VN': [
+    'Thiếu giá hợp lệ cho {count} vị thế. Kiểm soát rủi ro danh mục đang chờ giá không quá {limit} giây. {details}',
+    'Thiếu giá hợp lệ cho {count} mã. Giá có hiệu lực trong {limit} giây. {details}',
+    'Chiến lược ngày đã bỏ qua {count} lệnh dự kiến do thiếu giá mới. {details}',
+    'Tín hiệu ngày đang chờ báo giá mới cho {count} mã. {details}',
+    'Đã bỏ qua {count} mã thiếu báo giá hợp lệ trong lần đánh giá ngày này. {details}',
+    'Phiên {session} · Nhà môi giới {broker} · Giá hợp lệ {priced} · Nguồn dự phòng {fallback} · Lệnh dự kiến {intents}',
+    'Đang dùng nguồn giá dự phòng cho {count} mã. {details}',
+    'Nguồn báo giá chính đã hoạt động trở lại.',
+    'Báo giá trực tiếp đã được khôi phục.',
+    'Đã có đủ báo giá cho tín hiệu ngày.'
+  ],
+  'th-TH': [
+    'ไม่มีราคาที่ใช้ได้สำหรับ {count} สถานะ การตรวจความเสี่ยงพอร์ตกำลังรอราคาอายุไม่เกิน {limit} วินาที {details}',
+    'ไม่มีราคาที่ใช้ได้สำหรับ {count} หลักทรัพย์ ราคาใช้ได้ไม่เกิน {limit} วินาที {details}',
+    'กลยุทธ์รายวันข้ามแผนส่งคำสั่ง {count} รายการเนื่องจากไม่มีราคาล่าสุด {details}',
+    'สัญญาณรายวันกำลังรอราคาล่าสุดของ {count} หลักทรัพย์ {details}',
+    'การประเมินรายวันข้าม {count} หลักทรัพย์ที่ไม่มีราคาที่ใช้ได้ {details}',
+    'ประเมินรายวัน {session} · โบรกเกอร์ {broker} · ราคาที่ใช้ได้ {priced} · จากแหล่งสำรอง {fallback} · คำสั่งที่วางแผนไว้ {intents}',
+    'ใช้ราคาจากแหล่งสำรองสำหรับ {count} หลักทรัพย์ {details}',
+    'แหล่งราคาหลักกลับมาใช้งานได้แล้ว',
+    'ราคาสดกลับมาใช้งานได้แล้ว',
+    'ราคาที่จำเป็นสำหรับสัญญาณรายวันกลับมาแล้ว'
+  ],
+  'ar-SA': [
+    'لا تتوفر أسعار صالحة لعدد {count} من المراكز. ينتظر فحص مخاطر المحفظة أسعارًا لا يتجاوز عمرها {limit} ثانية. {details}',
+    'لا تتوفر أسعار صالحة لعدد {count} من الأدوات. أقصى عمر للسعر {limit} ثانية. {details}',
+    'تخطت الاستراتيجية اليومية {count} من الأوامر المخطط لها لعدم توفر أسعار حديثة. {details}',
+    'تنتظر الإشارات اليومية أسعارًا حديثة لعدد {count} من الأدوات. {details}',
+    'تخطّى التقييم اليومي {count} من الأدوات لعدم توفر أسعار صالحة. {details}',
+    'جلسة {session} · وسيط التنفيذ {broker} · أسعار صالحة {priced} · منها احتياطي {fallback} · أوامر مقترحة {intents}',
+    'يُستخدم المصدر الاحتياطي لتسعير {count} من الأدوات. {details}',
+    'عاد مصدر الأسعار الرئيسي للعمل.',
+    'عادت الأسعار المباشرة.',
+    'عادت الأسعار المطلوبة للإشارات اليومية.'
+  ]
+}
+Object.entries(quoteLogMessages).forEach(([localeKey, messages]) => {
+  quoteLogKeys.forEach((key, index) => {
+    healthReasonTargets[localeKey][`trading-assistant.logs.message.${key}`] = messages[index]
+  })
+})
+
 const brokerSubmittedLocales = {
   "en-US": "Order submitted for {symbol}; awaiting execution confirmation. Status: {status}.",
   "zh-CN": "{symbol} 订单已提交，等待成交确认。状态：{status}。",
