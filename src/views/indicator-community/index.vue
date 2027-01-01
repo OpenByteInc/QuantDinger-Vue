@@ -986,9 +986,9 @@ export default {
       if (item && item.local_copy_missing) {
         return this.$t('community.restoreCopy')
       }
-      const assetType = item && item.indicator && item.indicator.asset_type
+      const assetType = item && (item.asset_type || (item.indicator && item.indicator.asset_type))
       if (assetType === 'script_template') {
-        return this.$t('community.useStrategyV2')
+        return this.$t('community.deployLive')
       }
       return this.$t('community.useNow')
     },
@@ -998,21 +998,22 @@ export default {
         const restored = await this.restorePurchaseCopy(item)
         if (!restored) return
       }
-      this.showMyPurchases = false
-      const indicator = item && item.indicator
-      const assetType = (indicator && indicator.asset_type) || 'indicator'
-      if (assetType === 'script_template') {
-        const sid = (item && (item.script_source_id || item.purchased_script_source_id)) || (indicator && (indicator.script_source_id || indicator.purchased_script_source_id))
-        if (sid) {
-          this.$router.push({
-            path: '/strategy-ide',
-            query: { sourceId: String(sid) }
-          })
-        } else {
-          this.$router.push({ path: '/strategy-ide' })
+      const indicator = item.indicator || {}
+      if ((item.asset_type || indicator.asset_type) === 'script_template') {
+        const sourceId = Number(item.script_source_id || item.purchased_script_source_id ||
+          indicator.script_source_id || indicator.purchased_script_source_id)
+        if (!Number.isSafeInteger(sourceId) || sourceId <= 0) {
+          this.$message.error(this.$t('community.restoreCopyFailed'))
+          return
         }
+        this.showMyPurchases = false
+        this.$router.push({
+          path: '/strategy-center',
+          query: { mode: 'create', sourceId: String(sourceId) }
+        }).catch(() => {})
         return
       }
+      this.showMyPurchases = false
       const localId = item && (item.local_copy_id || item.purchased_indicator_id || item.indicator_id)
       this.$router.push({
         path: '/indicator-ide',

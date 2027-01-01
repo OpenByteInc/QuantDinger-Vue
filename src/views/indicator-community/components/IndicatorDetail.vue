@@ -636,11 +636,13 @@ export default {
         : this.$t('community.adjustableParams')
     },
     localCopyMissing () {
-      return !!(this.detail && this.detail.is_purchased && this.detail.local_copy_missing)
+      return !!(this.detail && this.detail.is_purchased &&
+        (this.detail.local_copy_missing || (this.isStrategyAsset && !this.purchasedStrategySourceId)))
     },
     purchasedStrategySourceId () {
       const d = this.detail || {}
-      return d.script_source_id || d.purchased_script_source_id || ''
+      const id = Number(d.script_source_id || d.purchased_script_source_id)
+      return Number.isSafeInteger(id) && id > 0 ? id : ''
     },
     syncActionLabel () {
       return this.localCopyMissing ? this.$t('community.restoreCopy') : this.$t('community.syncCode')
@@ -3639,6 +3641,7 @@ export default {
 .qd-indicator-detail-modal-wrap {
   .ant-modal {
     top: 5vh;
+    max-width: calc(100% - 32px);
     padding-bottom: 0;
   }
 

@@ -1,15 +1,6 @@
 <template>
   <div class="strategy-ide-shell qd-workspace-page qd-page-frame" :class="{ 'theme-dark': isDarkTheme }">
     <div class="strategy-ide-layout" :class="{ 'strategy-ide-layout--ai': composingFirstDraft }">
-      <a-alert
-        v-if="adaptedBacktestRequired"
-        class="adapted-backtest-alert"
-        type="warning"
-        show-icon
-        :message="$t('community.backtestBeforeDeployment')"
-      >
-        <a-button slot="action" size="small" type="primary" ghost @click="openBacktestCenter">{{ text.backtestTitle }}</a-button>
-      </a-alert>
       <div v-if="sourceState !== 'ready'" class="strategy-source-state" role="status">
         <a-spin v-if="sourceState === 'loading'" :tip="$t('common.loading')" />
         <template v-else>
@@ -174,7 +165,6 @@
               <div class="toolbar-right">
                 <a-button
                   class="script-backtest-button"
-                  :type="isFirstDraft ? 'primary' : 'default'"
                   :loading="savingScriptMode === 'backtest'"
                   :disabled="emptyDraft || savingScript || deletingScript"
                   @click="openBacktestCenter()"
@@ -187,13 +177,13 @@
                 </a-button>
                 <a-button
                   class="script-live-button"
-                  :type="isFirstDraft ? 'default' : 'primary'"
+                  type="primary"
                   :loading="savingScriptMode === 'live'"
                   :disabled="emptyDraft || (!currentSourceId && scriptCodeHidden) || (savingScript && savingScriptMode !== 'live') || deletingScript"
                   @click="createLiveFromScript"
                 >
                   <a-icon type="thunderbolt" />
-                  {{ text.createLive }}
+                  {{ isFirstDraft ? $t('strategyIde.onboarding.saveAndConfigure') : text.createLive }}
                 </a-button>
               </div>
             </div>
@@ -892,11 +882,6 @@ export default {
     userId () {
       const userInfo = this.$store && this.$store.getters && this.$store.getters.userInfo
       return (userInfo && userInfo.id) || 1
-    },
-    adaptedBacktestRequired () {
-      const metadata = this.parseObject(this.currentSource && this.currentSource.metadata)
-      const adaptation = this.parseObject(metadata.marketplace_adaptation)
-      return String((this.$route.query || {}).requiresBacktest || '') === '1' || !!adaptation.requires_backtest
     },
     editorKey () {
       return `script-editor-${this.currentSourceId || 'draft'}-${this.editorKeySeed}`
@@ -2737,11 +2722,6 @@ export default {
           updateRoute: false
         })
       if (!sourceId) return
-      if (this.adaptedBacktestRequired && !await this.hasSuccessfulBacktest(sourceId)) {
-        this.$message.warning(this.$t('community.backtestBeforeDeployment'))
-        this.openBacktestCenter()
-        return
-      }
       if (this.currentAssetType === 'portfolio_strategy') {
         this.$router.push({
           path: '/strategy-center',
@@ -3208,11 +3188,6 @@ export default {
   --ide-border: var(--qd-border);
   --ide-text: var(--qd-heading);
   --ide-text-muted: var(--qd-text-muted);
-}
-
-.adapted-backtest-alert {
-  flex: 0 0 auto;
-  margin-bottom: 10px;
 }
 
 .strategy-ide-layout {

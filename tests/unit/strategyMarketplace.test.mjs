@@ -1,9 +1,57 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { runInNewContext } from 'node:vm'
 import marketCatalogMessages from '../../src/locales/market-catalog-overrides.js'
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
+
+test('purchases and restored copies open live configuration with the buyer source only', async () => {
+  const page = read('src/views/indicator-community/index.vue')
+  const code = page.slice(page.indexOf('    usePurchaseActionLabel (item)'), page.indexOf('    async restorePurchaseCopy (item)'))
+  const methods = runInNewContext('({' + code + '})')
+  const routes = []
+  const errors = []
+  const ctx = {
+    $router: { push: async route => routes.push(JSON.parse(JSON.stringify(route))) },
+    $t: key => key, $message: { error: message => errors.push(message) },
+    restorePurchaseCopy: async item => { item.script_source_id = 63; return true }
+  }
+  const indicator = { asset_type: 'script_template', source_script_source_id: 1, is_encrypted: true }
+  assert.equal(methods.usePurchaseActionLabel.call(ctx, { indicator }), 'community.deployLive')
+  await methods.goToUse.call(ctx, { indicator, purchased_script_source_id: 42 })
+  await methods.goToUse.call(ctx, { indicator, local_copy_missing: true })
+  await methods.goToUse.call(ctx, { indicator })
+  await methods.goToUse.call(ctx, { indicator: { asset_type: 'indicator' }, local_copy_id: 22 })
+  assert.deepEqual(errors, ['community.restoreCopyFailed'])
+  assert.deepEqual(routes, [
+    { path: '/strategy-center', query: { mode: 'create', sourceId: '42' } },
+    { path: '/strategy-center', query: { mode: 'create', sourceId: '63' } },
+    { path: '/indicator-ide', query: { indicator_id: '22' } }
+  ])
+})
+
+test('legacy adapted drafts open configuration without changing publication requirements', async () => {
+  const ide = read('src/views/strategy-ide/index.vue')
+  assert.doesNotMatch(ide, /adaptedBacktestRequired|backtestBeforeDeployment|requiresBacktest/)
+  const code = ide.slice(ide.indexOf('    async createLiveFromScript ()'), ide.indexOf('    openVersionDrawer ()'))
+  const { createLiveFromScript } = runInNewContext('({' + code + '})')
+  for (const hidden of [true, false]) {
+    let route
+    await createLiveFromScript.call({
+      currentSourceId: 42, scriptCodeHidden: hidden, currentAssetType: hidden ? 'script' : 'portfolio_strategy',
+      currentSource: { metadata: { marketplace_adaptation: { requires_backtest: true } } },
+      $route: { query: { requiresBacktest: '1' } },
+      saveHiddenScriptParams: async () => 42, saveScript: async () => 42,
+      $router: { push: async destination => { route = destination } }
+    })
+    assert.equal(route.path, '/strategy-center')
+    assert.equal(route.query.mode, 'create')
+    assert.equal(route.query.sourceId, '42')
+    if (!hidden) assert.equal(route.query.assetType, 'portfolio_strategy')
+  }
+  assert.match(ide, /const passed = await this\.hasSuccessfulBacktest\(sourceId\)/)
+})
 
 test('desktop marketplace exposes queryable strategy compatibility filters', () => {
   const source = read('src/views/indicator-community/index.vue')
